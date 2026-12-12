@@ -122,7 +122,8 @@ static func dante(frame: int = 0) -> ImageTexture:
 
 ## 이상 (20x32). 사용자 제공 공식 일러스트를 참고해 새로 그린 임시 픽셀 아트.
 ## 흐트러진 검은 머리, 흰 셔츠와 검붉은 넥타이, 검은 조끼, 어깨에 걸친 검은 코트(검붉은 안감·해진 밑단·소매 빨간 띠),
-## 벨트와 허리의 칼집, 검은 바지와 구두.
+## 벨트, 검은 바지와 구두. 무기: 한 손에 단검 형태의 사인검(양날에 28수 별자리 각인, 한 손 그립), 다른 손에 책.
+## (무기 설정은 사용자 제공 정보 기준.)
 static func yi_sang() -> ImageTexture:
 	return _make("yi_sang", 20, 32, func(img: Image) -> void:
 		var coat := Color("#2e2e33")
@@ -170,17 +171,35 @@ static func yi_sang() -> ImageTexture:
 		_rect(img, 7, 13, 2, 7, Color("#1c1c20"))
 		_rect(img, 11, 13, 2, 7, Color("#1c1c20"))
 		_rect(img, 9, 11, 2, 7, tie)
-		# 허리 앞으로 접은 팔 (흰 소매)
-		_rect(img, 7, 18, 6, 1, shirt)
-		_px(img, 12, 18, skin)
 		# 벨트 + 버클
 		_rect(img, 7, 19, 7, 1, Color("#0e0e10"))
 		_px(img, 9, 19, silver)
 		_px(img, 11, 19, silver)
-		# 허리의 칼 (칼집 + 손잡이)
-		_rect(img, 13, 17, 1, 2, Color("#3a3a3e"))
-		_rect(img, 13, 19, 2, 9, Color("#26262a"))
-		_rect(img, 14, 20, 1, 7, silver)
+		# 양손 (흰 소매 끝 + 손)
+		_rect(img, 7, 17, 1, 1, shirt)
+		_rect(img, 12, 17, 1, 1, shirt)
+		_px(img, 7, 18, skin)
+		_px(img, 13, 18, skin)
+		# 왼손(화면 왼쪽): 책 — 짙은 표지, 흰 책장 단면, 금색 장식
+		var cover := Color("#3a2a24")
+		_rect(img, 3, 15, 4, 6, cover)
+		_rect(img, 3, 15, 4, 1, Color("#4e3a30"))
+		_rect(img, 6, 16, 1, 4, Color("#ddd6c4"))
+		_px(img, 4, 17, Color("#c9a84a"))
+		_px(img, 4, 18, Color("#c9a84a"))
+		_px(img, 3, 20, Color("#241a16"))
+		# 오른손(화면 오른쪽): 단검 형태의 사인검 — 한 손 그립, 짧은 가드, 양날 칼날에 별자리 점(금색)
+		var blade := Color("#d6dae0")
+		var blade_dk := Color("#9aa0a8")
+		_rect(img, 13, 16, 1, 2, Color("#1a1a1e"))     # 손잡이 (손에 쥔 부분 위)
+		_px(img, 13, 15, Color("#6a5a3a"))              # 폼멜
+		_rect(img, 12, 19, 3, 1, Color("#8a7440"))      # 가드
+		_rect(img, 12, 20, 3, 6, blade_dk)              # 양날 칼날
+		_rect(img, 12, 20, 1, 5, blade)
+		_rect(img, 14, 20, 1, 5, blade)
+		_px(img, 13, 21, Color("#e0c050"))              # 28수 별자리 각인 (점으로 단순화)
+		_px(img, 13, 23, Color("#e0c050"))
+		_px(img, 13, 26, blade)                          # 칼끝
 		# 목, 얼굴
 		_rect(img, 9, 10, 2, 1, skin)
 		_rect(img, 7, 4, 6, 6, skin)
@@ -199,6 +218,103 @@ static func yi_sang() -> ImageTexture:
 		_px(img, 5, 3, hair)
 		_px(img, 14, 2, hair)
 		_px(img, 8, 2, Color("#2a2a32"))
+	)
+
+
+## 파우스트 (26x32, 몸은 가운데 20칸 + 오른쪽 아래로 뻗은 대검). 사용자 제공 공식 일러스트를 참고해 새로 그린 임시 픽셀 아트.
+## 짧은 은백색 머리, 갈색 골지 터틀넥, 검은 조끼, 어깨에 걸친 검은 코트(검붉은 안감·해진 밑단·소매 빨간 띠),
+## 벨트와 사원증, 짙은 회색 바지, 검은 부츠, 비스듬히 든 대검.
+static func faust() -> ImageTexture:
+	return _make("faust", 26, 32, func(img: Image) -> void:
+		var o := 3  # 몸 가로 오프셋 (가운데 정렬)
+		var coat := Color("#2e2e33")
+		var coat_dk := Color("#222226")
+		var coat_hi := Color("#45454c")
+		var lining := Color("#4a1515")
+		var sweater := Color("#8a7060")
+		var sweater_dk := Color("#6e5848")
+		var skin := Color("#efe4da")
+		var hair := Color("#e6e4e0")
+		var hair_dk := Color("#b9b7b4")
+		var pants := Color("#22262c")
+		# 부츠
+		_rect(img, o + 6, 30, 3, 2, Color("#101012"))
+		_rect(img, o + 11, 30, 3, 2, Color("#101012"))
+		# 바지
+		_rect(img, o + 7, 20, 6, 10, pants)
+		_rect(img, o + 9, 24, 2, 6, Color(0, 0, 0, 0))
+		# 어깨에 걸친 코트
+		_rect(img, o + 3, 11, 4, 17, coat)
+		_rect(img, o + 13, 11, 4, 17, coat)
+		_rect(img, o + 3, 11, 1, 17, coat_dk)
+		_rect(img, o + 16, 11, 1, 17, coat_dk)
+		_rect(img, o + 4, 12, 1, 14, coat_hi)
+		_rect(img, o + 6, 13, 1, 14, lining)
+		_rect(img, o + 13, 13, 1, 14, lining)
+		for t: Vector2i in [Vector2i(3, 27), Vector2i(5, 27), Vector2i(14, 27), Vector2i(16, 27), Vector2i(4, 26), Vector2i(15, 26)]:
+			_px(img, o + t.x, t.y, Color(0, 0, 0, 0))
+		_rect(img, o + 1, 12, 2, 12, coat)
+		_rect(img, o + 17, 12, 2, 12, coat)
+		_rect(img, o + 1, 21, 2, 1, Color("#c0302a"))
+		_rect(img, o + 17, 21, 2, 1, Color("#c0302a"))
+		_rect(img, o + 2, 11, 16, 1, coat_hi)
+		_rect(img, o + 14, 12, 2, 1, Color("#c0302a"))
+		# 터틀넥 (골지 줄무늬) + 조끼
+		_rect(img, o + 7, 11, 6, 9, sweater)
+		for x in [o + 8, o + 10, o + 12]:
+			_rect(img, x, 12, 1, 6, sweater_dk)
+		_rect(img, o + 8, 10, 4, 1, sweater)  # 높은 목
+		_rect(img, o + 7, 13, 1, 7, Color("#1c1c20"))
+		_rect(img, o + 12, 13, 1, 7, Color("#1c1c20"))
+		# 허리 앞으로 접은 팔 (갈색 소매) + 손
+		_rect(img, o + 7, 17, 6, 1, sweater)
+		_px(img, o + 7, 18, skin)
+		# 벨트 + 사원증
+		_rect(img, o + 7, 19, 6, 1, Color("#0e0e10"))
+		_px(img, o + 9, 19, Color("#9a9aa0"))
+		_rect(img, o + 11, 20, 2, 3, Color("#e8e6e0"))
+		_rect(img, o + 11, 20, 2, 1, Color("#c0302a"))
+		# 얼굴
+		_rect(img, o + 7, 4, 6, 6, skin)
+		_px(img, o + 8, 7, Color("#7d8fa0"))
+		_px(img, o + 11, 7, Color("#7d8fa0"))
+		# 짧은 은백색 단발 (옆머리가 턱선까지, 앞머리는 한쪽으로 넘김)
+		_rect(img, o + 6, 1, 8, 3, hair)
+		_rect(img, o + 7, 0, 6, 1, hair)
+		_rect(img, o + 6, 4, 1, 5, hair)
+		_rect(img, o + 13, 4, 1, 5, hair)
+		_rect(img, o + 7, 4, 4, 1, hair)
+		_px(img, o + 7, 5, hair)
+		_px(img, o + 12, 4, hair)
+		_px(img, o + 6, 2, hair_dk)
+		_px(img, o + 13, 2, hair_dk)
+		_px(img, o + 6, 7, hair_dk)
+		_px(img, o + 13, 7, hair_dk)
+		_px(img, o + 10, 1, hair_dk)
+		_px(img, o + 11, 2, hair_dk)
+		# 대검: 손잡이(왼쪽 위) → 칼날(오른쪽 아래)
+		var hilt := Color("#5a5a62")
+		var hilt_dk := Color("#141416")
+		_rect(img, 2, 12, 3, 3, hilt_dk)               # 폼멜
+		_px(img, 3, 13, hilt)
+		for i in 4:
+			_px(img, 4 + i, 14 + int(i * 0.9), hilt)    # 손잡이 (밝은 감은 줄)
+			_px(img, 4 + i, 15 + int(i * 0.9), hilt_dk)
+		_rect(img, 7, 16, 1, 4, hilt_dk)               # 가드
+		_px(img, 6, 19, hilt_dk)
+		_px(img, 8, 15, hilt_dk)
+		_px(img, 7, 17, hilt)
+		var from := Vector2(9, 19)
+		var to := Vector2(25, 31)
+		var steps := 16
+		for i in range(1, steps + 1):
+			var pnt := from.lerp(to, float(i) / steps)
+			var x := int(round(pnt.x))
+			var y := int(round(pnt.y))
+			_px(img, x, y, Color("#c8ccd2"))
+			_px(img, x - 1, y, Color("#eef0f3") if i < steps else Color("#c8ccd2"))
+			if i < steps - 1:
+				_px(img, x, y + 1, Color("#8a8f96"))
 	)
 
 

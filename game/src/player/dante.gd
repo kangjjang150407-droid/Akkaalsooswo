@@ -24,8 +24,9 @@ const ATTACK_DAMAGE_MAX := 14
 const SP_MIN := -45
 const SP_MAX := 45
 
-## 기본 공격을 맡는 수감자: 이상 (사용자 제공 일러스트 기반 임시 픽셀 아트).
-const SUMMON_KEY := "yi_sang"
+## 기본 공격 때 번갈아 소환되는 수감자 (사용자 제공 일러스트 기반 임시 픽셀 아트).
+## 카드 시스템(4단계) 전까지 기본 공격은 이 목록을 차례로 돈다.
+const SUMMONS := ["yi_sang", "faust"]
 const SUMMON_TINT := Color("#9fb4d8")  ## 소환 잔상 색 (단테의 빨간 코트와 구분되도록 푸른빛)
 
 var max_hp := 100
@@ -49,6 +50,7 @@ var _rng := RandomNumberGenerator.new()
 var _sprite: Sprite2D
 var _summon: Sprite2D
 var _shadow: Sprite2D
+var _summon_index := 0
 
 
 func _ready() -> void:
@@ -69,7 +71,7 @@ func _ready() -> void:
 	add_child(_shadow)
 
 	_summon = Sprite2D.new()
-	_summon.texture = PlaceholderArt.yi_sang()
+	_summon.texture = _summon_texture(SUMMONS[0])
 	_summon.offset = Vector2(0, -16)
 	_summon.modulate = Color(1, 1, 1, 0)
 	add_child(_summon)
@@ -182,11 +184,26 @@ func try_attack() -> int:
 	return hits
 
 
+static func _summon_texture(key: String) -> ImageTexture:
+	match key:
+		"faust":
+			return PlaceholderArt.faust()
+		_:
+			return PlaceholderArt.yi_sang()
+
+
+## 이번 기본 공격을 맡을 수감자 키.
+func current_summon() -> String:
+	return SUMMONS[_summon_index]
+
+
 func _play_summon_strike() -> void:
 	# 수감자가 단테 옆에 잠깐 나타나 베고 사라진다 (임시 실루엣)
 	_summon.position = facing * 15.0
 	_summon.flip_h = facing.x < 0.0
 	_summon.modulate = Color(0.85, 0.92, 1.15, 0.95)  # 소환 잔상: 살짝 푸른빛
+	_summon.texture = _summon_texture(current_summon())
+	_summon_index = (_summon_index + 1) % SUMMONS.size()
 	var tw := create_tween()
 	tw.tween_property(_summon, "position", facing * 21.0, 0.08)
 	tw.tween_interval(0.08)
