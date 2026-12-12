@@ -58,6 +58,9 @@ func set_theme(t: String) -> void:
 		"split": fog_col = Color(0.8, 0.4, 0.4, 0.07)
 		"golden": fog_col = Color(0.85, 0.85, 0.45, 0.08)
 		"bus": fog_col = Color(1.0, 0.85, 0.6, 0.05)
+		_:
+			if Stage2Art.has(t):
+				fog_col = Stage2Art.fog_color(t)
 	for f: Array in _fog:
 		(f[0] as Sprite2D).modulate = fog_col
 	if is_inside_tree():
@@ -70,6 +73,9 @@ func _mote_color(i: int) -> Color:
 		"split": return Color(0.45, 0.9, 0.6, 0.5) if i % 2 == 0 else Color(1.0, 0.35, 0.25, 0.55)
 		"golden": return Color(0.95, 0.92, 0.45, 0.55)
 		"bus": return Color(1.0, 0.9, 0.7, 0.35)  # 햇빛 속 먼지
+		_:
+			if Stage2Art.has(theme):
+				return Stage2Art.mote_color(theme, i)
 	return Color(0.72, 0.82, 0.92, 0.28)
 
 
@@ -91,7 +97,14 @@ func _reset_all() -> void:
 func _process(delta: float) -> void:
 	var sz := _size()
 	var wind := Vector2(-0.18, 1.0)
-	if theme != "backstreet":  # 천천히 떠오르며 흔들리는 입자
+	if theme == "frozen":  # 눈보라: 옆으로 세차게 날리는 눈
+		var t := Time.get_ticks_msec() / 1000.0
+		for i in _drops.size():
+			var d: Array = _drops[i]
+			d[0] += Vector2(-1.0 - 0.4 * sin(t * 1.3 + i), 0.55) * d[1] * 0.55 * delta
+			if d[0].y > sz.y + 6.0 or d[0].x < -6.0:
+				d[0] = Vector2(_rng.randf() * (sz.x + 120.0), -6.0) if _rng.randf() < 0.5 else Vector2(sz.x + 6.0, _rng.randf() * sz.y)
+	elif theme != "backstreet":  # 천천히 떠오르며 흔들리는 입자
 		var t := Time.get_ticks_msec() / 1000.0
 		for i in _drops.size():
 			var d: Array = _drops[i]
@@ -112,6 +125,11 @@ func _process(delta: float) -> void:
 
 
 func _draw_rain() -> void:
+	if theme == "frozen":
+		for i in _drops.size():
+			var d: Array = _drops[i]
+			_rain.draw_rect(Rect2(d[0], Vector2(2, 2) if i % 3 == 0 else Vector2(1, 1)), Color(0.95, 0.98, 1.0, 0.75 if i % 3 == 0 else 0.5))
+		return
 	if theme != "backstreet":
 		for i in mini(_drops.size(), 40):
 			var d: Array = _drops[i]

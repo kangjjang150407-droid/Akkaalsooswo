@@ -1,164 +1,1147 @@
 {
   "_comment": "세계관 데이터베이스 (설계 문서 2·3장). grade: 확인 / 검증 필요 / 게임 오리지널. 게임 안 표시는 하지 않고 검사에만 쓴다. source.type: 원작 / 사용자 제공 / 게임 오리지널. 사용자 제공 = 사용자가 공식 일러스트·설정을 직접 제공함(작품·챕터 기록은 chapter 에 적는다).",
   "regions": [
-    {"id": "backstreet", "name": "뒷골목", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "뒷골목 배경 참고 그림"}],
-     "note": "구역 배치·건물 배열은 게임 오리지널(무작위 생성)"},
-    {"id": "lobotomy_d02", "name": "로보토미 코퍼레이션 D-02 지부", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "'G사 소속 적 배경 (로보토미 코퍼레이션 D-02 지부)' 배경 그림"}],
-     "note": "내부 배치는 게임 오리지널"},
-    {"id": "ebony_queen_area", "name": "흑단여왕의 사과 배경", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "'흑단여왕의 사과 배경' 그림"}]},
-    {"id": "doom_calendar_area", "name": "종말 달력 배경", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "'종말 달력 배경' 그림"}]},
-    {"id": "false_apple_area", "name": "거짓 사과 배경", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "'거짓 사과 배경' 그림"}]},
-    {"id": "mephistopheles", "name": "메피스토펠레스 (버스)", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "버스 외관·내부 그림"}],
-     "note": "내부 좌석 배치는 그림을 참고한 게임 배치"}
+    {
+      "id": "backstreet",
+      "name": "뒷골목",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "뒷골목 배경 참고 그림"
+        }
+      ],
+      "note": "구역 배치·건물 배열은 게임 오리지널(무작위 생성)"
+    },
+    {
+      "id": "lobotomy_d02",
+      "name": "로보토미 코퍼레이션 D-02 지부",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "'G사 소속 적 배경 (로보토미 코퍼레이션 D-02 지부)' 배경 그림"
+        }
+      ],
+      "note": "내부 배치는 게임 오리지널"
+    },
+    {
+      "id": "ebony_queen_area",
+      "name": "흑단여왕의 사과 배경",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "'흑단여왕의 사과 배경' 그림"
+        }
+      ]
+    },
+    {
+      "id": "doom_calendar_area",
+      "name": "종말 달력 배경",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "'종말 달력 배경' 그림"
+        }
+      ]
+    },
+    {
+      "id": "false_apple_area",
+      "name": "거짓 사과 배경",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "'거짓 사과 배경' 그림"
+        }
+      ]
+    },
+    {
+      "id": "mephistopheles",
+      "name": "메피스토펠레스 (버스)",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "버스 외관·내부 그림"
+        }
+      ],
+      "note": "내부 좌석 배치는 그림을 참고한 게임 배치"
+    },
+    {
+      "id": "district10_backstreet",
+      "name": "10구 뒷골목",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "배경 그림 (폐차 더미·네온·진흙 바닥), 2-1~2-2"
+        }
+      ],
+      "note": "구역 배치·건물 배열은 게임 오리지널(무작위 생성), 그림은 참고 그림을 보고 새로 그린 임시 픽셀 아트"
+    },
+    {
+      "id": "j_casino_hall",
+      "name": "J사 로보토미 지부 위 카지노 내부",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "배경 그림 (붉은 홀·슬롯머신), 2-3~2-4"
+        }
+      ],
+      "note": "구역 배치·건물 배열은 게임 오리지널(무작위 생성), 그림은 참고 그림을 보고 새로 그린 임시 픽셀 아트"
+    },
+    {
+      "id": "j_casino_2f",
+      "name": "J사 로보토미 지부 위 카지노 2층",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "배경 그림 (바 카운터·부서진 가구), 2-5~2-6"
+        }
+      ],
+      "note": "구역 배치·건물 배열은 게임 오리지널(무작위 생성), 그림은 참고 그림을 보고 새로 그린 임시 픽셀 아트"
+    },
+    {
+      "id": "j_casino_3f",
+      "name": "J사 로보토미 지부 위 카지노 3층",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "배경 그림 (붉은 등롱·초록 탁자·현판), 2-7"
+        }
+      ],
+      "note": "구역 배치·건물 배열은 게임 오리지널(무작위 생성), 그림은 참고 그림을 보고 새로 그린 임시 픽셀 아트"
+    },
+    {
+      "id": "j_casino_top",
+      "name": "J사 로보토미 지부 위 카지노 꼭대기층",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "배경 그림 (나무 바닥·창살 종이창), 2-8"
+        }
+      ],
+      "note": "구역 배치·건물 배열은 게임 오리지널(무작위 생성), 그림은 참고 그림을 보고 새로 그린 임시 픽셀 아트"
+    },
+    {
+      "id": "j_casino_tunnel",
+      "name": "J사 로보토미 지부 위 카지노 지하 땅굴",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "배경 그림 (동굴·갱목·상자), 2-9"
+        }
+      ],
+      "note": "구역 배치·건물 배열은 게임 오리지널(무작위 생성), 그림은 참고 그림을 보고 새로 그린 임시 픽셀 아트"
+    },
+    {
+      "id": "j_casino_tunnel_lab",
+      "name": "J사 로보토미 지부 위 카지노 지하 땅굴?!",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "배경 그림 (컨베이어·로봇 팔·경고등), 2-10"
+        }
+      ],
+      "note": "구역 배치·건물 배열은 게임 오리지널(무작위 생성), 그림은 참고 그림을 보고 새로 그린 임시 픽셀 아트"
+    },
+    {
+      "id": "j_casino_toyroom",
+      "name": "J사 로보토미 지부 위 카지노 내부!!!!!",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "배경 그림 (장난감 더미·분쇄기·압착기), 2-11"
+        }
+      ],
+      "note": "구역 배치·건물 배열은 게임 오리지널(무작위 생성), 그림은 참고 그림을 보고 새로 그린 임시 픽셀 아트"
+    },
+    {
+      "id": "frozen_place",
+      "name": "얼어붙은 곳",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "배경 그림 (얼음 들판·눈보라·얼음 가시), 2-12"
+        }
+      ],
+      "note": "구역 배치·건물 배열은 게임 오리지널(무작위 생성), 그림은 참고 그림을 보고 새로 그린 임시 픽셀 아트"
+    }
   ],
   "factions": [
-    {"id": "g_corp", "name": "G사", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "적 이름 'G사 패잔병'·'노쇠한 G사 부장', 'G사 소속 적' 배경 설명"}]},
-    {"id": "backstreet_rats", "name": "뒷골목 쥐", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "적 이름·일러스트"}]},
-    {"id": "limbus_company", "name": "림버스 컴퍼니", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "프로젝트 요청: 주인공 단테와 수감자"}]}
+    {
+      "id": "g_corp",
+      "name": "G사",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "적 이름 'G사 패잔병'·'노쇠한 G사 부장', 'G사 소속 적' 배경 설명"
+        }
+      ]
+    },
+    {
+      "id": "backstreet_rats",
+      "name": "뒷골목 쥐",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "적 이름·일러스트"
+        }
+      ]
+    },
+    {
+      "id": "limbus_company",
+      "name": "림버스 컴퍼니",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "프로젝트 요청: 주인공 단테와 수감자"
+        }
+      ]
+    },
+    {
+      "id": "kongkong",
+      "name": "콩콩이파",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "적 이름 ('콩콩이파' 소속 적)"
+        }
+      ]
+    },
+    {
+      "id": "mariachi",
+      "name": "마리아치",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "적 이름 ('마리아치' 소속 적)"
+        }
+      ]
+    },
+    {
+      "id": "iron_works",
+      "name": "철공회",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "적 이름 ('철공회' 소속 적)"
+        }
+      ]
+    },
+    {
+      "id": "casino_guards",
+      "name": "카지노 경호원",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "적 이름 ('카지노 경호원' 소속 적)"
+        }
+      ]
+    }
   ],
   "enemies": [
-    {"id": "backstreet_rat", "name": "뒷골목 쥐", "faction": "backstreet_rats", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, '무기를 휘두른다'"}]},
-    {"id": "head_rat", "name": "대가리 쥐", "faction": "backstreet_rats", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, '무기를 휘두른다'"}]},
-    {"id": "g_remnant", "name": "G사 패잔병", "faction": "g_corp", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, '일정 확률로 추가 피해, 벌레팔을 휘두른다'"}]},
-    {"id": "g_remnant_keen", "name": "예리한 G사 패잔병", "faction": "g_corp", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, '일정 확률로 추가 피해, 벌레팔을 휘두른다'"}]},
-    {"id": "g_manager_old", "name": "노쇠한 G사 부장", "faction": "g_corp", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, '충격파, 적중 시 G사 아군 받는 피해 5% 감소'"}]}
+    {
+      "id": "backstreet_rat",
+      "name": "뒷골목 쥐",
+      "faction": "backstreet_rats",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, '무기를 휘두른다'"
+        }
+      ]
+    },
+    {
+      "id": "head_rat",
+      "name": "대가리 쥐",
+      "faction": "backstreet_rats",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, '무기를 휘두른다'"
+        }
+      ]
+    },
+    {
+      "id": "g_remnant",
+      "name": "G사 패잔병",
+      "faction": "g_corp",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, '일정 확률로 추가 피해, 벌레팔을 휘두른다'"
+        }
+      ]
+    },
+    {
+      "id": "g_remnant_keen",
+      "name": "예리한 G사 패잔병",
+      "faction": "g_corp",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, '일정 확률로 추가 피해, 벌레팔을 휘두른다'"
+        }
+      ]
+    },
+    {
+      "id": "g_manager_old",
+      "name": "노쇠한 G사 부장",
+      "faction": "g_corp",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, '충격파, 적중 시 G사 아군 받는 피해 5% 감소'"
+        }
+      ]
+    },
+    {
+      "id": "kong_tough",
+      "name": "세보이고 싶었던 콩콩이파 조직원",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 능력 '공격 적중마다 피해량 1% 증가'"
+        }
+      ],
+      "faction": "kongkong",
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "kong_hater",
+      "name": "콩을 싫어하는 콩콩이파 조직원",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 능력 '공격 적중마다 피해량 1% 증가'"
+        }
+      ],
+      "faction": "kongkong",
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "kong_boss",
+      "name": "콩콩이파 보스",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 능력 '적중마다 피해량 3% 증가, 출혈 부여'"
+        }
+      ],
+      "faction": "kongkong",
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "guard_stern",
+      "name": "무뚝뚝한 카지노 경호원",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트"
+        }
+      ],
+      "faction": "casino_guards",
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "guard_resolve",
+      "name": "마음을 다잡는 카지노 경호원",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트"
+        }
+      ],
+      "faction": "casino_guards",
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "guard_chief",
+      "name": "카지노 경호원 대장",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트"
+        }
+      ],
+      "faction": "casino_guards",
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "mariachi_joy",
+      "name": "신나하는 마리아치 조직원",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, '마라카스와 단도, 찰칵찰칵 우스운 모션과 달리 위력이 엄청남, 적중마다 대상 피해량 -1%'"
+        }
+      ],
+      "faction": "mariachi",
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "mariachi_rhythm",
+      "name": "리듬을 타는 마리아치 조직원",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 마리아치 조직원 능력"
+        }
+      ],
+      "faction": "mariachi",
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "mariachi_aid",
+      "name": "마리아치 보스 아이드",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "이름, 능력 '공격 적중시 아군의 피해량 +3%' (일러스트 미제공)"
+        }
+      ],
+      "faction": "mariachi",
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값 / 그림은 참고 일러스트가 없어 마리아치 조직원 모습을 바탕으로 한 임시 그림(게임 오리지널)"
+    },
+    {
+      "id": "iron_fit",
+      "name": "운동을 많이 한 철공회 조직원",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 능력 '적중시 대상 정신력 5 감소'"
+        }
+      ],
+      "faction": "iron_works",
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "iron_fat",
+      "name": "밥을 많이 먹은 철공회 조직원",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 능력 '적중시 대상 정신력 5 감소'"
+        }
+      ],
+      "faction": "iron_works",
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "iron_boss",
+      "name": "철공회 보스",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 능력 '연기를 내뿜으며 철공회 아군 서포트, 정신력 +5'"
+        }
+      ],
+      "faction": "iron_works",
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "slave",
+      "name": "노예",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, '곡괭이로 내려찍음'"
+        }
+      ],
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "stronger_now",
+      "name": "나 세졌어! 진짜?",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 능력 '쓰러질 피해를 버티고 완전 회복(최대 4회), 4회 발동 후 받는 피해 +100%'"
+        }
+      ],
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "wanna_hit",
+      "name": "너 맞아볼래? 매우?",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 같은 능력"
+        }
+      ],
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "pink_lure",
+      "name": "홀리는 분홍신",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 같은 능력"
+        }
+      ],
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "pink_charm",
+      "name": "매혹하는 분홍신",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 같은 능력"
+        }
+      ],
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "click_walk",
+      "name": "또각또각? 걸어!",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 같은 능력"
+        }
+      ],
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "frozen_slave",
+      "name": "얼어버린 노예",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 능력 '공격 7회 적중시 대상 5초 얼어붙음'"
+        }
+      ],
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    },
+    {
+      "id": "woken_neighbor",
+      "name": "깨어난 이웃",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 같은 능력"
+        }
+      ],
+      "note": "체력·피해 등 수치는 게임 오리지널 임시값"
+    }
   ],
   "abnormalities": [
-    {"id": "ebony_apple", "name": "흑단여왕의 사과", "risk": "WAW", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 위험 등급 WAW, 덩굴 꿰뚫기·솟구치기, 단단한 껍질"}]},
-    {"id": "doom_calendar", "name": "종말 달력", "risk": "HE", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 위험 등급 HE, 종말 토우 생성(최대 4), 스스로 공격하지 않음"}]},
-    {"id": "doom_clay", "name": "종말 토우", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 종말 달력 사망 시 사망, 팔을 휘둘러 공격"}]},
-    {"id": "golden_apple", "name": "황금빛의 사과", "risk": "HE", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 위험 등급 HE, 거짓 사과로 변함, 적중 시 회복"}]},
-    {"id": "false_apple", "name": "거짓 사과", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 황금빛의 사과가 변한 모습"}]}
+    {
+      "id": "ebony_apple",
+      "name": "흑단여왕의 사과",
+      "risk": "WAW",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 위험 등급 WAW, 덩굴 꿰뚫기·솟구치기, 단단한 껍질"
+        }
+      ]
+    },
+    {
+      "id": "doom_calendar",
+      "name": "종말 달력",
+      "risk": "HE",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 위험 등급 HE, 종말 토우 생성(최대 4), 스스로 공격하지 않음"
+        }
+      ]
+    },
+    {
+      "id": "doom_clay",
+      "name": "종말 토우",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 종말 달력 사망 시 사망, 팔을 휘둘러 공격"
+        }
+      ]
+    },
+    {
+      "id": "golden_apple",
+      "name": "황금빛의 사과",
+      "risk": "HE",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 위험 등급 HE, 거짓 사과로 변함, 적중 시 회복"
+        }
+      ]
+    },
+    {
+      "id": "false_apple",
+      "name": "거짓 사과",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 황금빛의 사과가 변한 모습"
+        }
+      ]
+    }
   ],
   "characters": [
-    {"id": "dante", "name": "단테", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "프로젝트 요청: 주인공 단테 고정, 혼자 탐험"}],
-     "fields": {
-       "role": {"value": "림버스 컴퍼니 관리자, 주인공", "grade": "확인", "source": "사용자 제공"},
-       "summon_attack": {"value": "기본 공격으로 수감자를 불러낸다", "grade": "게임 오리지널", "source": "게임 오리지널 (사용자 요청에 따른 재해석)"}
-     }},
-    {"id": "yi_sang", "name": "이상", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
-       "weapon": {"value": "단검 형태의 사인검(양날에 28수 별자리)과 책", "grade": "확인", "source": "사용자 제공"}
-     }},
-    {"id": "faust", "name": "파우스트", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
-       "weapon": {"value": "해골이 박힌 몸만 한 츠바이헨더, WALPURGISNACHT 각인", "grade": "확인", "source": "사용자 제공"}
-     }},
-    {"id": "don_quixote", "name": "돈키호테", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
-       "weapon": {"value": "약 2m 주스팅 랜스, SUEÑO IMPOSIBLE 각인, 찌르기 공격", "grade": "확인", "source": "사용자 제공"}
-     }},
-    {"id": "ryoshu", "name": "료슈", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
-       "weapon": {"value": "긴 대태도를 칼집째 휘두름, 칼집에 無我夢中 阿鼻叫喚 支離滅裂", "grade": "확인", "source": "사용자 제공"}
-     }},
-    {"id": "meursault", "name": "뫼르소", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
-       "weapon": {"value": "양손 건틀릿, 하단부 SOLEIL 각인", "grade": "확인", "source": "사용자 제공"}
-     }},
-    {"id": "hong_lu", "name": "홍루", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
-       "weapon": {"value": "키보다 긴 언월도, 자루에 붉은 천, 날 끝에 太虛幻境", "grade": "확인", "source": "사용자 제공"}
-     }},
-    {"id": "ishmael", "name": "이스마엘", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
-       "weapon": {"value": "메이스와 방패, 방패에 영구차를 뜻하는 HEARSE 각인", "grade": "확인", "source": "사용자 제공"}
-     }},
-    {"id": "rodya", "name": "로쟈", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
-       "weapon": {"value": "큰 도끼 프랑시스카, 날에 РАСКО́Л 각인", "grade": "확인", "source": "사용자 제공"}
-     }},
-    {"id": "sinclair", "name": "싱클레어", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
-       "weapon": {"value": "거대한 할버드, 날에 VOGEL 각인", "grade": "확인", "source": "사용자 제공"}
-     }},
-    {"id": "outis", "name": "오티스", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
-       "weapon": {"value": "군용 장비 팔카타, 칼날에 ΟΥΤΙΣ 각인", "grade": "확인", "source": "사용자 제공"}
-     }},
-    {"id": "gregor", "name": "그레고르", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 공격 방식"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
-       "weapon": {"value": "벌레 팔 (휘두르듯 공격)", "grade": "확인", "source": "사용자 제공"}
-     }},
-    {"id": "heathcliff", "name": "히스클리프", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
-       "weapon": {"value": "금속 야구방망이, REVENGE 각인 (스테이지 6 이후 REmember)", "grade": "확인", "source": "사용자 제공"}
-     }},
-    {"id": "charon", "name": "카론", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 대사 '부릉부릉. 메피 출발할게.'"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트 (높은 모자, 흰 긴 머리, 녹색 옷, 큰 노)", "grade": "확인", "source": "사용자 제공"},
-       "line": {"value": "부릉부릉. 메피 출발할게.", "grade": "확인", "source": "사용자 제공"},
-       "role_in_game": {"value": "말을 걸면 메피스토펠레스가 출발한다", "grade": "확인", "source": "사용자 제공 대사"}
-     }},
-    {"id": "vergilius", "name": "베르길리우스", "faction": "limbus_company", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "일러스트, 대사 '이번 목적지는 (장소)입니다, 관리자 단테.'"}],
-     "fields": {
-       "appearance": {"value": "사용자 제공 일러스트 (줄무늬 정장, 검은 머리, 귀걸이)", "grade": "확인", "source": "사용자 제공"},
-       "line": {"value": "이번 목적지는 (장소)입니다, 관리자 단테.", "grade": "확인", "source": "사용자 제공"},
-       "role_in_game": {"value": "다음 목적지를 알려 준다", "grade": "확인", "source": "사용자 제공 대사"}
-     }}
+    {
+      "id": "dante",
+      "name": "단테",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "프로젝트 요청: 주인공 단테 고정, 혼자 탐험"
+        }
+      ],
+      "fields": {
+        "role": {
+          "value": "림버스 컴퍼니 관리자, 주인공",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "summon_attack": {
+          "value": "기본 공격으로 수감자를 불러낸다",
+          "grade": "게임 오리지널",
+          "source": "게임 오리지널 (사용자 요청에 따른 재해석)"
+        }
+      }
+    },
+    {
+      "id": "yi_sang",
+      "name": "이상",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 무기 설정"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "weapon": {
+          "value": "단검 형태의 사인검(양날에 28수 별자리)과 책",
+          "grade": "확인",
+          "source": "사용자 제공"
+        }
+      }
+    },
+    {
+      "id": "faust",
+      "name": "파우스트",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 무기 설정"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "weapon": {
+          "value": "해골이 박힌 몸만 한 츠바이헨더, WALPURGISNACHT 각인",
+          "grade": "확인",
+          "source": "사용자 제공"
+        }
+      }
+    },
+    {
+      "id": "don_quixote",
+      "name": "돈키호테",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 무기 설정"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "weapon": {
+          "value": "약 2m 주스팅 랜스, SUEÑO IMPOSIBLE 각인, 찌르기 공격",
+          "grade": "확인",
+          "source": "사용자 제공"
+        }
+      }
+    },
+    {
+      "id": "ryoshu",
+      "name": "료슈",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 무기 설정"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "weapon": {
+          "value": "긴 대태도를 칼집째 휘두름, 칼집에 無我夢中 阿鼻叫喚 支離滅裂",
+          "grade": "확인",
+          "source": "사용자 제공"
+        }
+      }
+    },
+    {
+      "id": "meursault",
+      "name": "뫼르소",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 무기 설정"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "weapon": {
+          "value": "양손 건틀릿, 하단부 SOLEIL 각인",
+          "grade": "확인",
+          "source": "사용자 제공"
+        }
+      }
+    },
+    {
+      "id": "hong_lu",
+      "name": "홍루",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 무기 설정"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "weapon": {
+          "value": "키보다 긴 언월도, 자루에 붉은 천, 날 끝에 太虛幻境",
+          "grade": "확인",
+          "source": "사용자 제공"
+        }
+      }
+    },
+    {
+      "id": "ishmael",
+      "name": "이스마엘",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 무기 설정"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "weapon": {
+          "value": "메이스와 방패, 방패에 영구차를 뜻하는 HEARSE 각인",
+          "grade": "확인",
+          "source": "사용자 제공"
+        }
+      }
+    },
+    {
+      "id": "rodya",
+      "name": "로쟈",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 무기 설정"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "weapon": {
+          "value": "큰 도끼 프랑시스카, 날에 РАСКО́Л 각인",
+          "grade": "확인",
+          "source": "사용자 제공"
+        }
+      }
+    },
+    {
+      "id": "sinclair",
+      "name": "싱클레어",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 무기 설정"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "weapon": {
+          "value": "거대한 할버드, 날에 VOGEL 각인",
+          "grade": "확인",
+          "source": "사용자 제공"
+        }
+      }
+    },
+    {
+      "id": "outis",
+      "name": "오티스",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 무기 설정"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "weapon": {
+          "value": "군용 장비 팔카타, 칼날에 ΟΥΤΙΣ 각인",
+          "grade": "확인",
+          "source": "사용자 제공"
+        }
+      }
+    },
+    {
+      "id": "gregor",
+      "name": "그레고르",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 공격 방식"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "weapon": {
+          "value": "벌레 팔 (휘두르듯 공격)",
+          "grade": "확인",
+          "source": "사용자 제공"
+        }
+      }
+    },
+    {
+      "id": "heathcliff",
+      "name": "히스클리프",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 무기 설정"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "weapon": {
+          "value": "금속 야구방망이, REVENGE 각인 (스테이지 6 이후 REmember)",
+          "grade": "확인",
+          "source": "사용자 제공"
+        }
+      }
+    },
+    {
+      "id": "charon",
+      "name": "카론",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 대사 '부릉부릉. 메피 출발할게.'"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트 (높은 모자, 흰 긴 머리, 녹색 옷, 큰 노)",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "line": {
+          "value": "부릉부릉. 메피 출발할게.",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "role_in_game": {
+          "value": "말을 걸면 메피스토펠레스가 출발한다",
+          "grade": "확인",
+          "source": "사용자 제공 대사"
+        }
+      }
+    },
+    {
+      "id": "vergilius",
+      "name": "베르길리우스",
+      "faction": "limbus_company",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "일러스트, 대사 '이번 목적지는 (장소)입니다, 관리자 단테.'"
+        }
+      ],
+      "fields": {
+        "appearance": {
+          "value": "사용자 제공 일러스트 (줄무늬 정장, 검은 머리, 귀걸이)",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "line": {
+          "value": "이번 목적지는 (장소)입니다, 관리자 단테.",
+          "grade": "확인",
+          "source": "사용자 제공"
+        },
+        "role_in_game": {
+          "value": "다음 목적지를 알려 준다",
+          "grade": "확인",
+          "source": "사용자 제공 대사"
+        }
+      }
+    }
   ],
   "mechanics": [
-    {"id": "stage_1", "name": "스테이지 1 구성(1-1~1-5)", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "스테이지별 적 구성 지정"}]},
-    {"id": "balance_values", "name": "체력·피해·속도·확률 수치", "grade": "게임 오리지널",
-     "sources": [{"type": "게임 오리지널", "detail": "밸런스용 임시값"}]},
-    {"id": "checkpoint", "name": "체크포인트", "grade": "게임 오리지널",
-     "sources": [{"type": "게임 오리지널", "detail": "사용자 요청 기능"}]},
-    {"id": "bus_hub", "name": "버스 거점 (탑승 시 체력 회복, 클리어 후 버스 도착)", "grade": "게임 오리지널",
-     "sources": [{"type": "게임 오리지널", "detail": "진행 구조"}]},
-    {"id": "status_effects", "name": "상태 효과 파열·화상·출혈 (이름·부여하는 적)", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "흑단여왕의 사과 파열, 종말 달력 화상, 거짓 사과·황금빛의 사과 출혈 지정"}]},
-    {"id": "status_realtime", "name": "상태 효과 실시간 동작 (화상 2초마다, 출혈 공격 시, 파열 피격 시) · 위력/횟수 수치", "grade": "게임 오리지널",
-     "sources": [{"type": "게임 오리지널", "detail": "실시간 게임에 맞게 옮긴 방식, 임시값"}]},
-    {"id": "ego_system", "name": "E.G.O 시스템 (카드 대신, 추가 예정)", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "카드는 E.G.O 시스템으로 한다는 지정"}]},
-    {"id": "redeem_codes", "name": "코드 I♡ICB(안 100개), MYCOCO(관리자 권한: 스테이지 선택)", "grade": "게임 오리지널",
-     "sources": [{"type": "게임 오리지널", "detail": "사용자 지정 게임 기능 (원작 설정 아님)"}]}
+    {
+      "id": "stage_1",
+      "name": "스테이지 1 구성(1-1~1-5)",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "스테이지별 적 구성 지정"
+        }
+      ]
+    },
+    {
+      "id": "balance_values",
+      "name": "체력·피해·속도·확률 수치",
+      "grade": "게임 오리지널",
+      "sources": [
+        {
+          "type": "게임 오리지널",
+          "detail": "밸런스용 임시값"
+        }
+      ]
+    },
+    {
+      "id": "checkpoint",
+      "name": "체크포인트",
+      "grade": "게임 오리지널",
+      "sources": [
+        {
+          "type": "게임 오리지널",
+          "detail": "사용자 요청 기능"
+        }
+      ]
+    },
+    {
+      "id": "bus_hub",
+      "name": "버스 거점 (탑승 시 체력 회복, 클리어 후 버스 도착)",
+      "grade": "게임 오리지널",
+      "sources": [
+        {
+          "type": "게임 오리지널",
+          "detail": "진행 구조"
+        }
+      ]
+    },
+    {
+      "id": "status_effects",
+      "name": "상태 효과 파열·화상·출혈 (이름·부여하는 적)",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "흑단여왕의 사과 파열, 종말 달력 화상, 거짓 사과·황금빛의 사과 출혈 지정"
+        }
+      ]
+    },
+    {
+      "id": "status_realtime",
+      "name": "상태 효과 실시간 동작 (화상 2초마다, 출혈 공격 시, 파열 피격 시) · 위력/횟수 수치",
+      "grade": "게임 오리지널",
+      "sources": [
+        {
+          "type": "게임 오리지널",
+          "detail": "실시간 게임에 맞게 옮긴 방식, 임시값"
+        }
+      ]
+    },
+    {
+      "id": "ego_system",
+      "name": "E.G.O 시스템 (카드 대신, 추가 예정)",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "카드는 E.G.O 시스템으로 한다는 지정"
+        }
+      ]
+    },
+    {
+      "id": "redeem_codes",
+      "name": "코드 I♡ICB(안 100개), MYCOCO(관리자 권한: 스테이지 선택)",
+      "grade": "게임 오리지널",
+      "sources": [
+        {
+          "type": "게임 오리지널",
+          "detail": "사용자 지정 게임 기능 (원작 설정 아님)"
+        }
+      ]
+    },
+    {
+      "id": "stage_2",
+      "name": "스테이지 2 구성(2-1~2-12)",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "스테이지별 적 구성·배경 지정, 신나는 BGM·2-12 긴박한 BGM 요청"
+        }
+      ]
+    },
+    {
+      "id": "stage2_abilities",
+      "name": "스테이지 2 적 능력",
+      "grade": "확인",
+      "sources": [
+        {
+          "type": "사용자 제공",
+          "detail": "적 능력 설명 (피해량 증감, 정신력 감소·지원, 버티기, 빙결)"
+        }
+      ],
+      "fields": {
+        "realtime": {
+          "grade": "게임 오리지널",
+          "source": "실시간 전투에 맞춘 해석: 피해량 감소 누적 상한 -50%, 연기 지원 4초마다 반경 170px, 빙결 누적은 얼어 있는 동안 쌓이지 않음"
+        }
+      }
+    },
+    {
+      "id": "sp_damage",
+      "name": "정신력에 따른 피해 증감",
+      "grade": "게임 오리지널",
+      "sources": [
+        {
+          "type": "게임 오리지널",
+          "detail": "정신력 감소·증가 능력이 의미를 갖도록 정신력 1당 주는 피해 ±0.4% (단테·적 공통)"
+        }
+      ]
+    },
+    {
+      "id": "admin_items",
+      "name": "관리자 모든 아이템 지급",
+      "grade": "게임 오리지널",
+      "sources": [
+        {
+          "type": "게임 오리지널",
+          "detail": "사용자 요청 기능 (코드 MYCOCO)"
+        }
+      ]
+    }
   ]
 }

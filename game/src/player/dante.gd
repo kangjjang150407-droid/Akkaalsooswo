@@ -69,6 +69,14 @@ const STATUS_COLORS := {"burn": Color("#ff8a3a"), "bleed": Color("#e0404a"), "ru
 const STATUS_CAP := 20
 const BURN_TICK := 2.0
 var status := {}  ## kind → {"potency": int, "count": int}
+## 스테이지 2 적 능력 (사용자 지정, 수치 상한은 게임 오리지널)
+const DAMAGE_DOWN_CAP := 0.5    ## 마리아치 피해량 감소 누적 상한 (-50%)
+const SP_DAMAGE_STEP := 0.004   ## 정신력 1당 주는 피해 ±0.4% (게임 오리지널 해석)
+const FREEZE_HITS := 7          ## 얼어버린 노예·깨어난 이웃: 7회 적중 시
+const FREEZE_TIME := 5.0        ## 5초 동안 얼어붙음
+var damage_down := 0.0
+var freeze_hits := 0
+var frozen_t := 0.0
 var _burn_t := BURN_TICK
 
 
@@ -123,6 +131,12 @@ func _physics_process(delta: float) -> void:
 	_dodge_cd = maxf(0.0, _dodge_cd - delta)
 	_invuln_t = maxf(0.0, _invuln_t - delta)
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
+	if frozen_t > 0.0:  # 얼어붙음: 움직이지도, 공격·회피도 못 한다
+		frozen_t = maxf(0.0, frozen_t - delta)
+		velocity = Vector2.ZERO
+		_dodge_t = 0.0
+		_update_visual(delta, Vector2.ZERO)
+		return
 	if status.has("burn"):
 		_burn_t -= delta
 		if _burn_t <= 0.0:
@@ -178,6 +192,8 @@ func _update_visual(delta: float, input: Vector2) -> void:
 		_sprite.speed_scale = clampf(input.length(), 0.5, 1.0)
 	else:
 		_sprite.speed_scale = 1.0
+	if frozen_t > 0.0:
+		_sprite.speed_scale = 0.0
 	# 회피 잔상
 	if _dodge_t > 0.0:
 		_ghost_t -= delta
@@ -185,7 +201,9 @@ func _update_visual(delta: float, input: Vector2) -> void:
 			_ghost_t = 0.035
 			_spawn_ghost()
 	var m := Color(1, 1, 1, 1)
-	if _dodge_t > 0.0:
+	if frozen_t > 0.0:
+		m = Color(0.6, 0.85, 1.4, 1)
+	elif _dodge_t > 0.0:
 		m = Color(0.85, 0.92, 1.0, 0.85)
 	elif _hurt_flash > 0.0:
 		m = Color(1.0, 0.35, 0.35, 1)
@@ -256,7 +274,7 @@ func nearby_npc() -> Npc:
 
 
 func try_attack() -> int:
-	if not alive or _attack_cd > 0.0 or _dodge_t > 0.0:
+	if not alive or _attack_cd > 0.0 or _dodge_t > 0.0 or is_frozen():
 		return -1
 	var npc := nearby_npc()
 	if npc:  # NPC 앞에서는 공격 대신 말을 건다
@@ -310,7 +328,7 @@ func try_attack() -> int:
 			continue
 		if dist > 6.0 and rad_to_deg(absf(facing.angle_to(to))) > ATTACK_ARC_DEG:
 			continue
-		var dmg := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
+		var dmg := maxi(1, int(round(_rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) * attack_mult())))
 		e.take_hit(dmg, to.normalized() if dist > 0.01 else facing)
 		hits += 1
 	if hits > 0:
@@ -361,7 +379,7 @@ func _play_summon_strike() -> void:
 
 
 func try_dodge() -> bool:
-	if not alive or _dodge_cd > 0.0 or _dodge_t > 0.0:
+	if not alive or _dodge_cd > 0.0 or _dodge_t > 0.0 or is_frozen():
 		return false
 	var dir := get_move_input()
 	_dodge_dir = dir.normalized() if dir.length() > 0.15 else facing
@@ -417,6 +435,36 @@ func status_count(kind: String) -> int:
 func clear_status() -> void:
 	status.clear()
 	_burn_t = BURN_TICK
+	damage_down = 0.0
+	freeze_hits = 0
+	frozen_t = 0.0
+
+
+## 주는 피해 배율: 마리아치 피해량 감소 × 정신력.
+func attack_mult() -> float:
+	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP)
+
+
+func add_damage_down(v: float) -> void:
+	if not alive:
+		return
+	damage_down = minf(DAMAGE_DOWN_CAP, damage_down + v)
+
+
+func is_frozen() -> bool:
+	return frozen_t > 0.0
+
+
+## 빙결 적중 누적: FREEZE_HITS 회째에 얼어붙는다. 얼어 있는 동안은 쌓이지 않는다.
+func add_freeze_hit() -> void:
+	if not alive or is_frozen():
+		return
+	freeze_hits += 1
+	if freeze_hits >= FREEZE_HITS:
+		freeze_hits = 0
+		frozen_t = FREEZE_TIME
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "얼어붙음!", Color("#a8e0ff"))
+		GameAudio.play("freeze", 0.0)
 
 
 ## 상태 효과 발동: 위력만큼 피해(회피 무적과 상관없음), 횟수 -1.
@@ -481,6 +529,7 @@ func pick_up(id: String, count: int) -> int:
 func _die() -> void:
 	alive = false
 	status.clear()
+	frozen_t = 0.0
 	velocity = Vector2.ZERO
 	died.emit()
 	_sprite.play("hurt")

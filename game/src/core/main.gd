@@ -1,6 +1,6 @@
 extends Node2D
 ## 진입점: 맵·단테·적·카메라·HUD를 만들고 스테이지 진행을 관리한다.
-## 스테이지 구성은 사용자 지정(스테이지 1: 1-1 ~ 1-5).
+## 스테이지 구성은 사용자 지정(스테이지 1: 1-1 ~ 1-5, 스테이지 2: 2-1 ~ 2-12).
 
 const ENEMY_MIN_DIST := 140.0
 const BOSS_MIN_DIST := 170.0
@@ -10,6 +10,19 @@ const STAGES := [
 	{"id": "1-3", "area": "로보토미 코퍼레이션 D-02 지부", "short": "D-02 지부", "theme": "facility", "regions": ["lobotomy_d02"], "enemies": [["g_remnant", 4], ["g_remnant_keen", 2], ["g_manager_old", 1]]},
 	{"id": "1-4", "area": "흑단여왕의 사과 · 종말 달력", "short": "흑단·종말", "theme": "split", "regions": ["ebony_queen_area", "doom_calendar_area"], "enemies": [["ebony_apple", 1, "left"], ["doom_calendar", 1, "right"]]},
 	{"id": "1-5", "area": "황금빛의 사과", "short": "황금빛의 사과", "theme": "golden", "regions": ["false_apple_area"], "enemies": [["golden_apple", 1]]},
+	# 스테이지 2 (사용자 지정 구성·배경)
+	{"id": "2-1", "area": "10구 뒷골목", "short": "10구 뒷골목", "theme": "alley10", "regions": ["district10_backstreet"], "enemies": [["kong_tough", 4], ["kong_hater", 5]]},
+	{"id": "2-2", "area": "10구 뒷골목", "short": "10구 뒷골목", "theme": "alley10", "regions": ["district10_backstreet"], "enemies": [["kong_tough", 6], ["kong_hater", 6], ["kong_boss", 1]]},
+	{"id": "2-3", "area": "J사 로보토미 지부 위 카지노 내부", "short": "카지노 내부", "theme": "casino", "regions": ["j_casino_hall"], "enemies": [["guard_stern", 4], ["guard_resolve", 4]]},
+	{"id": "2-4", "area": "J사 로보토미 지부 위 카지노 내부", "short": "카지노 내부", "theme": "casino", "regions": ["j_casino_hall"], "enemies": [["guard_stern", 4], ["guard_resolve", 2], ["guard_chief", 1]]},
+	{"id": "2-5", "area": "J사 로보토미 지부 위 카지노 2층", "short": "카지노 2층", "theme": "casino2", "regions": ["j_casino_2f"], "enemies": [["mariachi_joy", 4], ["mariachi_rhythm", 4]]},
+	{"id": "2-6", "area": "J사 로보토미 지부 위 카지노 2층", "short": "카지노 2층", "theme": "casino2", "regions": ["j_casino_2f"], "enemies": [["mariachi_joy", 4], ["mariachi_rhythm", 5]]},
+	{"id": "2-7", "area": "J사 로보토미 지부 위 카지노 3층", "short": "카지노 3층", "theme": "casino3", "regions": ["j_casino_3f"], "enemies": [["iron_fit", 4], ["iron_fat", 7]]},
+	{"id": "2-8", "area": "J사 로보토미 지부 위 카지노 꼭대기층", "short": "꼭대기층", "theme": "casino_top", "regions": ["j_casino_top"], "enemies": [["iron_boss", 1], ["iron_fat", 4], ["iron_fit", 5], ["mariachi_aid", 1], ["mariachi_joy", 3], ["mariachi_rhythm", 5]]},
+	{"id": "2-9", "area": "J사 로보토미 지부 위 카지노 지하 땅굴", "short": "지하 땅굴", "theme": "tunnel", "regions": ["j_casino_tunnel"], "enemies": [["slave", 8]]},
+	{"id": "2-10", "area": "J사 로보토미 지부 위 카지노 지하 땅굴?!", "short": "지하 땅굴?!", "theme": "tunnel_lab", "regions": ["j_casino_tunnel_lab"], "enemies": [["stronger_now", 2], ["wanna_hit", 1]]},
+	{"id": "2-11", "area": "J사 로보토미 지부 위 카지노 내부!!!!!", "short": "카지노 내부!!!!!", "theme": "toyroom", "regions": ["j_casino_toyroom"], "enemies": [["pink_lure", 1], ["pink_charm", 1], ["click_walk", 1]]},
+	{"id": "2-12", "area": "얼어붙은 곳", "short": "얼어붙은 곳", "theme": "frozen", "regions": ["frozen_place"], "enemies": [["frozen_slave", 7], ["woken_neighbor", 3]]},
 ]
 
 var map: BackstreetMap
@@ -129,6 +142,7 @@ func enter_bus(next_index: int) -> void:
 	if player.hp < player.max_hp:
 		player.heal(player.max_hp - player.hp)
 	player.clear_status()  # 버스에서 쉬면 상태 효과도 풀린다 (게임 오리지널 규칙)
+	Codes.fill_items(player.inventory)
 	Checkpoint.save(bus_next, player.inventory)
 	hud.checkpoint_label = STAGES[bus_next]["id"]
 	hud.stage_label = ""
@@ -196,6 +210,7 @@ func start_stage(index: int) -> void:
 	hud.area_name = st["short"]
 	hud.stage_label = st["id"]
 	hud.enemies_left = _enemy_count()
+	Codes.fill_items(player.inventory)
 	# 체크포인트: 스테이지 시작 시점(가방 포함)을 저장
 	Checkpoint.save(stage_index, player.inventory)
 	hud.checkpoint_label = st["id"]
@@ -248,7 +263,8 @@ func _on_enemy_died(_e: Enemy) -> void:
 		if stage_index + 1 < STAGES.size():
 			_spawn_bus_on_field()
 		else:
-			hud.show_stage_clear("스테이지 1 클리어", "1-1 ~ 1-5 돌파")
+			var ch := chapter_of(stage_index)
+			hud.show_stage_clear("스테이지 %s 클리어" % ch, "%s ~ %s 돌파" % [STAGES[first_of_chapter(ch)]["id"], stage_id()])
 
 
 ## 스테이지 클리어: 단테 가까운 곳에 메피스토펠레스가 도착한다. 타면 버스 거점으로.
@@ -258,7 +274,22 @@ func _spawn_bus_on_field() -> void:
 	bus.interacted.connect(_on_npc)
 	world.add_child(bus)
 	GameAudio.play("stage_clear", 0.0)
-	hud.show_toast("스테이지 %s 클리어 — 메피스토펠레스가 도착했다" % stage_id())
+	if chapter_of(stage_index + 1) != chapter_of(stage_index):  # 큰 스테이지의 마지막 (예: 1-5 → 스테이지 2)
+		hud.show_toast("스테이지 %s 클리어! 메피스토펠레스를 타고 스테이지 %s로" % [chapter_of(stage_index), chapter_of(stage_index + 1)])
+	else:
+		hud.show_toast("스테이지 %s 클리어 — 메피스토펠레스가 도착했다" % stage_id())
+
+
+## 큰 스테이지 번호: "2-12" → "2"
+func chapter_of(index: int) -> String:
+	return str(STAGES[clampi(index, 0, STAGES.size() - 1)]["id"]).get_slice("-", 0)
+
+
+func first_of_chapter(ch: String) -> int:
+	for i in STAGES.size():
+		if chapter_of(i) == ch:
+			return i
+	return 0
 
 
 ## 단테 근처(60~120px)의 넓은 바닥. 버스가 놓일 가로 7칸이 비어 있는 곳을 고른다.

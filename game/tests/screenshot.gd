@@ -73,6 +73,11 @@ func _run() -> void:
 		Codes.admin = true
 		Codes._loaded = true
 		hud._toggle_pause()
+	if mode == "stage_select":
+		Codes.admin = true
+		Codes._loaded = true
+		hud._toggle_pause()
+		hud.open_stage_select()
 	if mode == "code":
 		hud._toggle_pause()
 		hud.open_code_panel()

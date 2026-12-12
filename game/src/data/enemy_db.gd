@@ -1,6 +1,6 @@
 class_name EnemyDB
 extends RefCounted
-## 스테이지 1 적 정의. 이름·외형·행동 설명은 사용자 제공 설정을 따른다.
+## 스테이지 1·2 적 정의. 이름·외형·행동 설명은 사용자 제공 설정을 따른다.
 ## 체력·피해·속도·확률 같은 수치는 게임 밸런스용 임시값(게임 오리지널)이다.
 ##
 ## 스테이지 1 강화(사용자 요청): 체력 약 +35%, 피해 약 +25%, 속도 약 +7% (수치는 게임 오리지널).
@@ -76,6 +76,114 @@ const DEFS := {
 		"attack": "lunge", "range": 70.0, "hit_range": 20.0, "windup": 0.6, "recover": 0.9,
 		"radius": 10.0, "faction": "abnormality", "boss": true, "knock_resist": 0.8, "lifesteal": true,
 		"inflict": ["bleed", 3, 3],
+	},
+	# ───────────── 스테이지 2 (사용자 지정 이름·구성·능력, 수치는 게임 오리지널 임시값) ─────────────
+	# self_dmg_up: 적중마다 자기 피해량 +비율 / ally_dmg_up: 적중마다 아군 피해량 +비율
+	# target_dmg_down: 적중마다 대상(단테) 피해량 -비율 / target_sp_down: 적중마다 대상 정신력 감소
+	# smoke_support: 일정 간격으로 연기를 뿜어 같은 세력 아군 정신력 +값 / endure: 쓰러질 피해를 버티고 완전 회복(횟수)
+	# freeze_hit: 적중 횟수를 쌓아 FREEZE_HITS 회째에 대상이 FREEZE_TIME 초 얼어붙음 / maraca: 공격 예고 때 마라카스 소리
+	"kong_tough": {
+		"name": "세보이고 싶었던 콩콩이파 조직원", "art": "kong_tough", "hp": 120, "speed": 60.0, "damage": 13,
+		"attack": "melee", "range": 19.0, "hit_range": 27.0, "windup": 0.5, "recover": 0.6,
+		"radius": 6.0, "faction": "kongkong", "self_dmg_up": 0.01,
+	},
+	"kong_hater": {
+		"name": "콩을 싫어하는 콩콩이파 조직원", "art": "kong_hater", "hp": 140, "speed": 56.0, "damage": 15,
+		"attack": "melee", "range": 19.0, "hit_range": 27.0, "windup": 0.55, "recover": 0.65,
+		"radius": 6.0, "faction": "kongkong", "self_dmg_up": 0.01,
+	},
+	"kong_boss": {
+		"name": "콩콩이파 보스", "art": "kong_boss", "hp": 560, "speed": 62.0, "damage": 19,
+		"attack": "melee", "range": 19.0, "hit_range": 27.0, "windup": 0.45, "recover": 0.55,
+		"radius": 7.0, "faction": "kongkong", "boss": true, "knock_resist": 0.6,
+		"self_dmg_up": 0.03, "inflict": ["bleed", 2, 2],
+	},
+	"guard_stern": {
+		"name": "무뚝뚝한 카지노 경호원", "art": "guard_stern", "hp": 150, "speed": 54.0, "damage": 14,
+		"attack": "melee", "range": 19.0, "hit_range": 27.0, "windup": 0.55, "recover": 0.65,
+		"radius": 6.0, "faction": "casino",
+	},
+	"guard_resolve": {
+		"name": "마음을 다잡는 카지노 경호원", "art": "guard_resolve", "hp": 140, "speed": 52.0, "damage": 16,
+		"attack": "melee", "range": 24.0, "hit_range": 32.0, "windup": 0.65, "recover": 0.7,
+		"radius": 6.0, "faction": "casino",
+	},
+	"guard_chief": {
+		"name": "카지노 경호원 대장", "art": "guard_chief", "hp": 620, "speed": 50.0, "damage": 22,
+		"attack": "shockwave", "range": 40.0, "hit_range": 48.0, "windup": 0.85, "recover": 1.0,
+		"radius": 7.0, "faction": "casino", "boss": true, "knock_resist": 0.6,
+	},
+	"mariachi_joy": {
+		"name": "신나하는 마리아치 조직원", "art": "mariachi_joy", "hp": 130, "speed": 58.0, "damage": 24,
+		"attack": "melee", "range": 19.0, "hit_range": 28.0, "windup": 0.7, "recover": 0.7,
+		"radius": 6.0, "faction": "mariachi", "maraca": true, "target_dmg_down": 0.01,
+	},
+	"mariachi_rhythm": {
+		"name": "리듬을 타는 마리아치 조직원", "art": "mariachi_rhythm", "hp": 120, "speed": 62.0, "damage": 22,
+		"attack": "melee", "range": 18.0, "hit_range": 26.0, "windup": 0.65, "recover": 0.65,
+		"radius": 6.0, "faction": "mariachi", "maraca": true, "target_dmg_down": 0.01,
+	},
+	"mariachi_aid": {
+		"name": "마리아치 보스 아이드", "art": "mariachi_aid", "hp": 700, "speed": 56.0, "damage": 26,
+		"attack": "melee", "range": 20.0, "hit_range": 29.0, "windup": 0.7, "recover": 0.7,
+		"radius": 7.0, "faction": "mariachi", "boss": true, "knock_resist": 0.6, "maraca": true,
+		"ally_dmg_up": 0.03,
+	},
+	"iron_fit": {
+		"name": "운동을 많이 한 철공회 조직원", "art": "iron_fit", "hp": 170, "speed": 58.0, "damage": 17,
+		"attack": "melee", "range": 24.0, "hit_range": 33.0, "windup": 0.55, "recover": 0.6,
+		"radius": 6.0, "faction": "iron", "target_sp_down": 5,
+	},
+	"iron_fat": {
+		"name": "밥을 많이 먹은 철공회 조직원", "art": "iron_fat", "hp": 220, "speed": 44.0, "damage": 19,
+		"attack": "melee", "range": 20.0, "hit_range": 28.0, "windup": 0.7, "recover": 0.75,
+		"radius": 8.0, "faction": "iron", "target_sp_down": 5, "knock_resist": 0.3,
+	},
+	"iron_boss": {
+		"name": "철공회 보스", "art": "iron_boss", "hp": 950, "speed": 26.0, "damage": 24,
+		"attack": "melee", "range": 26.0, "hit_range": 36.0, "windup": 0.9, "recover": 1.0,
+		"radius": 13.0, "faction": "iron", "boss": true, "knock_resist": 1.0,
+		"smoke_support": 5, "smoke_cd": 4.0, "smoke_range": 170.0,
+	},
+	"slave": {
+		"name": "노예", "art": "slave", "hp": 150, "speed": 48.0, "damage": 22,
+		"attack": "smash", "range": 26.0, "hit_range": 16.0, "windup": 0.8, "recover": 0.8,
+		"radius": 6.0, "faction": "tunnel",
+	},
+	"stronger_now": {
+		"name": "나 세졌어! 진짜?", "art": "stronger_now", "hp": 110, "speed": 56.0, "damage": 18,
+		"attack": "melee", "range": 26.0, "hit_range": 34.0, "windup": 0.6, "recover": 0.65,
+		"radius": 7.0, "faction": "casino_underground", "boss": true, "knock_resist": 0.5, "endure": 4,
+	},
+	"wanna_hit": {
+		"name": "너 맞아볼래? 매우?", "art": "wanna_hit", "hp": 160, "speed": 52.0, "damage": 24,
+		"attack": "lunge", "range": 64.0, "hit_range": 20.0, "windup": 0.65, "recover": 0.85,
+		"radius": 8.0, "faction": "casino_underground", "boss": true, "knock_resist": 0.7, "endure": 4,
+	},
+	"pink_lure": {
+		"name": "홀리는 분홍신", "art": "pink_lure", "hp": 110, "speed": 60.0, "damage": 16,
+		"attack": "melee", "range": 18.0, "hit_range": 26.0, "windup": 0.5, "recover": 0.6,
+		"radius": 6.0, "faction": "casino_underground", "boss": true, "knock_resist": 0.4, "endure": 4,
+	},
+	"pink_charm": {
+		"name": "매혹하는 분홍신", "art": "pink_charm", "hp": 120, "speed": 62.0, "damage": 18,
+		"attack": "melee", "range": 18.0, "hit_range": 26.0, "windup": 0.5, "recover": 0.6,
+		"radius": 6.0, "faction": "casino_underground", "boss": true, "knock_resist": 0.4, "endure": 4,
+	},
+	"click_walk": {
+		"name": "또각또각? 걸어!", "art": "click_walk", "hp": 150, "speed": 54.0, "damage": 20,
+		"attack": "lunge", "range": 60.0, "hit_range": 20.0, "windup": 0.6, "recover": 0.8,
+		"radius": 7.0, "faction": "casino_underground", "boss": true, "knock_resist": 0.5, "endure": 4,
+	},
+	"frozen_slave": {
+		"name": "얼어버린 노예", "art": "frozen_slave", "hp": 150, "speed": 50.0, "damage": 14,
+		"attack": "melee", "range": 22.0, "hit_range": 30.0, "windup": 0.6, "recover": 0.7,
+		"radius": 6.0, "faction": "frozen", "freeze_hit": true,
+	},
+	"woken_neighbor": {
+		"name": "깨어난 이웃", "art": "woken_neighbor", "hp": 210, "speed": 54.0, "damage": 17,
+		"attack": "melee", "range": 20.0, "hit_range": 28.0, "windup": 0.6, "recover": 0.7,
+		"radius": 7.0, "faction": "frozen", "freeze_hit": true, "knock_resist": 0.3,
 	},
 }
 

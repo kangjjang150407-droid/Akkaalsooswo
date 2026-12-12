@@ -194,12 +194,40 @@ func submit_code(code := "") -> String:
 
 
 ## main 이 스테이지 목록을 넘겨준다: [[id, 지역 이름], ...]
+## 관리자 스테이지 선택: 스테이지가 많아 큰 스테이지(1, 2, …)별로 한 줄씩 격자로 놓는다.
 func set_stage_list(stages: Array) -> void:
-	var actions: Array = []
+	if _stage_panel:
+		_stage_panel.queue_free()
+	_stage_panel = _make_modal("스테이지 선택 (관리자)", [["취소", close_stage_select]])
+	var box: VBoxContainer = _stage_panel.get_meta("box")
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	box.add_child(grid)
+	box.move_child(grid, 1)
+	stage_buttons.clear()
 	for i in stages.size():
-		actions.append(["%s  %s" % [stages[i][0], stages[i][1]], _pick_stage.bind(i)])
-	actions.append(["취소", close_stage_select])
-	_stage_panel = _make_modal("스테이지 선택 (관리자)", actions)
+		var b := Button.new()
+		b.text = str(stages[i][0])
+		b.tooltip_text = str(stages[i][1])
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(46, 24)
+		b.pressed.connect(_click)
+		b.pressed.connect(_pick_stage.bind(i))
+		grid.add_child(b)
+		stage_buttons.append(b)
+		# 큰 스테이지가 바뀌면 줄을 바꾼다 (빈 칸으로 채움)
+		var ch := str(stages[i][0]).get_slice("-", 0)
+		var next_ch := str(stages[i + 1][0]).get_slice("-", 0) if i + 1 < stages.size() else ch
+		if next_ch != ch:
+			while grid.get_child_count() % grid.columns != 0:
+				var gap := Control.new()
+				gap.custom_minimum_size = Vector2(46, 24)
+				grid.add_child(gap)
+
+
+var stage_buttons: Array[Button] = []
 
 
 func open_stage_select() -> void:
@@ -639,28 +667,40 @@ func _draw_top_bar() -> void:
 		_text(Vector2(rx - 160, o.y + 26), "남은 적 %d" % enemies_left, UiTheme.COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 160)
 
 
-## 보스·엘리트 체력 바: 화면 위 가운데에 이름과 위험 등급(HE·WAW).
 func status_text() -> String:
 	var parts: Array[String] = []
-	for k: String in Dante.STATUS_KINDS:
-		if player.status.has(k):
-			parts.append("%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)])
+	for e: Array in status_entries():
+		parts.append(e[0])
 	return "  ".join(parts) if not parts.is_empty() else "상태 효과 없음"
 
 
+## 상태 줄에 쓸 [글, 색] 목록: 화상·출혈·파열, 피해량 감소, 빙결 누적, 얼어붙음.
+func status_entries() -> Array:
+	var out: Array = []
+	for k: String in Dante.STATUS_KINDS:
+		if player.status.has(k):
+			out.append(["%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)], Dante.STATUS_COLORS[k]])
+	if player.damage_down > 0.0:
+		out.append(["피해량 -%d%%" % int(round(player.damage_down * 100.0)), Color("#e8a040")])
+	if player.is_frozen():
+		out.append(["얼어붙음 %.1f초" % player.frozen_t, Color("#a8e0ff")])
+	elif player.freeze_hits > 0:
+		out.append(["빙결 %d/%d" % [player.freeze_hits, Dante.FREEZE_HITS], Color("#a8e0ff")])
+	return out
+
+
 func _draw_status(pos: Vector2) -> void:
-	if player.status.is_empty():
+	var entries := status_entries()
+	if entries.is_empty():
 		_text(pos, "상태 효과 없음", UiTheme.COL_DIM)
 		return
 	var x := pos.x
-	for k: String in Dante.STATUS_KINDS:
-		if not player.status.has(k):
-			continue
-		var s := "%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)]
-		_text(Vector2(x, pos.y), s, Dante.STATUS_COLORS[k])
-		x += _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.FONT_SIZE).x + 10.0
+	for e: Array in entries:
+		_text(Vector2(x, pos.y), e[0], e[1])
+		x += _font.get_string_size(e[0], HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.FONT_SIZE).x + 10.0
 
 
+## 보스·엘리트 체력 바: 화면 위 가운데에 이름과 위험 등급(HE·WAW).
 func _draw_boss_bars() -> void:
 	var bosses := get_tree().get_nodes_in_group("bosses")
 	if bosses.is_empty():

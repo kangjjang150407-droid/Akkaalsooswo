@@ -72,7 +72,9 @@ static func frames(key: String) -> SpriteFrames:
 		"false_apple":
 			sf = _humanoid(48, 26, _false_apple, 19, Rect2i(3, 19, 14, 7), Rect2i(31, 19, 13, 7), 12)
 		_:
-			sf = _humanoid(40, 30, _rat, 22, Rect2i(14, 22, 5, 8), Rect2i(20, 22, 6, 8), 13)
+			sf = EnemyArt2.frames_for(key)  # 스테이지 2 적
+			if sf == null:
+				sf = _humanoid(40, 30, _rat, 22, Rect2i(14, 22, 5, 8), Rect2i(20, 22, 6, 8), 13)
 	_cache[key] = sf
 	return sf
 

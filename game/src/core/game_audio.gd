@@ -16,14 +16,17 @@ const MIN_GAP := 0.045  ## 같은 효과음 연타 간격 하한 (여러 적을 
 const THEME_TRACK := {
 	"bus": "bus", "backstreet": "backstreet", "facility": "facility",
 	"split": "abnormality", "forest": "abnormality", "ruins": "abnormality", "golden": "boss",
+	# 스테이지 2: 신나는 곡 (사용자 요청), 2-12 얼어붙은 곳만 긴박한 곡
+	"alley10": "stage2", "casino": "stage2", "casino2": "stage2", "casino3": "stage2", "casino_top": "stage2",
+	"tunnel": "stage2", "tunnel_lab": "stage2", "toyroom": "stage2", "frozen": "frozen",
 }
-const TRACKS := ["bus", "backstreet", "facility", "abnormality", "boss"]
+const TRACKS := ["bus", "backstreet", "facility", "abnormality", "boss", "stage2", "frozen"]
 ## 효과음별 음량(dB)
 const SFX := {
 	"summon": -8.0, "swing": -6.0, "swing_heavy": -5.0, "hit": -5.0, "enemy_die": -6.0,
 	"boss_die": -3.0, "player_hurt": -4.0, "dodge": -8.0, "pickup": -9.0, "heal": -6.0,
 	"click": -10.0, "dialog": -14.0, "warn": -12.0, "bus_engine": -3.0, "stage_clear": -4.0,
-	"game_over": -4.0, "transform": -4.0,
+	"game_over": -4.0, "transform": -4.0, "maracas": -6.0, "freeze": -4.0,
 }
 
 static var music_on := true

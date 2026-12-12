@@ -14,6 +14,9 @@ const LUNGE_TIME := 0.3
 const EXTRA_DAMAGE_MULT := 1.5  ## G사 패잔병 추가 피해 배율 (임시값)
 const G_BUFF_STEP := 0.05       ## 노쇠한 G사 부장: 적중마다 G사 아군 받는 피해 -5%
 const G_BUFF_MAX_STACK := 5     ## 최대 중첩 (임시 상한: -25%)
+const SP_DAMAGE_STEP := 0.004   ## 정신력 1당 주는 피해 ±0.4% (게임 오리지널: 실시간 전투용 해석, ±45 → ±18%)
+const SP_MAX := 45
+const ENDURE_TAKEN_MULT := 2.0  ## 버티기를 모두 쓴 뒤 받는 피해 +100% (사용자 지정)
 
 enum State { IDLE, CHASE, WINDUP, ATTACK, RECOVER, TRANSFORM, DEAD }
 
@@ -31,6 +34,10 @@ var master: Enemy = null       ## 종말 토우 → 자신을 만든 종말 달�
 var minions: Array[Enemy] = []
 var transformed := false
 var always_aggro := false
+var dmg_bonus := 0.0   ## 피해량 증가 비율 (콩콩이파 적중 누적, 아이드 지원)
+var sp := 0            ## 적 정신력 (철공회 보스 연기 지원)
+var endure_used := 0   ## 버티기 발동 횟수
+var _smoke_t := 2.0
 
 var _t := 0.0
 var _knock := Vector2.ZERO
@@ -143,6 +150,11 @@ func _physics_process(delta: float) -> void:
 		return
 	_flash = maxf(0.0, _flash - delta)
 	_spawn_cd = maxf(0.0, _spawn_cd - delta)
+	if def.has("smoke_support"):
+		_smoke_t -= delta
+		if _smoke_t <= 0.0:
+			_smoke_t = float(def.get("smoke_cd", 4.0))
+			smoke_support()
 	_knock = _knock.move_toward(Vector2.ZERO, 700.0 * delta)
 	var target := _target()
 	var target_alive: bool = target != null and target.get("alive") == true
@@ -216,6 +228,8 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 	_alert.visible = true
 	if def["attack"] in ["shockwave", "ebony"]:
 		GameAudio.play("warn", 0.0)
+	if def.get("maraca", false):  # 마리아치: 찰칵찰칵
+		GameAudio.play("maracas", 0.08)
 	match def["attack"]:
 		"shockwave":  # 소리를 지르며 퍼지는 충격파: 예고 동안 바닥에 범위 표시
 			var h := EnemyHazard.spawn(_hazard_parent(), self, "ring", global_position, def["damage"], _t)
@@ -239,6 +253,11 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 				_ebony_next = "pierce"
 		"lunge":
 			_lunge_dir = to.normalized() if to.length() > 1.0 else Vector2.RIGHT
+		"smash":  # 노예: 곡괭이를 머리 위로 들었다가 앞쪽 바닥을 내려찍는다
+			var d := to.normalized() if to.length() > 1.0 else Vector2.RIGHT
+			var h := EnemyHazard.spawn(_hazard_parent(), self, "circle", global_position + d * 18.0, def["damage"], _t)
+			h.radius = def["hit_range"]
+			h.color = Color("#e0a060")
 
 
 func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: float) -> void:
@@ -263,10 +282,10 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 func deal_damage(target: Node, base: int) -> bool:
 	if not is_alive() or target == null:
 		return false
-	var dmg := base
+	var dmg := int(round(base * damage_mult()))
 	var extra := rng.randf() < float(def.get("extra_chance", 0.0))
 	if extra:  # G사 패잔병: 일정 확률로 추가 피해
-		dmg = int(round(base * EXTRA_DAMAGE_MULT))
+		dmg = int(round(dmg * EXTRA_DAMAGE_MULT))
 	var hit: bool = target.take_damage(dmg, ((target as Node2D).global_position - global_position).normalized())
 	if not hit:
 		return false
@@ -277,11 +296,59 @@ func deal_damage(target: Node, base: int) -> bool:
 		target.apply_status(inf[0], int(inf[1]), int(inf[2]))
 	if def.get("lifesteal", false):  # 황금빛의 사과/거짓 사과: 적중마다 체력 회복
 		heal_self(dmg)
+	_on_hit_effects(target)
 	if def.get("buff_allies", false):  # 노쇠한 G사 부장: G사 아군 받는 피해 감소
 		for e: Node in get_tree().get_nodes_in_group("enemies"):
 			if e is Enemy and (e as Enemy).faction() == "g_corp" and (e as Enemy).is_alive():
 				(e as Enemy).add_g_buff()
 	return true
+
+
+## 주는 피해 배율: 피해량 증가 누적 × 정신력.
+func damage_mult() -> float:
+	return maxf(0.1, (1.0 + dmg_bonus) * (1.0 + sp * SP_DAMAGE_STEP))
+
+
+## 스테이지 2 적중 효과 (사용자 지정).
+func _on_hit_effects(target: Node) -> void:
+	var p := get_parent()
+	var tpos := (target as Node2D).global_position
+	if def.has("self_dmg_up"):  # 콩콩이파: 적중마다 자기 피해량 증가
+		dmg_bonus += float(def["self_dmg_up"])
+	if def.has("ally_dmg_up"):  # 아이드: 적중 시 아군 피해량 증가
+		for e: Node in get_tree().get_nodes_in_group("enemies"):
+			if e is Enemy and e != self and (e as Enemy).is_alive():
+				(e as Enemy).dmg_bonus += float(def["ally_dmg_up"])
+		DamageNumber.spawn(p, global_position + Vector2(0, -34), "아군 피해량 +%d%%" % int(round(float(def["ally_dmg_up"]) * 100)), Color("#f0c060"))
+	if def.has("target_dmg_down") and target.has_method("add_damage_down"):  # 마리아치: 대상 피해량 감소
+		target.add_damage_down(float(def["target_dmg_down"]))
+	if def.has("target_sp_down") and target.has_method("set_sp"):  # 철공회 조직원: 대상 정신력 감소
+		target.set_sp(int(target.get("sp")) - int(def["target_sp_down"]))
+		DamageNumber.spawn(p, tpos + Vector2(10, -40), "정신력 -%d" % int(def["target_sp_down"]), Color("#8ab0e8"))
+	if def.get("freeze_hit", false) and target.has_method("add_freeze_hit"):  # 얼어버린 노예·깨어난 이웃
+		target.add_freeze_hit()
+
+
+## 철공회 보스: 연기를 뿜어 주변 철공회 아군의 정신력을 올린다.
+func smoke_support() -> int:
+	if not is_alive():
+		return 0
+	var amount := int(def["smoke_support"])
+	var reach := float(def.get("smoke_range", 170.0))
+	var n := 0
+	var p := get_parent()
+	for k in 4:
+		HitSpark.spawn(p, global_position + Vector2(rng.randf_range(-12, 12), -radius * 3.0 - rng.randf_range(0, 10)))
+	for e: Node in get_tree().get_nodes_in_group("enemies"):
+		var en := e as Enemy
+		if en == null or en == self or not en.is_alive() or en.faction() != faction():
+			continue
+		if en.global_position.distance_to(global_position) > reach:
+			continue
+		en.sp = mini(SP_MAX, en.sp + amount)
+		DamageNumber.spawn(p, en.global_position + Vector2(0, -30), "정신력 +%d" % amount, Color("#8ab0e8"))
+		n += 1
+	return n
 
 
 func add_g_buff() -> void:
@@ -298,7 +365,10 @@ func heal_self(amount: int) -> void:
 
 ## 받는 피해 배율: 단단한 껍질(흑단여왕의 사과), G사 부장의 피해 감소 중첩.
 func damage_taken_mult() -> float:
-	return float(def.get("defense", 1.0)) * (1.0 - G_BUFF_STEP * g_buff_stacks)
+	var m := float(def.get("defense", 1.0)) * (1.0 - G_BUFF_STEP * g_buff_stacks)
+	if def.has("endure") and endure_used >= int(def["endure"]):  # 버티기를 다 쓰면 받는 피해 +100%
+		m *= ENDURE_TAKEN_MULT
+	return m
 
 
 func current_anim() -> String:
@@ -354,6 +424,16 @@ func take_hit(amount: int, dir: Vector2) -> void:
 	GameAudio.play("hit")
 	if state == State.IDLE and def["attack"] != "none":
 		state = State.CHASE
+	if hp == 0 and def.has("endure") and endure_used < int(def["endure"]):
+		# 체력이 1 미만으로 내려갈 피해를 버티고 체력을 모두 회복한다 (최대 횟수, 사용자 지정)
+		endure_used += 1
+		hp = max_hp
+		var left := int(def["endure"]) - endure_used
+		DamageNumber.spawn(fx, global_position + Vector2(0, -30), "버팀! 완전 회복 (%d/%d)" % [endure_used, int(def["endure"])], Color("#f088b8"))
+		if left == 0:
+			DamageNumber.spawn(fx, global_position + Vector2(0, -42), "받는 피해 +100%", Color("#ff6a5a"))
+		GameAudio.play("heal", 0.0)
+		return
 	if hp == 0:
 		if def.has("transform_into") and not transformed:
 			_begin_transform()

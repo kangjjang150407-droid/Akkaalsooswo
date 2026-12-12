@@ -51,6 +51,8 @@ static func _line(img: Image, a: Vector2, b: Vector2, c: Color) -> void:
 
 
 static func glow_color(theme: String) -> Color:
+	if Stage2Art.has(theme):
+		return Stage2Art.glow_color(theme)
 	match theme:
 		"facility": return Color("#7ae05a")
 		"forest": return Color("#6ad890")
@@ -62,6 +64,8 @@ static func glow_color(theme: String) -> Color:
 
 ## 화면 전체 색조 (CanvasModulate)
 static func tint(theme: String) -> Color:
+	if Stage2Art.has(theme):
+		return Stage2Art.tint(theme)
 	match theme:
 		"facility": return Color(0.78, 0.84, 0.80)
 		"forest": return Color(0.66, 0.80, 0.72)
@@ -118,6 +122,8 @@ static func _floor_base(img: Image, ox: int, theme: String, rng: RandomNumberGen
 
 ## 타일 아틀라스 (176x16).
 static func tileset(theme: String) -> ImageTexture:
+	if Stage2Art.has(theme):
+		return Stage2Art.tileset(theme)
 	return PlaceholderArt._make("st_tiles_" + theme, T * BackstreetArt.TILE_COUNT, T, func(img: Image) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 23 + THEMES.find(theme)
@@ -209,10 +215,12 @@ static func block_key(theme: String, wc: int, hc: int, seed_value: int) -> Strin
 
 
 static func block_glows(key: String) -> Array:
-	return _glows.get(key, [])
+	return _glows.get(key, Stage2Art.block_glows(key))
 
 
 static func block(theme: String, wc: int, hc: int, seed_value: int) -> ImageTexture:
+	if Stage2Art.has(theme):
+		return Stage2Art.block(theme, wc, hc, seed_value)
 	var key := block_key(theme, wc, hc, seed_value)
 	var w := wc * T
 	var h := hc * T + RISE
@@ -483,7 +491,13 @@ static func golden_landmark() -> ImageTexture:
 
 # ───────────────────────── 소품 ─────────────────────────
 
+static func prop_kinds(theme: String) -> Array:
+	return Stage2Art.PROP_KINDS[theme] if Stage2Art.has(theme) else PROP_KINDS[theme]
+
+
 static func prop(theme: String, kind: String, variant: int = 0) -> ImageTexture:
+	if Stage2Art.has(theme):
+		return Stage2Art.prop(theme, kind, variant)
 	var key := "st_%s_%s_%d" % [theme, kind, variant]
 	match kind:
 		"cabinet":  # 나선 문 캐비닛

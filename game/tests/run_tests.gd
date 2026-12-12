@@ -97,7 +97,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 10, "적 10종 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 30, "적 30종(스테이지 1: 10, 스테이지 2: 20) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -476,6 +476,7 @@ func _code_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var saved := Inventory.new(40)
 	saved.load_dict(Checkpoint.inventory_data)
 	_ok(saved.count_of("ahn") == ahn + 100, "체크포인트 가방에도 반영 (쓰러져도 유지)")
+	var bag_before := player.inventory.to_dict()
 	var msg2 := hud.submit_code(" mycoco ")
 	_ok(Codes.is_admin() and msg2.begins_with("관리자 권한이 부여되었습니다.") and hud.stage_button_visible(), "MYCOCO → 관리자 권한, '스테이지 선택' 버튼 표시")
 	Codes.load_file()
@@ -486,11 +487,184 @@ func _code_tests(main: Node, player: Dante, hud: Hud) -> void:
 	hud._pick_stage(2)
 	await _frames(3)
 	_ok(main.stage_id() == "1-3" and main.map.theme == "facility" and not paused and not hud.modal_open(), "깨지 않고 1-3으로 이동 (%s)" % main.stage_id())
+	var all_items := true
+	for id: String in ItemDB.all_ids():
+		all_items = all_items and player.inventory.count_of(id) >= ItemDB.max_stack(id)
+	_ok(all_items, "관리자: 모든 아이템을 한 칸씩 가득 받음")
+	player.inventory.remove("bandage", 3)
+	main.start_stage(3)
+	await _frames(2)
+	_ok(player.inventory.count_of("bandage") == ItemDB.max_stack("bandage"), "관리자: 스테이지 시작 때 아이템 다시 채움")
+	_ok(hud.stage_buttons.size() == main.STAGES.size() and hud.stage_buttons[5].text == "2-1", "스테이지 선택 격자: %d칸 (2-1 포함)" % hud.stage_buttons.size())
 	Codes.reset()
+	player.inventory.load_dict(bag_before)
+	Checkpoint.save(Checkpoint.stage_index, player.inventory)
 	main.start_stage(0)
 	player.position = main.map.spawn_position()
 	await _frames(3)
 	_ok(main.stage_id() == "1-1" and not Codes.is_admin(), "원래대로 (1-1, 권한 해제)")
+
+
+## 스테이지 2: 구성·배경·음악, 적 능력 (사용자 지정).
+func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
+	var want := {
+		"2-1": {"kong_tough": 4, "kong_hater": 5}, "2-2": {"kong_tough": 6, "kong_hater": 6, "kong_boss": 1},
+		"2-3": {"guard_stern": 4, "guard_resolve": 4}, "2-4": {"guard_stern": 4, "guard_resolve": 2, "guard_chief": 1},
+		"2-5": {"mariachi_joy": 4, "mariachi_rhythm": 4}, "2-6": {"mariachi_joy": 4, "mariachi_rhythm": 5},
+		"2-7": {"iron_fit": 4, "iron_fat": 7},
+		"2-8": {"iron_boss": 1, "iron_fat": 4, "iron_fit": 5, "mariachi_aid": 1, "mariachi_joy": 3, "mariachi_rhythm": 5},
+		"2-9": {"slave": 8}, "2-10": {"stronger_now": 2, "wanna_hit": 1},
+		"2-11": {"pink_lure": 1, "pink_charm": 1, "click_walk": 1}, "2-12": {"frozen_slave": 7, "woken_neighbor": 3},
+	}
+	var themes := ["alley10", "alley10", "casino", "casino", "casino2", "casino2", "casino3", "casino_top", "tunnel", "tunnel_lab", "toyroom", "frozen"]
+	player._invuln_t = 9999.0
+	for k in 12:
+		var idx := 5 + k
+		main.start_stage(idx)
+		await _frames(2)
+		var id: String = main.stage_id()
+		var ok: bool = main.map.theme == themes[k]
+		var got := []
+		for key: String in want[id]:
+			ok = ok and _count(key) == int(want[id][key])
+			got.append("%s %d" % [key, _count(key)])
+		var track := "frozen" if id == "2-12" else "stage2"
+		ok = ok and GameAudio.instance().current_track == track
+		var outside := 0
+		for en: Node in get_nodes_in_group("enemies"):
+			if not main.map.is_floor(main.map.cell_at((en as Node2D).global_position)):
+				outside += 1
+		_ok(ok and outside == 0, "%s: %s, 배경 %s, 음악 %s (%s)" % [id, main.STAGES[idx]["short"], main.map.theme, GameAudio.instance().current_track, ", ".join(got)])
+	player._invuln_t = 0.0
+
+	# 콩콩이파: 적중마다 피해량 +1%, 보스 +3% + 출혈
+	main.start_stage(6)
+	await _frames(2)
+	var kong: Enemy = _first("kong_tough")
+	var boss: Enemy = _first("kong_boss")
+	player.clear_status()
+	for i in 3:
+		player._invuln_t = 0.0
+		kong.deal_damage(player, 10)
+	_ok(is_equal_approx(kong.dmg_bonus, 0.03), "콩콩이파 조직원: 3회 적중 → 피해량 +3%% (%.2f)" % kong.dmg_bonus)
+	player._invuln_t = 0.0
+	boss.deal_damage(player, 10)
+	_ok(is_equal_approx(boss.dmg_bonus, 0.03) and player.status.has("bleed"), "콩콩이파 보스: 적중 → 피해량 +3%, 출혈")
+	kong.dmg_bonus = 0.5
+	player._invuln_t = 0.0
+	var hp0 := player.hp
+	kong.deal_damage(player, 10)
+	_ok(hp0 - player.hp == 15, "늘어난 피해량이 실제 피해에 반영 (10 → %d)" % (hp0 - player.hp))
+	player.clear_status()
+	player.hp = player.max_hp
+
+	# 마리아치: 적중마다 대상 피해량 -1%, 찰칵찰칵 / 아이드: 아군 피해량 +3%
+	main.start_stage(12)
+	await _frames(2)
+	var mj: Enemy = _first("mariachi_joy")
+	var aid: Enemy = _first("mariachi_aid")
+	var fat: Enemy = _first("iron_fat")
+	var ib: Enemy = _first("iron_boss")
+	for i in 2:
+		player._invuln_t = 0.0
+		mj.deal_damage(player, 1)
+	_ok(is_equal_approx(player.damage_down, 0.02) and hud.status_text().contains("피해량 -2%"), "마리아치: 2회 적중 → 단테 피해량 -2%% (%s)" % hud.status_text())
+	player.damage_down = 0.6
+	player.add_damage_down(0.01)
+	_ok(is_equal_approx(player.damage_down, Dante.DAMAGE_DOWN_CAP), "피해량 감소 상한 -50%")
+	player.damage_down = 0.0
+	GameAudio.instance().played.clear()
+	mj._begin_windup(player, player.global_position - mj.global_position)
+	_ok("maracas" in GameAudio.instance().played and mj.current_anim() != "", "마리아치 공격 예고: 찰칵찰칵 마라카스 소리")
+	mj.state = Enemy.State.CHASE
+	var before := fat.dmg_bonus
+	player._invuln_t = 0.0
+	aid.deal_damage(player, 1)
+	_ok(is_equal_approx(fat.dmg_bonus - before, 0.03) and is_equal_approx(aid.dmg_bonus, 0.0), "아이드: 적중 → 아군 피해량 +3%")
+	# 철공회: 적중 시 정신력 -5 / 보스 연기 지원: 철공회 아군 정신력 +5
+	player.set_sp(0)
+	player._invuln_t = 0.0
+	fat.deal_damage(player, 1)
+	_ok(player.sp == -7, "철공회 조직원: 적중 → 단테 정신력 -5 (피격 -2 포함 %d)" % player.sp)
+	var m0 := player.attack_mult()
+	player.set_sp(0)
+	_ok(m0 < player.attack_mult(), "정신력이 낮으면 단테 피해 감소 (게임 오리지널 해석)")
+	fat.global_position = ib.global_position + Vector2(30, 0)
+	var mj_sp := mj.sp
+	var n := ib.smoke_support()
+	_ok(fat.sp == 5 and mj.sp == mj_sp and n >= 1, "철공회 보스 연기: 철공회 아군만 정신력 +5 (%d명)" % n)
+	player.hp = player.max_hp
+
+	# 노예: 곡괭이 내려찍기 (바닥 예고)
+	main.start_stage(13)
+	await _frames(2)
+	var sl: Enemy = _first("slave")
+	sl._begin_windup(player, player.global_position - sl.global_position)
+	var circles := 0
+	for h: Node in main.hazards.get_children():
+		if (h as EnemyHazard).kind == "circle":
+			circles += 1
+	_ok(circles == 1, "노예: 곡괭이 내려찍기 예고 표시")
+	sl.state = Enemy.State.CHASE
+
+	# 버티기: 쓰러질 피해를 4번 버티고 완전 회복, 이후 받는 피해 +100%
+	main.start_stage(14)
+	await _frames(2)
+	var sn: Enemy = _first("stronger_now")
+	for i in 4:
+		sn.take_hit(99999, Vector2.RIGHT)
+	_ok(sn.is_alive() and sn.hp == sn.max_hp and sn.endure_used == 4, "나 세졌어! 진짜?: 4번 버티고 완전 회복")
+	var h0 := sn.hp
+	sn.take_hit(10, Vector2.RIGHT)
+	_ok(h0 - sn.hp == 20, "버티기 4회 후 받는 피해 +100%% (10 → %d)" % (h0 - sn.hp))
+	sn.take_hit(99999, Vector2.RIGHT)
+	_ok(not sn.is_alive(), "5번째에는 쓰러짐")
+	main.start_stage(15)
+	await _frames(2)
+	var ok_all := true
+	for key: String in ["pink_lure", "pink_charm", "click_walk"]:
+		var e := _first(key)
+		e.take_hit(99999, Vector2.RIGHT)
+		ok_all = ok_all and e.is_alive() and e.endure_used == 1
+	_ok(ok_all, "분홍신·또각또각? 걸어!도 같은 버티기 능력")
+
+	# 빙결: 7회 적중 → 5초 얼어붙음
+	main.start_stage(16)
+	await _frames(2)
+	var fs: Enemy = _first("frozen_slave")
+	var wn: Enemy = _first("woken_neighbor")
+	player.clear_status()
+	for i in 6:
+		player._invuln_t = 0.0
+		(fs if i % 2 == 0 else wn).deal_damage(player, 1)
+	_ok(player.freeze_hits == 6 and not player.is_frozen() and hud.status_text().contains("빙결 6/7"), "빙결 누적 6/7 (%s)" % hud.status_text())
+	player._invuln_t = 0.0
+	fs.deal_damage(player, 1)
+	_ok(player.is_frozen() and is_equal_approx(player.frozen_t, 5.0) and player.freeze_hits == 0, "7회 적중 → 5초 얼어붙음")
+	player._attack_cd = 0.0
+	_ok(player.try_attack() == -1 and not player.try_dodge(), "얼어붙으면 공격·회피 불가")
+	player.frozen_t = 0.05
+	await _frames(6)
+	_ok(not player.is_frozen(), "시간이 지나면 풀림")
+	player.hp = player.max_hp
+	player.clear_status()
+
+	# 2-12 처치 → 스테이지 2 클리어 화면
+	player._invuln_t = 9999.0
+	_kill_all()
+	await _frames(2)
+	_ok(hud.is_clear_shown() and _clear_title(hud) == "스테이지 2 클리어" and hud._clear_stats.text == "2-1 ~ 2-12 돌파", "2-12 처치 → 스테이지 2 클리어 화면 (%s / %s)" % [_clear_title(hud), hud._clear_stats.text])
+
+
+func _clear_title(hud: Hud) -> String:
+	return ((hud._clear_panel.get_meta("box") as VBoxContainer).get_child(0) as Label).text
+
+
+func _first(keyname: String) -> Enemy:
+	for en: Node in get_nodes_in_group("enemies"):
+		if (en as Enemy).key == keyname:
+			return en
+	return null
 
 
 func _kill_all() -> void:
@@ -641,7 +815,12 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(apple.state == Enemy.State.WINDUP or apple.state == Enemy.State.ATTACK or apple.state == Enemy.State.RECOVER, "변신 직후 기습 (상태 %d)" % apple.state)
 	apple.take_hit(99999, Vector2.RIGHT)
 	await _frames(2)
-	_ok(not apple.is_alive() and hud.is_clear_shown(), "거짓 사과 처치 → 스테이지 1 클리어 화면")
+	_ok(not apple.is_alive() and not hud.is_clear_shown() and _npc("mephistopheles") != null, "거짓 사과 처치 → 스테이지 1 끝, 메피스토펠레스 도착 (스테이지 2로)")
+	_ok(hud._toast.text.begins_with("스테이지 1 클리어!"), "스테이지 1 클리어 알림 (%s)" % hud._toast.text)
+	await _talk(player, hud, "mephistopheles")
+	await _frames(2)
+	_ok(main.in_bus and main.bus_next == 5 and main.STAGES[main.bus_next]["id"] == "2-1", "버스 거점 → 다음 목적지 2-1")
+	await _stage2_tests(main, player, hud)
 	paused = false
 	hud._clear_panel.visible = false
 	player._invuln_t = 0.0

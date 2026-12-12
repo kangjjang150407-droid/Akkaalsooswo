@@ -73,12 +73,14 @@ func _block_limit() -> int:
 		"backstreet": return 20
 		"facility": return 18
 		"split": return 14
+	if Stage2Art.has(theme):
+		return Stage2Art.block_limit(theme)
 	return 11
 
 
 func _prop_kinds(cx: int) -> Array:
 	var t := theme_at(cx)
-	return PROP_KINDS if t == "backstreet" else StageArt.PROP_KINDS[t]
+	return PROP_KINDS if t == "backstreet" else StageArt.prop_kinds(t)
 
 func _generate(rng: RandomNumberGenerator) -> void:
 	grid.clear()
@@ -319,6 +321,7 @@ func _puddle_kind(cx: int) -> String:
 		"backstreet": return "water"
 		"facility": return "slime"
 		"ruins": return "blood"
+		"alley10": return "water"
 	return ""
 
 
@@ -378,12 +381,14 @@ func _build_ground_decor() -> void:
 	# 테마 바닥 빛: 점액·버섯·핏빛이 은은하게 번진다
 	if theme != "backstreet" and theme != "bus":
 		for pd: Array in puddles:
+			var kind := _puddle_kind(int((pd[0] as Vector2).x / TILE))
+			if kind == "water":
+				continue
 			var g := Sprite2D.new()
 			g.texture = BackstreetArt.glow()
 			g.material = add_mat
 			g.position = pd[0]
 			g.scale = Vector2(1.6, 0.9)
-			var kind := _puddle_kind(int((pd[0] as Vector2).x / TILE))
 			g.modulate = Color(StageArt.glow_color("facility" if kind == "slime" else "ruins"), 0.16)
 			_shadow_layer.add_child(g)
 		for c: Vector2i in _floor_tiles:

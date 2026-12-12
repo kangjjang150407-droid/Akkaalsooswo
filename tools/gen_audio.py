@@ -399,6 +399,93 @@ def song_boss():
     return soft_limit(normalize(y, 1.0), 1.3), L
 
 
+def song_stage2():
+    """스테이지 2(카지노·뒷골목): 신나는 라틴풍 F 장조 (128 BPM). 쉐이커·손뼉·통통 튀는 베이스·브라스 같은 선율."""
+    bpm = 128
+    beat = 60 / bpm
+    bars = 16
+    L = bars * 4 * beat
+    buf = np.zeros(int((L + 3) * SR))
+    prog = [(41, [65, 69, 72]), (46, [65, 70, 74]), (48, [64, 67, 72]), (41, [65, 69, 72]),
+            (38, [62, 65, 69]), (46, [62, 65, 70]), (48, [64, 67, 70]), (48, [64, 67, 72])]
+    for b in range(bars):
+        t0 = b * 4 * beat
+        root, ch = prog[b % 8]
+        # 통통 튀는 베이스 (뿌리음 → 옥타브 → 5도)
+        for st, iv in ((0, 0), (1.5, 12), (2, 7), (3, 12), (3.5, 7)):
+            place(buf, bass(root - 12 + iv, beat * 0.45, kind="square", cutoff=900, vel=0.55, tau=0.18), t0 + st * beat)
+        for q in range(4):
+            place(buf, kick(0.75), t0 + q * beat)
+        place(buf, snare(0.45, tone=230), t0 + beat)
+        place(buf, snare(0.45, tone=230), t0 + 3 * beat)
+        for q in range(16):  # 쉐이커 16분
+            place(buf, hat(0.10 if q % 4 == 2 else 0.05, tau=0.02, lo=5000), t0 + q * beat / 4)
+        # 엇박 피아노 화음
+        for st in (0.5, 1.5, 2.5, 3.25, 3.5):
+            for j, m in enumerate(ch):
+                place(buf, pluck(m, beat * 0.35, bright=4200, vel=0.26, tau=0.12), t0 + st * beat + j * 0.004)
+    mel = [
+        (0, 72, 0.5), (0.5, 74, 0.5), (1, 76, 1), (2, 77, 0.5), (2.5, 76, 0.5), (3, 74, 1),
+        (4, 72, 1.5), (5.5, 70, 0.5), (6, 72, 2),
+        (8, 76, 0.5), (8.5, 77, 0.5), (9, 79, 1), (10, 81, 0.5), (10.5, 79, 0.5), (11, 77, 1),
+        (12, 76, 1), (13, 74, 1), (14, 72, 2),
+        (16, 69, 0.5), (16.5, 70, 0.5), (17, 72, 1), (18, 74, 1), (19, 77, 1),
+        (20, 76, 1), (21, 74, 0.5), (21.5, 72, 0.5), (22, 70, 2),
+        (24, 72, 0.5), (24.5, 74, 0.5), (25, 76, 0.5), (25.5, 77, 0.5), (26, 79, 1), (27, 76, 1),
+        (28, 79, 1), (29, 77, 0.5), (29.5, 76, 0.5), (30, 77, 2),
+    ]
+    for rep in range(2):
+        for st, m, d in mel:
+            n = int((d * beat) * SR)
+            s1 = osc("saw", mtof(m), n, harmonics=24) * 0.6 + osc("square", mtof(m + 0.08), n, harmonics=24) * 0.4
+            s1 = fft_filter(s1, hi=3200)
+            s1 *= env_adsr(n, a=0.015, d=0.08, s=0.75, r=0.05)
+            place(buf, s1, rep * 32 * beat + st * beat, 0.15)
+            if rep == 1:  # 두 번째엔 3도 아래 화음을 얹는다
+                place(buf, s1 * 0.5, rep * 32 * beat + st * beat, 0.08)
+    y = finish_loop(buf, L, tail_wet=0.2, decay=1.4, bright=7000)
+    return soft_limit(normalize(y, 1.0), 1.2), L
+
+
+def song_frozen():
+    """2-12 얼어붙은 곳: 긴박한 C 단조 (146 BPM). 몰아치는 현 스타카토, 맥박 베이스, 얼음 같은 종소리."""
+    bpm = 146
+    beat = 60 / bpm
+    bars = 16
+    L = bars * 4 * beat
+    buf = np.zeros(int((L + 3) * SR))
+    roots = [36, 36, 32, 32, 34, 34, 31, 31]
+    chords = {36: [60, 63, 67], 32: [56, 60, 63], 34: [58, 62, 65], 31: [55, 59, 62]}
+    for b in range(bars):
+        t0 = b * 4 * beat
+        r = roots[b % 8]
+        for q in range(16):  # 16분 맥박 베이스
+            m = r - 12 + (12 if q % 4 == 3 else 0)
+            s = bass(m, beat * 0.22, kind="saw", cutoff=700 + 40 * b, vel=0.5, tau=0.08)
+            place(buf, soft_limit(s * 2.0, 1.5) * 0.45, t0 + q * beat / 4)
+        for q in (0, 1.5, 2, 3.5) if b % 4 != 3 else (0, 1, 2, 2.5, 3, 3.25, 3.5, 3.75):
+            place(buf, kick(0.85), t0 + q * beat)
+        place(buf, snare(0.5), t0 + beat)
+        place(buf, snare(0.55), t0 + 3 * beat)
+        for q in range(8):
+            place(buf, hat(0.08, tau=0.02), t0 + q * beat / 2 + beat / 4)
+        # 현 스타카토 (8분, 조금씩 밝아진다)
+        for q in range(8):
+            place(buf, pad(chords[r], beat * 0.22, cutoff=2200 + 60 * b, vel=0.18, detune=0.06), t0 + q * beat / 2)
+        if b % 2 == 1:  # 위로 치솟는 경고음
+            n = int(beat * SR)
+            tt = np.arange(n) / SR
+            f = mtof(84) * (1 + 0.5 * tt / (beat))
+            s = np.sin(2 * np.pi * np.cumsum(f) / SR) * env_adsr(n, a=0.3, d=0.1, s=0.6, r=0.2)
+            place(buf, s, t0 + 3 * beat, 0.05)
+    ice = [(0, 84), (0.75, 87), (1.5, 91), (2.5, 89), (4, 84), (4.75, 87), (5.5, 92), (6.5, 91)]
+    for k in range(bars // 2):
+        for st, m in ice:
+            place(buf, bell(m - (2 if k % 4 == 2 else 0), beat * 0.8, ratio=3.01, index=1.6, tau=0.35, vel=0.12), k * 8 * beat + st * beat)
+    y = finish_loop(buf, L, tail_wet=0.22, decay=1.6, bright=8000)
+    return soft_limit(normalize(y, 1.0), 1.4), L
+
+
 # ------------------------------------------------------------------ 효과음
 def sfx_summon():
     """단테의 지휘: 시계 태엽 같은 짧은 째깍 + 상승하는 빛."""
@@ -555,6 +642,28 @@ def sfx_transform():
 
 
 # ------------------------------------------------------------------ 저장
+def sfx_maracas():
+    """마리아치: 찰칵찰칵 — 마라카스를 두 번 흔드는 소리."""
+    dur = 0.32
+    n = int(dur * SR)
+    out = np.zeros(n)
+    for st in (0.0, 0.14):
+        m = int(0.12 * SR)
+        x = fft_filter(noise(m), lo=4000, hi=12000) * env_adsr(m, a=0.01, d=0.03, s=0.3, r=0.06)
+        place(out, x, st)
+    return out
+
+
+def sfx_freeze():
+    """얼어붙음: 얼음 갈라지는 소리 + 반짝이는 고음."""
+    dur = 0.7
+    n = int(dur * SR)
+    crack = fft_filter(noise(n), lo=1500, hi=9000) * env_exp(n, 0.04)
+    tt = t_axis(dur)
+    shim = (np.sin(2 * np.pi * 2093 * tt) + np.sin(2 * np.pi * 3136 * tt) * 0.6) * env_exp(n, 0.25) * 0.25
+    return crack * 0.7 + shim
+
+
 def edge_fade(x, fin=0.001, fout=0.012):
     """효과음 앞뒤 끝을 아주 짧게 줄여 '딱' 하는 잡음을 없앤다."""
     x = x.copy()
@@ -590,6 +699,7 @@ def main():
     songs = {
         "bus": song_bus, "backstreet": song_backstreet, "facility": song_facility,
         "abnormality": song_abnormality, "boss": song_boss,
+        "stage2": song_stage2, "frozen": song_frozen,
     }
     only = sys.argv[1:]
     for name, fn in songs.items():
@@ -605,9 +715,9 @@ def main():
         "player_hurt": sfx_player_hurt(), "dodge": sfx_dodge(), "pickup": sfx_pickup(),
         "heal": sfx_heal(), "click": sfx_click(), "dialog": sfx_dialog(), "warn": sfx_warn(),
         "bus_engine": sfx_bus_engine(), "stage_clear": sfx_stage_clear(), "game_over": sfx_game_over(),
-        "transform": sfx_transform(),
+        "transform": sfx_transform(), "maracas": sfx_maracas(), "freeze": sfx_freeze(),
     }
-    if not only:
+    if not only or "sfx" in only:
         for name, x in effects.items():
             write_wav(os.path.join(sfx_dir, name + ".wav"), normalize(edge_fade(x), 0.8))
             print("sfx", name, "%.2fs" % (len(x) / SR))

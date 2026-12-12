@@ -2,7 +2,8 @@ class_name Codes
 extends RefCounted
 ## 쿠폰 코드 (사용자 지정). 일시정지 메뉴의 '코드 입력'에서 쓴다.
 ##   I♡ICB  → 안 100개 (한 번만)
-##   MYCOCO → 관리자 권한: 스테이지를 깨지 않고도 일시정지 메뉴에서 골라 넘어갈 수 있다
+##   MYCOCO → 관리자 권한: 스테이지를 깨지 않고도 일시정지 메뉴에서 골라 넘어갈 수 있다.
+##            모든 아이템을 한 칸씩 가득 채워 준다 (버스·스테이지 시작 때마다 다시 채움).
 ## 사용 기록·관리자 권한은 user://codes.json 에 저장되어 '처음부터 다시'를 해도 유지된다.
 
 const PATH := "user://codes.json"
@@ -69,10 +70,25 @@ static func redeem(code: String, player: Dante) -> String:
 			if not c in redeemed:
 				redeemed.append(c)
 			_save()
-			return "관리자 권한이 부여되었습니다.\n일시정지 메뉴에서 스테이지를 골라 넘어갈 수 있습니다."
+			fill_items(player.inventory)
+			if Checkpoint.has():
+				Checkpoint.save(Checkpoint.stage_index, player.inventory)
+			return "관리자 권한이 부여되었습니다.\n모든 아이템을 받았고, 일시정지 메뉴에서 스테이지를 골라 넘어갈 수 있습니다."
 		"":
 			return "코드를 입력하세요."
 	return "없는 코드입니다."
+
+
+## 관리자: 아이템 DB 의 모든 아이템을 최대 묶음 수(한 칸)까지 채운다. 관리자가 아니면 아무것도 안 한다.
+static func fill_items(inv: Inventory) -> void:
+	if not is_admin():
+		return
+	var ids := ItemDB.all_ids()
+	ids.sort()
+	for id: String in ids:
+		var want := ItemDB.max_stack(id) - inv.count_of(id)
+		if want > 0:
+			inv.add(id, want)
 
 
 ## 테스트용: 사용 기록과 권한을 지운다.
