@@ -241,6 +241,8 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 
 	main.start_stage(2)
 	await _frames(2)
+	_ok(main.map.theme == "facility" and get_nodes_in_group("map_deco").size() > 10 and main.map.poles.is_empty(), "1-3 배경: D-02 지부 테마로 맵 교체 (장식 %d)" % get_nodes_in_group("map_deco").size())
+	_ok(main.map.is_floor(main.map.spawn_cell) and player.position.distance_to(main.map.spawn_position()) < 1.0, "맵 교체 후 단테는 시작 지점")
 	_ok(_count("g_remnant") == 4 and _count("g_remnant_keen") == 2 and _count("g_manager_old") == 1, "1-3: G사 패잔병 4 + 예리한 2 + 노쇠한 부장 1")
 	var mgr: Enemy
 	var grunt: Enemy
@@ -293,6 +295,9 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 			ebony = en
 		elif (en as Enemy).key == "doom_calendar":
 			cal = en
+	var half_x := BackstreetMap.W * BackstreetMap.TILE * 0.5
+	_ok(main.map.theme == "split" and main.map.theme_at(2) == "forest" and main.map.theme_at(BackstreetMap.W - 3) == "ruins", "1-4 배경: 왼쪽 흑단 숲 / 오른쪽 종말 폐허")
+	_ok(ebony.position.x < half_x and cal.position.x > half_x, "흑단여왕의 사과는 숲 쪽, 종말 달력은 폐허 쪽에 등장")
 	var ehp := ebony.hp
 	ebony.take_hit(20, Vector2.RIGHT)
 	_ok(ehp - ebony.hp == 10, "흑단여왕의 사과 단단한 껍질: 받는 피해 절반")
@@ -319,6 +324,7 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 	main.start_stage(4)
 	await _frames(2)
 	var apple: Enemy = get_nodes_in_group("enemies")[0]
+	_ok(main.map.theme == "golden" and main.map.landmark.size == StageArt.LANDMARK_CELLS and not main.map.is_floor(main.map.landmark.position), "1-5 배경: 거짓 사과 숲 + 거대한 황금 사과 (막힌 칸)")
 	_ok(apple.key == "golden_apple" and get_nodes_in_group("enemies").size() == 1, "1-5: 황금빛의 사과")
 	player._invuln_t = 0.0
 	apple.hp = 50

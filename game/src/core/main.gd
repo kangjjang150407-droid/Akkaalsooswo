@@ -5,11 +5,11 @@ extends Node2D
 const ENEMY_MIN_DIST := 140.0
 const BOSS_MIN_DIST := 170.0
 const STAGES := [
-	{"id": "1-1", "area": "뒷골목", "short": "뒷골목", "enemies": [["backstreet_rat", 9]]},
-	{"id": "1-2", "area": "뒷골목", "short": "뒷골목", "enemies": [["backstreet_rat", 5], ["head_rat", 3]]},
-	{"id": "1-3", "area": "로보토미 코퍼레이션 D-02 지부", "short": "D-02 지부", "enemies": [["g_remnant", 4], ["g_remnant_keen", 2], ["g_manager_old", 1]]},
-	{"id": "1-4", "area": "흑단여왕의 사과 · 종말 달력", "short": "흑단·종말", "enemies": [["ebony_apple", 1], ["doom_calendar", 1]]},
-	{"id": "1-5", "area": "황금빛의 사과", "short": "황금빛의 사과", "enemies": [["golden_apple", 1]]},
+	{"id": "1-1", "area": "뒷골목", "short": "뒷골목", "theme": "backstreet", "enemies": [["backstreet_rat", 9]]},
+	{"id": "1-2", "area": "뒷골목", "short": "뒷골목", "theme": "backstreet", "enemies": [["backstreet_rat", 5], ["head_rat", 3]]},
+	{"id": "1-3", "area": "로보토미 코퍼레이션 D-02 지부", "short": "D-02 지부", "theme": "facility", "enemies": [["g_remnant", 4], ["g_remnant_keen", 2], ["g_manager_old", 1]]},
+	{"id": "1-4", "area": "흑단여왕의 사과 · 종말 달력", "short": "흑단·종말", "theme": "split", "enemies": [["ebony_apple", 1, "left"], ["doom_calendar", 1, "right"]]},
+	{"id": "1-5", "area": "황금빛의 사과", "short": "황금빛의 사과", "theme": "golden", "enemies": [["golden_apple", 1]]},
 ]
 
 var map: BackstreetMap
@@ -20,6 +20,9 @@ var hud: Hud
 var stage_index := 0
 var hazards: Node2D
 var stage_cleared := false
+var wires: WireOverlay
+var tint: CanvasModulate
+var atmosphere: BackstreetAtmosphere
 var rng := RandomNumberGenerator.new()
 var _next_wave_t := -1.0
 
@@ -32,7 +35,7 @@ func _ready() -> void:
 
 	map = BackstreetMap.new()
 	add_child(map)
-	map.build(rng.randi())
+	map.build(rng.randi(), STAGES[0]["theme"])
 
 	# 적 범위 공격 예고 표시: 바닥 위, 캐릭터 아래
 	hazards = Node2D.new()
@@ -46,13 +49,14 @@ func _ready() -> void:
 	add_child(world)
 
 	# 전선(캐릭터 위), 건물·소품·전봇대(y 정렬), 안개 낀 회청색 톤, 비·안개
-	var wires := WireOverlay.new()
+	wires = WireOverlay.new()
 	add_child(wires)
 	map.populate(world, wires)
-	var tint := CanvasModulate.new()
-	tint.color = Color(0.76, 0.82, 0.88)
+	tint = CanvasModulate.new()
 	add_child(tint)
-	add_child(BackstreetAtmosphere.new())
+	atmosphere = BackstreetAtmosphere.new()
+	add_child(atmosphere)
+	_apply_theme_look()
 
 	player = Dante.new()
 	player.position = map.spawn_position()
@@ -96,12 +100,15 @@ func start_stage(index: int) -> void:
 	for h: Node in hazards.get_children():
 		h.queue_free()
 	var st: Dictionary = STAGES[stage_index]
+	if st["theme"] != map.theme:
+		_rebuild_map(st["theme"])
 	var total := 0
 	for row: Array in st["enemies"]:
 		for i in int(row[1]):
 			var e := Enemy.create(row[0], rng.randi())
 			var min_dist := BOSS_MIN_DIST if e.is_boss() else ENEMY_MIN_DIST
-			e.position = map.random_floor_position(rng, player.position, min_dist)
+			var side: String = row[2] if row.size() > 2 else ""
+			e.position = map.random_floor_position(rng, player.position, min_dist, side)
 			_register(e)
 			world.add_child(e)
 			total += 1
@@ -109,6 +116,33 @@ func start_stage(index: int) -> void:
 	hud.stage_label = st["id"]
 	hud.enemies_left = _enemy_count()
 	hud.show_toast("스테이지 %s — %s" % [st["id"], st["area"]])
+
+
+## 스테이지 배경이 바뀌면 맵을 새로 만들고 단테를 시작 지점으로 옮긴다.
+func _rebuild_map(theme_name: String) -> void:
+	for n: Node in get_tree().get_nodes_in_group("map_deco"):
+		n.remove_from_group("map_deco")
+		n.queue_free()
+	for l: Node in get_tree().get_nodes_in_group("loot"):
+		l.queue_free()
+	map.build(rng.randi(), theme_name)
+	map.populate(world, wires)
+	player.position = map.spawn_position()
+	camera.reset_smoothing()
+	_apply_theme_look()
+
+
+func _apply_theme_look() -> void:
+	atmosphere.set_theme(map.theme)
+	tint.color = _theme_tint(player.position.x if player else 0.0)
+
+
+## 화면 색조. split 은 단테 위치에 따라 숲(초록)과 폐허(붉은빛) 사이를 섞는다.
+func _theme_tint(px: float) -> Color:
+	if map.theme == "split":
+		var k := clampf((px / (BackstreetMap.W * BackstreetMap.TILE) - 0.4) / 0.2, 0.0, 1.0)
+		return StageArt.tint("forest").lerp(StageArt.tint("ruins"), k)
+	return Color(0.76, 0.82, 0.88) if map.theme == "backstreet" else StageArt.tint(map.theme)
 
 
 func _register(e: Enemy) -> void:
@@ -134,6 +168,8 @@ func _on_enemy_died(_e: Enemy) -> void:
 
 
 func _process(delta: float) -> void:
+	if map.theme == "split" and player:
+		tint.color = _theme_tint(player.position.x)
 	if _next_wave_t > 0.0:
 		_next_wave_t -= delta
 		if _next_wave_t <= 0.0:

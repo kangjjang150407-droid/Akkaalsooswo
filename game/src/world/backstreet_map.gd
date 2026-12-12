@@ -4,6 +4,8 @@ extends Node2D
 ## 지형 파괴 없음. 건물·소품·전봇대는 고정 장애물이다.
 ## 바닥은 타일맵, 건물·소품·전봇대는 World(y 정렬)에 넣어 캐릭터와 앞뒤가 맞게 그린다.
 ## 4단계에서 거울 던전식 층·방 구조 생성기로 교체한다.
+## theme 로 스테이지 배경을 바꾼다: backstreet(뒷골목) / facility(D-02 지부) / split(왼쪽 흑단 숲 + 오른쪽 종말 폐허) / golden(거짓 사과 숲).
+## 배치 규칙은 같고 바닥·장애물·소품 그림과 장식만 다르다.
 
 const TILE := 16
 const W := 60
@@ -16,6 +18,8 @@ const PROP_KINDS := ["trash", "trash", "trash", "dumpster", "cart", "tires", "pl
 
 var grid: Array = []  # grid[y][x] = Cell
 var spawn_cell := Vector2i(5, 20)
+var theme := "backstreet"
+var landmark := Rect2i()  ## golden: 거대한 황금 사과 자리
 var tilemap: TileMapLayer
 var buildings: Array = []  ## {rect: Rect2i, style: int, seed: int}
 var props: Array = []  ## {cell: Vector2i, kind: String, variant: int}
@@ -26,7 +30,8 @@ var _floor_tiles: Dictionary = {}  ## Vector2i → BackstreetArt.Tile
 var _shadow_layer: Node2D
 
 
-func build(seed_value: int) -> void:
+func build(seed_value: int, theme_name: String = "backstreet") -> void:
+	theme = theme_name
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	_generate(rng)
@@ -35,6 +40,25 @@ func build(seed_value: int) -> void:
 
 
 # ───────────────────────── 생성 ─────────────────────────
+
+## 칸이 속한 그림 테마. split 은 왼쪽 절반이 흑단 숲(forest), 오른쪽이 종말 폐허(ruins).
+func theme_at(cx: int) -> String:
+	if theme == "split":
+		return "forest" if cx < W / 2 else "ruins"
+	return theme
+
+
+func _block_limit() -> int:
+	match theme:
+		"backstreet": return 20
+		"facility": return 18
+		"split": return 14
+	return 11
+
+
+func _prop_kinds(cx: int) -> Array:
+	var t := theme_at(cx)
+	return PROP_KINDS if t == "backstreet" else StageArt.PROP_KINDS[t]
 
 func _generate(rng: RandomNumberGenerator) -> void:
 	grid.clear()
@@ -55,8 +79,15 @@ func _generate(rng: RandomNumberGenerator) -> void:
 		x += bw
 	# 구역 안의 판잣집 블록 (골목 폭 2칸 이상 확보)
 	var placed: Array[Rect2i] = []
+	landmark = Rect2i()
+	if theme == "golden":  # 숲 한가운데 뿌리 위의 거대한 황금 사과
+		landmark = Rect2i(Vector2i(W / 2 - StageArt.LANDMARK_CELLS.x / 2, H / 2 - 1), StageArt.LANDMARK_CELLS)
+		placed.append(landmark)
+		for yy in range(landmark.position.y, landmark.end.y):
+			for xx in range(landmark.position.x, landmark.end.x):
+				grid[yy][xx] = Cell.WALL
 	for i in 120:
-		if placed.size() >= 20:
+		if placed.size() >= _block_limit():
 			break
 		var bw := rng.randi_range(4, 8)
 		var bh := rng.randi_range(2, 4)
@@ -77,11 +108,11 @@ func _generate(rng: RandomNumberGenerator) -> void:
 				grid[yy][xx] = Cell.WALL
 	# 전봇대: 맨 위 거리를 따라 일정 간격 + 판잣집 모퉁이 근처
 	var px := rng.randi_range(3, 6)
-	while px < W - 2:
+	while px < W - 2 and theme == "backstreet":
 		_try_pole(Vector2i(px, TOP_ROW + 1), rng.randf() < 0.5)
 		px += rng.randi_range(7, 10)
 	for r: Rect2i in placed:
-		if rng.randf() < 0.75:
+		if theme == "backstreet" and rng.randf() < 0.75:
 			_try_pole(Vector2i(r.end.x if rng.randf() < 0.5 else r.position.x - 1, r.end.y), rng.randf() < 0.45)
 	# 소품: 건물 앞이나 벽에 붙여 둔다 (쓰레기 더미, 쓰레기통, 수레, 타이어, 판자, 상자, 소화전)
 	for b: Dictionary in buildings:
@@ -89,16 +120,18 @@ func _generate(rng: RandomNumberGenerator) -> void:
 		var n := rng.randi_range(1, 3)
 		var hydrant_used := false
 		for k in n:
-			var kind: String = PROP_KINDS[rng.randi() % PROP_KINDS.size()]
+			var kinds := _prop_kinds(r.position.x)
+			var kind: String = kinds[rng.randi() % kinds.size()]
 			if kind == "hydrant":
 				if hydrant_used:
 					kind = "trash"
 				hydrant_used = true
 			var c := Vector2i(rng.randi_range(r.position.x, r.end.x - 1), r.end.y)
 			_try_prop(c, kind, rng.randi_range(0, 3))
-	for i in 14:
-		var kind: String = PROP_KINDS[rng.randi() % PROP_KINDS.size()]
-		_try_prop(Vector2i(rng.randi_range(2, W - 3), rng.randi_range(TOP_ROW + 1, H - 3)), kind, rng.randi_range(0, 3))
+	for i in 14 if theme == "backstreet" else 24:
+		var c := Vector2i(rng.randi_range(2, W - 3), rng.randi_range(TOP_ROW + 1, H - 3))
+		var kinds := _prop_kinds(c.x)
+		_try_prop(c, kinds[rng.randi() % kinds.size()], rng.randi_range(0, 3))
 	# 시작 지점에서 닿지 않는 바닥은 잔해로 막는다 (적이 갇히지 않도록)
 	var reach := _flood(spawn_cell)
 	_floor_cells.clear()
@@ -115,7 +148,7 @@ func _generate(rng: RandomNumberGenerator) -> void:
 	for c: Vector2i in _floor_cells:
 		var t: int = [BackstreetArt.Tile.ASPHALT, BackstreetArt.Tile.ASPHALT_B, BackstreetArt.Tile.ASPHALT_C][rng.randi() % 3]
 		var roll := rng.randf()
-		if c.y == TOP_ROW + 2 and c.x % 4 < 2:
+		if theme == "backstreet" and c.y == TOP_ROW + 2 and c.x % 4 < 2:
 			t = BackstreetArt.Tile.ROAD_LINE
 		elif roll < 0.05:
 			t = BackstreetArt.Tile.CRACK
@@ -125,9 +158,12 @@ func _generate(rng: RandomNumberGenerator) -> void:
 			t = BackstreetArt.Tile.MANHOLE
 		_floor_tiles[c] = t
 	# 물웅덩이: 크기·모양이 제각각인 타원 몇 개를 겹쳐 바닥 위에 그린다
+	# backstreet: 빗물, facility: 초록 점액, split 오른쪽(종말 폐허): 붉은 웅덩이, 숲: 없음
 	puddles.clear()
 	for i in 26:
 		var c: Vector2i = _floor_cells[rng.randi_range(0, _floor_cells.size() - 1)]
+		if _puddle_kind(c.x) == "":
+			continue
 		var blobs: Array = []
 		for k in rng.randi_range(2, 4):
 			blobs.append([Vector2(rng.randf_range(-10, 10), rng.randf_range(-3, 3)), rng.randf_range(5, 12), rng.randf_range(2.5, 4.5)])
@@ -187,17 +223,19 @@ func _build_tilemap() -> void:
 	ts.set_physics_layer_collision_layer(0, 1)
 	ts.set_physics_layer_collision_mask(0, 0)
 	var src := TileSetAtlasSource.new()
-	src.texture = BackstreetArt.tileset()
+	src.texture = _atlas()
 	src.texture_region_size = Vector2i(TILE, TILE)
 	var sid := ts.add_source(src)
-	for i in BackstreetArt.TILE_COUNT:
+	var n_themes := _atlas_themes().size()
+	for i in BackstreetArt.TILE_COUNT * n_themes:
 		src.create_tile(Vector2i(i, 0))
 	var half := TILE * 0.5
 	var square := PackedVector2Array([Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)])
-	for i in [BackstreetArt.Tile.RUBBLE, BackstreetArt.Tile.FENCE, BackstreetArt.Tile.ASPHALT_SOLID]:
-		var td := src.get_tile_data(Vector2i(i, 0), 0)
-		td.add_collision_polygon(0)
-		td.set_collision_polygon_points(0, 0, square)
+	for th in n_themes:
+		for i in [BackstreetArt.Tile.RUBBLE, BackstreetArt.Tile.FENCE, BackstreetArt.Tile.ASPHALT_SOLID]:
+			var td := src.get_tile_data(Vector2i(i + th * BackstreetArt.TILE_COUNT, 0), 0)
+			td.add_collision_polygon(0)
+			td.set_collision_polygon_points(0, 0, square)
 	tilemap = TileMapLayer.new()
 	tilemap.tile_set = ts
 	add_child(tilemap)
@@ -213,7 +251,37 @@ func _build_tilemap() -> void:
 				_:
 					# 건물 밑은 건물 그림이 덮는다. 바깥 테두리는 함석 담장, 막힌 바닥은 잔해.
 					t = _floor_tiles.get(c, BackstreetArt.Tile.FENCE)
-			tilemap.set_cell(c, sid, Vector2i(t, 0))
+			tilemap.set_cell(c, sid, Vector2i(t + _tile_offset(x), 0))
+
+
+func _puddle_kind(cx: int) -> String:
+	match theme_at(cx):
+		"backstreet": return "water"
+		"facility": return "slime"
+		"ruins": return "blood"
+	return ""
+
+
+## 타일 아틀라스: split 은 두 테마를 이어 붙인다 (오른쪽 절반은 번호 + TILE_COUNT).
+func _atlas_themes() -> Array:
+	return ["forest", "ruins"] if theme == "split" else [theme]
+
+
+func _atlas() -> Texture2D:
+	var ts := _atlas_themes()
+	if ts.size() == 1:
+		return BackstreetArt.tileset() if theme == "backstreet" else StageArt.tileset(theme)
+	var n := BackstreetArt.TILE_COUNT * TILE
+	var img := Image.create(n * ts.size(), TILE, false, Image.FORMAT_RGBA8)
+	for i in ts.size():
+		var part := StageArt.tileset(ts[i]).get_image()
+		part.convert(Image.FORMAT_RGBA8)
+		img.blit_rect(part, Rect2i(0, 0, n, TILE), Vector2i(n * i, 0))
+	return ImageTexture.create_from_image(img)
+
+
+func _tile_offset(cx: int) -> int:
+	return BackstreetArt.TILE_COUNT if theme == "split" and cx >= W / 2 else 0
 
 
 ## 바닥 위, 캐릭터 아래에 그리는 것: 건물·소품 그림자, 가로등과 창에서 떨어지는 빛.
@@ -236,22 +304,55 @@ func _build_ground_decor() -> void:
 			g.scale = Vector2(2.6, 1.6)
 			g.modulate = Color(0.9, 0.85, 0.6, 0.22)
 			_shadow_layer.add_child(g)
+	# 테마 바닥 빛: 점액·버섯·핏빛이 은은하게 번진다
+	if theme != "backstreet":
+		for pd: Array in puddles:
+			var g := Sprite2D.new()
+			g.texture = BackstreetArt.glow()
+			g.material = add_mat
+			g.position = pd[0]
+			g.scale = Vector2(1.6, 0.9)
+			var kind := _puddle_kind(int((pd[0] as Vector2).x / TILE))
+			g.modulate = Color(StageArt.glow_color("facility" if kind == "slime" else "ruins"), 0.16)
+			_shadow_layer.add_child(g)
+		for c: Vector2i in _floor_tiles:
+			if _floor_tiles[c] == BackstreetArt.Tile.MANHOLE and theme_at(c.x) != "facility":
+				var g := Sprite2D.new()
+				g.texture = BackstreetArt.glow()
+				g.material = add_mat
+				g.position = cell_to_world(c)
+				g.scale = Vector2(1.2, 0.9)
+				g.modulate = Color(StageArt.glow_color(theme_at(c.x)), 0.3)
+				_shadow_layer.add_child(g)
+		if landmark.size != Vector2i.ZERO:
+			var g := Sprite2D.new()
+			g.texture = BackstreetArt.glow()
+			g.material = add_mat
+			g.position = Vector2(landmark.get_center()) * TILE + Vector2(0, TILE)
+			g.scale = Vector2(7.0, 4.0)
+			g.modulate = Color(StageArt.glow_color("golden"), 0.22)
+			_shadow_layer.add_child(g)
 
 
 func _draw_shadows() -> void:
 	# 물웅덩이 (테두리 어둡게 → 안쪽 하늘빛 → 반사 줄)
 	for pd: Array in puddles:
+		var pcol: Array
+		match _puddle_kind(int((pd[0] as Vector2).x / TILE)):
+			"slime": pcol = [Color("#1e3a1a"), Color("#3a6a2a"), Color("#8ad060")]
+			"blood": pcol = [Color("#2a1010"), Color("#5a1612"), Color("#a83a30")]
+			_: pcol = [Color("#2a2e33"), Color("#434e57"), Color("#62707a")]
 		for pass_i in 2:
 			for b: Array in pd[1]:
 				var center: Vector2 = pd[0] + b[0]
 				var rx: float = b[1] + (1.0 if pass_i == 0 else 0.0)
 				var ry: float = b[2] + (1.0 if pass_i == 0 else 0.0)
 				_shadow_layer.draw_set_transform(center, 0.0, Vector2(rx / ry, 1.0))
-				_shadow_layer.draw_circle(Vector2.ZERO, ry, Color("#2a2e33") if pass_i == 0 else Color("#434e57"))
+				_shadow_layer.draw_circle(Vector2.ZERO, ry, pcol[pass_i])
 		_shadow_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var b0: Array = pd[1][0]
 		var hp: Vector2 = pd[0] + b0[0] + Vector2(-b0[1] * 0.4, -1)
-		_shadow_layer.draw_rect(Rect2(hp.x, hp.y, b0[1] * 0.6, 1), Color("#62707a"))
+		_shadow_layer.draw_rect(Rect2(hp.x, hp.y, b0[1] * 0.6, 1), pcol[2])
 	var sh := Color(0, 0, 0, 0.32)
 	for b: Dictionary in buildings:
 		var r: Rect2i = b["rect"]
@@ -271,34 +372,54 @@ func _draw_shadows() -> void:
 func populate(world: Node2D, wires: WireOverlay) -> void:
 	var add_mat := CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	if landmark.size != Vector2i.ZERO:
+		var lt := StageArt.golden_landmark()
+		var ls := Sprite2D.new()
+		ls.name = "Landmark"
+		ls.texture = lt
+		ls.position = Vector2(landmark.get_center().x * TILE, landmark.end.y * TILE)
+		ls.offset = Vector2(0, -lt.get_height() * 0.5)
+		_add_deco(world, ls)
 	for b: Dictionary in buildings:
 		var r: Rect2i = b["rect"]
-		var tex := BackstreetArt.building(r.size.x, r.size.y, b["style"], b["seed"])
+		var t := theme_at(r.position.x)
+		var tex := BackstreetArt.building(r.size.x, r.size.y, b["style"], b["seed"]) if t == "backstreet" else StageArt.block(t, r.size.x, r.size.y, b["seed"])
 		var s := Sprite2D.new()
 		s.name = "Building"
 		s.texture = tex
 		s.position = Vector2(r.position.x * TILE + r.size.x * TILE * 0.5, r.end.y * TILE)
 		s.offset = Vector2(0, -tex.get_height() * 0.5)
-		world.add_child(s)
-		# 청록 창 불빛: 창 위에 은은한 빛
-		var key := BackstreetArt.building_key(r.size.x, r.size.y, b["style"], b["seed"])
-		for wr: Rect2i in BackstreetArt.building_windows(key):
-			var g := Sprite2D.new()
-			g.texture = BackstreetArt.glow()
-			g.material = add_mat
-			g.position = Vector2(-tex.get_width() * 0.5, -tex.get_height()) + Vector2(wr.get_center())
-			g.scale = Vector2(0.9, 0.75)
-			g.modulate = Color(BackstreetArt.GLOW_TEAL, 0.35)
-			s.add_child(g)
+		_add_deco(world, s)
+		var origin := Vector2(-tex.get_width() * 0.5, -tex.get_height())
+		if t == "backstreet":  # 청록 창 불빛: 창 위에 은은한 빛
+			var key := BackstreetArt.building_key(r.size.x, r.size.y, b["style"], b["seed"])
+			for wr: Rect2i in BackstreetArt.building_windows(key):
+				var g := Sprite2D.new()
+				g.texture = BackstreetArt.glow()
+				g.material = add_mat
+				g.position = origin + Vector2(wr.get_center())
+				g.scale = Vector2(0.9, 0.75)
+				g.modulate = Color(BackstreetArt.GLOW_TEAL, 0.35)
+				s.add_child(g)
+		else:  # 경고등·둥근 창·나무 사이 빛
+			for gl: Array in StageArt.block_glows(StageArt.block_key(t, r.size.x, r.size.y, b["seed"])):
+				var g := Sprite2D.new()
+				g.texture = BackstreetArt.glow()
+				g.material = add_mat
+				g.position = origin + (gl[0] as Vector2)
+				g.scale = Vector2.ONE * float(gl[2])
+				g.modulate = Color(gl[1] as Color, 0.45)
+				s.add_child(g)
 	for p: Dictionary in props:
-		var tex := BackstreetArt.prop(p["kind"], p["variant"])
 		var c: Vector2i = p["cell"]
+		var pt := theme_at(c.x)
+		var tex := BackstreetArt.prop(p["kind"], p["variant"]) if pt == "backstreet" else StageArt.prop(pt, p["kind"], p["variant"])
 		var s := Sprite2D.new()
 		s.name = "Prop"
 		s.texture = tex
 		s.position = Vector2(c.x * TILE + BackstreetArt.prop_cells(p["kind"]) * TILE * 0.5, c.y * TILE + TILE - 1)
 		s.offset = Vector2(0, -tex.get_height() * 0.5)
-		world.add_child(s)
+		_add_deco(world, s)
 	var tops: Array[Vector2] = []
 	for p: Dictionary in poles:
 		var c: Vector2i = p["cell"]
@@ -308,10 +429,15 @@ func populate(world: Node2D, wires: WireOverlay) -> void:
 		s.texture = tex
 		s.position = Vector2(c.x * TILE + TILE * 0.5, c.y * TILE + TILE - 1)
 		s.offset = Vector2(0, -tex.get_height() * 0.5)
-		world.add_child(s)
+		_add_deco(world, s)
 		tops.append(s.position + Vector2(0, -tex.get_height() + 9))
 	if wires:
 		wires.set_poles(tops)
+
+
+func _add_deco(world: Node2D, s: Node2D) -> void:
+	s.add_to_group("map_deco")
+	world.add_child(s)
 
 
 func is_floor(cell: Vector2i) -> bool:
@@ -337,9 +463,12 @@ func floor_count() -> int:
 
 
 ## 기준점에서 min_dist 이상 떨어진 무작위 바닥 위치.
-func random_floor_position(rng: RandomNumberGenerator, origin: Vector2, min_dist: float) -> Vector2:
-	for attempt in 200:
+## side: "" 아무 곳 / "left" 왼쪽 절반 / "right" 오른쪽 절반
+func random_floor_position(rng: RandomNumberGenerator, origin: Vector2, min_dist: float, side: String = "") -> Vector2:
+	for attempt in 300:
 		var c: Vector2i = _floor_cells[rng.randi_range(0, _floor_cells.size() - 1)]
+		if (side == "left" and c.x >= W / 2 - 2) or (side == "right" and c.x < W / 2 + 2):
+			continue
 		var p := cell_to_world(c)
 		if p.distance_to(origin) >= min_dist:
 			return p

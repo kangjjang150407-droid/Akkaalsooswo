@@ -248,9 +248,9 @@ func _on_press(target: String, pos: Vector2, index: int) -> void:
 		"dodge":
 			player.try_dodge()
 		"card1", "card2", "card3":
-			show_toast("카드 시스템은 4단계에서 구현 예정")
+			show_toast("카드 시스템 추가 예정")
 		"rewind":
-			show_toast("시계 되감기는 4단계에서 구현 예정")
+			show_toast("시계 되감기 추가 예정")
 		_:
 			if target.begins_with("qs"):
 				_use_quickslot(int(target.substr(2)))

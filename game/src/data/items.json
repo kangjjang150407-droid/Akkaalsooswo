@@ -39,7 +39,7 @@
       "name": "녹슨 단검",
       "type": "equipment",
       "stack": 1,
-      "description": "뒷골목 불량배가 쓰던 단검. (장비 장착은 4단계 구현 예정)",
+      "description": "뒷골목 쥐가 쓰던 단검. (장비 장착 추가 예정)",
       "lore_status": "original"
     }
   ]
