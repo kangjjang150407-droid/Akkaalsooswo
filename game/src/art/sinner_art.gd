@@ -1,6 +1,6 @@
 class_name SinnerArt
 extends RefCounted
-## 수감자(이상·파우스트·돈키호테·료슈·뫼르소) 임시 픽셀 아트와 공격 동작 프레임.
+## 수감자(이상·파우스트·돈키호테·료슈·뫼르소·홍루) 임시 픽셀 아트와 공격 동작 프레임.
 ## 사용자 제공 공식 일러스트와 사용자 제공 설정을 참고해 코드로 새로 그렸다. 원작 이미지 추출 아님. 6단계에서 교체.
 ##
 ## 몸통은 20x32 임시 이미지에 그린 뒤, 무기가 휘둘러질 공간이 있는 큰 캔버스 가운데에 붙인다.
@@ -35,6 +35,12 @@ const ME_W := 48
 const ME_H := 36
 const ME_OX := 14
 const ME_OY := 1
+
+## 홍루 캔버스 (키보다 긴 언월도를 머리 위로 들고, 앞으로 크게 휘두를 공간)
+const HL_W := 100
+const HL_H := 64
+const HL_OX := 40
+const HL_OY := 28
 
 ## 공격 동작 이름 (프레임 순서)
 const STRIKE_POSES := ["ready", "strike", "follow", "idle"]
@@ -826,6 +832,189 @@ static func meursault(pose: String = "idle") -> ImageTexture:
 	)
 
 
+# ───────────────────────── 홍루 ─────────────────────────
+
+## 홍루 몸통 (20x33, 무기를 쥐는 팔 제외). 사용자 제공 공식 일러스트 참고.
+## 높이 묶은 긴 흑발(허리까지), 눈을 감고 웃는 얼굴, 흰 셔츠와 빨간 넥타이, 검은 조끼와 은색 버클 벨트,
+## 소매를 꿴 검은 롱코트(붉은 안감·은색 테두리·빨간 소매 띠·배지), 검은 바지와 부츠.
+## left_arm: 화면 오른쪽 팔(주머니 쪽)을 몸에 함께 그릴지.
+static func _hong_lu_body(left_arm: bool) -> Image:
+	var img := Image.create(20, 33, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var coat := Color("#2d2e33")
+	var coat_dk := Color("#1f2024")
+	var trim := Color("#6a6e75")
+	var lining := Color("#5a1212")
+	var shirt := Color("#ecebe6")
+	var skin := Color("#f0e2d6")
+	var hair := Color("#1d1b28")
+	var hair_hi := Color("#36324c")
+	# 허리까지 내려오는 뒷머리 (몸 뒤)
+	PlaceholderArt._rect(img, 5, 4, 10, 8, hair)
+	PlaceholderArt._rect(img, 13, 8, 3, 13, hair)
+	PlaceholderArt._px(img, 15, 21, hair)
+	PlaceholderArt._rect(img, 14, 10, 1, 9, hair_hi)
+	# 부츠
+	PlaceholderArt._rect(img, 6, 31, 3, 2, Color("#0e0e10"))
+	PlaceholderArt._rect(img, 11, 31, 3, 2, Color("#0e0e10"))
+	PlaceholderArt._px(img, 7, 31, Color("#4a4a50"))
+	PlaceholderArt._px(img, 12, 31, Color("#4a4a50"))
+	# 바지
+	PlaceholderArt._rect(img, 7, 21, 6, 10, Color("#1c1d21"))
+	PlaceholderArt._rect(img, 9, 25, 2, 6, Color(0, 0, 0, 0))
+	# 롱코트 (붉은 안감, 은색 앞섶 테두리)
+	PlaceholderArt._rect(img, 3, 11, 4, 19, coat)
+	PlaceholderArt._rect(img, 13, 11, 4, 19, coat)
+	PlaceholderArt._rect(img, 3, 11, 1, 19, coat_dk)
+	PlaceholderArt._rect(img, 16, 11, 1, 19, coat_dk)
+	PlaceholderArt._rect(img, 6, 12, 1, 18, trim)
+	PlaceholderArt._rect(img, 13, 12, 1, 18, trim)
+	PlaceholderArt._rect(img, 7, 21, 1, 9, lining)
+	PlaceholderArt._rect(img, 12, 21, 1, 9, lining)
+	for t: Vector2i in [Vector2i(3, 29), Vector2i(16, 29)]:
+		PlaceholderArt._px(img, t.x, t.y, Color(0, 0, 0, 0))
+	PlaceholderArt._rect(img, 3, 11, 14, 1, Color("#45464c"))
+	PlaceholderArt._px(img, 5, 13, Color("#c0302a"))   # 배지
+	PlaceholderArt._rect(img, 14, 13, 2, 1, Color("#d8d8d8"))  # 번호표
+	PlaceholderArt._px(img, 14, 13, Color("#c0302a"))
+	if left_arm:  # 주머니 쪽으로 내린 팔 (빨간 소매 띠)
+		PlaceholderArt._rect(img, 17, 12, 2, 10, coat)
+		PlaceholderArt._rect(img, 18, 12, 1, 10, coat_dk)
+		PlaceholderArt._rect(img, 17, 20, 2, 1, Color("#c0302a"))
+	# 셔츠·넥타이·조끼·벨트
+	PlaceholderArt._rect(img, 7, 11, 6, 3, shirt)
+	PlaceholderArt._rect(img, 7, 14, 6, 6, Color("#18181c"))
+	PlaceholderArt._rect(img, 9, 11, 2, 7, Color("#9a2020"))
+	PlaceholderArt._rect(img, 7, 19, 6, 1, Color("#0c0c0e"))
+	PlaceholderArt._px(img, 9, 19, Color("#b8bcc4"))
+	PlaceholderArt._px(img, 11, 19, Color("#8a8e94"))
+	# 얼굴: 눈을 감고 웃는 표정
+	PlaceholderArt._rect(img, 9, 10, 2, 1, skin)
+	PlaceholderArt._rect(img, 7, 4, 6, 6, skin)
+	PlaceholderArt._px(img, 8, 6, Color("#4a3a44"))
+	PlaceholderArt._px(img, 11, 6, Color("#4a3a44"))
+	PlaceholderArt._px(img, 7, 6, Color("#8a7070"))
+	PlaceholderArt._px(img, 12, 6, Color("#8a7070"))
+	PlaceholderArt._px(img, 10, 8, Color("#c49a90"))
+	# 앞머리 + 옆머리 + 정수리에 높이 묶은 포니테일
+	PlaceholderArt._rect(img, 6, 1, 8, 4, hair)
+	PlaceholderArt._rect(img, 7, 5, 1, 2, hair)
+	PlaceholderArt._rect(img, 9, 5, 1, 1, hair)
+	PlaceholderArt._rect(img, 12, 5, 1, 2, hair)
+	PlaceholderArt._rect(img, 6, 4, 1, 7, hair)
+	PlaceholderArt._rect(img, 13, 4, 1, 6, hair)
+	PlaceholderArt._rect(img, 9, 0, 3, 1, hair)
+	PlaceholderArt._px(img, 10, 1, Color("#b8bcc4"))  # 머리끈
+	PlaceholderArt._px(img, 8, 2, hair_hi)
+	PlaceholderArt._px(img, 11, 3, hair_hi)
+	return img
+
+
+## 언월도 (사용자 제공 설정): 홍루의 키보다 긴 장병기. 자루에 붉은 천이 감겨 있고,
+## 날 끝 부분에 '太虛幻境' 각인. 픽셀이 작아 글자는 읽히지 않고 날 끝 쪽 밝은 각인 무늬로만 표현한다.
+## 일러스트 기준: 끝 장식, 은색 마름모 이음쇠, 늘어진 붉은 끈, 등이 톱니진 넓고 휜 검은 날.
+## hand = 쥔 손(자루 중간), dir = 날 끝 방향, edge = 날(칼날 쪽)이 dir 의 왼쪽(-1)/오른쪽(+1) 중 어디인지.
+static func _guandao(img: Image, hand: Vector2, dir: Vector2, edge: float) -> void:
+	dir = dir.normalized()
+	var perp := Vector2(-dir.y, dir.x) * edge
+	var put := func(t: float, sv: float, c: Color) -> void:
+		var p := hand + dir * t + perp * sv
+		PlaceholderArt._px(img, int(round(p.x)), int(round(p.y)), c)
+	# 자루 끝 장식
+	put.call(-16.0, 0.0, Color("#8a8e94"))
+	for sv in [-1.0, 1.0]:
+		put.call(-15.0, sv, Color("#3a3c42"))
+	# 붉은 천을 감은 자루
+	var t := -15.0
+	while t <= 17.0:
+		var wrap_c := Color("#9a2222") if int(t * 2.0) % 3 != 0 else Color("#5a1212")
+		put.call(t, 0.0, wrap_c)
+		t += 0.5
+	# 은색 마름모 이음쇠 (자루 양쪽 끝)
+	for c0 in [-12.0, 17.5]:
+		put.call(c0 - 1.0, 0.0, Color("#c8ccd2"))
+		put.call(c0 + 1.0, 0.0, Color("#c8ccd2"))
+		put.call(c0, 1.0, Color("#c8ccd2"))
+		put.call(c0, -1.0, Color("#c8ccd2"))
+		put.call(c0, 0.0, Color("#1a1a1e"))
+	# 늘어진 붉은 끈 (화면 아래로 흔들리며)
+	var tie := hand + dir * -11.0
+	for k in range(1, 8):
+		PlaceholderArt._px(img, int(round(tie.x)) + (1 if k % 3 == 1 else 0), int(round(tie.y)) + k, Color("#a82424"))
+		if k < 6:
+			PlaceholderArt._px(img, int(round(tie.x)) + 2 + (k % 2), int(round(tie.y)) + k, Color("#7a1818"))
+	# 넓고 휜 검은 날: 등(-) 쪽은 톱니, 날(+) 쪽은 밝게 빛남
+	const B0 := 19.0
+	const B1 := 34.0
+	t = B0
+	while t <= B1:
+		var k := (t - B0) / (B1 - B0)
+		var width := 1.2 + 3.2 * sin(PI * minf(k * 1.15, 1.0))
+		var bend := 2.2 * k * k  # 끝으로 갈수록 날 쪽으로 휘어 올라감
+		var sv := -1.0
+		while sv <= width:
+			# 몸통은 어두운 금속이지만 바닥보다 밝게, 등 쪽은 더 어둡게, 날은 하얗게 빛남
+			var c := Color("#50535b") if sv > width * 0.35 else Color("#3a3c43")
+			if sv >= width - 0.9:
+				c = Color("#eef0f4")
+			elif sv <= -0.6:
+				c = Color("#141518") if int(t * 2.0) % 2 == 0 else Color(0, 0, 0, 0)
+			if c.a > 0.0:
+				put.call(t, sv - bend, c)
+			sv += 0.5
+		# 날 끝 쪽 '太虛幻境' 각인
+		if k > 0.62 and k < 0.92 and int(t * 2.0) % 3 != 0:
+			put.call(t, width * 0.4 - bend, Color("#1c1d22"))
+		t += 0.25
+	# 등 쪽 갈고리 홈
+	put.call(B0 + 6.0, -1.0, Color(0, 0, 0, 0))
+	put.call(B1 + 0.5, -2.6, Color("#e8eaee"))  # 휘어 올라간 날 끝
+
+
+## 홍루 한 프레임. pose: idle(한 손으로 날을 아래로 늘어뜨림) / ready(머리 위로 젖힘) / strike(앞으로 크게 휘두름) / follow(휘두른 뒤 아래로)
+static func hong_lu(pose: String = "idle") -> ImageTexture:
+	return _cached("hl_" + pose, HL_W, HL_H, func(img: Image) -> void:
+		var ox := HL_OX
+		var oy := HL_OY
+		var cx := ox + 10
+		var coat := Color("#2d2e33")
+		var skin := Color("#f0e2d6")
+		if pose == "idle":
+			var hand := Vector2(cx - 7, oy + 20)
+			_guandao(img, hand, Vector2(-0.9, 0.45), -1.0)
+			_blend_body(img, _hong_lu_body(true), ox, oy)
+			_sleeve_arm(img, Vector2(cx - 6, oy + 12), hand, coat)
+			PlaceholderArt._px(img, int(hand.x) + 1, int(hand.y) - 1, Color("#c0302a"))
+			PlaceholderArt._px(img, int(hand.x), int(hand.y), skin)
+			return
+		var hand1: Vector2
+		var dir: Vector2
+		var edge := 1.0
+		match pose:
+			"ready":
+				hand1 = Vector2(cx + 3, oy + 12)
+				dir = Vector2(-0.55, -1)
+				edge = -1.0
+			"strike":
+				hand1 = Vector2(cx + 7, oy + 15)
+				dir = Vector2(1, 0.1)
+			_:
+				hand1 = Vector2(cx + 5, oy + 17)
+				dir = Vector2(0.85, 0.55)
+		var hand2 := hand1 - dir.normalized() * 5.0
+		if pose == "ready":  # 머리 위로 젖힐 때는 날이 몸 뒤로
+			_guandao(img, hand1, dir, edge)
+			_blend_body(img, _hong_lu_body(false), ox, oy)
+		else:
+			_blend_body(img, _hong_lu_body(false), ox, oy)
+			_guandao(img, hand1, dir, edge)
+		_sleeve_arm(img, Vector2(cx - 5, oy + 12), hand2, coat)
+		_sleeve_arm(img, Vector2(cx + 5, oy + 12), hand1, coat)
+		for h: Vector2 in [hand1, hand2]:
+			PlaceholderArt._px(img, int(round(h.x)), int(round(h.y)), skin)
+	)
+
+
 ## 수감자 공격 동작 SpriteFrames ("strike": 준비 → 공격 → 마무리 → 기본자세).
 static func strike_frames(key: String) -> SpriteFrames:
 	var ck := "frames_" + key
@@ -853,6 +1042,8 @@ static func canvas_size(key: String) -> Vector2i:
 			return Vector2i(RY_W, RY_H)
 		"meursault":
 			return Vector2i(ME_W, ME_H)
+		"hong_lu":
+			return Vector2i(HL_W, HL_H)
 	return Vector2i(YI_W, YI_H)
 
 
@@ -866,4 +1057,6 @@ static func pose_texture(key: String, pose: String) -> ImageTexture:
 			return ryoshu(pose)
 		"meursault":
 			return meursault(pose)
+		"hong_lu":
+			return hong_lu(pose)
 	return yi_sang(pose)
