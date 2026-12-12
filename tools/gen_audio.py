@@ -1,0 +1,617 @@
+#!/usr/bin/env python3
+"""게임 배경음악·효과음 생성기 (게임 오리지널 합성 음원).
+
+공식 음원은 쓰지 않는다. 모든 소리는 이 스크립트가 수식으로 합성한다.
+실행: python3 tools/gen_audio.py  →  game/assets/audio/{bgm,sfx}/
+배경음악은 OGG(Vorbis), 효과음은 16-bit WAV. 배경음악은 끝과 처음이 이어지도록
+꼬리(잔향)를 앞쪽에 겹쳐 넣어 끊김 없이 반복된다.
+"""
+import os
+import subprocess
+import sys
+import wave
+
+import numpy as np
+
+SR = 44100
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "assets", "audio")
+rng = np.random.default_rng(20261212)
+
+
+# ------------------------------------------------------------------ 기본 도구
+def t_axis(dur):
+    return np.arange(int(dur * SR)) / SR
+
+
+def mtof(m):
+    return 440.0 * 2.0 ** ((m - 69) / 12.0)
+
+
+def env_adsr(n, a=0.005, d=0.1, s=0.6, r=0.1, hold=None):
+    """n 샘플 길이. hold = 서스테인 끝(초). 없으면 n 에서 r 을 뺀 지점."""
+    tt = np.arange(n) / SR
+    total = n / SR
+    h = total - r if hold is None else hold
+    e = np.empty(n)
+    e[:] = s
+    m = tt < a
+    e[m] = tt[m] / max(a, 1e-6)
+    m = (tt >= a) & (tt < a + d)
+    e[m] = 1.0 - (1.0 - s) * (tt[m] - a) / max(d, 1e-6)
+    m = tt >= h
+    e[m] = s * np.clip(1.0 - (tt[m] - h) / max(r, 1e-6), 0, 1)
+    return e
+
+
+def env_exp(n, tau):
+    return np.exp(-np.arange(n) / SR / tau)
+
+
+def osc(kind, freq, n, phase=0.0, harmonics=12):
+    tt = np.arange(n) / SR
+    if np.isscalar(freq):
+        ph = 2 * np.pi * freq * tt + phase
+        f0 = freq
+    else:
+        ph = 2 * np.pi * np.cumsum(freq) / SR + phase
+        f0 = float(np.max(freq))
+    if kind == "sine":
+        return np.sin(ph)
+    out = np.zeros(n)
+    nyq = SR / 2
+    for k in range(1, harmonics + 1):
+        if f0 * k >= nyq * 0.9:
+            break
+        if kind == "saw":
+            out += np.sin(k * ph) / k
+        elif kind == "square":
+            if k % 2:
+                out += np.sin(k * ph) / k
+        elif kind == "tri":
+            if k % 2:
+                out += ((-1) ** ((k - 1) // 2)) * np.sin(k * ph) / (k * k)
+    return out * (0.6 if kind != "tri" else 0.8)
+
+
+def noise(n):
+    return rng.uniform(-1, 1, n)
+
+
+def fft_filter(x, lo=None, hi=None):
+    """주파수 영역에서 자르는 간단한 필터 (lo 이하 / hi 이상 제거, 부드러운 경사)."""
+    n = len(x)
+    X = np.fft.rfft(x)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    g = np.ones_like(f)
+    if hi is not None:
+        g *= 1.0 / (1.0 + (f / hi) ** 4)
+    if lo is not None:
+        g *= 1.0 / (1.0 + (lo / np.maximum(f, 1e-3)) ** 4)
+    return np.fft.irfft(X * g, n)
+
+
+def reverb(x, wet=0.25, decay=1.6, pre=0.02, bright=6000):
+    n_ir = int(SR * decay * 1.5)
+    ir = noise(n_ir) * np.exp(-np.arange(n_ir) / SR / (decay / 6.9))
+    ir = fft_filter(ir, lo=200, hi=bright)
+    ir[: int(pre * SR)] = 0
+    ir /= np.sqrt(np.sum(ir ** 2)) + 1e-9
+    m = len(x) + n_ir
+    size = 1 << (m - 1).bit_length()
+    y = np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(ir, size), size)[:m]
+    out = np.zeros(m)
+    out[: len(x)] += x * (1 - wet * 0.5)
+    out += y * wet
+    return out
+
+
+def place(buf, sig, start_s, gain=1.0):
+    i = int(start_s * SR)
+    if i >= len(buf):
+        return
+    j = min(len(buf), i + len(sig))
+    buf[i:j] += sig[: j - i] * gain
+
+
+def soft_limit(x, drive=1.0):
+    return np.tanh(x * drive) / np.tanh(drive)
+
+
+def normalize(x, peak=0.89):
+    m = np.max(np.abs(x)) + 1e-9
+    return x * (peak / m)
+
+
+# ------------------------------------------------------------------ 악기
+def rhodes(m, dur, vel=1.0):
+    f = mtof(m)
+    n = int(dur * SR)
+    tine = np.sin(2 * np.pi * f * t_axis(dur) + 0.9 * env_exp(n, 0.25) * np.sin(2 * np.pi * f * 14 * t_axis(dur)) * 0.15)
+    body = osc("sine", f, n) + 0.25 * osc("sine", f * 2, n) * env_exp(n, 0.6)
+    e = env_adsr(n, a=0.004, d=0.5, s=0.5, r=min(0.3, dur * 0.4)) * env_exp(n, 2.5)
+    return (0.6 * body + 0.4 * tine) * e * vel
+
+
+def bell(m, dur, ratio=3.5, index=2.2, tau=0.9, vel=1.0):
+    """FM 종소리 (오르골·금속 종)."""
+    f = mtof(m)
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    ie = index * env_exp(n, tau * 0.5)
+    s = np.sin(2 * np.pi * f * tt + ie * np.sin(2 * np.pi * f * ratio * tt))
+    e = env_adsr(n, a=0.002, d=0.05, s=1.0, r=0.05) * env_exp(n, tau)
+    return s * e * vel
+
+
+def pluck(m, dur, bright=3000, vel=1.0, tau=0.35):
+    f = mtof(m)
+    n = int(dur * SR)
+    s = osc("saw", f, n, harmonics=24) + 0.3 * osc("square", f * 0.5, n, harmonics=12)
+    s = fft_filter(s, hi=bright)
+    e = env_adsr(n, a=0.002, d=0.05, s=1.0, r=0.04) * env_exp(n, tau)
+    return s * e * vel
+
+
+def pad(ms, dur, cutoff=1400, vel=1.0, detune=0.12, kind="saw"):
+    n = int(dur * SR)
+    s = np.zeros(n)
+    for m in ms:
+        for d in (-detune, 0.0, detune):
+            s += osc(kind, mtof(m + d), n, phase=rng.uniform(0, 6.28), harmonics=16)
+    s = fft_filter(s, hi=cutoff)
+    e = env_adsr(n, a=min(0.6, dur * 0.3), d=0.2, s=0.85, r=min(0.6, dur * 0.3))
+    return s * e * vel / max(1, len(ms))
+
+
+def bass(m, dur, kind="sine", cutoff=600, vel=1.0, tau=None):
+    f = mtof(m)
+    n = int(dur * SR)
+    if kind == "sine":
+        s = osc("sine", f, n) + 0.15 * osc("sine", 2 * f, n)
+    else:
+        s = fft_filter(osc(kind, f, n, harmonics=20), hi=cutoff)
+    e = env_adsr(n, a=0.004, d=0.08, s=0.8, r=min(0.08, dur * 0.3))
+    if tau:
+        e *= env_exp(n, tau)
+    return s * e * vel
+
+
+def kick(vel=1.0, tone=52):
+    dur = 0.35
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    f = tone + 110 * np.exp(-tt / 0.03)
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR)
+    click = fft_filter(noise(n), lo=1500) * env_exp(n, 0.004) * 0.3
+    return (s * env_exp(n, 0.13) + click) * vel
+
+
+def snare(vel=1.0, tone=190):
+    dur = 0.25
+    n = int(dur * SR)
+    body = osc("sine", tone, n) * env_exp(n, 0.05)
+    nz = fft_filter(noise(n), lo=1200, hi=9000) * env_exp(n, 0.08)
+    return (0.5 * body + 0.8 * nz) * vel
+
+
+def hat(vel=1.0, tau=0.03, lo=6000):
+    dur = 0.12
+    n = int(dur * SR)
+    return fft_filter(noise(n), lo=lo) * env_exp(n, tau) * vel
+
+
+def brush(vel=1.0):
+    dur = 0.18
+    n = int(dur * SR)
+    e = env_adsr(n, a=0.02, d=0.05, s=0.6, r=0.1)
+    return fft_filter(noise(n), lo=2500, hi=9000) * e * vel
+
+
+# ------------------------------------------------------------------ 곡
+def finish_loop(buf, loop_len, tail_wet=0.25, decay=1.6, bright=6000):
+    """잔향을 입히고, loop_len 이후로 넘친 꼬리를 앞에 겹쳐 끊김 없는 반복으로 만든다."""
+    y = reverb(buf, wet=tail_wet, decay=decay, bright=bright)
+    n = int(loop_len * SR)
+    out = y[:n].copy()
+    rest = y[n:]
+    k = 0
+    while k < len(rest):
+        seg = rest[k:k + n]
+        out[: len(seg)] += seg
+        k += n
+    return out
+
+
+def song_bus():
+    """메피스토펠레스 안: 느긋하고 따뜻한 일렉트릭 피아노 (76 BPM)."""
+    bpm = 76
+    beat = 60 / bpm
+    bars = 8
+    L = bars * 4 * beat
+    buf = np.zeros(int((L + 3) * SR))
+    prog = [
+        [50, 57, 60, 64, 65], [46, 53, 57, 60, 62],
+        [43, 50, 53, 57, 58], [45, 52, 55, 61, 64],
+        [50, 57, 60, 64, 65], [46, 53, 57, 60, 64],
+        [43, 50, 55, 58, 62], [45, 49, 55, 57, 61],
+    ]
+    for b, ch in enumerate(prog):
+        t0 = b * 4 * beat
+        # 왼손 화음: 1박, 2.5박에 살짝 엇갈려
+        for j, m in enumerate(ch[1:]):
+            place(buf, rhodes(m, beat * 2.2, 0.32), t0 + j * 0.012)
+            place(buf, rhodes(m, beat * 1.4, 0.2), t0 + 2.5 * beat + j * 0.01)
+        place(buf, bass(ch[0] - 12, beat * 1.8, vel=0.55), t0)
+        place(buf, bass(ch[0] - 12 + 7, beat * 0.9, vel=0.4), t0 + 2 * beat)
+        place(buf, bass(ch[0] - 12, beat * 0.9, vel=0.4), t0 + 3 * beat)
+        for q in range(8):
+            place(buf, brush(0.05 if q % 2 else 0.08), t0 + q * beat / 2 + (0.04 if q % 2 else 0))
+    # 오른손 선율 (간결하게)
+    mel = [
+        (0, 74, 1.5), (1.5, 72, 0.5), (2, 69, 2), (4, 70, 1), (5, 69, 1), (6, 67, 2),
+        (8, 65, 1.5), (9.5, 67, 0.5), (10, 69, 2), (12, 67, 1), (13, 64, 1), (14, 61, 2),
+        (16, 74, 1.5), (17.5, 76, 0.5), (18, 77, 2), (20, 76, 1), (21, 72, 1), (22, 69, 2),
+        (24, 70, 1), (25, 69, 1), (26, 67, 1), (27, 64, 1), (28, 65, 1.5), (29.5, 64, 0.5), (30, 61, 2),
+    ]
+    for st, m, d in mel:
+        place(buf, rhodes(m, d * beat + 0.3, 0.42), st * beat)
+    return finish_loop(buf, L, tail_wet=0.3, decay=2.2), L
+
+
+def song_backstreet():
+    """뒷골목: 어둡고 긴장된 E 단조 맥박 (96 BPM)."""
+    bpm = 96
+    beat = 60 / bpm
+    bars = 8
+    L = bars * 4 * beat
+    buf = np.zeros(int((L + 3) * SR))
+    roots = [40, 36, 33, 35, 40, 36, 38, 35]
+    chords = [[52, 55, 59], [48, 52, 55], [45, 48, 52], [47, 51, 54],
+              [52, 55, 59], [48, 52, 55], [50, 54, 57], [47, 51, 54]]
+    for b in range(bars):
+        t0 = b * 4 * beat
+        place(buf, pad([c + 12 for c in chords[b]], 4 * beat + 0.4, cutoff=900, vel=0.35), t0)
+        for q in range(8):
+            place(buf, bass(roots[b] - 12 + (12 if q % 4 == 3 else 0), beat * 0.45, kind="saw", cutoff=420, vel=0.5, tau=0.25), t0 + q * beat / 2)
+        # 아르페지오 (16분 일부만)
+        arp = [chords[b][0] + 12, chords[b][1] + 12, chords[b][2] + 12, chords[b][1] + 24]
+        for q in range(16):
+            if q % 3 == 0 or q in (7, 14):
+                place(buf, pluck(arp[q % 4], 0.3, bright=2200, vel=0.16, tau=0.12), t0 + q * beat / 4)
+        place(buf, kick(0.8), t0)
+        place(buf, kick(0.6), t0 + 2.5 * beat)
+        place(buf, snare(0.35, 170), t0 + beat)
+        place(buf, snare(0.4, 170), t0 + 3 * beat)
+        for q in range(8):
+            place(buf, hat(0.06 if q % 2 else 0.1, tau=0.02), t0 + q * beat / 2)
+    # 빗소리 같은 낮은 잡음
+    n = int(L * SR)
+    rain = fft_filter(noise(n), lo=1500, hi=7000) * 0.03
+    buf[:n] += rain
+    return finish_loop(buf, L, tail_wet=0.22, decay=1.8, bright=4500), L
+
+
+def song_facility():
+    """로보토미 코퍼레이션 지부: 차갑고 기계적인 C# 단조 (108 BPM)."""
+    bpm = 108
+    beat = 60 / bpm
+    bars = 8
+    L = bars * 4 * beat
+    buf = np.zeros(int((L + 3) * SR))
+    chords = [[61, 64, 68], [57, 61, 64], [54, 57, 61], [56, 60, 63],
+              [61, 64, 68], [57, 61, 64], [54, 57, 61], [56, 60, 63]]
+    for b in range(bars):
+        t0 = b * 4 * beat
+        ch = chords[b]
+        seq = [ch[0], ch[1], ch[2], ch[1] + 12, ch[2], ch[1], ch[0] + 12, ch[2]]
+        for q in range(16):
+            m = seq[q % 8]
+            n = int(0.18 * SR)
+            s = fft_filter(osc("square", mtof(m), n, harmonics=16), hi=1800 + 600 * (b % 2))
+            s *= env_adsr(n, a=0.002, d=0.04, s=0.4, r=0.05)
+            place(buf, s, t0 + q * beat / 4, 0.1)
+        place(buf, bass(ch[0] - 24, 4 * beat, vel=0.4), t0)
+        place(buf, pad([ch[0] - 12, ch[2] - 12], 4 * beat + 0.3, cutoff=700, vel=0.25, kind="tri"), t0)
+        # 똑딱거리는 기계음
+        for q in range(16):
+            place(buf, hat(0.05 if q % 4 else 0.09, tau=0.008, lo=8000), t0 + q * beat / 4)
+        place(buf, kick(0.55, tone=48), t0)
+        place(buf, kick(0.45, tone=48), t0 + 2 * beat)
+        if b % 2 == 1:
+            place(buf, bell(ch[2] + 12, 2.0, ratio=2.76, index=3.0, tau=0.8, vel=0.12), t0 + 3 * beat)
+    return finish_loop(buf, L, tail_wet=0.3, decay=2.4, bright=5000), L
+
+
+def song_abnormality():
+    """환상체 구역(흑단여왕의 사과·종말 달력): 기묘한 오르골 왈츠, A 단조 3/4 (120 BPM)."""
+    bpm = 120
+    beat = 60 / bpm
+    bars = 16
+    L = bars * 3 * beat
+    buf = np.zeros(int((L + 4) * SR))
+    roots = [45, 45, 41, 41, 43, 43, 40, 40, 45, 45, 38, 38, 41, 40, 45, 40]
+    chords = {45: [57, 60, 64], 41: [57, 60, 65], 43: [55, 59, 62], 40: [56, 59, 64], 38: [57, 62, 65]}
+    for b in range(bars):
+        t0 = b * 3 * beat
+        r = roots[b]
+        place(buf, bass(r - 12, beat * 0.9, kind="tri", cutoff=500, vel=0.45, tau=0.4), t0)
+        for k in (1, 2):
+            for m in chords[r]:
+                place(buf, pluck(m - 12, beat * 0.6, bright=1400, vel=0.07, tau=0.18), t0 + k * beat)
+        place(buf, pad([r, r + 7], 3 * beat + 0.3, cutoff=600, vel=0.18, kind="tri"), t0)
+    mel = [
+        (0, 76, 1), (1, 75, 0.5), (1.5, 76, 0.5), (2, 72, 1), (3, 69, 3),
+        (6, 72, 1), (7, 71, 1), (8, 69, 1), (9, 64, 3),
+        (12, 71, 1), (13, 72, 1), (14, 74, 1), (15, 71, 3),
+        (18, 68, 1), (19, 71, 1), (20, 76, 1), (21, 75, 3),
+        (24, 76, 1), (25, 75, 0.5), (25.5, 76, 0.5), (26, 72, 1), (27, 69, 3),
+        (30, 74, 1), (31, 72, 1), (32, 69, 1), (33, 65, 3),
+        (36, 72, 1), (37, 71, 1), (38, 68, 1), (39, 64, 1.5), (40.5, 65, 0.5), (41, 68, 1),
+        (42, 69, 3), (45, 64, 3),
+    ]
+    for st, m, d in mel:
+        place(buf, bell(m + 12, d * beat + 0.8, ratio=4.0, index=1.6, tau=0.7, vel=0.22), st * beat)
+        # 살짝 어긋난 메아리 (기묘함)
+        place(buf, bell(m + 12 + 0.25, d * beat + 0.5, ratio=4.0, index=1.0, tau=0.5, vel=0.06), st * beat + beat * 0.5)
+    return finish_loop(buf, L, tail_wet=0.38, decay=3.0, bright=5500), L
+
+
+def song_boss():
+    """보스(황금빛의 사과): 빠르고 몰아치는 D 단조 (150 BPM)."""
+    bpm = 150
+    beat = 60 / bpm
+    bars = 8
+    L = bars * 4 * beat
+    buf = np.zeros(int((L + 3) * SR))
+    roots = [38, 38, 34, 34, 36, 36, 33, 33]
+    chords = {38: [62, 65, 69], 34: [58, 62, 65], 36: [60, 64, 67], 33: [57, 61, 64]}
+    for b in range(bars):
+        t0 = b * 4 * beat
+        r = roots[b]
+        for q in range(8):
+            m = r - 12 + (12 if q in (3, 6) else 0)
+            s = bass(m, beat * 0.48, kind="saw", cutoff=900, vel=0.6, tau=0.2)
+            place(buf, soft_limit(s * 2.0, 1.5) * 0.5, t0 + q * beat / 2)
+        for q in range(4):
+            place(buf, kick(0.9), t0 + q * beat)
+        place(buf, snare(0.55), t0 + beat)
+        place(buf, snare(0.6), t0 + 3 * beat)
+        if b % 2 == 1:
+            place(buf, snare(0.3), t0 + 3.75 * beat)
+        for q in range(8):
+            place(buf, hat(0.12 if q % 2 else 0.07, tau=0.025), t0 + q * beat / 2)
+        # 현악 찌르기
+        for st in (0, 1.5, 3):
+            place(buf, pad(chords[r], beat * 0.45, cutoff=3000, vel=0.25, detune=0.08), t0 + st * beat)
+    mel = [
+        (0, 74, 1.5), (1.5, 72, 0.5), (2, 74, 1), (3, 77, 1), (4, 76, 2), (6, 72, 2),
+        (8, 70, 1.5), (9.5, 69, 0.5), (10, 70, 1), (11, 74, 1), (12, 72, 3), (15, 69, 1),
+        (16, 74, 1.5), (17.5, 76, 0.5), (18, 77, 1), (19, 79, 1), (20, 81, 2), (22, 77, 2),
+        (24, 76, 1), (25, 73, 1), (26, 76, 1), (27, 79, 1), (28, 77, 2), (30, 76, 1), (31, 73, 1),
+    ]
+    for st, m, d in mel:
+        n = int((d * beat) * SR)
+        s = osc("saw", mtof(m), n, harmonics=30) * 0.6 + osc("saw", mtof(m + 0.1), n, harmonics=30) * 0.4
+        s = fft_filter(s, hi=3500)
+        s *= env_adsr(n, a=0.01, d=0.1, s=0.7, r=0.05)
+        place(buf, s, st * beat, 0.16)
+    y = finish_loop(buf, L, tail_wet=0.18, decay=1.4, bright=6000)
+    return soft_limit(normalize(y, 1.0), 1.3), L
+
+
+# ------------------------------------------------------------------ 효과음
+def sfx_summon():
+    """단테의 지휘: 시계 태엽 같은 짧은 째깍 + 상승하는 빛."""
+    dur = 0.28
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    f = 600 + 1600 * tt / dur
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR) * env_adsr(n, a=0.01, d=0.05, s=0.5, r=0.15) * 0.25
+    tick = fft_filter(noise(n), lo=3000) * env_exp(n, 0.006) * 0.6
+    return s + tick
+
+
+def sfx_swing(heavy=False):
+    dur = 0.22 if not heavy else 0.3
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    nz = noise(n)
+    # 쓸려 가는 바람: 대역을 위아래로 움직인다
+    lo, hi = (900, 5000) if not heavy else (300, 2200)
+    s = fft_filter(nz, lo=lo, hi=hi)
+    e = np.sin(np.pi * np.clip(tt / dur, 0, 1)) ** 1.5
+    out = s * e
+    if heavy:
+        out += osc("sine", 90, n) * env_exp(n, 0.08) * 0.2
+    return out
+
+
+def sfx_hit():
+    dur = 0.2
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    f = 140 + 200 * np.exp(-tt / 0.02)
+    thud = np.sin(2 * np.pi * np.cumsum(f) / SR) * env_exp(n, 0.05)
+    crack = fft_filter(noise(n), lo=1500, hi=8000) * env_exp(n, 0.015)
+    return thud * 0.8 + crack * 0.6
+
+
+def sfx_enemy_die(big=False):
+    dur = 0.55 if not big else 1.2
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    f = (220 if not big else 120) * np.exp(-tt / (0.18 if not big else 0.5))
+    tone = np.sin(2 * np.pi * np.cumsum(f + 30) / SR) * env_exp(n, 0.2 if not big else 0.5)
+    crunch = fft_filter(noise(n), lo=300, hi=4000) * env_exp(n, 0.09 if not big else 0.3)
+    out = tone * 0.6 + crunch * 0.7
+    if big:
+        k = kick(1.0, tone=40)
+        out[: len(k)] += k
+        out = reverb(out, wet=0.35, decay=1.5)[:n + int(0.6 * SR)]
+    return out
+
+
+def sfx_player_hurt():
+    dur = 0.3
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    f = 260 * np.exp(-tt / 0.1) + 60
+    s = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * env_exp(n, 0.07)
+    s = fft_filter(s, hi=2500)
+    return s * 0.5 + fft_filter(noise(n), lo=800, hi=5000) * env_exp(n, 0.03) * 0.5
+
+
+def sfx_dodge():
+    dur = 0.25
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    s = fft_filter(noise(n), lo=1800, hi=9000)
+    e = (tt / dur) ** 0.5 * np.exp(-tt / 0.08)
+    return s * e * 1.6
+
+
+def sfx_pickup():
+    a = bell(88, 0.12, ratio=2.0, index=0.6, tau=0.08)
+    b = bell(95, 0.35, ratio=2.0, index=0.6, tau=0.15)
+    out = np.zeros(int(0.45 * SR))
+    place(out, a, 0, 0.5)
+    place(out, b, 0.06, 0.5)
+    return out
+
+
+def sfx_heal():
+    out = np.zeros(int(0.8 * SR))
+    for i, m in enumerate([72, 76, 79, 84]):
+        place(out, bell(m, 0.5, ratio=2.0, index=0.8, tau=0.3), i * 0.06, 0.3)
+    return reverb(out, wet=0.3, decay=0.8)[: int(1.0 * SR)]
+
+
+def sfx_click():
+    n = int(0.05 * SR)
+    return osc("sine", 1800, n) * env_exp(n, 0.008) * 0.6 + fft_filter(noise(n), lo=4000) * env_exp(n, 0.003) * 0.3
+
+
+def sfx_dialog():
+    n = int(0.09 * SR)
+    s = osc("square", 660, n, harmonics=8) * env_adsr(n, a=0.002, d=0.02, s=0.6, r=0.04)
+    return fft_filter(s, hi=3000) * 0.5
+
+
+def sfx_warn():
+    """적의 범위 공격 예고: 낮게 울리는 경고음."""
+    dur = 0.4
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    f = 180 + 40 * np.sin(2 * np.pi * 9 * tt)
+    s = osc("tri", f, n) * env_adsr(n, a=0.02, d=0.05, s=0.8, r=0.15)
+    return s * 0.5
+
+
+def sfx_bus_engine():
+    """부릉부릉: 낮은 엔진 회전음 두 번."""
+    out = np.zeros(int(1.4 * SR))
+    for k, st in enumerate((0.0, 0.5)):
+        dur = 0.7
+        n = int(dur * SR)
+        tt = t_axis(dur)
+        f = 38 + 30 * np.sin(np.pi * np.clip(tt / 0.45, 0, 1)) + (6 if k else 0)
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        # 실린더 폭발음: 회전마다 터지는 펄스
+        s = np.maximum(0, np.sin(ph)) ** 6 * 1.4 + 0.3 * np.sin(ph * 0.5)
+        s += fft_filter(noise(n), hi=900) * 0.25
+        s = fft_filter(s, hi=1600)
+        e = env_adsr(n, a=0.03, d=0.1, s=0.8, r=0.2)
+        place(out, s * e, st, 0.8)
+    return out
+
+
+def sfx_stage_clear():
+    out = np.zeros(int(2.0 * SR))
+    for i, m in enumerate([62, 66, 69, 74]):
+        place(out, rhodes(m, 0.6, 0.5), i * 0.11)
+        place(out, bell(m + 12, 0.6, ratio=2.0, index=0.8, tau=0.4, vel=0.25), i * 0.11)
+    for m in [62, 66, 69, 74, 78]:
+        place(out, rhodes(m, 1.3, 0.3), 0.5)
+    return reverb(out, wet=0.35, decay=1.6)[: int(2.6 * SR)]
+
+
+def sfx_game_over():
+    out = np.zeros(int(2.6 * SR))
+    for i, m in enumerate([69, 65, 62, 57]):
+        place(out, rhodes(m, 0.9, 0.45), i * 0.32)
+    place(out, pad([45, 52, 57], 1.6, cutoff=700, vel=0.5), 1.0)
+    return reverb(out, wet=0.4, decay=2.0)[: int(3.2 * SR)]
+
+
+def sfx_transform():
+    dur = 1.2
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    f = 110 * 2 ** (tt / dur * 2)
+    s = osc("saw", f, n, harmonics=20)
+    s = fft_filter(s, hi=1500) * env_adsr(n, a=0.3, d=0.1, s=0.9, r=0.3)
+    nz = fft_filter(noise(n), lo=200, hi=1200) * env_adsr(n, a=0.6, d=0.1, s=0.8, r=0.3) * 0.5
+    return reverb((s * 0.5 + nz), wet=0.3, decay=1.2)[: int(1.6 * SR)]
+
+
+# ------------------------------------------------------------------ 저장
+def edge_fade(x, fin=0.001, fout=0.012):
+    """효과음 앞뒤 끝을 아주 짧게 줄여 '딱' 하는 잡음을 없앤다."""
+    x = x.copy()
+    a = int(fin * SR)
+    b = int(fout * SR)
+    x[:a] *= np.linspace(0, 1, a)
+    x[-b:] *= np.linspace(1, 0, b)
+    return x
+
+
+def write_wav(path, x):
+    x = np.clip(x, -1, 1)
+    data = (x * 32767).astype("<i2").tobytes()
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(data)
+
+
+def write_ogg(path, x, quality=4):
+    tmp = path + ".tmp.wav"
+    write_wav(tmp, x)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-c:a", "libvorbis", "-q:a", str(quality), path], check=True)
+    os.remove(tmp)
+
+
+def main():
+    bgm_dir = os.path.join(ROOT, "bgm")
+    sfx_dir = os.path.join(ROOT, "sfx")
+    os.makedirs(bgm_dir, exist_ok=True)
+    os.makedirs(sfx_dir, exist_ok=True)
+    songs = {
+        "bus": song_bus, "backstreet": song_backstreet, "facility": song_facility,
+        "abnormality": song_abnormality, "boss": song_boss,
+    }
+    only = sys.argv[1:]
+    for name, fn in songs.items():
+        if only and name not in only:
+            continue
+        y, L = fn()
+        y = normalize(soft_limit(normalize(y, 1.0), 1.2), 0.85)
+        write_ogg(os.path.join(bgm_dir, name + ".ogg"), y)
+        print("bgm", name, "%.1fs" % L)
+    effects = {
+        "summon": sfx_summon(), "swing": sfx_swing(False), "swing_heavy": sfx_swing(True),
+        "hit": sfx_hit(), "enemy_die": sfx_enemy_die(False), "boss_die": sfx_enemy_die(True),
+        "player_hurt": sfx_player_hurt(), "dodge": sfx_dodge(), "pickup": sfx_pickup(),
+        "heal": sfx_heal(), "click": sfx_click(), "dialog": sfx_dialog(), "warn": sfx_warn(),
+        "bus_engine": sfx_bus_engine(), "stage_clear": sfx_stage_clear(), "game_over": sfx_game_over(),
+        "transform": sfx_transform(),
+    }
+    if not only:
+        for name, x in effects.items():
+            write_wav(os.path.join(sfx_dir, name + ".wav"), normalize(edge_fade(x), 0.8))
+            print("sfx", name, "%.2fs" % (len(x) / SR))
+
+
+if __name__ == "__main__":
+    main()

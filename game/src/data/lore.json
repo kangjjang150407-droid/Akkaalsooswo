@@ -92,6 +92,18 @@
        "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
        "weapon": {"value": "키보다 긴 언월도, 자루에 붉은 천, 날 끝에 太虛幻境", "grade": "확인", "source": "사용자 제공"}
      }},
+    {"id": "ishmael", "name": "이스마엘", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
+     "fields": {
+       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
+       "weapon": {"value": "메이스와 방패, 방패에 영구차를 뜻하는 HEARSE 각인", "grade": "확인", "source": "사용자 제공"}
+     }},
+    {"id": "rodya", "name": "로쟈", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
+     "fields": {
+       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
+       "weapon": {"value": "큰 도끼 프랑시스카, 날에 РАСКО́Л 각인", "grade": "확인", "source": "사용자 제공"}
+     }},
     {"id": "heathcliff", "name": "히스클리프", "faction": "limbus_company", "grade": "확인",
      "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
      "fields": {

@@ -27,8 +27,11 @@ const SP_MAX := 45
 
 ## 기본 공격 때 번갈아 소환되는 수감자 (사용자 제공 일러스트 기반 임시 픽셀 아트).
 ## 카드 시스템이 들어오기 전까지 기본 공격은 이 목록을 차례로 돈다.
-const SUMMONS := ["yi_sang", "faust", "don_quixote", "ryoshu", "meursault", "hong_lu", "heathcliff"]
+const SUMMONS := ["yi_sang", "faust", "don_quixote", "ryoshu", "meursault", "hong_lu", "heathcliff", "ishmael", "rodya"]
 const SUMMON_TINT := Color("#9fb4d8")  ## 소환 잔상 색 (단테의 빨간 코트와 구분되도록 푸른빛)
+
+## 휘두르는 소리가 무거운 수감자 (방망이·메이스·도끼·건틀릿·랜스)
+const HEAVY_SWING := ["heathcliff", "ishmael", "rodya", "meursault", "don_quixote"]
 
 var max_hp := 100
 var hp := 100
@@ -241,6 +244,8 @@ func try_attack() -> int:
 		return 0
 	_attack_cd = ATTACK_COOLDOWN
 	var striker := current_summon()
+	GameAudio.play("summon")
+	GameAudio.play("swing_heavy" if striker in HEAVY_SWING else "swing")
 	_play_summon_strike()
 	var fx_parent := get_parent()
 	if striker == "don_quixote":  # 랜스 찌르기: 곧게 뻗는 관통 궤적
@@ -252,6 +257,12 @@ func try_attack() -> int:
 	elif striker == "heathcliff":  # 큰 야구방망이를 크게 휘두른다: 넓은 궤적 + 맞은 자리 충격
 		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -12) + facing * 10.0, facing, SUMMON_TINT.lightened(0.5), 30.0)
 		SlashVfx.spawn_impact(fx_parent, global_position + Vector2(0, -14) + facing * 28.0, facing, SUMMON_TINT.lightened(0.5))
+	elif striker == "ishmael":  # 메이스를 머리 위에서 내리찍는다: 짧은 궤적 + 앞쪽 바닥 충격
+		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -14) + facing * 12.0, facing, SUMMON_TINT.lightened(0.5), 26.0)
+		SlashVfx.spawn_impact(fx_parent, global_position + Vector2(0, -6) + facing * 30.0, facing, SUMMON_TINT.lightened(0.5))
+	elif striker == "rodya":  # 큰 도끼를 어깨 너머에서 내리찍는다: 넓은 궤적 + 날이 박힌 자리 충격
+		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -13) + facing * 11.0, facing, SUMMON_TINT.lightened(0.5), 32.0)
+		SlashVfx.spawn_impact(fx_parent, global_position + Vector2(0, -8) + facing * 27.0, facing, SUMMON_TINT.lightened(0.5))
 	elif striker == "ryoshu":  # 긴 대태도를 칼집째 크게 휘두른다: 넓은 참격 궤적
 		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -12) + facing * 10.0, facing, SUMMON_TINT.lightened(0.5), 30.0)
 	else:
@@ -325,6 +336,7 @@ func try_dodge() -> bool:
 	_ghost_t = 0.03  # 첫 잔상은 조금 움직인 뒤에 (단테와 겹치지 않게)
 	_dodge_cd = DODGE_COOLDOWN
 	_invuln_t = maxf(_invuln_t, DODGE_INVULN)
+	GameAudio.play("dodge")
 	return true
 
 
@@ -337,6 +349,7 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	_hurt_flash = 0.12
 	_hurt_anim_t = 0.18
 	set_sp(sp - 2)
+	GameAudio.play("player_hurt")
 	hp_changed.emit(hp, max_hp)
 	shake_requested.emit(3.0)
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -22), str(amount), Color("#ff6b6b"))
@@ -373,6 +386,7 @@ func use_item(id: String) -> bool:
 		if hp >= max_hp:
 			return false
 		heal(int(item["heal"]))
+		GameAudio.play("heal", 0.0)
 	inventory.remove(id, 1)
 	return true
 
@@ -381,6 +395,7 @@ func pick_up(id: String, count: int) -> int:
 	var left := inventory.add(id, count)
 	if left < count:
 		item_picked.emit(id, count - left)
+		GameAudio.play("pickup", 0.03)
 	return left
 
 

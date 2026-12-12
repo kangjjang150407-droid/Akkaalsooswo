@@ -198,6 +198,8 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 	state = State.WINDUP
 	_t = def["windup"]
 	_alert.visible = true
+	if def["attack"] in ["shockwave", "ebony"]:
+		GameAudio.play("warn", 0.0)
 	match def["attack"]:
 		"shockwave":  # 소리를 지르며 퍼지는 충격파: 예고 동안 바닥에 범위 표시
 			var h := EnemyHazard.spawn(_hazard_parent(), self, "ring", global_position, def["damage"], _t)
@@ -330,6 +332,7 @@ func take_hit(amount: int, dir: Vector2) -> void:
 	var fx := get_parent()
 	DamageNumber.spawn(fx, global_position + Vector2(0, -16), str(dmg), Color("#ffe08a") if dmg >= amount else Color("#b8c0c8"))
 	HitSpark.spawn(fx, global_position + Vector2(0, -10))
+	GameAudio.play("hit")
 	if state == State.IDLE and def["attack"] != "none":
 		state = State.CHASE
 	if hp == 0:
@@ -372,6 +375,7 @@ func _try_spawn_minion() -> void:
 func _begin_transform() -> void:
 	state = State.TRANSFORM
 	_t = 0.6
+	GameAudio.play("transform", 0.0)
 	_alert.visible = false
 	hp = 1
 
@@ -405,6 +409,8 @@ func _die(silent: bool = false) -> void:
 	collision_mask = 0
 	_alert.visible = false
 	var parent := get_parent()
+	if not silent:
+		GameAudio.play("boss_die" if is_boss() else "enemy_die")
 	if not silent and not def.get("no_drop", false):
 		var table: Array = EnemyDB.DROP_BOSS if is_boss() else EnemyDB.DROP_COMMON
 		for row: Array in table:

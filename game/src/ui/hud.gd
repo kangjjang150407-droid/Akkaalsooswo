@@ -66,7 +66,8 @@ func _ready() -> void:
 	inventory_panel.closed.connect(_close_inventory)
 	add_child(inventory_panel)
 
-	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
+	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["배경음악", toggle_music], ["효과음", toggle_sfx], ["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
+	_refresh_sound_buttons()
 	_over_panel = _make_modal("단테가 쓰러졌다", [["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
 	_over_stats = Label.new()
 	_over_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -97,9 +98,36 @@ func _make_button(text_value: String, cb: Callable) -> Button:
 	b.text = text_value
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(52, 22)
+	b.pressed.connect(_click)
 	b.pressed.connect(cb)
 	add_child(b)
 	return b
+
+
+## 일시정지 메뉴의 소리 켬/끔 (설정은 user://settings.json 에 저장)
+func toggle_music() -> void:
+	GameAudio.set_music_on(not GameAudio.music_on)
+	_refresh_sound_buttons()
+
+
+func toggle_sfx() -> void:
+	GameAudio.set_sfx_on(not GameAudio.sfx_on)
+	_refresh_sound_buttons()
+
+
+func sound_button_texts() -> Array[String]:
+	var box := _pause_panel.get_meta("box") as VBoxContainer
+	return [(box.get_child(2) as Button).text, (box.get_child(3) as Button).text]
+
+
+func _refresh_sound_buttons() -> void:
+	var box := _pause_panel.get_meta("box") as VBoxContainer
+	(box.get_child(2) as Button).text = "배경음악: " + ("켬" if GameAudio.music_on else "끔")
+	(box.get_child(3) as Button).text = "효과음: " + ("켬" if GameAudio.sfx_on else "끔")
+
+
+func _click() -> void:
+	GameAudio.play("click", 0.02)
 
 
 func _make_modal(title: String, actions: Array) -> Control:
@@ -130,6 +158,7 @@ func _make_modal(title: String, actions: Array) -> Control:
 		b.text = a[0]
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(0, 26)
+		b.pressed.connect(_click)
 		b.pressed.connect(a[1])
 		box.add_child(b)
 	root.set_meta("box", box)
@@ -336,6 +365,8 @@ func _on_player_died() -> void:
 	_release_all_touches()
 	_over_stats.text = "도달: 스테이지 %s (%s)\n체크포인트: 스테이지 %s 시작 지점" % [stage_label, area_name, checkpoint_label]
 	_over_panel.visible = true
+	GameAudio.stop_music(0.4)
+	GameAudio.play("game_over", 0.0)
 
 
 func show_stage_clear(title: String, stats: String) -> void:
@@ -343,6 +374,8 @@ func show_stage_clear(title: String, stats: String) -> void:
 	((_clear_panel.get_meta("box") as VBoxContainer).get_child(0) as Label).text = title
 	_clear_stats.text = stats
 	_clear_panel.visible = true
+	GameAudio.stop_music(0.6)
+	GameAudio.play("stage_clear", 0.0)
 	get_tree().paused = true
 
 
@@ -382,8 +415,10 @@ func show_dialog(speaker: String, line: String, options: Array) -> void:
 		b.text = options[i][0]
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(80, 24)
+		b.pressed.connect(_click)
 		b.pressed.connect(choose_dialog.bind(i))
 		row.add_child(b)
+	GameAudio.play("dialog", 0.0)
 	get_tree().paused = true
 
 

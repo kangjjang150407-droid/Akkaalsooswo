@@ -52,6 +52,11 @@ func _run() -> void:
 
 	print("== 스모크 테스트 (메인 씬)")
 	Checkpoint.clear()  # 이전 실행의 체크포인트가 1-1 시작을 바꾸지 않게
+	var keep_music := GameAudio.music_on
+	var keep_sfx := GameAudio.sfx_on
+	GameAudio.load_settings()
+	GameAudio.music_on = true
+	GameAudio.sfx_on = true
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await _frames(5)
@@ -59,6 +64,7 @@ func _run() -> void:
 	var hud: Hud = main.hud
 	_ok(player != null and player.alive, "단테 생성")
 	await _bus_tests(main, player, hud)
+	await _audio_tests(main, player, hud)
 	_ok(main.map.floor_count() > 300, "맵 생성 (바닥 %d칸)" % main.map.floor_count())
 	var m: BackstreetMap = main.map
 	_ok(m.buildings.size() >= 10 and m.props.size() >= 5 and m.poles.size() >= 3, "뒷골목 배치: 건물 %d·소품 %d·전봇대 %d" % [m.buildings.size(), m.props.size(), m.poles.size()])
@@ -91,7 +97,7 @@ func _run() -> void:
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
-	_ok(strikes_ok and Dante.SUMMONS.size() == 7 and Dante.SUMMONS[6] == "heathcliff", "소환 수감자 7명(이상·파우스트·돈키호테·료슈·뫼르소·홍루·히스클리프) 공격 동작 4프레임")
+	_ok(strikes_ok and Dante.SUMMONS.size() == 9 and Dante.SUMMONS[7] == "ishmael" and Dante.SUMMONS[8] == "rodya", "소환 수감자 9명(이상·파우스트·돈키호테·료슈·뫼르소·홍루·히스클리프·이스마엘·로쟈) 공격 동작 4프레임")
 	_ok(player.current_anim() == "idle", "가만히 있으면 idle")
 
 	# 이동 (키보드 입력)
@@ -217,6 +223,9 @@ func _run() -> void:
 	player.take_damage(9999)
 	await process_frame
 	_ok(not player.alive and hud._over_panel.visible, "사망 시 게임 오버 화면")
+	_ok("game_over" in GameAudio.instance().played and GameAudio.instance().current_track == "", "게임 오버: 배경음악 멈춤, 게임 오버 효과음")
+	GameAudio.set_music_on(keep_music)
+	GameAudio.set_sfx_on(keep_sfx)
 
 	Checkpoint.clear()
 	_ok(not Checkpoint.has() and not FileAccess.file_exists(Checkpoint.PATH), "처음부터 다시: 체크포인트 삭제")
@@ -246,6 +255,8 @@ func _bus_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(main.in_bus and main.map.theme == "bus" and get_nodes_in_group("enemies").is_empty(), "시작 지점: 메피스토펠레스 내부, 적 없음")
 	_ok(_npc("vergilius") != null and _npc("charon") != null, "NPC: 베르길리우스·카론")
 	_ok(hud.stage_label == "" and hud.area_name == "메피스토펠레스", "HUD 표기: 메피스토펠레스")
+	var au := GameAudio.instance()
+	_ok(au != null and au.current_track == "bus" and au.is_music_playing(), "배경음악: 버스 안 곡 재생")
 	await _talk(player, hud, "vergilius")
 	_ok(hud.is_dialog_open() and hud.dialog_text() == "베르길리우스: 이번 목적지는 뒷골목입니다, 관리자 단테.", "베르길리우스 대사 (%s)" % hud.dialog_text())
 	_ok(paused, "대화 중 일시정지")
@@ -254,6 +265,7 @@ func _bus_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(not hud.is_dialog_open() and not paused and main.in_bus, "확인 → 대화 닫힘, 버스에 그대로")
 	await _talk(player, hud, "charon")
 	_ok(hud.dialog_text() == "카론: 부릉부릉. 메피 출발할게.", "카론 대사 (%s)" % hud.dialog_text())
+	_ok("dialog" in au.played, "대화창 효과음")
 	hud.choose_dialog(1)
 	await process_frame
 	_ok(main.in_bus, "조금 더 있기 → 출발 안 함")
@@ -261,9 +273,54 @@ func _bus_tests(main: Node, player: Dante, hud: Hud) -> void:
 	hud.choose_dialog(0)
 	await _frames(3)
 	_ok(not main.in_bus and main.map.theme == "backstreet" and _npc("charon") == null, "출발 → 스테이지 1-1 뒷골목, NPC 정리")
+	_ok("bus_engine" in au.played and au.current_track == "backstreet", "출발: 엔진 소리, 배경음악 뒷골목 곡으로 교체")
 	player.position = main.map.spawn_position()
 	player.facing = Vector2.RIGHT
 	await _frames(2)
+
+
+## 효과음·배경음악: 음원 로드, 공격·피격 효과음, 켬/끔 설정.
+func _audio_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 소리")
+	var au := GameAudio.instance()
+	var missing: Array[String] = []
+	for t: String in GameAudio.TRACKS:
+		var st: AudioStream = load(GameAudio.BGM_DIR + t + ".ogg")
+		if st == null or st.get_length() < 8.0:
+			missing.append(t)
+	for k: String in GameAudio.SFX:
+		if load(GameAudio.SFX_DIR + k + ".wav") == null:
+			missing.append(k)
+	_ok(missing.is_empty(), "음원 %d곡 + 효과음 %d개 로드 %s" % [GameAudio.TRACKS.size(), GameAudio.SFX.size(), missing])
+	var bad: Array[String] = []
+	for th: String in ["bus", "backstreet", "facility", "split", "golden"]:
+		if not GameAudio.THEME_TRACK.get(th, "") in GameAudio.TRACKS:
+			bad.append(th)
+	_ok(bad.is_empty(), "모든 스테이지 배경에 배경음악 지정 %s" % [bad])
+	au.played.clear()
+	player._attack_cd = 0.0
+	player.try_attack()
+	player._summon_index = 0  # 뒤의 소환 순서 검사가 1타부터 시작하도록
+	_ok("summon" in au.played and ("swing" in au.played or "swing_heavy" in au.played), "공격: 소환·휘두르기 효과음 %s" % [au.played])
+	au.played.clear()
+	player._invuln_t = 0.0
+	player.take_damage(1)
+	player.heal(1)
+	_ok("player_hurt" in au.played, "단테 피격 효과음")
+	hud.toggle_sfx()
+	au.played.clear()
+	GameAudio.play("hit")
+	_ok(not GameAudio.sfx_on and au.played.is_empty() and hud.sound_button_texts()[1] == "효과음: 끔", "효과음 끔 → 재생 안 함, 버튼 '효과음: 끔'")
+	hud.toggle_sfx()
+	hud.toggle_music()
+	_ok(not GameAudio.music_on and AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")) and hud.sound_button_texts()[0] == "배경음악: 끔", "배경음악 끔 → Music 버스 음소거")
+	hud.toggle_music()
+	_ok(GameAudio.music_on and GameAudio.sfx_on and not AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "다시 켬")
+	var f := FileAccess.open(GameAudio.SETTINGS_PATH, FileAccess.READ)
+	_ok(f != null and "music_on" in f.get_as_text(), "소리 설정 저장 (settings.json)")
+	player._attack_cd = 0.0
+	player._command_t = 0.0
+	await _frames(25)  # 지휘 동작이 끝나 idle 로 돌아오게
 
 
 func _kill_all() -> void:
@@ -306,6 +363,7 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.inventory.add("bandage", 1)
 	main.start_stage(2)
 	await _frames(2)
+	_ok(GameAudio.instance().current_track == "facility", "1-3 배경음악: 지부 곡")
 	var bandages := player.inventory.count_of("bandage")
 	Checkpoint.stage_index = -1
 	_ok(Checkpoint.load_file() and Checkpoint.stage_index == 2, "체크포인트 파일에서 스테이지 1-3 읽기")
@@ -359,6 +417,7 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 
 	main.start_stage(3)
 	await _frames(2)
+	_ok(GameAudio.instance().current_track == "abnormality", "1-4 배경음악: 환상체 구역 곡")
 	_ok(_count("ebony_apple") == 1 and _count("doom_calendar") == 1 and get_nodes_in_group("bosses").size() == 2, "1-4: 흑단여왕의 사과 + 종말 달력 (보스 바 2)")
 	var ebony: Enemy
 	var cal: Enemy
@@ -395,6 +454,7 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 
 	main.start_stage(4)
 	await _frames(2)
+	_ok(GameAudio.instance().current_track == "boss", "1-5 배경음악: 보스 곡")
 	var apple: Enemy = get_nodes_in_group("enemies")[0]
 	_ok(main.map.theme == "golden" and main.map.landmark.size == StageArt.LANDMARK_CELLS and not main.map.is_floor(main.map.landmark.position), "1-5 배경: 거짓 사과 숲 + 거대한 황금 사과 (막힌 칸)")
 	_ok(apple.key == "golden_apple" and get_nodes_in_group("enemies").size() == 1, "1-5: 황금빛의 사과")

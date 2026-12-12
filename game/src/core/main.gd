@@ -31,6 +31,7 @@ var _next_wave_t := -1.0
 
 func _ready() -> void:
 	InputSetup.ensure()
+	add_child(GameAudio.new())
 	if not ItemDB.is_loaded():
 		ItemDB.load_db()
 	rng.randomize()
@@ -121,6 +122,7 @@ func enter_bus(next_index: int) -> void:
 	hud.stage_label = ""
 	hud.area_name = "메피스토펠레스"
 	hud.enemies_left = 0
+	GameAudio.music("bus")
 	hud.show_toast("메피스토펠레스 — 다음 목적지: 스테이지 %s" % STAGES[bus_next]["id"])
 
 
@@ -130,8 +132,11 @@ func _on_npc(npc: Npc) -> void:
 		"vergilius":
 			hud.show_dialog("베르길리우스", "이번 목적지는 %s입니다, 관리자 단테." % STAGES[bus_next]["area"], [["확인", null]])
 		"charon":
-			hud.show_dialog("카론", "부릉부릉. 메피 출발할게.", [["출발", func() -> void: start_stage(bus_next)], ["조금 더 있기", null]])
+			hud.show_dialog("카론", "부릉부릉. 메피 출발할게.", [["출발", func() -> void:
+				GameAudio.play("bus_engine", 0.0)
+				start_stage(bus_next)], ["조금 더 있기", null]])
 		"mephistopheles":
+			GameAudio.play("bus_engine", 0.0)
 			enter_bus(stage_index + 1)
 
 
@@ -167,6 +172,7 @@ func start_stage(index: int) -> void:
 			_register(e)
 			world.add_child(e)
 			total += 1
+	GameAudio.music_for_theme(st["theme"])
 	hud.area_name = st["short"]
 	hud.stage_label = st["id"]
 	hud.enemies_left = _enemy_count()
@@ -231,6 +237,7 @@ func _spawn_bus_on_field() -> void:
 	bus.position = _bus_spot()
 	bus.interacted.connect(_on_npc)
 	world.add_child(bus)
+	GameAudio.play("stage_clear", 0.0)
 	hud.show_toast("스테이지 %s 클리어 — 메피스토펠레스가 도착했다" % stage_id())
 
 
