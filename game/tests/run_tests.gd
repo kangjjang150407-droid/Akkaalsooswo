@@ -48,6 +48,13 @@ func _run() -> void:
 	var hud: Hud = main.hud
 	_ok(player != null and player.alive, "단테 생성")
 	_ok(main.map.floor_count() > 300, "맵 생성 (바닥 %d칸)" % main.map.floor_count())
+	var m: BackstreetMap = main.map
+	_ok(m.buildings.size() >= 10 and m.props.size() >= 5 and m.poles.size() >= 3, "뒷골목 배치: 건물 %d·소품 %d·전봇대 %d" % [m.buildings.size(), m.props.size(), m.poles.size()])
+	var spawn_clear := true
+	for b: Dictionary in m.buildings:
+		if (b["rect"] as Rect2i).has_point(m.spawn_cell):
+			spawn_clear = false
+	_ok(spawn_clear and m.is_floor(m.spawn_cell), "시작 지점이 비어 있음")
 	var enemies := get_nodes_in_group("enemies")
 	_ok(enemies.size() == 7, "1층 적 7명 생성 (%d)" % enemies.size())
 	_ok(int(ProjectSettings.get_setting("display/window/handheld/orientation")) == 4, "화면 방향: 가로 고정(sensor landscape) 설정")

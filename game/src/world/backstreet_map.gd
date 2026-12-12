@@ -1,19 +1,29 @@
 class_name BackstreetMap
 extends Node2D
-## 뒷골목 외곽 구역 맵 (2단계 프로토타입).
-## 지형 파괴 없음. 벽과 상자는 고정 장애물이다.
+## 뒷골목 외곽 구역 맵 (2단계 프로토타입, 게임 오리지널 구역 배치).
+## 지형 파괴 없음. 건물·소품·전봇대는 고정 장애물이다.
+## 바닥은 타일맵, 건물·소품·전봇대는 World(y 정렬)에 넣어 캐릭터와 앞뒤가 맞게 그린다.
 ## 4단계에서 거울 던전식 층·방 구조 생성기로 교체한다.
 
 const TILE := 16
 const W := 60
 const H := 40
+const TOP_ROW := 3  ## 맨 위 줄 건물(거리를 따라 늘어선 판잣집) 깊이
 
 enum Cell { FLOOR, WALL, CRATE }
+
+const PROP_KINDS := ["trash", "trash", "trash", "dumpster", "cart", "tires", "planks", "crate", "crate", "hydrant"]
 
 var grid: Array = []  # grid[y][x] = Cell
 var spawn_cell := Vector2i(5, 20)
 var tilemap: TileMapLayer
+var buildings: Array = []  ## {rect: Rect2i, style: int, seed: int}
+var props: Array = []  ## {cell: Vector2i, kind: String, variant: int}
+var poles: Array = []  ## {cell: Vector2i, lamp: bool}
+var puddles: Array = []  ## [center: Vector2, blobs: Array[[offset, rx, ry]]]
 var _floor_cells: Array[Vector2i] = []
+var _floor_tiles: Dictionary = {}  ## Vector2i → BackstreetArt.Tile
+var _shadow_layer: Node2D
 
 
 func build(seed_value: int) -> void:
@@ -21,43 +31,128 @@ func build(seed_value: int) -> void:
 	rng.seed = seed_value
 	_generate(rng)
 	_build_tilemap()
+	_build_ground_decor()
 
+
+# ───────────────────────── 생성 ─────────────────────────
 
 func _generate(rng: RandomNumberGenerator) -> void:
 	grid.clear()
+	buildings.clear()
+	props.clear()
+	poles.clear()
 	for y in H:
 		var row: Array = []
 		for x in W:
-			var edge := x == 0 or y == 0 or x == W - 1 or y == H - 1
+			var edge := x == 0 or y < TOP_ROW or x == W - 1 or y == H - 1
 			row.append(Cell.WALL if edge else Cell.FLOOR)
 		grid.append(row)
-	# 건물 블록 (벽 덩어리)
-	for i in 14:
-		var bw := rng.randi_range(3, 8)
-		var bh := rng.randi_range(2, 5)
-		var bx := rng.randi_range(2, W - bw - 2)
-		var by := rng.randi_range(2, H - bh - 2)
-		if _near_spawn(bx, by, bw, bh):
+	# 맨 위: 거리를 따라 늘어선 건물들
+	var x := 0
+	while x < W:
+		var bw := mini(rng.randi_range(4, 8), W - x)
+		buildings.append({"rect": Rect2i(x, 0, bw, TOP_ROW), "style": rng.randi_range(0, 2), "seed": rng.randi()})
+		x += bw
+	# 구역 안의 판잣집 블록 (골목 폭 2칸 이상 확보)
+	var placed: Array[Rect2i] = []
+	for i in 120:
+		if placed.size() >= 20:
+			break
+		var bw := rng.randi_range(4, 8)
+		var bh := rng.randi_range(2, 4)
+		var r := Rect2i(rng.randi_range(2, W - bw - 2), rng.randi_range(TOP_ROW + 3, H - bh - 2), bw, bh)
+		if _near_spawn(r.position.x, r.position.y, bw, bh):
 			continue
-		for y in range(by, by + bh):
-			for x in range(bx, bx + bw):
-				grid[y][x] = Cell.WALL
-	# 흩어진 상자
-	for i in 30:
-		var x := rng.randi_range(2, W - 3)
-		var y := rng.randi_range(2, H - 3)
-		if grid[y][x] == Cell.FLOOR and not _near_spawn(x, y, 1, 1):
-			grid[y][x] = Cell.CRATE
-	# 시작 지점에서 닿지 않는 바닥은 벽으로 막는다 (적이 갇히지 않도록)
+		var ok := true
+		for o: Rect2i in placed:
+			if o.grow(2).intersects(r):  # 골목 폭 2칸
+				ok = false
+				break
+		if not ok:
+			continue
+		placed.append(r)
+		buildings.append({"rect": r, "style": rng.randi_range(0, 2), "seed": rng.randi()})
+		for yy in range(r.position.y, r.end.y):
+			for xx in range(r.position.x, r.end.x):
+				grid[yy][xx] = Cell.WALL
+	# 전봇대: 맨 위 거리를 따라 일정 간격 + 판잣집 모퉁이 근처
+	var px := rng.randi_range(3, 6)
+	while px < W - 2:
+		_try_pole(Vector2i(px, TOP_ROW + 1), rng.randf() < 0.5)
+		px += rng.randi_range(7, 10)
+	for r: Rect2i in placed:
+		if rng.randf() < 0.75:
+			_try_pole(Vector2i(r.end.x if rng.randf() < 0.5 else r.position.x - 1, r.end.y), rng.randf() < 0.45)
+	# 소품: 건물 앞이나 벽에 붙여 둔다 (쓰레기 더미, 쓰레기통, 수레, 타이어, 판자, 상자, 소화전)
+	for b: Dictionary in buildings:
+		var r: Rect2i = b["rect"]
+		var n := rng.randi_range(1, 3)
+		var hydrant_used := false
+		for k in n:
+			var kind: String = PROP_KINDS[rng.randi() % PROP_KINDS.size()]
+			if kind == "hydrant":
+				if hydrant_used:
+					kind = "trash"
+				hydrant_used = true
+			var c := Vector2i(rng.randi_range(r.position.x, r.end.x - 1), r.end.y)
+			_try_prop(c, kind, rng.randi_range(0, 3))
+	for i in 14:
+		var kind: String = PROP_KINDS[rng.randi() % PROP_KINDS.size()]
+		_try_prop(Vector2i(rng.randi_range(2, W - 3), rng.randi_range(TOP_ROW + 1, H - 3)), kind, rng.randi_range(0, 3))
+	# 시작 지점에서 닿지 않는 바닥은 잔해로 막는다 (적이 갇히지 않도록)
 	var reach := _flood(spawn_cell)
 	_floor_cells.clear()
+	_floor_tiles.clear()
 	for y in H:
-		for x in W:
-			if grid[y][x] == Cell.FLOOR:
-				if reach.has(Vector2i(x, y)):
-					_floor_cells.append(Vector2i(x, y))
+		for xx in W:
+			if grid[y][xx] == Cell.FLOOR:
+				if reach.has(Vector2i(xx, y)):
+					_floor_cells.append(Vector2i(xx, y))
 				else:
-					grid[y][x] = Cell.WALL
+					grid[y][xx] = Cell.WALL
+					_floor_tiles[Vector2i(xx, y)] = BackstreetArt.Tile.RUBBLE
+	# 바닥 무늬: 대부분 아스팔트, 가끔 금·웅덩이·쓰레기·맨홀, 맨 위 거리에는 차선
+	for c: Vector2i in _floor_cells:
+		var t: int = [BackstreetArt.Tile.ASPHALT, BackstreetArt.Tile.ASPHALT_B, BackstreetArt.Tile.ASPHALT_C][rng.randi() % 3]
+		var roll := rng.randf()
+		if c.y == TOP_ROW + 2 and c.x % 4 < 2:
+			t = BackstreetArt.Tile.ROAD_LINE
+		elif roll < 0.05:
+			t = BackstreetArt.Tile.CRACK
+		elif roll < 0.085:
+			t = BackstreetArt.Tile.DEBRIS
+		elif roll < 0.089:
+			t = BackstreetArt.Tile.MANHOLE
+		_floor_tiles[c] = t
+	# 물웅덩이: 크기·모양이 제각각인 타원 몇 개를 겹쳐 바닥 위에 그린다
+	puddles.clear()
+	for i in 26:
+		var c: Vector2i = _floor_cells[rng.randi_range(0, _floor_cells.size() - 1)]
+		var blobs: Array = []
+		for k in rng.randi_range(2, 4):
+			blobs.append([Vector2(rng.randf_range(-10, 10), rng.randf_range(-3, 3)), rng.randf_range(5, 12), rng.randf_range(2.5, 4.5)])
+		puddles.append([cell_to_world(c), blobs])
+
+
+func _free_cell(c: Vector2i) -> bool:
+	return c.x > 0 and c.y >= TOP_ROW and c.x < W - 1 and c.y < H - 1 and grid[c.y][c.x] == Cell.FLOOR and not _near_spawn(c.x, c.y, 1, 1)
+
+
+func _try_pole(c: Vector2i, lamp: bool) -> void:
+	if not _free_cell(c):
+		return
+	grid[c.y][c.x] = Cell.CRATE
+	poles.append({"cell": c, "lamp": lamp})
+
+
+func _try_prop(c: Vector2i, kind: String, variant: int) -> void:
+	var cells := BackstreetArt.prop_cells(kind)
+	for k in cells:
+		if not _free_cell(c + Vector2i(k, 0)):
+			return
+	for k in cells:
+		grid[c.y][c.x + k] = Cell.CRATE
+	props.append({"cell": c, "kind": kind, "variant": variant})
 
 
 func _near_spawn(x: int, y: int, w: int, h: int) -> bool:
@@ -81,6 +176,8 @@ func _flood(start: Vector2i) -> Dictionary:
 	return seen
 
 
+# ───────────────────────── 그리기 ─────────────────────────
+
 func _build_tilemap() -> void:
 	if tilemap:
 		tilemap.queue_free()
@@ -90,14 +187,14 @@ func _build_tilemap() -> void:
 	ts.set_physics_layer_collision_layer(0, 1)
 	ts.set_physics_layer_collision_mask(0, 0)
 	var src := TileSetAtlasSource.new()
-	src.texture = PlaceholderArt.tileset_texture()
+	src.texture = BackstreetArt.tileset()
 	src.texture_region_size = Vector2i(TILE, TILE)
 	var sid := ts.add_source(src)
-	for i in 3:
+	for i in BackstreetArt.TILE_COUNT:
 		src.create_tile(Vector2i(i, 0))
 	var half := TILE * 0.5
 	var square := PackedVector2Array([Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)])
-	for i in [1, 2]:
+	for i in [BackstreetArt.Tile.RUBBLE, BackstreetArt.Tile.FENCE, BackstreetArt.Tile.ASPHALT_SOLID]:
 		var td := src.get_tile_data(Vector2i(i, 0), 0)
 		td.add_collision_polygon(0)
 		td.set_collision_polygon_points(0, 0, square)
@@ -106,7 +203,115 @@ func _build_tilemap() -> void:
 	add_child(tilemap)
 	for y in H:
 		for x in W:
-			tilemap.set_cell(Vector2i(x, y), sid, Vector2i(int(grid[y][x]), 0))
+			var c := Vector2i(x, y)
+			var t: int
+			match grid[y][x]:
+				Cell.FLOOR:
+					t = _floor_tiles.get(c, BackstreetArt.Tile.ASPHALT)
+				Cell.CRATE:
+					t = BackstreetArt.Tile.ASPHALT_SOLID
+				_:
+					# 건물 밑은 건물 그림이 덮는다. 바깥 테두리는 함석 담장, 막힌 바닥은 잔해.
+					t = _floor_tiles.get(c, BackstreetArt.Tile.FENCE)
+			tilemap.set_cell(c, sid, Vector2i(t, 0))
+
+
+## 바닥 위, 캐릭터 아래에 그리는 것: 건물·소품 그림자, 가로등과 창에서 떨어지는 빛.
+func _build_ground_decor() -> void:
+	if _shadow_layer:
+		_shadow_layer.queue_free()
+	_shadow_layer = Node2D.new()
+	_shadow_layer.name = "GroundDecor"
+	add_child(_shadow_layer)
+	_shadow_layer.draw.connect(_draw_shadows)
+	_shadow_layer.queue_redraw()
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for p: Dictionary in poles:
+		if p["lamp"]:
+			var g := Sprite2D.new()
+			g.texture = BackstreetArt.glow()
+			g.material = add_mat
+			g.position = cell_to_world(p["cell"]) + Vector2(10, 4)
+			g.scale = Vector2(2.6, 1.6)
+			g.modulate = Color(0.9, 0.85, 0.6, 0.22)
+			_shadow_layer.add_child(g)
+
+
+func _draw_shadows() -> void:
+	# 물웅덩이 (테두리 어둡게 → 안쪽 하늘빛 → 반사 줄)
+	for pd: Array in puddles:
+		for pass_i in 2:
+			for b: Array in pd[1]:
+				var center: Vector2 = pd[0] + b[0]
+				var rx: float = b[1] + (1.0 if pass_i == 0 else 0.0)
+				var ry: float = b[2] + (1.0 if pass_i == 0 else 0.0)
+				_shadow_layer.draw_set_transform(center, 0.0, Vector2(rx / ry, 1.0))
+				_shadow_layer.draw_circle(Vector2.ZERO, ry, Color("#2a2e33") if pass_i == 0 else Color("#434e57"))
+		_shadow_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var b0: Array = pd[1][0]
+		var hp: Vector2 = pd[0] + b0[0] + Vector2(-b0[1] * 0.4, -1)
+		_shadow_layer.draw_rect(Rect2(hp.x, hp.y, b0[1] * 0.6, 1), Color("#62707a"))
+	var sh := Color(0, 0, 0, 0.32)
+	for b: Dictionary in buildings:
+		var r: Rect2i = b["rect"]
+		var y := float(r.end.y * TILE)
+		_shadow_layer.draw_rect(Rect2(r.position.x * TILE, y, r.size.x * TILE, 4), sh)
+		_shadow_layer.draw_rect(Rect2(r.position.x * TILE, y + 4, r.size.x * TILE, 3), Color(0, 0, 0, 0.14))
+	for p: Dictionary in props:
+		var c: Vector2i = p["cell"]
+		var wpx := BackstreetArt.prop_cells(p["kind"]) * TILE
+		_shadow_layer.draw_rect(Rect2(c.x * TILE + 1, c.y * TILE + 12, wpx - 2, 4), Color(0, 0, 0, 0.25))
+	for p: Dictionary in poles:
+		var c: Vector2i = p["cell"]
+		_shadow_layer.draw_rect(Rect2(c.x * TILE + 4, c.y * TILE + 12, 9, 3), Color(0, 0, 0, 0.3))
+
+
+## 건물·소품·전봇대를 y 정렬 World 에 넣는다. 전선은 wires 노드(캐릭터 위)에 넣는다.
+func populate(world: Node2D, wires: WireOverlay) -> void:
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for b: Dictionary in buildings:
+		var r: Rect2i = b["rect"]
+		var tex := BackstreetArt.building(r.size.x, r.size.y, b["style"], b["seed"])
+		var s := Sprite2D.new()
+		s.name = "Building"
+		s.texture = tex
+		s.position = Vector2(r.position.x * TILE + r.size.x * TILE * 0.5, r.end.y * TILE)
+		s.offset = Vector2(0, -tex.get_height() * 0.5)
+		world.add_child(s)
+		# 청록 창 불빛: 창 위에 은은한 빛
+		var key := BackstreetArt.building_key(r.size.x, r.size.y, b["style"], b["seed"])
+		for wr: Rect2i in BackstreetArt.building_windows(key):
+			var g := Sprite2D.new()
+			g.texture = BackstreetArt.glow()
+			g.material = add_mat
+			g.position = Vector2(-tex.get_width() * 0.5, -tex.get_height()) + Vector2(wr.get_center())
+			g.scale = Vector2(0.9, 0.75)
+			g.modulate = Color(BackstreetArt.GLOW_TEAL, 0.35)
+			s.add_child(g)
+	for p: Dictionary in props:
+		var tex := BackstreetArt.prop(p["kind"], p["variant"])
+		var c: Vector2i = p["cell"]
+		var s := Sprite2D.new()
+		s.name = "Prop"
+		s.texture = tex
+		s.position = Vector2(c.x * TILE + BackstreetArt.prop_cells(p["kind"]) * TILE * 0.5, c.y * TILE + TILE - 1)
+		s.offset = Vector2(0, -tex.get_height() * 0.5)
+		world.add_child(s)
+	var tops: Array[Vector2] = []
+	for p: Dictionary in poles:
+		var c: Vector2i = p["cell"]
+		var tex := BackstreetArt.prop("pole_lamp" if p["lamp"] else "pole")
+		var s := Sprite2D.new()
+		s.name = "Pole"
+		s.texture = tex
+		s.position = Vector2(c.x * TILE + TILE * 0.5, c.y * TILE + TILE - 1)
+		s.offset = Vector2(0, -tex.get_height() * 0.5)
+		world.add_child(s)
+		tops.append(s.position + Vector2(0, -tex.get_height() + 9))
+	if wires:
+		wires.set_poles(tops)
 
 
 func is_floor(cell: Vector2i) -> bool:

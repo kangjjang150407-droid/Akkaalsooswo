@@ -28,6 +28,15 @@ func _ready() -> void:
 	world.y_sort_enabled = true
 	add_child(world)
 
+	# 전선(캐릭터 위), 건물·소품·전봇대(y 정렬), 안개 낀 회청색 톤, 비·안개
+	var wires := WireOverlay.new()
+	add_child(wires)
+	map.populate(world, wires)
+	var tint := CanvasModulate.new()
+	tint.color = Color(0.76, 0.82, 0.88)
+	add_child(tint)
+	add_child(BackstreetAtmosphere.new())
+
 	player = Dante.new()
 	player.position = map.spawn_position()
 	world.add_child(player)
