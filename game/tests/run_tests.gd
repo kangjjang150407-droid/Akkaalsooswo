@@ -97,7 +97,7 @@ func _run() -> void:
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
-	_ok(strikes_ok and Dante.SUMMONS.size() == 9 and Dante.SUMMONS[7] == "ishmael" and Dante.SUMMONS[8] == "rodya", "소환 수감자 9명(이상·파우스트·돈키호테·료슈·뫼르소·홍루·히스클리프·이스마엘·로쟈) 공격 동작 4프레임")
+	_ok(strikes_ok and Dante.SUMMONS.size() == 10 and Dante.SUMMONS[7] == "ishmael" and Dante.SUMMONS[8] == "rodya" and Dante.SUMMONS[9] == "sinclair", "소환 수감자 10명(이상·파우스트·돈키호테·료슈·뫼르소·홍루·히스클리프·이스마엘·로쟈·싱클레어) 공격 동작 4프레임")
 	_ok(player.current_anim() == "idle", "가만히 있으면 idle")
 
 	# 이동 (키보드 입력)

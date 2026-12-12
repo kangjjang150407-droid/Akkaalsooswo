@@ -61,6 +61,12 @@ const RO_H := 60
 const RO_OX := 34
 const RO_OY := 26
 
+## 싱클레어: 날에 'VOGEL'이 새겨진 거대한 할버드
+const SC_W := 108
+const SC_H := 62
+const SC_OX := 44
+const SC_OY := 28
+
 const STRIKE_POSES := ["ready", "strike", "follow", "idle"]
 
 static var _cache: Dictionary = {}
@@ -1555,6 +1561,188 @@ static func rodya(pose: String = "idle") -> ImageTexture:
 	)
 
 
+# ───────────────── 싱클레어 (사용자 제공 일러스트·설정) ─────────────────
+## 짧은 금발, 노란 눈, 흰 셔츠 + 빨간 넥타이 + 멜빵, 정강이까지 오는 검은 코트(붉은 안감),
+## 검은 장갑, 검은 바지와 구두.
+static func _sinclair_body() -> Image:
+	var img := Image.create(22, 34, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var hair := Color("#d8b048")
+	var hair_hi := Color("#f0d070")
+	var hair_dk := Color("#a88030")
+	var coat := Color("#202226")
+	var coat_hi := Color("#3a3e46")
+	var skin := Color("#f0dcc8")
+	var skin_dk := Color("#d8bea8")
+	# 검은 구두
+	PlaceholderArt._rect(img, 6, 31, 4, 3, Color("#121214"))
+	PlaceholderArt._rect(img, 12, 31, 4, 3, Color("#121214"))
+	PlaceholderArt._px(img, 7, 31, Color("#4a4a50"))
+	PlaceholderArt._px(img, 13, 31, Color("#4a4a50"))
+	# 검은 바지 (주름선)
+	PlaceholderArt._rect(img, 7, 19, 8, 12, Color("#26282e"))
+	PlaceholderArt._rect(img, 10, 22, 2, 9, Color(0, 0, 0, 0))
+	PlaceholderArt._rect(img, 8, 21, 1, 9, Color("#3a3e46"))
+	PlaceholderArt._rect(img, 13, 21, 1, 9, Color("#3a3e46"))
+	# 코트: 앞이 열려 붉은 안감이 보이고, 정강이까지 뾰족한 자락
+	PlaceholderArt._rect(img, 4, 10, 3, 18, coat)
+	PlaceholderArt._rect(img, 15, 10, 3, 18, coat)
+	PlaceholderArt._rect(img, 6, 17, 1, 10, Color("#5a1418"))
+	PlaceholderArt._rect(img, 15, 17, 1, 10, Color("#5a1418"))
+	PlaceholderArt._rect(img, 4, 10, 1, 17, coat_hi)
+	PlaceholderArt._px(img, 4, 28, coat)
+	PlaceholderArt._px(img, 17, 28, coat)
+	PlaceholderArt._px(img, 17, 29, coat)
+	# 흰 셔츠 + 검은 멜빵 + 빨간 넥타이
+	PlaceholderArt._rect(img, 7, 10, 8, 8, Color("#ecebe4"))
+	PlaceholderArt._rect(img, 7, 10, 1, 8, Color("#cccac2"))
+	PlaceholderArt._rect(img, 8, 11, 1, 7, Color("#18181a"))
+	PlaceholderArt._rect(img, 13, 11, 1, 7, Color("#18181a"))
+	PlaceholderArt._rect(img, 10, 10, 2, 1, Color("#9a1c1c"))
+	PlaceholderArt._rect(img, 10, 11, 2, 6, Color("#8a1818"))
+	PlaceholderArt._px(img, 10, 17, Color("#8a1818"))
+	# 벨트 + 은색 고리
+	PlaceholderArt._rect(img, 7, 18, 8, 1, Color("#101012"))
+	for bx in [8, 11, 13]:
+		PlaceholderArt._px(img, bx, 18, Color("#b8bcc2"))
+	# 사원증
+	PlaceholderArt._rect(img, 12, 12, 2, 3, Color("#e8e6e0"))
+	PlaceholderArt._px(img, 12, 12, Color("#c82020"))
+	PlaceholderArt._px(img, 13, 12, Color("#c82020"))
+	# 왼팔: 코트 소매(빨간 줄) + 검은 장갑, 아래로 내린다
+	PlaceholderArt._rect(img, 2, 11, 2, 8, coat)
+	PlaceholderArt._px(img, 2, 17, Color("#c02a2a"))
+	PlaceholderArt._px(img, 3, 17, Color("#c02a2a"))
+	PlaceholderArt._rect(img, 2, 19, 2, 2, Color("#16161a"))
+	# 목, 얼굴: 노란 눈, 무표정
+	PlaceholderArt._rect(img, 10, 9, 2, 1, skin_dk)
+	PlaceholderArt._rect(img, 8, 3, 6, 6, skin)
+	PlaceholderArt._rect(img, 8, 8, 6, 1, skin_dk)
+	PlaceholderArt._px(img, 9, 5, Color("#c8a028"))
+	PlaceholderArt._px(img, 12, 5, Color("#c8a028"))
+	PlaceholderArt._px(img, 9, 4, Color("#7a5a20"))
+	PlaceholderArt._px(img, 12, 4, Color("#7a5a20"))
+	PlaceholderArt._px(img, 10, 7, skin_dk)
+	# 짧은 금발 (귀 아래까지, 앞머리가 눈썹을 덮는다)
+	PlaceholderArt._rect(img, 7, 0, 8, 3, hair)
+	PlaceholderArt._rect(img, 7, 3, 1, 5, hair)
+	PlaceholderArt._rect(img, 14, 3, 1, 5, hair)
+	PlaceholderArt._px(img, 6, 2, hair_dk)
+	PlaceholderArt._px(img, 15, 2, hair_dk)
+	PlaceholderArt._px(img, 6, 6, hair_dk)
+	PlaceholderArt._px(img, 15, 7, hair_dk)
+	PlaceholderArt._px(img, 8, 3, hair)
+	PlaceholderArt._px(img, 11, 3, hair)
+	PlaceholderArt._px(img, 13, 3, hair_dk)
+	PlaceholderArt._px(img, 9, 0, hair_hi)
+	PlaceholderArt._px(img, 12, 1, hair_hi)
+	return img
+
+
+## 거대한 할버드 (사용자 제공 설정): 아주 긴 검은 자루, 끝에 창날, 한쪽에 초승달 도끼날,
+## 반대쪽에 갈고리 가시. 도끼날에 'VOGEL'이 새겨져 있다 (검은 획 다섯 개로 표현).
+## hand = 쥔 손, dir = 창끝 방향. 도끼날은 perp 쪽으로 난다.
+static func _halberd(img: Image, hand: Vector2, dir: Vector2) -> void:
+	const SHAFT := 30.0
+	const TAIL := -12.0
+	dir = dir.normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	var put := func(t: float, sv: float, c: Color) -> void:
+		var q := hand + dir * t + perp * sv
+		PlaceholderArt._px(img, int(round(q.x)), int(round(q.y)), c)
+	# 자루 (중간중간 은빛 마디)
+	var t := TAIL
+	while t <= SHAFT:
+		var c := Color("#2c2c32")
+		if absf(fmod(t, 9.0)) < 0.5:
+			c = Color("#8a8e96")
+		put.call(t, 0.0, c)
+		put.call(t, 0.6, Color("#141418"))
+		t += 0.4
+	# 자루 끝 물미 (작은 뾰족 끝)
+	put.call(TAIL - 0.6, 0.0, Color("#6a6e76"))
+	put.call(TAIL - 1.4, 0.0, Color("#3a3a40"))
+	# 맨 끝 창날: 길고 가는 마름모
+	t = SHAFT
+	while t <= SHAFT + 8.0:
+		var k := (t - SHAFT) / 8.0
+		var half := 1.6 * (1.0 - absf(k - 0.3) / 0.7)
+		var sv := -half
+		while sv <= half + 0.01:
+			put.call(t, sv, Color("#c8ccd2") if sv < 0.0 else Color("#5a5e66"))
+			sv += 0.4
+		put.call(t, 0.0, Color("#1e1e22"))
+		t += 0.3
+	# 도끼날 반대쪽 갈고리 가시
+	for i in 5:
+		put.call(SHAFT - 5.0 + i * 0.3, -1.0 - i * 0.9, Color("#3a3a42") if i < 4 else Color("#a8acb2"))
+	# 초승달 도끼날 (자루 쪽 목은 좁고, 날 끝은 넓게 휜다)
+	const C := SHAFT - 5.0
+	t = C - 6.0
+	while t <= C + 5.0:
+		var u := (t - C) / 6.0 if t < C else (t - C) / 5.0
+		var reach := 3.0 + 6.0 * (1.0 - u * u)
+		var root := 0.6 + 3.0 * maxf(0.0, absf(u) - 0.35)
+		var sv := root
+		while sv <= reach:
+			var col := Color("#3a3a42") if int(round(t * 0.9 + sv)) % 3 else Color("#4c5058")
+			if sv > reach - 0.9:
+				col = Color("#eceef0")  # 벼린 날
+			elif sv > reach - 2.0:
+				col = Color("#a8acb2") if int(round(t * 1.3)) % 3 else Color("#6a6e76")
+			put.call(t, sv, col)
+			sv += 0.4
+		t += 0.3
+	# 날 위의 새긴 글자 VOGEL
+	for i in 5:
+		put.call(C - 3.0 + i * 1.5, 4.0, Color("#d8dade"))
+	# 날과 자루를 잇는 목
+	for k in [-1.0, 0.0, 1.0]:
+		put.call(C + k, 0.8, Color("#5a5e66"))
+
+
+## 싱클레어 한 프레임. pose: idle(할버드를 비스듬히 낮게 든다) / ready(머리 위로 치켜듦)
+## / strike(앞으로 크게 내리벤다) / follow(벤 뒤)
+static func sinclair(pose: String = "idle") -> ImageTexture:
+	return _cached("sc_" + pose, SC_W, SC_H, func(img: Image) -> void:
+		var ox := SC_OX
+		var oy := SC_OY
+		var cx := ox + 11
+		var hand: Vector2
+		var dir: Vector2
+		var behind := false
+		match pose:
+			"ready":
+				hand = Vector2(cx + 3, oy + 6)
+				dir = Vector2(-0.55, -1)
+				behind = true
+			"strike":
+				hand = Vector2(cx + 8, oy + 12)
+				dir = Vector2(1, -0.1)
+			"follow":
+				hand = Vector2(cx + 7, oy + 15)
+				dir = Vector2(1, 0.4)
+			_:
+				hand = Vector2(cx + 6, oy + 15)
+				dir = Vector2(1, -0.35)
+		if behind:
+			_halberd(img, hand, dir)
+			_blend_body(img, _sinclair_body(), ox, oy)
+		else:
+			_blend_body(img, _sinclair_body(), ox, oy)
+			_halberd(img, hand, dir)
+		# 오른팔: 코트 소매(빨간 줄) + 검은 장갑
+		var shoulder := Vector2(cx + 5, oy + 11)
+		var elbow := shoulder.lerp(hand, 0.5)
+		_line(img, shoulder, elbow, Color("#202226"))
+		_line(img, shoulder + Vector2(0, 1), elbow + Vector2(0, 1), Color("#3a3e46"))
+		_line(img, elbow, hand, Color("#202226"))
+		var cuff := elbow.lerp(hand, 0.7)
+		PlaceholderArt._px(img, int(round(cuff.x)), int(round(cuff.y)), Color("#c02a2a"))
+		PlaceholderArt._px(img, int(round(hand.x)), int(round(hand.y)), Color("#16161a"))
+	)
+
+
 ## 수감자 공격 동작 SpriteFrames ("strike": 준비 → 공격 → 마무리 → 기본자세).
 static func strike_frames(key: String) -> SpriteFrames:
 	var ck := "frames_" + key
@@ -1590,6 +1778,8 @@ static func canvas_size(key: String) -> Vector2i:
 			return Vector2i(IS_W, IS_H)
 		"rodya":
 			return Vector2i(RO_W, RO_H)
+		"sinclair":
+			return Vector2i(SC_W, SC_H)
 	return Vector2i(YI_W, YI_H)
 
 
@@ -1611,4 +1801,6 @@ static func pose_texture(key: String, pose: String) -> ImageTexture:
 			return ishmael(pose)
 		"rodya":
 			return rodya(pose)
+		"sinclair":
+			return sinclair(pose)
 	return yi_sang(pose)
