@@ -32,10 +32,13 @@ func _ready() -> void:
 	if not ItemDB.is_loaded():
 		ItemDB.load_db()
 	rng.randomize()
+	# 체크포인트가 있으면 그 스테이지부터 시작한다
+	Checkpoint.load_file()
+	var first := clampi(Checkpoint.stage_index, 0, STAGES.size() - 1) if Checkpoint.has() else 0
 
 	map = BackstreetMap.new()
 	add_child(map)
-	map.build(rng.randi(), STAGES[0]["theme"])
+	map.build(rng.randi(), STAGES[first]["theme"])
 
 	# 적 범위 공격 예고 표시: 바닥 위, 캐릭터 아래
 	hazards = Node2D.new()
@@ -77,7 +80,9 @@ func _ready() -> void:
 	hud.bind(player)
 	hud.restart_requested.connect(_restart)
 
-	start_stage(0)
+	if Checkpoint.has() and not Checkpoint.inventory_data.is_empty():
+		player.inventory.load_dict(Checkpoint.inventory_data)
+	start_stage(first)
 
 
 func _enemy_count() -> int:
@@ -115,7 +120,10 @@ func start_stage(index: int) -> void:
 	hud.area_name = st["short"]
 	hud.stage_label = st["id"]
 	hud.enemies_left = _enemy_count()
-	hud.show_toast("스테이지 %s — %s" % [st["id"], st["area"]])
+	# 체크포인트: 스테이지 시작 시점(가방 포함)을 저장
+	Checkpoint.save(stage_index, player.inventory)
+	hud.checkpoint_label = st["id"]
+	hud.show_toast("스테이지 %s — %s · 체크포인트 저장" % [st["id"], st["area"]])
 
 
 ## 스테이지 배경이 바뀌면 맵을 새로 만들고 단테를 시작 지점으로 옮긴다.
@@ -176,5 +184,8 @@ func _process(delta: float) -> void:
 			start_stage(stage_index + 1)
 
 
-func _restart() -> void:
+## from_start 이면 체크포인트를 지우고 1-1 부터, 아니면 마지막 체크포인트부터.
+func _restart(from_start: bool = false) -> void:
+	if from_start:
+		Checkpoint.clear()
 	get_tree().reload_current_scene()

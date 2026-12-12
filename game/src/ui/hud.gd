@@ -5,7 +5,7 @@ extends Control
 ## 터치는 _input 에서 직접 처리해 멀티터치(이동하면서 공격)를 지원한다.
 ## 상단 버튼과 팝업(가방·일시정지·게임 오버)은 일반 Button 을 쓴다.
 
-signal restart_requested
+signal restart_requested(from_start: bool)
 
 const TOP_H := 30.0
 const JOY_BASE_R := 34.0
@@ -17,6 +17,7 @@ const QUICKSLOTS := 4
 var player: Dante
 var area_name := "뒷골목"
 var stage_label := "1-1"
+var checkpoint_label := "1-1"
 var enemies_left := 0
 
 var _safe := Rect2()
@@ -63,14 +64,14 @@ func _ready() -> void:
 	inventory_panel.closed.connect(_close_inventory)
 	add_child(inventory_panel)
 
-	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["다시 시작", _request_restart]])
-	_over_panel = _make_modal("단테가 쓰러졌다", [["다시 시작", _request_restart]])
+	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
+	_over_panel = _make_modal("단테가 쓰러졌다", [["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
 	_over_stats = Label.new()
 	_over_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_over_stats.add_theme_color_override("font_color", UiTheme.COL_DIM)
 	(_over_panel.get_meta("box") as VBoxContainer).add_child(_over_stats)
 	(_over_panel.get_meta("box") as VBoxContainer).move_child(_over_stats, 1)
-	_clear_panel = _make_modal("스테이지 클리어", [["처음부터 다시", _request_restart]])
+	_clear_panel = _make_modal("스테이지 클리어", [["처음부터 다시", _request_restart_from_start]])
 	_clear_stats = Label.new()
 	_clear_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_clear_stats.add_theme_color_override("font_color", UiTheme.COL_DIM)
@@ -321,12 +322,17 @@ func _release_all_touches() -> void:
 
 func _request_restart() -> void:
 	get_tree().paused = false
-	restart_requested.emit()
+	restart_requested.emit(false)
+
+
+func _request_restart_from_start() -> void:
+	get_tree().paused = false
+	restart_requested.emit(true)
 
 
 func _on_player_died() -> void:
 	_release_all_touches()
-	_over_stats.text = "도달: 스테이지 %s (%s)" % [stage_label, area_name]
+	_over_stats.text = "도달: 스테이지 %s (%s)\n체크포인트: 스테이지 %s 시작 지점" % [stage_label, area_name, checkpoint_label]
 	_over_panel.visible = true
 
 

@@ -41,6 +41,7 @@ func _run() -> void:
 			_ok(errs.is_empty(), "%s %s" % [path.get_file(), mname] + ("" if errs.is_empty() else " → " + ", ".join(errs)))
 
 	print("== 스모크 테스트 (메인 씬)")
+	Checkpoint.clear()  # 이전 실행의 체크포인트가 1-1 시작을 바꾸지 않게
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await _frames(5)
@@ -206,6 +207,8 @@ func _run() -> void:
 	await process_frame
 	_ok(not player.alive and hud._over_panel.visible, "사망 시 게임 오버 화면")
 
+	Checkpoint.clear()
+	_ok(not Checkpoint.has() and not FileAccess.file_exists(Checkpoint.PATH), "처음부터 다시: 체크포인트 삭제")
 	print("== 결과: %d 통과, %d 실패" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -239,8 +242,17 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(main.stage_id() == "1-2" and _count("backstreet_rat") == 5 and _count("head_rat") == 3, "1-2: 뒷골목 쥐 5 + 대가리 쥐 3 (%d/%d)" % [_count("backstreet_rat"), _count("head_rat")])
 	_ok(hud.stage_label == "1-2", "HUD 표기: 스테이지 1-2")
 
+	_ok(Checkpoint.stage_index == 1 and FileAccess.file_exists(Checkpoint.PATH), "스테이지 시작 시 체크포인트 저장 (1-2)")
+	player.inventory.add("bandage", 1)
 	main.start_stage(2)
 	await _frames(2)
+	var bandages := player.inventory.count_of("bandage")
+	Checkpoint.stage_index = -1
+	_ok(Checkpoint.load_file() and Checkpoint.stage_index == 2, "체크포인트 파일에서 스테이지 1-3 읽기")
+	var inv_check := Inventory.new(1)
+	inv_check.load_dict(Checkpoint.inventory_data)
+	_ok(inv_check.count_of("bandage") == bandages, "체크포인트에 가방 저장 (붕대 %d)" % bandages)
+	_ok(hud.checkpoint_label == "1-3", "HUD 체크포인트 표기 1-3")
 	_ok(main.map.theme == "facility" and get_nodes_in_group("map_deco").size() > 10 and main.map.poles.is_empty(), "1-3 배경: D-02 지부 테마로 맵 교체 (장식 %d)" % get_nodes_in_group("map_deco").size())
 	_ok(main.map.is_floor(main.map.spawn_cell) and player.position.distance_to(main.map.spawn_position()) < 1.0, "맵 교체 후 단테는 시작 지점")
 	_ok(_count("g_remnant") == 4 and _count("g_remnant_keen") == 2 and _count("g_manager_old") == 1, "1-3: G사 패잔병 4 + 예리한 2 + 노쇠한 부장 1")
