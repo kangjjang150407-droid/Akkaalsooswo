@@ -2,7 +2,7 @@ class_name Dante
 extends CharacterBody2D
 ## 주인공 단테 (고정). 필드에는 단테 혼자 다닌다.
 ## 기본 공격: 마지막으로 부른 수감자가 잠깐 나타나 베는 연출 (설계서 4.2 '단테 단독 전투').
-## 2단계에서는 료슈 소환 실루엣(임시 에셋)으로 기본 공격만 구현한다. 카드·되감기는 4단계.
+## 2단계에서는 이상 소환(임시 에셋)으로 기본 공격만 구현한다. 카드·되감기는 4단계.
 
 signal hp_changed(hp: int, max_hp: int)
 signal sp_changed(sp: int)
@@ -24,8 +24,8 @@ const ATTACK_DAMAGE_MAX := 14
 const SP_MIN := -45
 const SP_MAX := 45
 
-## 기본 공격을 맡는 수감자 (임시: 료슈). 표시 색상은 플레이스홀더.
-const SUMMON_KEY := "ryoshu"
+## 기본 공격을 맡는 수감자: 이상 (사용자 제공 일러스트 기반 임시 픽셀 아트).
+const SUMMON_KEY := "yi_sang"
 const SUMMON_TINT := Color("#9fb4d8")  ## 소환 잔상 색 (단테의 빨간 코트와 구분되도록 푸른빛)
 
 var max_hp := 100
@@ -69,8 +69,8 @@ func _ready() -> void:
 	add_child(_shadow)
 
 	_summon = Sprite2D.new()
-	_summon.texture = PlaceholderArt.sinner_silhouette(SUMMON_KEY, SUMMON_TINT)
-	_summon.offset = Vector2(0, -12)
+	_summon.texture = PlaceholderArt.yi_sang()
+	_summon.offset = Vector2(0, -16)
 	_summon.modulate = Color(1, 1, 1, 0)
 	add_child(_summon)
 
@@ -184,11 +184,12 @@ func try_attack() -> int:
 
 func _play_summon_strike() -> void:
 	# 수감자가 단테 옆에 잠깐 나타나 베고 사라진다 (임시 실루엣)
-	_summon.position = facing * 10.0
+	_summon.position = facing * 15.0
 	_summon.flip_h = facing.x < 0.0
-	_summon.modulate = Color(1, 1, 1, 0.9)
+	_summon.modulate = Color(0.85, 0.92, 1.15, 0.95)  # 소환 잔상: 살짝 푸른빛
 	var tw := create_tween()
-	tw.tween_property(_summon, "position", facing * 16.0, 0.08)
+	tw.tween_property(_summon, "position", facing * 21.0, 0.08)
+	tw.tween_interval(0.08)
 	tw.tween_property(_summon, "modulate:a", 0.0, 0.16)
 
 
