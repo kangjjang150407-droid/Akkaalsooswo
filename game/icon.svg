@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 16 16" shape-rendering="crispEdges">
+<!-- 임시 아이콘: 시계 얼굴 (최종 에셋 아님) -->
+<rect width="16" height="16" fill="#121217"/>
+<circle cx="8" cy="8" r="6" fill="#c9a227"/>
+<circle cx="8" cy="8" r="5" fill="#f2efe6"/>
+<rect x="7.5" y="4" width="1" height="4" fill="#111"/>
+<rect x="8" y="7.5" width="3" height="1" fill="#111"/>
+</svg>

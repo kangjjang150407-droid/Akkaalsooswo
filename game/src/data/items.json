@@ -1,0 +1,46 @@
+{
+  "_comment": "lore_status: original = 게임 오리지널 아이템, needs_check = 원작 설정 기반이나 검증 필요, confirmed = 원작 확인됨",
+  "items": [
+    {
+      "id": "ahn",
+      "name": "안",
+      "type": "currency",
+      "stack": 9999,
+      "description": "도시에서 쓰는 화폐.",
+      "lore_status": "needs_check"
+    },
+    {
+      "id": "scrap_metal",
+      "name": "고철",
+      "type": "material",
+      "stack": 99,
+      "description": "뒷골목에서 흔히 굴러다니는 금속 조각. 장비 제작 재료.",
+      "lore_status": "original"
+    },
+    {
+      "id": "cloth_scrap",
+      "name": "천 조각",
+      "type": "material",
+      "stack": 99,
+      "description": "찢어진 옷감. 방어구 제작 재료.",
+      "lore_status": "original"
+    },
+    {
+      "id": "bandage",
+      "name": "붕대",
+      "type": "consumable",
+      "stack": 10,
+      "heal": 25,
+      "description": "체력을 25 회복한다.",
+      "lore_status": "original"
+    },
+    {
+      "id": "rusty_knife",
+      "name": "녹슨 단검",
+      "type": "equipment",
+      "stack": 1,
+      "description": "뒷골목 불량배가 쓰던 단검. (장비 장착은 4단계 구현 예정)",
+      "lore_status": "original"
+    }
+  ]
+}

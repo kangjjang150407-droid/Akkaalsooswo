@@ -1,0 +1,443 @@
+class_name Hud
+extends Control
+## 가로 화면 전용 HUD (설계서 4.1).
+## 왼쪽: 플로팅 가상 조이스틱 / 오른쪽: 공격·회피·카드 3장·시계 되감기 / 상단: 상태 바 / 하단: 퀵슬롯.
+## 터치는 _input 에서 직접 처리해 멀티터치(이동하면서 공격)를 지원한다.
+## 상단 버튼과 팝업(가방·일시정지·게임 오버)은 일반 Button 을 쓴다.
+
+signal restart_requested
+
+const TOP_H := 30.0
+const JOY_BASE_R := 34.0
+const JOY_KNOB_R := 14.0
+const SLOT := 24.0
+const SLOT_GAP := 4.0
+const QUICKSLOTS := 4
+
+var player: Dante
+var area_name := "뒷골목 외곽"
+var floor_no := 1
+var enemies_left := 0
+
+var _safe := Rect2()
+var _buttons: Array = []  # [{id, center, r, label, enabled}]
+var _qs_rects: Array[Rect2] = []
+var _joy_zone := Rect2()
+var _joy_touch := -1
+var _joy_origin := Vector2.ZERO
+var _joy_knob := Vector2.ZERO
+var _touches := {}  # touch index -> target id
+var _font: Font
+
+var _bag_btn: Button
+var _pause_btn: Button
+var _toast: Label
+var _toast_t := 0.0
+var inventory_panel: InventoryPanel
+var _pause_panel: Control
+var _over_panel: Control
+var _over_stats: Label
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = UiTheme.theme()
+	_font = UiTheme.font()
+
+	_bag_btn = _make_button("가방", _toggle_inventory)
+	_pause_btn = _make_button("일시정지", _toggle_pause)
+
+	_toast = Label.new()
+	_toast.label_settings = UiTheme.label_settings(11)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast.modulate.a = 0.0
+	add_child(_toast)
+
+	inventory_panel = InventoryPanel.new()
+	inventory_panel.visible = false
+	inventory_panel.closed.connect(_close_inventory)
+	add_child(inventory_panel)
+
+	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["다시 시작", _request_restart]])
+	_over_panel = _make_modal("단테가 쓰러졌다", [["다시 시작", _request_restart]])
+	_over_stats = Label.new()
+	_over_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_over_stats.add_theme_color_override("font_color", UiTheme.COL_DIM)
+	(_over_panel.get_meta("box") as VBoxContainer).add_child(_over_stats)
+	(_over_panel.get_meta("box") as VBoxContainer).move_child(_over_stats, 1)
+
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+
+func bind(p: Dante) -> void:
+	player = p
+	inventory_panel.bind(p)
+	p.item_picked.connect(func(id: String, n: int) -> void:
+		show_toast("%s ×%d 획득" % [ItemDB.display_name(id), n]))
+	p.died.connect(_on_player_died)
+
+
+func _make_button(text_value: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text_value
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(52, 22)
+	b.pressed.connect(cb)
+	add_child(b)
+	return b
+
+
+func _make_modal(title: String, actions: Array) -> Control:
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(200, 0)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	panel.add_child(box)
+	var t := Label.new()
+	t.text = title
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_color_override("font_color", UiTheme.COL_ACCENT)
+	box.add_child(t)
+	for a: Array in actions:
+		var b := Button.new()
+		b.text = a[0]
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(0, 26)
+		b.pressed.connect(a[1])
+		box.add_child(b)
+	root.set_meta("box", box)
+	add_child(root)
+	return root
+
+
+# ---------------------------------------------------------------- 배치
+
+func _safe_rect() -> Rect2:
+	var vp := get_viewport_rect().size
+	var rect := Rect2(Vector2.ZERO, vp)
+	if OS.has_feature("mobile"):
+		var win := Vector2(DisplayServer.window_get_size())
+		if win.x > 0 and win.y > 0:
+			var s := vp / win
+			var sa := DisplayServer.get_display_safe_area()
+			var sr := Rect2(Vector2(sa.position) * s, Vector2(sa.size) * s)
+			rect = rect.intersection(sr)
+	return rect.grow(-6.0)
+
+
+func _layout() -> void:
+	_safe = _safe_rect()
+	var br := _safe.end
+	_buttons = [
+		{"id": "attack", "center": br - Vector2(56, 58), "r": 26.0, "label": "공격", "enabled": true},
+		{"id": "dodge", "center": br - Vector2(112, 26), "r": 16.0, "label": "회피", "enabled": true},
+		{"id": "card1", "center": br - Vector2(116, 80), "r": 15.0, "label": "카드", "enabled": false},
+		{"id": "card2", "center": br - Vector2(96, 118), "r": 15.0, "label": "카드", "enabled": false},
+		{"id": "card3", "center": br - Vector2(56, 128), "r": 15.0, "label": "카드", "enabled": false},
+		{"id": "rewind", "center": br - Vector2(18, 108), "r": 17.0, "label": "되감기", "enabled": false},
+	]
+	_qs_rects.clear()
+	var total := QUICKSLOTS * SLOT + (QUICKSLOTS - 1) * SLOT_GAP
+	var x0 := _safe.position.x + _safe.size.x * 0.5 - total * 0.5
+	var y0 := br.y - SLOT
+	for i in QUICKSLOTS:
+		_qs_rects.append(Rect2(x0 + i * (SLOT + SLOT_GAP), y0, SLOT, SLOT))
+	_joy_zone = Rect2(_safe.position + Vector2(0, TOP_H + 4), Vector2(_safe.size.x * 0.40, _safe.size.y - TOP_H - 4))
+	# 상단 오른쪽 버튼
+	_pause_btn.size = Vector2(60, 22)
+	_pause_btn.position = Vector2(br.x - 60, _safe.position.y + 3)
+	_bag_btn.size = Vector2(44, 22)
+	_bag_btn.position = Vector2(br.x - 60 - 4 - 44, _safe.position.y + 3)
+	_toast.size = Vector2(300, 16)
+	_toast.position = Vector2(_safe.position.x + _safe.size.x * 0.5 - 150, _safe.position.y + TOP_H + 8)
+	queue_redraw()
+
+
+# ---------------------------------------------------------------- 입력
+
+func _modal_open() -> bool:
+	return inventory_panel.visible or _pause_panel.visible or _over_panel.visible
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("inventory") and not _pause_panel.visible and not _over_panel.visible:
+		_toggle_inventory()
+		get_viewport().set_input_as_handled()
+		return
+	if _modal_open() or player == null:
+		return
+	for i in QUICKSLOTS:
+		if event.is_action_pressed("quickslot_%d" % (i + 1)):
+			_use_quickslot(i)
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			var target := _hit_test(st.position)
+			if target == "":
+				return
+			_touches[st.index] = target
+			_on_press(target, st.position, st.index)
+			get_viewport().set_input_as_handled()
+		elif _touches.has(st.index):
+			var released: String = _touches[st.index]
+			_touches.erase(st.index)
+			if released == "joystick" and st.index == _joy_touch:
+				_joy_release()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		if sd.index == _joy_touch:
+			_joy_knob = sd.position
+			_update_joy()
+			get_viewport().set_input_as_handled()
+
+
+func _hit_test(pos: Vector2) -> String:
+	if pos.y < _safe.position.y + TOP_H:
+		return ""
+	var best := ""
+	var best_d := INF
+	for b: Dictionary in _buttons:
+		var d: float = pos.distance_to(b["center"])
+		if d <= b["r"] + 6.0 and d < best_d:
+			best = b["id"]
+			best_d = d
+	if best != "":
+		return best
+	for i in _qs_rects.size():
+		if _qs_rects[i].grow(3.0).has_point(pos):
+			return "qs%d" % i
+	if _joy_zone.has_point(pos) and _joy_touch == -1:
+		return "joystick"
+	return ""
+
+
+func _on_press(target: String, pos: Vector2, index: int) -> void:
+	match target:
+		"joystick":
+			_joy_touch = index
+			_joy_origin = pos
+			_joy_knob = pos
+			_update_joy()
+		"attack":
+			player.try_attack()
+		"dodge":
+			player.try_dodge()
+		"card1", "card2", "card3":
+			show_toast("카드 시스템은 4단계에서 구현 예정")
+		"rewind":
+			show_toast("시계 되감기는 4단계에서 구현 예정")
+		_:
+			if target.begins_with("qs"):
+				_use_quickslot(int(target.substr(2)))
+
+
+func _update_joy() -> void:
+	var d := _joy_knob - _joy_origin
+	if d.length() > JOY_BASE_R:
+		d = d.normalized() * JOY_BASE_R
+		_joy_knob = _joy_origin + d
+	var v := d / JOY_BASE_R
+	player.external_move = v if v.length() > 0.18 else Vector2.ZERO
+	queue_redraw()
+
+
+func _joy_release() -> void:
+	_joy_touch = -1
+	player.external_move = Vector2.ZERO
+	queue_redraw()
+
+
+func _quickslot_ids() -> Array:
+	if player == null:
+		return []
+	return player.inventory.ids_of_type("consumable").slice(0, QUICKSLOTS)
+
+
+func _use_quickslot(i: int) -> void:
+	var ids := _quickslot_ids()
+	if i >= ids.size():
+		return
+	var id: String = ids[i]
+	if player.use_item(id):
+		show_toast("%s 사용" % ItemDB.display_name(id))
+	elif player.hp >= player.max_hp:
+		show_toast("체력이 이미 가득 찼다")
+
+
+# ---------------------------------------------------------------- 팝업
+
+func _toggle_inventory() -> void:
+	if inventory_panel.visible:
+		_close_inventory()
+	elif not _pause_panel.visible and not _over_panel.visible:
+		_release_all_touches()
+		inventory_panel.open()
+		get_tree().paused = true
+
+
+func _close_inventory() -> void:
+	inventory_panel.visible = false
+	get_tree().paused = false
+
+
+func _toggle_pause() -> void:
+	if _over_panel.visible or inventory_panel.visible:
+		return
+	_pause_panel.visible = not _pause_panel.visible
+	_release_all_touches()
+	get_tree().paused = _pause_panel.visible
+
+
+func _release_all_touches() -> void:
+	_touches.clear()
+	if player:
+		_joy_release()
+
+
+func _request_restart() -> void:
+	get_tree().paused = false
+	restart_requested.emit()
+
+
+func _on_player_died() -> void:
+	_release_all_touches()
+	_over_stats.text = "도달: %s %d층" % [area_name, floor_no]
+	_over_panel.visible = true
+
+
+func show_toast(text_value: String) -> void:
+	_toast.text = text_value
+	_toast.modulate.a = 1.0
+	_toast_t = 1.6
+
+
+# ---------------------------------------------------------------- 그리기
+
+func _process(delta: float) -> void:
+	if _toast_t > 0.0:
+		_toast_t -= delta
+		if _toast_t < 0.4:
+			_toast.modulate.a = maxf(0.0, _toast_t / 0.4)
+	if player and not _modal_open():
+		for t: String in _touches.values():
+			if t == "attack":
+				player.try_attack()  # 누르고 있으면 쿨다운마다 연속 공격
+	queue_redraw()
+
+
+func _draw() -> void:
+	if player == null:
+		return
+	_draw_top_bar()
+	_draw_joystick()
+	_draw_buttons()
+	_draw_quickslots()
+
+
+func _text(pos: Vector2, s: String, col: Color = UiTheme.COL_TEXT, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	draw_string_outline(_font, pos, s, align, width, UiTheme.FONT_SIZE, 3, Color(0, 0, 0, 0.85))
+	draw_string(_font, pos, s, align, width, UiTheme.FONT_SIZE, col)
+
+
+func _bar(rect: Rect2, ratio: float, col: Color) -> void:
+	draw_rect(rect, Color(0, 0, 0, 0.6))
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(ratio, 0.0, 1.0), rect.size.y)), col)
+	draw_rect(rect, UiTheme.COL_LINE, false, 1.0)
+
+
+func _draw_top_bar() -> void:
+	var o := _safe.position
+	draw_rect(Rect2(Vector2(0, 0), Vector2(get_viewport_rect().size.x, o.y + TOP_H)), Color(0, 0, 0, 0.45))
+	draw_texture(PlaceholderArt.clock_icon(), o + Vector2(2, 8))
+	# 체력
+	_text(o + Vector2(20, 12), "체력", UiTheme.COL_DIM)
+	_bar(Rect2(o + Vector2(52, 5), Vector2(90, 7)), float(player.hp) / player.max_hp, UiTheme.COL_HP)
+	_text(o + Vector2(148, 12), "%d/%d" % [player.hp, player.max_hp])
+	# 정신력 (가운데가 0)
+	_text(o + Vector2(20, 26), "정신력", UiTheme.COL_DIM)
+	var sp_rect := Rect2(o + Vector2(52, 19), Vector2(90, 7))
+	draw_rect(sp_rect, Color(0, 0, 0, 0.6))
+	var mid := sp_rect.position.x + sp_rect.size.x * 0.5
+	var w := sp_rect.size.x * 0.5 * absf(player.sp) / float(Dante.SP_MAX)
+	var sp_col := UiTheme.COL_SP if player.sp >= 0 else Color("#8a5ac4")
+	if player.sp >= 0:
+		draw_rect(Rect2(Vector2(mid, sp_rect.position.y), Vector2(w, sp_rect.size.y)), sp_col)
+	else:
+		draw_rect(Rect2(Vector2(mid - w, sp_rect.position.y), Vector2(w, sp_rect.size.y)), sp_col)
+	draw_line(Vector2(mid, sp_rect.position.y - 1), Vector2(mid, sp_rect.end.y + 1), UiTheme.COL_TEXT, 1.0)
+	draw_rect(sp_rect, UiTheme.COL_LINE, false, 1.0)
+	_text(o + Vector2(148, 26), "%+d" % player.sp)
+	# 상태 효과 (4단계에서 아이콘으로 표시)
+	_text(o + Vector2(210, 12), "상태 효과 없음", UiTheme.COL_DIM)
+	# 오른쪽(상단 버튼 왼쪽): 구역·층·남은 적. 4:3 화면에서도 상태 효과와 겹치지 않게 오른쪽 정렬
+	var rx := _bag_btn.position.x - 8.0
+	_text(Vector2(rx - 160, o.y + 12), "%s · %d층" % [area_name, floor_no], UiTheme.COL_ACCENT, HORIZONTAL_ALIGNMENT_RIGHT, 160)
+	_text(Vector2(rx - 160, o.y + 26), "남은 적 %d" % enemies_left, UiTheme.COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 160)
+
+
+func _draw_joystick() -> void:
+	if _joy_touch != -1:
+		draw_circle(_joy_origin, JOY_BASE_R, Color(1, 1, 1, 0.10))
+		draw_arc(_joy_origin, JOY_BASE_R, 0, TAU, 32, Color(1, 1, 1, 0.35), 1.5)
+		draw_circle(_joy_knob, JOY_KNOB_R, Color(1, 1, 1, 0.45))
+	else:
+		var hint := Vector2(_safe.position.x + 62, _safe.end.y - 58)
+		draw_arc(hint, JOY_BASE_R, 0, TAU, 32, Color(1, 1, 1, 0.12), 1.0)
+		draw_circle(hint, JOY_KNOB_R, Color(1, 1, 1, 0.10))
+		_text(hint + Vector2(-40, JOY_BASE_R + 14), "이동", Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, 80)
+
+
+func _draw_buttons() -> void:
+	var held := _touches.values()
+	for b: Dictionary in _buttons:
+		var c: Vector2 = b["center"]
+		var r: float = b["r"]
+		var enabled: bool = b["enabled"]
+		var pressed := held.has(b["id"])
+		var fill := Color(1, 1, 1, 0.22 if pressed else 0.12) if enabled else Color(0, 0, 0, 0.35)
+		draw_circle(c, r, fill)
+		draw_arc(c, r, 0, TAU, 32, Color(1, 1, 1, 0.55) if enabled else Color(1, 1, 1, 0.18), 1.5)
+		var ratio := 0.0
+		if b["id"] == "attack":
+			ratio = player.attack_cooldown_ratio()
+		elif b["id"] == "dodge":
+			ratio = player.dodge_cooldown_ratio()
+		if ratio > 0.0:
+			draw_arc(c, r - 3, -PI / 2, -PI / 2 + TAU * ratio, 24, Color(0, 0, 0, 0.6), 4.0)
+		var col := UiTheme.COL_TEXT if enabled else Color(1, 1, 1, 0.3)
+		_text(c + Vector2(-r, 4), b["label"], col, HORIZONTAL_ALIGNMENT_CENTER, r * 2)
+		if not enabled:
+			# 잠금 표시
+			draw_rect(Rect2(c + Vector2(-3, -r + 3), Vector2(6, 4)), Color(1, 1, 1, 0.3))
+
+
+func _draw_quickslots() -> void:
+	var ids := _quickslot_ids()
+	for i in _qs_rects.size():
+		var r := _qs_rects[i]
+		draw_rect(r, Color(0, 0, 0, 0.5))
+		draw_rect(r, UiTheme.COL_LINE, false, 1.0)
+		if i < ids.size():
+			var id: String = ids[i]
+			draw_texture_rect(PlaceholderArt.item_icon(id), Rect2(r.position + Vector2(6, 4), Vector2(12, 12)), false)
+			_text(r.position + Vector2(0, r.size.y - 1), str(player.inventory.count_of(id)), UiTheme.COL_TEXT, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 2)
+		_text(r.position + Vector2(2, 9), str(i + 1), UiTheme.COL_DIM)
+	var first := _qs_rects[0]
+	_text(Vector2(first.position.x - 120, first.position.y + 16), "덱 —  빛 —", UiTheme.COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 112)

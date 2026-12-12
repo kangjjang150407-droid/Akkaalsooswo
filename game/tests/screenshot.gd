@@ -1,0 +1,54 @@
+extends SceneTree
+## 화면 확인용 스크린샷. 실제 렌더러가 필요하다 (가상 디스플레이 xvfb 사용).
+## 실행 예: xvfb-run godot --path game --resolution 1200x540 --script res://tests/screenshot.gd -- out.png [inventory]
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var out := args[0] if args.size() > 0 else "user://shot.png"
+	var mode := args[1] if args.size() > 1 else "field"
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	for i in 10:
+		await physics_frame
+	var player: Dante = main.player
+	player.inventory.add("bandage", 3)
+	player.inventory.add("scrap_metal", 7)
+	# 적 하나를 앞에 세우고 공격 장면을 찍는다
+	var enemies := get_nodes_in_group("enemies")
+	if enemies.size() > 1:
+		var e: BackstreetThug = enemies[0]
+		e.global_position = player.global_position + Vector2(18, 2)
+		var e2: BackstreetThug = enemies[1]
+		e2.global_position = player.global_position + Vector2(60, -30)
+	# 조이스틱을 누른 상태를 보여준다
+	var hud: Hud = main.hud
+	var t := InputEventScreenTouch.new()
+	t.index = 0
+	t.pressed = true
+	t.position = hud._joy_zone.position + Vector2(64, hud._joy_zone.size.y - 64)
+	root.push_input(t, true)
+	var d := InputEventScreenDrag.new()
+	d.index = 0
+	d.position = t.position + Vector2(22, -8)
+	root.push_input(d, true)
+	for i in 30:
+		await physics_frame
+	player.external_move = Vector2.ZERO
+	player.facing = Vector2.RIGHT
+	player._attack_cd = 0.0
+	player.try_attack()
+	if mode == "inventory":
+		hud._toggle_inventory()
+		hud.inventory_panel._select(0)
+	for i in 4:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var img := root.get_texture().get_image()
+	img.save_png(out)
+	print("saved ", out, " ", img.get_size(), " viewport=", root.get_visible_rect().size)
+	quit()
