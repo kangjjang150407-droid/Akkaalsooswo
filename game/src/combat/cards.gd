@@ -1,0 +1,121 @@
+class_name Cards
+extends RefCounted
+## 도상구축: 카드·덱 빌딩. 카드 1장 = 수감자 1명을 잠깐 불러내 쓰는 기술.
+## 수감자·무기는 원작(사용자 제공 자료), 카드 이름·효과·수치·덱 규칙은 모두 게임 오리지널.
+##
+## kind: arc(앞쪽 부채꼴) / line(앞으로 곧게) / ring(주변 원) / spot(앞쪽 한 점 원) / guard(받는 피해 감소)
+
+const DECK_MIN := 20
+const DECK_MAX := 30
+const COPY_MAX := 3          ## 한 카드는 덱에 3장까지
+const HAND := 3
+const LIGHT_MAX := 5.0
+const LIGHT_START := 3.0
+const LIGHT_REGEN := 0.4     ## 초당 빛
+const LIGHT_ON_HIT := 0.25   ## 기본 공격 명중 시 추가 빛
+const REFILL_TIME := 0.8     ## 쓴 칸이 다음 카드로 채워지기까지
+
+const DEFS := {
+	"ys_stab": {"name": "사인검 연격", "sinner": "yi_sang", "cost": 1, "kind": "arc", "range": 34.0, "arc": 50.0, "mult": 0.7, "hits": 3,
+		"desc": "사인검으로 세 번 빠르게 찌른다 (피해 70% x3)"},
+	"fa_cleave": {"name": "츠바이헨더 내려베기", "sinner": "faust", "cost": 2, "kind": "arc", "range": 40.0, "arc": 70.0, "mult": 2.4, "hits": 1,
+		"desc": "몸만 한 대검을 내려벤다 (피해 240%)"},
+	"dq_charge": {"name": "랜스 돌격", "sinner": "don_quixote", "cost": 2, "kind": "line", "range": 76.0, "width": 14.0, "mult": 1.8, "hits": 1, "dash": 40.0,
+		"desc": "앞으로 돌진하며 꿰뚫는다 (일직선 피해 180%)"},
+	"ry_slash": {"name": "대태도 일섬", "sinner": "ryoshu", "cost": 3, "kind": "arc", "range": 46.0, "arc": 100.0, "mult": 2.8, "hits": 1,
+		"desc": "칼집째 크게 베어 넘긴다 (넓은 피해 280%)"},
+	"me_smash": {"name": "건틀릿 강타", "sinner": "meursault", "cost": 2, "kind": "arc", "range": 30.0, "arc": 50.0, "mult": 2.0, "hits": 1, "knock": 2.5,
+		"desc": "건틀릿으로 내리친다 (피해 200%, 크게 밀쳐냄)"},
+	"hl_spin": {"name": "언월도 회전베기", "sinner": "hong_lu", "cost": 2, "kind": "ring", "range": 44.0, "mult": 1.4, "hits": 1,
+		"desc": "긴 언월도로 한 바퀴 휩쓴다 (주변 전체 피해 140%)"},
+	"hc_swing": {"name": "방망이 풀스윙", "sinner": "heathcliff", "cost": 2, "kind": "arc", "range": 36.0, "arc": 90.0, "mult": 1.8, "hits": 1, "knock": 2.0,
+		"desc": "금속 방망이를 크게 휘두른다 (피해 180%, 밀쳐냄)"},
+	"is_guard": {"name": "방패 막기", "sinner": "ishmael", "cost": 1, "kind": "guard", "guard": 0.5, "time": 3.0,
+		"desc": "방패를 세운다 (3초 동안 받는 피해 -50%)"},
+	"ro_chop": {"name": "도끼 내려찍기", "sinner": "rodya", "cost": 2, "kind": "spot", "range": 28.0, "radius": 26.0, "mult": 2.0, "hits": 1,
+		"desc": "앞쪽 바닥을 도끼로 내려찍는다 (원형 피해 200%)"},
+	"si_sweep": {"name": "할버드 휩쓸기", "sinner": "sinclair", "cost": 2, "kind": "arc", "range": 48.0, "arc": 140.0, "mult": 1.5, "hits": 1,
+		"desc": "할버드를 길게 휩쓴다 (아주 넓은 피해 150%)"},
+	"ou_flurry": {"name": "팔카타 연속 베기", "sinner": "outis", "cost": 1, "kind": "arc", "range": 32.0, "arc": 70.0, "mult": 0.9, "hits": 2,
+		"desc": "팔카타로 두 번 벤다 (피해 90% x2)"},
+	"gr_claw": {"name": "벌레 팔 할퀴기", "sinner": "gregor", "cost": 1, "kind": "arc", "range": 34.0, "arc": 100.0, "mult": 0.7, "hits": 2,
+		"desc": "벌레 팔로 두 번 할퀸다 (넓은 피해 70% x2)"},
+}
+const ORDER := ["ys_stab", "fa_cleave", "dq_charge", "ry_slash", "me_smash", "hl_spin", "hc_swing", "is_guard", "ro_chop", "si_sweep", "ou_flurry", "gr_claw"]
+const SINNER_NAMES := {"yi_sang": "이상", "faust": "파우스트", "don_quixote": "돈키호테", "ryoshu": "료슈", "meursault": "뫼르소", "hong_lu": "홍루",
+	"heathcliff": "히스클리프", "ishmael": "이스마엘", "rodya": "로쟈", "sinclair": "싱클레어", "outis": "오티스", "gregor": "그레고르"}
+
+## 손패 칸에 쓰는 짧은 이름과 색 (게임 UI용)
+const SHORT := {"yi_sang": "이상", "faust": "파우", "don_quixote": "돈키", "ryoshu": "료슈", "meursault": "뫼르", "hong_lu": "홍루",
+	"heathcliff": "히스", "ishmael": "이스", "rodya": "로쟈", "sinclair": "싱클", "outis": "오티", "gregor": "그레"}
+const COLORS := {"yi_sang": "#4a5a78", "faust": "#7a6a8a", "don_quixote": "#8a7a3a", "ryoshu": "#8a2a2a", "meursault": "#4a6a5a", "hong_lu": "#3a6a6a",
+	"heathcliff": "#3a3a5a", "ishmael": "#8a6a2a", "rodya": "#8a4a3a", "sinclair": "#5a7a3a", "outis": "#3a4a3a", "gregor": "#6a4a2a"}
+
+
+static func short_of(id: String) -> String:
+	return str(SHORT.get(str(DEFS.get(id, {}).get("sinner", "")), "?"))
+
+
+static func color_of(id: String) -> Color:
+	return Color(str(COLORS.get(str(DEFS.get(id, {}).get("sinner", "")), "#555566")))
+
+
+static func get_def(id: String) -> Dictionary:
+	return DEFS.get(id, {})
+
+
+static func name_of(id: String) -> String:
+	return str(DEFS.get(id, {}).get("name", id))
+
+
+static func sinner_of(id: String) -> String:
+	return str(SINNER_NAMES.get(str(DEFS.get(id, {}).get("sinner", "")), ""))
+
+
+## 처음 갖는 카드 (모든 카드 3장)와 시작 덱 (모든 카드 2장 = 24장).
+static func starter_owned() -> Dictionary:
+	var d := {}
+	for id: String in ORDER:
+		d[id] = 3
+	return d
+
+
+static func starter_deck() -> Dictionary:
+	var d := {}
+	for id: String in ORDER:
+		d[id] = 2
+	return d
+
+
+static func deck_size(deck: Dictionary) -> int:
+	var n := 0
+	for id: String in deck:
+		n += int(deck[id])
+	return n
+
+
+## 덱 규칙 검사. 문제가 없으면 "".
+static func validate(deck: Dictionary, owned: Dictionary) -> String:
+	var n := deck_size(deck)
+	if n < DECK_MIN:
+		return "덱은 %d장 이상이어야 합니다. (지금 %d장)" % [DECK_MIN, n]
+	if n > DECK_MAX:
+		return "덱은 %d장까지입니다. (지금 %d장)" % [DECK_MAX, n]
+	for id: String in deck:
+		if int(deck[id]) > mini(COPY_MAX, int(owned.get(id, 0))):
+			return "%s 은(는) %d장까지 넣을 수 있습니다." % [name_of(id), mini(COPY_MAX, int(owned.get(id, 0)))]
+	return ""
+
+
+## 덱에 한 장 더 넣을 수 있나.
+static func can_add(deck: Dictionary, owned: Dictionary, id: String) -> bool:
+	return deck_size(deck) < DECK_MAX and int(deck.get(id, 0)) < mini(COPY_MAX, int(owned.get(id, 0)))
+
+
+## 보상용: 무작위 카드 n종.
+static func pick(n: int, rng: RandomNumberGenerator) -> Array:
+	var pool: Array = ORDER.duplicate()
+	var out: Array = []
+	while out.size() < n and not pool.is_empty():
+		out.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return out

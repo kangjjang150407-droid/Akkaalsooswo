@@ -110,6 +110,15 @@ func _run() -> void:
 		b.global_position = player.global_position + Vector2(40, 0)
 		while not b.is_staggered():
 			b.take_hit(40, Vector2.RIGHT)
+	if mode == "deck":  # 도상구축 창
+		main.enter_bus(5)
+		await physics_frame
+		hud.open_deck()
+	if mode == "cards":  # 전투 중 손패
+		main.start_stage(0)
+		for i in 3:
+			await physics_frame
+		player.cards.light = 3.4
 	if mode == "ego":  # E.G.O 오감도 사용 직후
 		main.start_dungeon(11)
 		main.dungeon.choices = ["combat"]

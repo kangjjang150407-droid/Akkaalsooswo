@@ -203,6 +203,7 @@ const BUS_ROOM := Rect2i(8, 17, 44, 7)
 const BUS_VERGILIUS := Vector2i(30, 21)
 const BUS_CHARON := Vector2i(47, 20)
 const BUS_WORKBENCH := Vector2i(24, 22)  ## 제작대 (4단계, 게임 오리지널 설정)
+const BUS_DECK_DESK := Vector2i(18, 22)  ## 도상구축 책상 (게임 오리지널 설정)
 
 
 func _generate_bus() -> void:

@@ -213,6 +213,24 @@ static func bus() -> ImageTexture:
 
 
 ## 버스 안 제작대 (게임 오리지널 설정): 나무 작업대, 바이스, 망치·집게, 고철 조각, 작은 등.
+## 도상구축 책상 (게임 오리지널): 작은 탁자 위 펼친 책과 카드 묶음.
+static func deck_desk() -> ImageTexture:
+	return PlaceholderArt._make("npc_deck_desk", 26, 22, func(img: Image) -> void:
+		_r(img, 1, 10, 24, 3, Color("#5a3a24"))
+		_r(img, 1, 10, 24, 1, Color("#7a5234"))
+		_r(img, 3, 13, 2, 9, Color("#3a2414"))
+		_r(img, 21, 13, 2, 9, Color("#3a2414"))
+		_r(img, 4, 6, 7, 4, Color("#e8e0cc"))   # 펼친 책
+		_r(img, 11, 6, 1, 4, Color("#8a7a5a"))
+		_r(img, 12, 6, 7, 4, Color("#ddd4bc"))
+		_r(img, 5, 7, 5, 1, Color("#8a8070"))
+		_r(img, 13, 8, 5, 1, Color("#8a8070"))
+		_r(img, 19, 4, 5, 6, Color("#8a2a2a"))  # 카드 묶음
+		_r(img, 20, 3, 5, 6, Color("#c9a227"))
+		_r(img, 21, 4, 3, 4, Color("#4a5a78"))
+	)
+
+
 static func workbench() -> ImageTexture:
 	return PlaceholderArt._make("npc_workbench", 30, 24, func(img: Image) -> void:
 		_r(img, 1, 10, 28, 4, Color("#6a4428"))

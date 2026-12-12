@@ -14,10 +14,13 @@ const JOY_KNOB_R := 14.0
 const SLOT := 24.0
 const SLOT_GAP := 4.0
 const QUICKSLOTS := 4
+const CARD_W := 36.0
+const CARD_H := 30.0
 
 var player: Dante
 var area_name := "뒷골목"
 var stage_label := "1-1"
+var _card_rects: Array[Rect2] = []
 var checkpoint_label := "1-1"
 var enemies_left := 0
 
@@ -36,6 +39,7 @@ var _pause_btn: Button
 var _toast: Label
 var _toast_t := 0.0
 var inventory_panel: InventoryPanel
+var deck_panel: DeckPanel
 var _pause_panel: Control
 var _over_panel: Control
 var _over_stats: Label
@@ -75,6 +79,10 @@ func _ready() -> void:
 	inventory_panel.visible = false
 	inventory_panel.closed.connect(_close_inventory)
 	add_child(inventory_panel)
+	deck_panel = DeckPanel.new()
+	deck_panel.visible = false
+	deck_panel.closed.connect(close_deck)
+	add_child(deck_panel)
 
 	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["배경음악", toggle_music], ["효과음", toggle_sfx], ["코드 입력", open_code_panel], ["스테이지 선택 (관리자)", open_stage_select], ["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
 	_refresh_sound_buttons()
@@ -105,6 +113,7 @@ func _ready() -> void:
 func bind(p: Dante) -> void:
 	player = p
 	inventory_panel.bind(p)
+	deck_panel.bind(p)
 	p.item_picked.connect(func(id: String, n: int) -> void:
 		show_toast("%s ×%d 획득" % [ItemDB.display_name(id), n]))
 	p.died.connect(_on_player_died)
@@ -336,6 +345,10 @@ func _layout() -> void:
 	var y0 := br.y - SLOT
 	for i in QUICKSLOTS:
 		_qs_rects.append(Rect2(x0 + i * (SLOT + SLOT_GAP), y0, SLOT, SLOT))
+	_card_rects.clear()
+	var cx0 := x0 + total + 8.0
+	for i in Cards.HAND:
+		_card_rects.append(Rect2(cx0 + i * (CARD_W + 3.0), br.y - CARD_H, CARD_W, CARD_H))
 	_joy_zone = Rect2(_safe.position + Vector2(0, TOP_H + 4), Vector2(_safe.size.x * 0.40, _safe.size.y - TOP_H - 4))
 	# 상단 오른쪽 버튼
 	_pause_btn.size = Vector2(60, 22)
@@ -354,7 +367,7 @@ func modal_open() -> bool:
 
 
 func _modal_open() -> bool:
-	return inventory_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible or is_dialog_open() or _code_panel.visible or (_stage_panel != null and _stage_panel.visible) or is_menu_open()
+	return inventory_panel.visible or deck_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible or is_dialog_open() or _code_panel.visible or (_stage_panel != null and _stage_panel.visible) or is_menu_open()
 
 
 func _input(event: InputEvent) -> void:
@@ -405,6 +418,9 @@ func _hit_test(pos: Vector2) -> String:
 	for i in _qs_rects.size():
 		if _qs_rects[i].grow(3.0).has_point(pos):
 			return "qs%d" % i
+	for i in _card_rects.size():
+		if _card_rects[i].grow(2.0).has_point(pos):
+			return "card%d" % i
 	if _joy_zone.has_point(pos) and _joy_touch == -1:
 		return "joystick"
 	return ""
@@ -429,7 +445,11 @@ func _on_press(target: String, pos: Vector2, index: int) -> void:
 		"rewind":
 			show_toast("시계 되감기 추가 예정")
 		_:
-			if target.begins_with("qs"):
+			if target.begins_with("card"):
+				var ci := int(target.substr(4))
+				if player.try_card(ci) < 0 and player.cards.hand[ci] != "" and not player.cards.can_play(ci):
+					show_toast("빛이 부족합니다")
+			elif target.begins_with("qs"):
 				_use_quickslot(int(target.substr(2)))
 
 
@@ -475,6 +495,22 @@ func _toggle_inventory() -> void:
 		_release_all_touches()
 		inventory_panel.open()
 		get_tree().paused = true
+
+
+## 도상구축 창 열기/닫기.
+func open_deck() -> void:
+	_release_all_touches()
+	deck_panel.open()
+	get_tree().paused = true
+
+
+func close_deck() -> void:
+	deck_panel.visible = false
+	get_tree().paused = false
+
+
+func is_deck_open() -> bool:
+	return deck_panel.visible
 
 
 func _close_inventory() -> void:
@@ -731,6 +767,7 @@ func _draw() -> void:
 	_draw_joystick()
 	_draw_buttons()
 	_draw_quickslots()
+	_draw_cards()
 
 
 func _text(pos: Vector2, s: String, col: Color = UiTheme.COL_TEXT, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
@@ -906,6 +943,37 @@ func _draw_crow_icon(c: Vector2, r: float, ready: bool) -> void:
 			pts.append(c + Vector2(cos(t) * r, sin(t) * r * 0.4).rotated(0.6 + i * 1.6))
 		draw_polyline(pts, Color(0.05, 0.05, 0.07, a), 1.0)
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.7, -1), c + Vector2(r * 0.6, -r * 0.6), c + Vector2(r * 0.1, r * 0.3)]), Color(0.05, 0.05, 0.08, 0.6 * a))
+
+
+## 도상구축 손패 3장 + 빛 게이지 (퀵슬롯 오른쪽).
+func _draw_cards() -> void:
+	if _card_rects.is_empty():
+		return
+	var h := player.cards
+	var first := _card_rects[0]
+	# 빛 게이지: 칸 5개
+	for k in int(Cards.LIGHT_MAX):
+		var r := Rect2(first.position + Vector2(k * 10.0, -9), Vector2(8, 5))
+		var fillv := clampf(h.light - k, 0.0, 1.0)
+		draw_rect(r, Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(r.position, Vector2(r.size.x * fillv, r.size.y)), Color("#f2d060") if fillv >= 1.0 else Color("#a08a40"))
+	_text(first.position + Vector2(54, -3), "덱 %d" % h.pile_count(), UiTheme.COL_DIM)
+	for i in _card_rects.size():
+		var r := _card_rects[i]
+		var id: String = h.hand[i]
+		if id == "":
+			draw_rect(r, Color(0, 0, 0, 0.4))
+			draw_rect(r, UiTheme.COL_LINE, false, 1.0)
+			continue
+		var ok := h.can_play(i)
+		var col := Cards.color_of(id)
+		draw_rect(r, col if ok else col.darkened(0.6))
+		draw_rect(r, Color("#f2d060") if ok else UiTheme.COL_LINE, false, 1.0)
+		var cost := int(Cards.get_def(id)["cost"])
+		draw_circle(r.position + Vector2(7, 7), 5.5, Color(0, 0, 0, 0.7))
+		_text(r.position + Vector2(2, 11), str(cost), Color("#f2d060"), HORIZONTAL_ALIGNMENT_CENTER, 10)
+		_text(r.position + Vector2(0, r.size.y - 4), Cards.short_of(id), UiTheme.COL_TEXT if ok else UiTheme.COL_DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		_text(r.position + Vector2(r.size.x - 9, 11), "ZXC"[i], UiTheme.COL_DIM)
 
 
 func _draw_quickslots() -> void:

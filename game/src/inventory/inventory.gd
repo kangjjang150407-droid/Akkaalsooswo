@@ -110,13 +110,16 @@ func ids_of_type(type: String) -> Array:
 
 
 func to_dict() -> Dictionary:
-	return {"size": size, "slots": slots.duplicate(true), "equipment": equipment.duplicate(true)}
+	return {"size": size, "slots": slots.duplicate(true), "equipment": equipment.duplicate(true),
+		"cards_owned": cards_owned.duplicate(), "deck": deck.duplicate()}
 
 
 func load_dict(d: Dictionary) -> void:
 	size = int(d.get("size", size))
 	slots = (d.get("slots", []) as Array).duplicate(true)
 	slots.resize(size)
+	cards_owned = _int_dict(d.get("cards_owned", Cards.starter_owned()))
+	deck = _int_dict(d.get("deck", Cards.starter_deck()))
 	var eq: Variant = d.get("equipment", {})
 	equipment = {"weapon": null, "armor": null}
 	if eq is Dictionary:
@@ -131,6 +134,19 @@ func load_dict(d: Dictionary) -> void:
 ## 장착 중인 장비: "weapon"/"armor" → {"id", "lv"(강화), "dur"(내구도)} 또는 null.
 ## 가방과 함께 to_dict 로 저장되므로 체크포인트에도 같이 남는다.
 var equipment := {"weapon": null, "armor": null}
+
+## 도상구축 (카드): 가진 카드 수와 덱 구성. id → 장수. 가방과 함께 저장된다.
+var cards_owned: Dictionary = Cards.starter_owned()
+var deck: Dictionary = Cards.starter_deck()
+
+
+static func _int_dict(v: Variant) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for k: Variant in v:
+			if Cards.DEFS.has(str(k)) and int(v[k]) > 0:
+				out[str(k)] = int(v[k])
+	return out
 
 
 ## 장비를 한 개(강화·내구도 정보 포함) 빈 칸에 넣는다. 넣으면 true.

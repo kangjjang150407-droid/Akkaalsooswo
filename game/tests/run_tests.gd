@@ -222,6 +222,7 @@ func _run() -> void:
 
 	await _stage_tests(main, player, hud)
 	await _stage4_tests(main, player, hud)
+	await _card_tests(main, player, hud)
 
 	# 사망 → 게임 오버
 	player._invuln_t = 0.0
@@ -638,12 +639,94 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var ahn0 := player.inventory.count_of("ahn")
 	_kill_all()
 	await _frames(3)
+	_ok(hud.menu_title() == "카드 보상" and hud.menu_labels().size() == 3, "보스 처치 → 카드 3장 중 1장 보상")
+	var owned_total := 0
+	for k: String in player.inventory.cards_owned:
+		owned_total += int(player.inventory.cards_owned[k])
+	hud.choose_menu(0)
+	var owned_after := 0
+	for k: String in player.inventory.cards_owned:
+		owned_after += int(player.inventory.cards_owned[k])
+	_ok(owned_after == owned_total + 1, "카드 보상: 소지 카드 +1")
 	_ok(hud.menu_title() == "거울 던전 돌파" and player.inventory.count_of("ahn") >= ahn0 + MirrorDungeon.FINISH_REWARD["ahn"], "3층 보스 처치 → 던전 돌파 보상")
 	hud.choose_menu_text("버스로")
 	await _frames(2)
 	_ok(main.in_bus and not main.in_dungeon and not hud.dungeon_mode, "돌파 후 버스로")
 	player._invuln_t = 0.0
 	player.inventory.load_dict(keep_bag)
+
+
+func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 도상구축 (카드·덱 빌딩)")
+	paused = false
+	hud.close_menu()
+	player.hp = player.max_hp
+	player.inventory.cards_owned = Cards.starter_owned()
+	player.inventory.deck = Cards.starter_deck()
+	main.enter_bus(5)
+	await _frames(2)
+	_ok(_npc("deck_desk") != null, "버스 안 도상구축 책상")
+	await _talk(player, hud, "deck_desk")
+	_ok(hud.is_deck_open() and paused, "도상구축 창 열림 (일시정지)")
+	var dp := hud.deck_panel
+	_ok(dp.deck_text().begins_with("도상구축 — 덱 24장"), "시작 덱 24장 (%s)" % dp.deck_text())
+	_ok(dp.change("ys_stab", 1) and int(player.inventory.deck["ys_stab"]) == 3, "카드 넣기 (+1 → 3장)")
+	_ok(not dp.change("ys_stab", 1), "같은 카드는 3장까지")
+	for id: String in ["fa_cleave", "dq_charge", "ry_slash", "me_smash", "hl_spin"]:
+		dp.change(id, -1)
+		dp.change(id, -1)
+	_ok(Cards.deck_size(player.inventory.deck) == 15 and not dp.try_close() and hud.is_deck_open(), "20장 미만이면 닫히지 않음 (%s)" % dp.message())
+	dp.reset_to_starter()
+	_ok(dp.try_close() and not hud.is_deck_open() and not paused, "규칙에 맞으면 닫힘 → 게임 재개")
+	var saved := player.inventory.to_dict()
+	var inv2 := Inventory.new(40)
+	inv2.load_dict(saved)
+	_ok(Cards.deck_size(inv2.deck) == 24 and int(inv2.cards_owned["ys_stab"]) == 3, "덱·소지 카드 저장/불러오기")
+	# 전투: 손패와 빛
+	main.start_stage(0)
+	await _frames(3)
+	var h := player.cards
+	_ok(h.hand.size() == 3 and not h.hand.has("") and h.light >= Cards.LIGHT_START and h.light < Cards.LIGHT_START + 0.5 and h.pile_count() == 21, "스테이지 시작: 손패 3장, 빛 3, 덱 21장")
+	h.hand[0] = "ry_slash"
+	h.light = 2.0
+	_ok(player.try_card(0) == -1, "빛이 모자라면 카드 못 씀")
+	h.light = 5.0
+	for e: Node in get_nodes_in_group("enemies"):
+		(e as Node2D).global_position = player.global_position + Vector2(900, 900)
+	var en: Enemy = get_nodes_in_group("enemies")[0]
+	en.global_position = player.global_position + player.facing * 30.0
+	var hp0 := en.hp
+	var hits := player.try_card(0)
+	_ok(hits == 1 and en.hp < hp0 and is_equal_approx(h.light, 2.0) and h.hand[0] == "", "대태도 일섬: 앞의 적 명중, 빛 -3, 칸 비움")
+	_ok(h.discard.has("ry_slash"), "쓴 카드는 버린 더미로")
+	await _frames(1)
+	h.refill_t[0] = 0.01
+	await _frames(3)
+	_ok(h.hand[0] != "", "잠시 뒤 다음 카드로 채움")
+	h.hand[1] = "is_guard"
+	h.light = 5.0
+	player.try_card(1)
+	var hp_before := player.hp
+	player._invuln_t = 0.0
+	player.take_damage(20, Vector2.RIGHT)
+	_ok(hp_before - player.hp == 10 and player.guard_t > 0.0, "방패 막기: 받는 피해 -50%% (20 → %d)" % (hp_before - player.hp))
+	player.guard_t = 0.0
+	h.hand[2] = "hl_spin"
+	h.light = 5.0
+	for e: Node in get_nodes_in_group("enemies"):
+		if (e as Enemy).is_alive():
+			en = e
+	en.global_position = player.global_position - player.facing * 30.0
+	var hp1 := en.hp
+	var r2 := player.try_card(2)
+	_ok(r2 >= 1 and en.hp < hp1, "언월도 회전베기: 뒤쪽 적도 맞힘 (%d명)" % r2)
+	h.draw_pile.clear()
+	var disc := h.discard.size()
+	h.hand[0] = ""
+	h.refill_t[0] = 0.01
+	await _frames(3)
+	_ok(h.hand[0] != "" and h.draw_pile.size() == disc - 1, "덱이 비면 버린 카드를 섞어 다시 씀")
+	player.hp = player.max_hp
 
 
 func _enemy_total() -> int:

@@ -146,6 +146,10 @@ func enter_bus(next_index: int) -> void:
 	bench.position = map.cell_to_world(BackstreetMap.BUS_WORKBENCH)
 	bench.interacted.connect(_on_npc)
 	world.add_child(bench)
+	var desk := Npc.object("deck_desk", "도상구축", NpcArt.deck_desk(), "덱")
+	desk.position = map.cell_to_world(BackstreetMap.BUS_DECK_DESK)
+	desk.interacted.connect(_on_npc)
+	world.add_child(desk)
 	if player.hp < player.max_hp:
 		player.heal(player.max_hp - player.hp)
 	player.clear_status()  # 버스에서 쉬면 상태 효과도 풀린다 (게임 오리지널 규칙)
@@ -172,6 +176,8 @@ func _on_npc(npc: Npc) -> void:
 				start_dungeon()]])
 		"workbench":
 			open_workbench()
+		"deck_desk":
+			hud.open_deck()
 		"mephistopheles":
 			GameAudio.play("bus_engine", 0.0)
 			enter_bus(stage_index + 1)
@@ -207,6 +213,7 @@ func _spawn_fight(st: Dictionary, rebuild: bool) -> void:
 	stage_cleared = false
 	_next_wave_t = -1.0
 	_clear_actors()
+	player.reset_cards()
 	if rebuild:
 		_rebuild_map(st["theme"])
 	var total := 0
@@ -529,6 +536,19 @@ func _offer_gifts(line: String, n: int = 3) -> void:
 	hud.show_menu("E.G.O 기프트 선택", line + "\n던전 안에서만 유지된다.", opts)
 
 
+## 도상구축 카드 보상: 3장 중 1장 (설계서 4.3). 얻은 카드는 던전 밖에서도 남는다.
+func _offer_card(line: String) -> void:
+	var opts: Array = []
+	for id: String in Cards.pick(3, dungeon.rng):
+		var cid := id
+		opts.append(["%s · %s — %s" % [Cards.sinner_of(cid), Cards.name_of(cid), str(Cards.get_def(cid)["desc"])], func() -> void:
+			player.inventory.cards_owned[cid] = int(player.inventory.cards_owned.get(cid, 0)) + 1
+			hud.show_toast("카드 %s 을(를) 얻었다 (도상구축에서 덱에 넣기)" % Cards.name_of(cid))
+			_next_room()])
+	hud.show_menu("카드 보상", line + "
+카드 한 장을 고른다. 버스의 도상구축에서 덱에 넣을 수 있다.", opts)
+
+
 ## 방을 마치고 다음 갈림길로. 던전이 끝났으면 보상 후 버스로.
 func _next_room() -> void:
 	if not in_dungeon:
@@ -569,7 +589,7 @@ func _dungeon_room_cleared() -> void:
 	if dungeon.current == "elite":
 		_offer_gifts("정예를 쓰러뜨렸다.")
 	elif dungeon.current == "boss":
-		_next_room()
+		_offer_card("층 보스를 쓰러뜨렸다.")
 	else:
 		hud.show_menu("전투 정리", "방을 정리했다. 전리품을 챙겼다.", [["계속", _next_room]])
 

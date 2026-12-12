@@ -44,6 +44,9 @@ var alive := true
 var _attack_cd := 0.0
 var _dodge_cd := 0.0
 var ego_cd := {}  ## E.G.O id → 남은 대기 시간
+var cards := CardHand.new()  ## 도상구축 손패 (덱은 inventory.deck)
+var guard_t := 0.0           ## 이스마엘 방패 막기 남은 시간
+var guard_amount := 0.0
 var _dodge_t := 0.0
 var _dodge_dir := Vector2.RIGHT
 var _invuln_t := 0.0
@@ -84,6 +87,7 @@ var _burn_t := BURN_TICK
 
 func _ready() -> void:
 	add_to_group("player")
+	cards.setup(inventory.deck)
 	collision_layer = 2
 	collision_mask = 1
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
@@ -133,6 +137,8 @@ func _physics_process(delta: float) -> void:
 	_dodge_cd = maxf(0.0, _dodge_cd - delta)
 	for k: String in ego_cd:
 		ego_cd[k] = maxf(0.0, float(ego_cd[k]) - delta)
+	cards.tick(delta)
+	guard_t = maxf(0.0, guard_t - delta)
 	_invuln_t = maxf(0.0, _invuln_t - delta)
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
 	if frozen_t > 0.0:  # 얼어붙음: 움직이지도, 공격·회피도 못 한다
@@ -165,6 +171,10 @@ func _physics_process(delta: float) -> void:
 		try_dodge()
 	if InputMap.has_action("ego_1") and Input.is_action_just_pressed("ego_1"):
 		try_ego(0)
+	for ci in Cards.HAND:
+		var act := "card_%d" % (ci + 1)
+		if InputMap.has_action(act) and Input.is_action_just_pressed(act):
+			try_card(ci)
 	_update_visual(delta, input)
 
 
@@ -338,6 +348,7 @@ func try_attack() -> int:
 		e.take_hit(dmg, to.normalized() if dist > 0.01 else facing)
 		hits += 1
 	if hits > 0:
+		cards.add_light(Cards.LIGHT_ON_HIT)
 		shake_requested.emit(1.5)
 		if Crafting.wear(inventory, "weapon"):
 			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "무기 부서짐!", Color("#e8a040"))
@@ -363,11 +374,16 @@ func summon_frame_count() -> int:
 
 func _play_summon_strike() -> void:
 	# 단테가 팔을 뻗어 지휘하면, 수감자가 옆에 나타나 준비 → 공격 → 마무리 동작을 하고 사라진다
+	var key := current_summon()
+	_summon_index = (_summon_index + 1) % SUMMONS.size()
+	_show_strike(key)
+
+
+## 수감자 key 가 단테 앞에 나타나 한 번 치고 사라지는 연출 (기본 공격·카드 공용).
+func _show_strike(key: String) -> void:
 	_command_t = 0.22
 	_sprite.play("command")
-	var key := current_summon()
 	_set_summon_frames(key)
-	_summon_index = (_summon_index + 1) % SUMMONS.size()
 	# 돈키호테는 랜스를 내지르며 앞으로 크게 돌진한다
 	var start := 8.0 if key == "don_quixote" else 13.0
 	var reach := 26.0 if key == "don_quixote" else 20.0
@@ -384,6 +400,87 @@ func _play_summon_strike() -> void:
 	tw.tween_property(_summon, "position", facing * reach, 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	tw.tween_interval(0.16)
 	tw.tween_property(_summon, "modulate:a", 0.0, 0.14)
+
+
+## 도상구축 덱으로 손패를 새로 뽑는다 (스테이지·던전 방 시작, 덱 편집 후).
+func reset_cards(seed_value: int = -1) -> void:
+	cards.setup(inventory.deck, seed_value)
+	guard_t = 0.0
+
+
+## 손패 i 번째 카드를 쓴다. 맞힌 적 수 (방어 카드는 0), 못 쓰면 -1.
+func try_card(i: int) -> int:
+	if not alive or is_frozen() or _dodge_t > 0.0 or not cards.can_play(i):
+		return -1
+	var id := cards.play(i)
+	var d := Cards.get_def(id)
+	var key: String = d["sinner"]
+	GameAudio.play("summon")
+	var fx := get_parent()
+	var tint := Color("#ffd8a0")
+	DamageNumber.spawn(fx, global_position + Vector2(0, -40), Cards.name_of(id), tint)
+	if d["kind"] == "guard":
+		_play_ego_sinner(key)
+		guard_t = float(d["time"])
+		guard_amount = float(d["guard"])
+		return 0
+	_show_strike(key)
+	GameAudio.play("swing_heavy" if key in HEAVY_SWING else "swing")
+	var rng_: float = d["range"]
+	var origin := global_position
+	match str(d["kind"]):
+		"arc":
+			SlashVfx.spawn(fx, origin + Vector2(0, -12) + facing * 10.0, facing, tint, minf(40.0, rng_ * 0.8))
+		"line":
+			var dash: float = d.get("dash", 0.0)
+			if dash > 0.0:
+				move_and_collide(facing * dash)
+			SlashVfx.spawn_thrust(fx, origin + Vector2(0, -17) + facing * 10.0, facing, tint)
+		"ring":
+			for a in 4:
+				SlashVfx.spawn(fx, origin + Vector2(0, -12) + Vector2.RIGHT.rotated(a * PI / 2) * 10.0, Vector2.RIGHT.rotated(a * PI / 2), tint, 30.0)
+		"spot":
+			SlashVfx.spawn_impact(fx, origin + Vector2(0, -6) + facing * float(d["range"]), facing, tint)
+	var hits := 0
+	for e: Node in get_tree().get_nodes_in_group("enemies"):
+		if not (e is Enemy) or not (e as Enemy).is_alive():
+			continue
+		var en := e as Enemy
+		if not _card_hits(d, origin, en):
+			continue
+		var to := en.global_position - origin
+		var dir := to.normalized() if to.length() > 0.01 else facing
+		for h in int(d.get("hits", 1)):
+			if not en.is_alive():
+				break
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), dir * float(d.get("knock", 1.0)))
+		hits += 1
+	if hits > 0:
+		shake_requested.emit(2.5)
+		if Crafting.wear(inventory, "weapon"):
+			DamageNumber.spawn(fx, global_position + Vector2(0, -52), "무기 부서짐!", Color("#e8a040"))
+	return hits
+
+
+## 카드 범위 판정 (게임 오리지널 모양).
+func _card_hits(d: Dictionary, origin: Vector2, en: Enemy) -> bool:
+	var to := en.global_position - origin
+	var dist := to.length()
+	var r: float = float(d.get("range", 0.0)) + en.radius
+	match str(d["kind"]):
+		"arc":
+			return dist <= r and (dist <= 6.0 or rad_to_deg(absf(facing.angle_to(to))) <= float(d["arc"]))
+		"ring":
+			return dist <= r
+		"line":
+			var along := to.dot(facing)
+			var side := absf(to.cross(facing))
+			return along >= -6.0 and along <= float(d["range"]) + en.radius and side <= float(d["width"]) + en.radius
+		"spot":
+			var c := origin + facing * float(d["range"])
+			return en.global_position.distance_to(c) <= float(d["radius"]) + en.radius
+	return false
 
 
 ## E.G.O 사용. 맞힌(디버프를 건) 적 수를 돌려준다. 못 쓰면 -1.
@@ -453,7 +550,7 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	if not alive or _invuln_t > 0.0:
 		return false
 	# 방어구: 받는 피해 감소(최소 1), 기프트 배율
-	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")))))
+	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * (1.0 - guard_amount if guard_t > 0.0 else 1.0))))
 	if Crafting.wear(inventory, "armor"):
 		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "방어구 부서짐!", Color("#e8a040"))
 	hp = maxi(0, hp - amount)
