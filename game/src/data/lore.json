@@ -1,0 +1,111 @@
+{
+  "_comment": "세계관 데이터베이스 (설계 문서 2·3장). grade: 확인 / 검증 필요 / 게임 오리지널. 게임 안 표시는 하지 않고 검사에만 쓴다. source.type: 원작 / 사용자 제공 / 게임 오리지널. 사용자 제공 = 사용자가 공식 일러스트·설정을 직접 제공함(작품·챕터 기록은 chapter 에 적는다).",
+  "regions": [
+    {"id": "backstreet", "name": "뒷골목", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "뒷골목 배경 참고 그림"}],
+     "note": "구역 배치·건물 배열은 게임 오리지널(무작위 생성)"},
+    {"id": "lobotomy_d02", "name": "로보토미 코퍼레이션 D-02 지부", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "'G사 소속 적 배경 (로보토미 코퍼레이션 D-02 지부)' 배경 그림"}],
+     "note": "내부 배치는 게임 오리지널"},
+    {"id": "ebony_queen_area", "name": "흑단여왕의 사과 배경", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "'흑단여왕의 사과 배경' 그림"}]},
+    {"id": "doom_calendar_area", "name": "종말 달력 배경", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "'종말 달력 배경' 그림"}]},
+    {"id": "false_apple_area", "name": "거짓 사과 배경", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "'거짓 사과 배경' 그림"}]}
+  ],
+  "factions": [
+    {"id": "g_corp", "name": "G사", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "적 이름 'G사 패잔병'·'노쇠한 G사 부장', 'G사 소속 적' 배경 설명"}]},
+    {"id": "backstreet_rats", "name": "뒷골목 쥐", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "적 이름·일러스트"}]},
+    {"id": "limbus_company", "name": "림버스 컴퍼니", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "프로젝트 요청: 주인공 단테와 수감자"}]}
+  ],
+  "enemies": [
+    {"id": "backstreet_rat", "name": "뒷골목 쥐", "faction": "backstreet_rats", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, '무기를 휘두른다'"}]},
+    {"id": "head_rat", "name": "대가리 쥐", "faction": "backstreet_rats", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, '무기를 휘두른다'"}]},
+    {"id": "g_remnant", "name": "G사 패잔병", "faction": "g_corp", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, '일정 확률로 추가 피해, 벌레팔을 휘두른다'"}]},
+    {"id": "g_remnant_keen", "name": "예리한 G사 패잔병", "faction": "g_corp", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, '일정 확률로 추가 피해, 벌레팔을 휘두른다'"}]},
+    {"id": "g_manager_old", "name": "노쇠한 G사 부장", "faction": "g_corp", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, '충격파, 적중 시 G사 아군 받는 피해 5% 감소'"}]}
+  ],
+  "abnormalities": [
+    {"id": "ebony_apple", "name": "흑단여왕의 사과", "risk": "WAW", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 위험 등급 WAW, 덩굴 꿰뚫기·솟구치기, 단단한 껍질"}]},
+    {"id": "doom_calendar", "name": "종말 달력", "risk": "HE", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 위험 등급 HE, 종말 토우 생성(최대 4), 스스로 공격하지 않음"}]},
+    {"id": "doom_clay", "name": "종말 토우", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 종말 달력 사망 시 사망, 팔을 휘둘러 공격"}]},
+    {"id": "golden_apple", "name": "황금빛의 사과", "risk": "HE", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 위험 등급 HE, 거짓 사과로 변함, 적중 시 회복"}]},
+    {"id": "false_apple", "name": "거짓 사과", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 황금빛의 사과가 변한 모습"}]}
+  ],
+  "characters": [
+    {"id": "dante", "name": "단테", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "프로젝트 요청: 주인공 단테 고정, 혼자 탐험"}],
+     "fields": {
+       "role": {"value": "림버스 컴퍼니 관리자, 주인공", "grade": "확인", "source": "사용자 제공"},
+       "summon_attack": {"value": "기본 공격으로 수감자를 불러낸다", "grade": "게임 오리지널", "source": "게임 오리지널 (사용자 요청에 따른 재해석)"}
+     }},
+    {"id": "yi_sang", "name": "이상", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
+     "fields": {
+       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
+       "weapon": {"value": "단검 형태의 사인검(양날에 28수 별자리)과 책", "grade": "확인", "source": "사용자 제공"}
+     }},
+    {"id": "faust", "name": "파우스트", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
+     "fields": {
+       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
+       "weapon": {"value": "해골이 박힌 몸만 한 츠바이헨더, WALPURGISNACHT 각인", "grade": "확인", "source": "사용자 제공"}
+     }},
+    {"id": "don_quixote", "name": "돈키호테", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
+     "fields": {
+       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
+       "weapon": {"value": "약 2m 주스팅 랜스, SUEÑO IMPOSIBLE 각인, 찌르기 공격", "grade": "확인", "source": "사용자 제공"}
+     }},
+    {"id": "ryoshu", "name": "료슈", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
+     "fields": {
+       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
+       "weapon": {"value": "긴 대태도를 칼집째 휘두름, 칼집에 無我夢中 阿鼻叫喚 支離滅裂", "grade": "확인", "source": "사용자 제공"}
+     }},
+    {"id": "meursault", "name": "뫼르소", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
+     "fields": {
+       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
+       "weapon": {"value": "양손 건틀릿, 하단부 SOLEIL 각인", "grade": "확인", "source": "사용자 제공"}
+     }},
+    {"id": "hong_lu", "name": "홍루", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
+     "fields": {
+       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
+       "weapon": {"value": "키보다 긴 언월도, 자루에 붉은 천, 날 끝에 太虛幻境", "grade": "확인", "source": "사용자 제공"}
+     }},
+    {"id": "heathcliff", "name": "히스클리프", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
+     "fields": {
+       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
+       "weapon": {"value": "금속 야구방망이, REVENGE 각인 (스테이지 6 이후 REmember)", "grade": "확인", "source": "사용자 제공"}
+     }},
+    {"id": "charon", "name": "카론", "grade": "검증 필요",
+     "sources": [{"type": "설계 문서", "detail": "1차 수록 명단(버스 운전) — 기억 근거, 사용자 자료 대기"}]},
+    {"id": "vergilius", "name": "베르길리우스", "grade": "검증 필요",
+     "sources": [{"type": "설계 문서", "detail": "1차 수록 명단(안내인) — 기억 근거, 사용자 자료 대기"}]}
+  ],
+  "mechanics": [
+    {"id": "stage_1", "name": "스테이지 1 구성(1-1~1-5)", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "스테이지별 적 구성 지정"}]},
+    {"id": "balance_values", "name": "체력·피해·속도·확률 수치", "grade": "게임 오리지널",
+     "sources": [{"type": "게임 오리지널", "detail": "밸런스용 임시값"}]},
+    {"id": "checkpoint", "name": "체크포인트", "grade": "게임 오리지널",
+     "sources": [{"type": "게임 오리지널", "detail": "사용자 요청 기능"}]}
+  ]
+}

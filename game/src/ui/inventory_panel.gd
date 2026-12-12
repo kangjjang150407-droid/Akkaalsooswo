@@ -15,7 +15,6 @@ var _icon: TextureRect
 var _name: Label
 var _meta: Label
 var _desc: Label
-var _lore: Label
 var _use_btn: Button
 var _selected := -1
 
@@ -78,9 +77,6 @@ func _ready() -> void:
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc.custom_minimum_size = Vector2(170, 40)
 	right.add_child(_desc)
-	_lore = Label.new()
-	_lore.add_theme_color_override("font_color", UiTheme.COL_DIM)
-	right.add_child(_lore)
 	_use_btn = Button.new()
 	_use_btn.text = "사용"
 	_use_btn.focus_mode = Control.FOCUS_NONE
@@ -160,7 +156,6 @@ func _show_detail() -> void:
 		_name.text = "칸을 선택하세요"
 		_meta.text = ""
 		_desc.text = ""
-		_lore.text = ""
 		_use_btn.disabled = true
 		return
 	var item := ItemDB.get_item(s["id"])
@@ -168,7 +163,6 @@ func _show_detail() -> void:
 	_name.text = str(item.get("name", s["id"]))
 	_meta.text = "%s · %d개" % [_type_name(str(item.get("type", ""))), player.inventory.count_of(s["id"])]
 	_desc.text = str(item.get("description", ""))
-	_lore.text = _lore_name(str(item.get("lore_status", "original")))
 	_use_btn.disabled = item.get("type", "") != "consumable"
 
 
@@ -188,11 +182,3 @@ static func _type_name(t: String) -> String:
 		"consumable": return "소모품"
 		"equipment": return "장비"
 	return t
-
-
-static func _lore_name(s: String) -> String:
-	match s:
-		"original": return "[게임 오리지널]"
-		"needs_check": return "[원작 설정 · 검증 필요]"
-		"confirmed": return "[원작 확인]"
-	return ""

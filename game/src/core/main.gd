@@ -5,11 +5,11 @@ extends Node2D
 const ENEMY_MIN_DIST := 140.0
 const BOSS_MIN_DIST := 170.0
 const STAGES := [
-	{"id": "1-1", "area": "뒷골목", "short": "뒷골목", "theme": "backstreet", "enemies": [["backstreet_rat", 9]]},
-	{"id": "1-2", "area": "뒷골목", "short": "뒷골목", "theme": "backstreet", "enemies": [["backstreet_rat", 5], ["head_rat", 3]]},
-	{"id": "1-3", "area": "로보토미 코퍼레이션 D-02 지부", "short": "D-02 지부", "theme": "facility", "enemies": [["g_remnant", 4], ["g_remnant_keen", 2], ["g_manager_old", 1]]},
-	{"id": "1-4", "area": "흑단여왕의 사과 · 종말 달력", "short": "흑단·종말", "theme": "split", "enemies": [["ebony_apple", 1, "left"], ["doom_calendar", 1, "right"]]},
-	{"id": "1-5", "area": "황금빛의 사과", "short": "황금빛의 사과", "theme": "golden", "enemies": [["golden_apple", 1]]},
+	{"id": "1-1", "area": "뒷골목", "short": "뒷골목", "theme": "backstreet", "regions": ["backstreet"], "enemies": [["backstreet_rat", 9]]},
+	{"id": "1-2", "area": "뒷골목", "short": "뒷골목", "theme": "backstreet", "regions": ["backstreet"], "enemies": [["backstreet_rat", 5], ["head_rat", 3]]},
+	{"id": "1-3", "area": "로보토미 코퍼레이션 D-02 지부", "short": "D-02 지부", "theme": "facility", "regions": ["lobotomy_d02"], "enemies": [["g_remnant", 4], ["g_remnant_keen", 2], ["g_manager_old", 1]]},
+	{"id": "1-4", "area": "흑단여왕의 사과 · 종말 달력", "short": "흑단·종말", "theme": "split", "regions": ["ebony_queen_area", "doom_calendar_area"], "enemies": [["ebony_apple", 1, "left"], ["doom_calendar", 1, "right"]]},
+	{"id": "1-5", "area": "황금빛의 사과", "short": "황금빛의 사과", "theme": "golden", "regions": ["false_apple_area"], "enemies": [["golden_apple", 1]]},
 ]
 
 var map: BackstreetMap

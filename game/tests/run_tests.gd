@@ -40,6 +40,16 @@ func _run() -> void:
 			var errs: Array = obj.call(mname)
 			_ok(errs.is_empty(), "%s %s" % [path.get_file(), mname] + ("" if errs.is_empty() else " → " + ", ".join(errs)))
 
+	print("== 세계관 데이터베이스")
+	var lore := LoreDB.check()
+	_ok((lore["errors"] as Array).is_empty(), "세계관 DB 형식 (오류 %d) %s" % [(lore["errors"] as Array).size(), ", ".join(lore["errors"])])
+	var unregistered := 0
+	for b: String in lore["blockers"]:
+		if b.ends_with("데이터베이스에 없음"):
+			unregistered += 1
+	_ok(unregistered == 0, "게임에서 쓰는 적·환상체·수감자·지역이 모두 DB 에 등록됨")
+	print("  (3단계 기준 막힌 항목 %d개: tests/check_lore.gd 로 확인)" % (lore["blockers"] as Array).size())
+
 	print("== 스모크 테스트 (메인 씬)")
 	Checkpoint.clear()  # 이전 실행의 체크포인트가 1-1 시작을 바꾸지 않게
 	var main: Node = load("res://scenes/main.tscn").instantiate()
