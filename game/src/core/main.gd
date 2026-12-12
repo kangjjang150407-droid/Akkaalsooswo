@@ -27,6 +27,8 @@ var tint: CanvasModulate
 var atmosphere: BackstreetAtmosphere
 var rng := RandomNumberGenerator.new()
 var _next_wave_t := -1.0
+var updater: UpdateChecker
+var _pending_update: Array = []  ## [버전 이름, 링크]: 다른 창이 열려 있으면 닫힌 뒤에 띄운다
 
 
 func _ready() -> void:
@@ -86,6 +88,10 @@ func _ready() -> void:
 	if Checkpoint.has() and not Checkpoint.inventory_data.is_empty():
 		player.inventory.load_dict(Checkpoint.inventory_data)
 	enter_bus(first)
+
+	updater = UpdateChecker.new()
+	updater.update_available.connect(_on_update_available)
+	add_child(updater)
 
 
 func _enemy_count() -> int:
@@ -264,7 +270,23 @@ func _bus_spot() -> Vector2:
 	return player.position + Vector2(70, 0)
 
 
+## 새 버전 알림: '업데이트'를 누르면 기기에 맞는 다운로드 링크를 연다.
+func _on_update_available(version_name: String, url: String) -> void:
+	_pending_update = [version_name, url]
+
+
+func _show_update_dialog() -> void:
+	var url: String = _pending_update[1]
+	var line := "최신 버전으로 업데이트 하세요."
+	if _pending_update[0] != "":
+		line += "\n(새 버전: %s, 지금 버전: %s)" % [_pending_update[0], UpdateChecker.VERSION_NAME]
+	_pending_update = []
+	hud.show_dialog("업데이트", line, [["업데이트", func() -> void: OS.shell_open(url)], ["나중에", null]])
+
+
 func _process(delta: float) -> void:
+	if not _pending_update.is_empty() and not hud.modal_open():
+		_show_update_dialog()
 	if map.theme == "split" and player:
 		tint.color = _theme_tint(player.position.x)
 	if _next_wave_t > 0.0:

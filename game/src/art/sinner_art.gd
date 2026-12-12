@@ -73,6 +73,12 @@ const OU_H := 60
 const OU_OX := 34
 const OU_OY := 26
 
+## 그레고르: 오른팔이 톱니 칼날 같은 벌레 팔
+const GR_W := 92
+const GR_H := 60
+const GR_OX := 36
+const GR_OY := 26
+
 const STRIKE_POSES := ["ready", "strike", "follow", "idle"]
 
 static var _cache: Dictionary = {}
@@ -1909,6 +1915,172 @@ static func outis(pose: String = "idle") -> ImageTexture:
 	)
 
 
+# ───────────────── 그레고르 (사용자 제공 일러스트·설정) ─────────────────
+## 하나로 묶은 긴 갈색 머리, 안경, 수염, 담배, 소매를 걷은 흰 셔츠 + 빨간 넥타이 + 검은 조끼,
+## 왼쪽 어깨에 걸친 검은 코트(붉은 안감), 검은 바지와 구두. 오른팔은 벌레 팔이다.
+static func _gregor_body() -> Image:
+	var img := Image.create(22, 34, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var hair := Color("#4e2e1c")
+	var hair_hi := Color("#704632")
+	var vest := Color("#22242a")
+	var skin := Color("#e2c0a4")
+	var skin_dk := Color("#c49c80")
+	# 어깨에 걸친 코트: 왼쪽 어깨에서 무릎 아래까지 늘어진다 (몸 뒤)
+	PlaceholderArt._rect(img, 1, 9, 5, 19, Color("#1c1e22"))
+	PlaceholderArt._rect(img, 4, 11, 2, 16, Color("#4a1216"))
+	PlaceholderArt._rect(img, 1, 9, 1, 18, Color("#363a42"))
+	PlaceholderArt._px(img, 2, 22, Color("#c02a2a"))
+	PlaceholderArt._px(img, 3, 22, Color("#c02a2a"))
+	PlaceholderArt._px(img, 1, 27, Color(0, 0, 0, 0))
+	PlaceholderArt._px(img, 3, 27, Color(0, 0, 0, 0))
+	# 구두, 바지
+	PlaceholderArt._rect(img, 6, 31, 4, 3, Color("#1a1614"))
+	PlaceholderArt._rect(img, 12, 31, 4, 3, Color("#1a1614"))
+	PlaceholderArt._rect(img, 7, 19, 8, 12, Color("#24262c"))
+	PlaceholderArt._rect(img, 10, 22, 2, 9, Color(0, 0, 0, 0))
+	PlaceholderArt._rect(img, 8, 21, 1, 9, Color("#383c44"))
+	PlaceholderArt._rect(img, 13, 21, 1, 9, Color("#383c44"))
+	# 벨트
+	PlaceholderArt._rect(img, 6, 18, 10, 1, Color("#101012"))
+	for bx in [8, 11, 14]:
+		PlaceholderArt._px(img, bx, 18, Color("#b8bcc2"))
+	# 흰 셔츠 + 검은 조끼 + 빨간 넥타이
+	PlaceholderArt._rect(img, 6, 10, 10, 8, Color("#ecebe4"))
+	PlaceholderArt._rect(img, 6, 11, 3, 7, vest)
+	PlaceholderArt._rect(img, 13, 11, 3, 7, vest)
+	PlaceholderArt._rect(img, 6, 15, 10, 3, vest)
+	PlaceholderArt._px(img, 11, 16, Color("#4a4e56"))
+	PlaceholderArt._rect(img, 10, 10, 2, 1, Color("#9a1c1c"))
+	PlaceholderArt._rect(img, 10, 11, 2, 4, Color("#8a1818"))
+	for ly in [11, 13]:  # 조끼의 X자 바느질
+		PlaceholderArt._px(img, 7, ly, Color("#a8acb2"))
+	# 사원증
+	PlaceholderArt._rect(img, 7, 13, 2, 2, Color("#e8e6e0"))
+	PlaceholderArt._px(img, 7, 13, Color("#c82020"))
+	# 왼팔: 걷은 흰 소매, 손은 어깨 위에서 코트를 잡는다
+	PlaceholderArt._rect(img, 4, 8, 2, 4, Color("#ecebe4"))
+	PlaceholderArt._rect(img, 4, 7, 2, 1, skin)
+	PlaceholderArt._px(img, 5, 6, skin_dk)
+	# 목, 얼굴: 안경, 수염, 입에 문 담배
+	PlaceholderArt._rect(img, 10, 9, 2, 1, skin_dk)
+	PlaceholderArt._rect(img, 8, 3, 6, 6, skin)
+	PlaceholderArt._rect(img, 8, 4, 6, 1, Color("#2a2a2e"))  # 안경테
+	PlaceholderArt._px(img, 9, 5, Color("#7a4a2a"))
+	PlaceholderArt._px(img, 12, 5, Color("#7a4a2a"))
+	PlaceholderArt._px(img, 10, 4, skin)
+	PlaceholderArt._px(img, 11, 4, Color("#2a2a2e"))
+	PlaceholderArt._rect(img, 9, 7, 4, 2, Color("#a88a74"))  # 수염
+	PlaceholderArt._px(img, 13, 7, Color("#f0f0ec"))  # 담배
+	PlaceholderArt._px(img, 14, 7, Color("#f0f0ec"))
+	PlaceholderArt._px(img, 15, 7, Color("#e06a2a"))
+	# 넘긴 긴 머리 + 뒤로 묶은 꽁지
+	PlaceholderArt._rect(img, 7, 0, 8, 3, hair)
+	PlaceholderArt._rect(img, 7, 3, 1, 4, hair)
+	PlaceholderArt._rect(img, 14, 2, 1, 3, hair)
+	PlaceholderArt._px(img, 8, 3, hair)
+	PlaceholderArt._px(img, 9, 1, hair_hi)
+	PlaceholderArt._px(img, 12, 0, hair_hi)
+	PlaceholderArt._rect(img, 5, 3, 2, 2, hair)
+	PlaceholderArt._rect(img, 4, 5, 2, 4, hair)
+	PlaceholderArt._px(img, 4, 9, hair)
+	return img
+
+
+## 벌레 팔 (사용자 제공: 벌레 팔을 휘두르듯 공격): 걷은 소매 아래가 갈색 마디 껍질로 바뀌고,
+## 손목 너머로 휘어진 톱니 칼날 같은 다리가 길게 뻗는다. 바깥쪽(perp)에 가시가 줄지어 있다.
+static func _bug_arm(img: Image, shoulder: Vector2, hand: Vector2, dir: Vector2) -> void:
+	const LENGTH := 24.0
+	var shell := Color("#6a3a22")
+	var shell_hi := Color("#9a6040")
+	var shell_dk := Color("#3a1e12")
+	var elbow := shoulder.lerp(hand, 0.4)
+	# 걷은 흰 소매 (위팔)
+	_line(img, shoulder, elbow, Color("#ecebe4"))
+	_line(img, shoulder + Vector2(0, 1), elbow + Vector2(0, 1), Color("#cccac2"))
+	# 마디진 껍질 팔뚝 (굵게)
+	var fd := (hand - elbow).normalized()
+	var fp := Vector2(-fd.y, fd.x)
+	var n := int(elbow.distance_to(hand) * 2.0) + 1
+	for i in n + 1:
+		var q := elbow.lerp(hand, float(i) / n)
+		for sv in [-1.0, 0.0, 1.0]:
+			var c := shell
+			if sv < 0.0:
+				c = shell_hi
+			elif sv > 0.0:
+				c = shell_dk
+			if i % 4 == 0:
+				c = shell_dk  # 마디
+			var r: Vector2 = q + fp * sv
+			PlaceholderArt._px(img, int(round(r.x)), int(round(r.y)), c)
+	# 칼날 같은 벌레 다리: 처음엔 굵고 끝으로 갈수록 가늘게 휘어진다
+	dir = dir.normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	var put := func(t: float, sv: float, c: Color) -> void:
+		var q := hand + dir * t + perp * sv
+		PlaceholderArt._px(img, int(round(q.x)), int(round(q.y)), c)
+	var t := 0.0
+	while t <= LENGTH:
+		var k := t / LENGTH
+		var bend := -2.5 * k * k  # 안쪽으로 휜다
+		var half := lerpf(2.2, 0.3, k)
+		var sv := -half
+		while sv <= half + 0.01:
+			var c := shell
+			if sv < -half + 0.6:
+				c = shell_hi
+			elif sv > half - 0.6:
+				c = shell_dk
+			if int(t) % 5 == 0:
+				c = shell_dk.lerp(shell, 0.4)  # 마디
+			put.call(t, bend + sv, c)
+			sv += 0.4
+		# 바깥쪽 톱니 가시
+		if int(t * 2.0) % 5 == 0 and t > 2.0:
+			put.call(t, bend + half + 0.8, shell_dk)
+			put.call(t + 0.6, bend + half + 1.5, Color("#2a140c"))
+		t += 0.3
+	put.call(LENGTH + 0.5, -2.5, Color("#2a140c"))
+	# 손목의 갈고리 발톱
+	put.call(1.0, -2.6, shell_dk)
+	put.call(2.0, -3.2, Color("#2a140c"))
+
+
+## 그레고르 한 프레임. pose: idle(벌레 팔을 늘어뜨림) / ready(뒤로 크게 젖힘)
+## / strike(앞으로 휘둘러 벰) / follow(휘두른 뒤)
+static func gregor(pose: String = "idle") -> ImageTexture:
+	return _cached("gr_" + pose, GR_W, GR_H, func(img: Image) -> void:
+		var ox := GR_OX
+		var oy := GR_OY
+		var cx := ox + 11
+		var shoulder := Vector2(cx + 5, oy + 11)
+		var hand: Vector2
+		var dir: Vector2
+		var behind := false
+		match pose:
+			"ready":
+				hand = Vector2(cx + 2, oy + 4)
+				dir = Vector2(-0.5, -1)
+				behind = true
+			"strike":
+				hand = Vector2(cx + 11, oy + 11)
+				dir = Vector2(1, -0.2)
+			"follow":
+				hand = Vector2(cx + 9, oy + 15)
+				dir = Vector2(0.9, 0.55)
+			_:
+				hand = Vector2(cx + 7, oy + 18)
+				dir = Vector2(0.75, 0.6)
+		if behind:
+			_bug_arm(img, shoulder, hand, dir)
+			_blend_body(img, _gregor_body(), ox, oy)
+		else:
+			_blend_body(img, _gregor_body(), ox, oy)
+			_bug_arm(img, shoulder, hand, dir)
+	)
+
+
 ## 수감자 공격 동작 SpriteFrames ("strike": 준비 → 공격 → 마무리 → 기본자세).
 static func strike_frames(key: String) -> SpriteFrames:
 	var ck := "frames_" + key
@@ -1948,6 +2120,8 @@ static func canvas_size(key: String) -> Vector2i:
 			return Vector2i(SC_W, SC_H)
 		"outis":
 			return Vector2i(OU_W, OU_H)
+		"gregor":
+			return Vector2i(GR_W, GR_H)
 	return Vector2i(YI_W, YI_H)
 
 
@@ -1973,4 +2147,6 @@ static func pose_texture(key: String, pose: String) -> ImageTexture:
 			return sinclair(pose)
 		"outis":
 			return outis(pose)
+		"gregor":
+			return gregor(pose)
 	return yi_sang(pose)

@@ -66,6 +66,7 @@ func _run() -> void:
 	await _bus_tests(main, player, hud)
 	await _audio_tests(main, player, hud)
 	await _bounds_tests(main)
+	await _update_tests(main, hud)
 	_ok(main.map.floor_count() > 300, "맵 생성 (바닥 %d칸)" % main.map.floor_count())
 	var m: BackstreetMap = main.map
 	_ok(m.buildings.size() >= 10 and m.props.size() >= 5 and m.poles.size() >= 3, "뒷골목 배치: 건물 %d·소품 %d·전봇대 %d" % [m.buildings.size(), m.props.size(), m.poles.size()])
@@ -98,7 +99,7 @@ func _run() -> void:
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
-	_ok(strikes_ok and Dante.SUMMONS.size() == 11 and Dante.SUMMONS[9] == "sinclair" and Dante.SUMMONS[10] == "outis", "소환 수감자 11명(이상·파우스트·돈키호테·료슈·뫼르소·홍루·히스클리프·이스마엘·로쟈·싱클레어·오티스) 공격 동작 4프레임")
+	_ok(strikes_ok and Dante.SUMMONS.size() == 12 and Dante.SUMMONS[10] == "outis" and Dante.SUMMONS[11] == "gregor", "소환 수감자 12명(이상·파우스트·돈키호테·료슈·뫼르소·홍루·히스클리프·이스마엘·로쟈·싱클레어·오티스·그레고르) 공격 동작 4프레임")
 	_ok(player.current_anim() == "idle", "가만히 있으면 idle")
 
 	# 이동 (키보드 입력)
@@ -351,6 +352,38 @@ func _bounds_tests(main: Node) -> void:
 		e.remove_from_group("enemies")
 		e.queue_free()
 	await _frames(2)
+
+
+## 업데이트 알림: 새 버전이면 기기에 맞는 링크로 '최신 버전으로 업데이트 하세요' 창.
+func _update_tests(main: Node, hud: Hud) -> void:
+	print("== 업데이트 알림")
+	var u: UpdateChecker = main.updater
+	var newer := JSON.stringify({"version": UpdateChecker.VERSION + 1, "name": "9.9", "android": "A", "android_x86_64": "X", "windows": "W"})
+	var got: Array = []
+	var cb := func(n: String, url: String) -> void: got.append(url)
+	u.update_available.connect(cb)
+	u.handle_response(newer, "windows")
+	u.handle_response(newer, "android")
+	u.handle_response(newer, "android_x86_64")
+	_ok(got == ["W", "A", "X"], "기기별 링크: PC → PC, 모바일 → 모바일, x86_64 → x86_64 %s" % [got])
+	got.clear()
+	var same := JSON.stringify({"version": UpdateChecker.VERSION, "windows": "W"})
+	_ok(not u.handle_response(same, "windows") and not u.handle_response("not json", "windows") and got.is_empty(), "같은 버전·잘못된 응답이면 알림 없음")
+	_ok(UpdateChecker.pick_url({"android": "A"}, "android_x86_64") == "A", "x86_64 링크가 없으면 일반 모바일 링크")
+	u.update_available.disconnect(cb)
+	# 실제 알림 창
+	u.handle_response(newer, "windows")
+	await _frames(2)
+	_ok(hud.is_dialog_open() and hud.dialog_text().begins_with("업데이트: 최신 버전으로 업데이트 하세요."), "알림 창 (%s)" % hud.dialog_text().get_slice("\n", 0))
+	hud.choose_dialog(1)  # 나중에
+	await process_frame
+	_ok(not hud.is_dialog_open() and not paused, "나중에 → 창 닫힘")
+	# 버전 번호 세 곳이 같아야 한다 (게임 코드 · 안드로이드 빌드 · 저장소 version.json)
+	var root_dir := ProjectSettings.globalize_path("res://")
+	var vj: Variant = JSON.parse_string(FileAccess.get_file_as_string(root_dir.path_join("../apk/version.json")))
+	var presets := FileAccess.get_file_as_string(root_dir.path_join("export_presets.cfg"))
+	var codes := presets.count("version/code=%d" % UpdateChecker.VERSION)
+	_ok(vj is Dictionary and int(vj["version"]) == UpdateChecker.VERSION and codes == 2 and vj["windows"].ends_with("windows.zip") and vj["android"].ends_with("debug.apk"), "버전 번호 일치: 코드 %d · version.json · 빌드 설정" % UpdateChecker.VERSION)
 
 
 func _kill_all() -> void:

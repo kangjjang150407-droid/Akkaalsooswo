@@ -68,6 +68,11 @@ func _ready() -> void:
 
 	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["배경음악", toggle_music], ["효과음", toggle_sfx], ["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
 	_refresh_sound_buttons()
+	var ver := Label.new()
+	ver.text = "버전 " + UpdateChecker.VERSION_NAME
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ver.add_theme_color_override("font_color", UiTheme.COL_DIM)
+	(_pause_panel.get_meta("box") as VBoxContainer).add_child(ver)
 	_over_panel = _make_modal("단테가 쓰러졌다", [["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
 	_over_stats = Label.new()
 	_over_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -210,6 +215,10 @@ func _layout() -> void:
 
 
 # ---------------------------------------------------------------- 입력
+
+func modal_open() -> bool:
+	return _modal_open()
+
 
 func _modal_open() -> bool:
 	return inventory_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible or is_dialog_open()
