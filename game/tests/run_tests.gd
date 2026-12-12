@@ -58,6 +58,7 @@ func _run() -> void:
 	var player: Dante = main.player
 	var hud: Hud = main.hud
 	_ok(player != null and player.alive, "단테 생성")
+	await _bus_tests(main, player, hud)
 	_ok(main.map.floor_count() > 300, "맵 생성 (바닥 %d칸)" % main.map.floor_count())
 	var m: BackstreetMap = main.map
 	_ok(m.buildings.size() >= 10 and m.props.size() >= 5 and m.poles.size() >= 3, "뒷골목 배치: 건물 %d·소품 %d·전봇대 %d" % [m.buildings.size(), m.props.size(), m.poles.size()])
@@ -223,6 +224,48 @@ func _run() -> void:
 	quit(1 if _fail > 0 else 0)
 
 
+func _npc(id: String) -> Npc:
+	for n: Node in get_nodes_in_group("npcs"):
+		if (n as Npc).npc_id == id:
+			return n
+	return null
+
+
+func _talk(player: Dante, hud: Hud, id: String) -> void:
+	var n := _npc(id)
+	player.global_position = n.global_position + Vector2(-18, 2)
+	player._attack_cd = 0.0
+	await _frames(1)
+	player.try_attack()
+	await process_frame
+
+
+## 시작: 메피스토펠레스 안. 베르길리우스·카론 대사, 카론에게 말을 걸어 출발.
+func _bus_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 메피스토펠레스 (거점)")
+	_ok(main.in_bus and main.map.theme == "bus" and get_nodes_in_group("enemies").is_empty(), "시작 지점: 메피스토펠레스 내부, 적 없음")
+	_ok(_npc("vergilius") != null and _npc("charon") != null, "NPC: 베르길리우스·카론")
+	_ok(hud.stage_label == "" and hud.area_name == "메피스토펠레스", "HUD 표기: 메피스토펠레스")
+	await _talk(player, hud, "vergilius")
+	_ok(hud.is_dialog_open() and hud.dialog_text() == "베르길리우스: 이번 목적지는 뒷골목입니다, 관리자 단테.", "베르길리우스 대사 (%s)" % hud.dialog_text())
+	_ok(paused, "대화 중 일시정지")
+	hud.choose_dialog(0)
+	await process_frame
+	_ok(not hud.is_dialog_open() and not paused and main.in_bus, "확인 → 대화 닫힘, 버스에 그대로")
+	await _talk(player, hud, "charon")
+	_ok(hud.dialog_text() == "카론: 부릉부릉. 메피 출발할게.", "카론 대사 (%s)" % hud.dialog_text())
+	hud.choose_dialog(1)
+	await process_frame
+	_ok(main.in_bus, "조금 더 있기 → 출발 안 함")
+	await _talk(player, hud, "charon")
+	hud.choose_dialog(0)
+	await _frames(3)
+	_ok(not main.in_bus and main.map.theme == "backstreet" and _npc("charon") == null, "출발 → 스테이지 1-1 뒷골목, NPC 정리")
+	player.position = main.map.spawn_position()
+	player.facing = Vector2.RIGHT
+	await _frames(2)
+
+
 func _kill_all() -> void:
 	for en: Node in get_nodes_in_group("enemies"):
 		if (en as Enemy).is_alive():
@@ -246,8 +289,15 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 	# 1-1 정리 → 1-2 로 자동 진행
 	_kill_all()
 	await _frames(2)
-	_ok(main.stage_cleared and main._next_wave_t > 0.0, "1-1 적을 모두 처치하면 클리어")
-	main._next_wave_t = 0.01
+	var field_bus := _npc("mephistopheles")
+	_ok(main.stage_cleared and field_bus != null, "1-1 클리어 → 필드에 메피스토펠레스 도착")
+	player.global_position = field_bus.global_position + Vector2(0, 14)
+	player._attack_cd = 0.0
+	player.try_attack()
+	await _frames(3)
+	_ok(main.in_bus and main.map.theme == "bus" and main.bus_next == 1, "버스에 타면 거점으로 (다음 1-2)")
+	await _talk(player, hud, "charon")
+	hud.choose_dialog(0)
 	await _frames(3)
 	_ok(main.stage_id() == "1-2" and _count("backstreet_rat") == 5 and _count("head_rat") == 3, "1-2: 뒷골목 쥐 5 + 대가리 쥐 3 (%d/%d)" % [_count("backstreet_rat"), _count("head_rat")])
 	_ok(hud.stage_label == "1-2", "HUD 표기: 스테이지 1-2")

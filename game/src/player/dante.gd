@@ -217,9 +217,28 @@ func dodge_cooldown_ratio() -> float:
 
 
 ## 기본 공격. 맞힌 적 수를 돌려준다. 쿨다운 중이면 -1.
+## 말을 걸 수 있는 가장 가까운 NPC (없으면 null)
+func nearby_npc() -> Npc:
+	var best: Npc = null
+	var best_d := INF
+	for n: Node in get_tree().get_nodes_in_group("npcs"):
+		var npc := n as Npc
+		if npc and npc.in_range(global_position):
+			var d := npc.global_position.distance_to(global_position)
+			if d < best_d:
+				best = npc
+				best_d = d
+	return best
+
+
 func try_attack() -> int:
 	if not alive or _attack_cd > 0.0 or _dodge_t > 0.0:
 		return -1
+	var npc := nearby_npc()
+	if npc:  # NPC 앞에서는 공격 대신 말을 건다
+		_attack_cd = ATTACK_COOLDOWN
+		npc.interact()
+		return 0
 	_attack_cd = ATTACK_COOLDOWN
 	var striker := current_summon()
 	_play_summon_strike()

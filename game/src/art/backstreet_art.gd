@@ -399,7 +399,10 @@ static func prop(kind: String, variant: int = 0) -> ImageTexture:
 
 ## 소품이 막는 칸 수 (가로).
 static func prop_cells(kind: String) -> int:
-	return 2 if kind == "dumpster" else 1
+	match kind:
+		"dumpster", "console": return 2
+		"seat_long": return 3
+	return 1
 
 
 ## 부드러운 원형 빛 (더하기 합성용).

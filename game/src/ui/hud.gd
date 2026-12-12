@@ -39,6 +39,8 @@ var _pause_panel: Control
 var _over_panel: Control
 var _over_stats: Label
 var _clear_panel: Control
+var _dialog: Control
+var _dialog_options: Array = []
 var _clear_stats: Label
 
 
@@ -181,7 +183,7 @@ func _layout() -> void:
 # ---------------------------------------------------------------- 입력
 
 func _modal_open() -> bool:
-	return inventory_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible
+	return inventory_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible or is_dialog_open()
 
 
 func _input(event: InputEvent) -> void:
@@ -344,6 +346,73 @@ func show_stage_clear(title: String, stats: String) -> void:
 	get_tree().paused = true
 
 
+## 대화창: 화면 아래쪽에 이름과 대사, 선택지 버튼. 열려 있는 동안 일시정지.
+## options: [[버튼 글자, Callable 또는 null(닫기만)], ...]
+func show_dialog(speaker: String, line: String, options: Array) -> void:
+	close_dialog()
+	_release_all_touches()
+	_dialog = Control.new()
+	_dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dialog.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_dialog)
+	var panel := PanelContainer.new()
+	var vp := get_viewport_rect().size
+	panel.position = Vector2(vp.x * 0.5 - 200, vp.y - 118)
+	panel.custom_minimum_size = Vector2(400, 96)
+	_dialog.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+	var name_label := Label.new()
+	name_label.text = speaker
+	name_label.add_theme_color_override("font_color", UiTheme.COL_ACCENT)
+	box.add_child(name_label)
+	var text := Label.new()
+	text.text = line
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(380, 0)
+	box.add_child(text)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	_dialog_options = options
+	for i in options.size():
+		var b := Button.new()
+		b.text = options[i][0]
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(80, 24)
+		b.pressed.connect(choose_dialog.bind(i))
+		row.add_child(b)
+	get_tree().paused = true
+
+
+func is_dialog_open() -> bool:
+	return _dialog != null and is_instance_valid(_dialog)
+
+
+func dialog_text() -> String:
+	if not is_dialog_open():
+		return ""
+	var box := (_dialog.get_child(0) as PanelContainer).get_child(0)
+	return "%s: %s" % [(box.get_child(0) as Label).text, (box.get_child(1) as Label).text]
+
+
+func choose_dialog(i: int) -> void:
+	var opt: Array = _dialog_options[i] if i < _dialog_options.size() else []
+	close_dialog()
+	if opt.size() > 1 and opt[1] is Callable:
+		(opt[1] as Callable).call()
+
+
+func close_dialog() -> void:
+	if is_dialog_open():
+		_dialog.queue_free()
+	_dialog = null
+	_dialog_options = []
+	get_tree().paused = false
+
+
 func is_clear_shown() -> bool:
 	return _clear_panel.visible
 
@@ -415,8 +484,10 @@ func _draw_top_bar() -> void:
 	_text(o + Vector2(210, 12), "상태 효과 없음", UiTheme.COL_DIM)
 	# 오른쪽(상단 버튼 왼쪽): 구역·층·남은 적. 4:3 화면에서도 상태 효과와 겹치지 않게 오른쪽 정렬
 	var rx := _bag_btn.position.x - 8.0
-	_text(Vector2(rx - 200, o.y + 12), "스테이지 %s · %s" % [stage_label, area_name], UiTheme.COL_ACCENT, HORIZONTAL_ALIGNMENT_RIGHT, 200)
-	_text(Vector2(rx - 160, o.y + 26), "남은 적 %d" % enemies_left, UiTheme.COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 160)
+	var place := area_name if stage_label == "" else "스테이지 %s · %s" % [stage_label, area_name]
+	_text(Vector2(rx - 200, o.y + 12), place, UiTheme.COL_ACCENT, HORIZONTAL_ALIGNMENT_RIGHT, 200)
+	if stage_label != "":
+		_text(Vector2(rx - 160, o.y + 26), "남은 적 %d" % enemies_left, UiTheme.COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 160)
 
 
 ## 보스·엘리트 체력 바: 화면 위 가운데에 이름과 위험 등급(HE·WAW).
@@ -470,7 +541,13 @@ func _draw_buttons() -> void:
 		if ratio > 0.0:
 			draw_arc(c, r - 3, -PI / 2, -PI / 2 + TAU * ratio, 24, Color(0, 0, 0, 0.6), 4.0)
 		var col := UiTheme.COL_TEXT if enabled else Color(1, 1, 1, 0.3)
-		_text(c + Vector2(-r, 4), b["label"], col, HORIZONTAL_ALIGNMENT_CENTER, r * 2)
+		var label: String = b["label"]
+		if b["id"] == "attack":
+			var npc := player.nearby_npc()
+			if npc:
+				label = npc.prompt
+				col = Color("#ffd860")
+		_text(c + Vector2(-r, 4), label, col, HORIZONTAL_ALIGNMENT_CENTER, r * 2)
 		if not enabled:
 			# 잠금 표시
 			draw_rect(Rect2(c + Vector2(-3, -r + 3), Vector2(6, 4)), Color(1, 1, 1, 0.3))

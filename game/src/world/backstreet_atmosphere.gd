@@ -57,6 +57,7 @@ func set_theme(t: String) -> void:
 		"facility": fog_col = Color(0.5, 0.8, 0.45, 0.07)
 		"split": fog_col = Color(0.8, 0.4, 0.4, 0.07)
 		"golden": fog_col = Color(0.85, 0.85, 0.45, 0.08)
+		"bus": fog_col = Color(1.0, 0.85, 0.6, 0.05)
 	for f: Array in _fog:
 		(f[0] as Sprite2D).modulate = fog_col
 	if is_inside_tree():
@@ -68,6 +69,7 @@ func _mote_color(i: int) -> Color:
 		"facility": return Color(0.55, 0.95, 0.45, 0.5)
 		"split": return Color(0.45, 0.9, 0.6, 0.5) if i % 2 == 0 else Color(1.0, 0.35, 0.25, 0.55)
 		"golden": return Color(0.95, 0.92, 0.45, 0.55)
+		"bus": return Color(1.0, 0.9, 0.7, 0.35)  # 햇빛 속 먼지
 	return Color(0.72, 0.82, 0.92, 0.28)
 
 

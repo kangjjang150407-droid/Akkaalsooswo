@@ -43,9 +43,9 @@ static func used_content() -> Dictionary:
 	return {
 		"enemies": enemies,
 		"abnormalities": abnormalities,
-		"characters": ["dante"] + Dante.SUMMONS,
-		"regions": regions,
-		"mechanics": ["stage_1", "balance_values", "checkpoint"],
+		"characters": ["dante"] + Dante.SUMMONS + ["vergilius", "charon"],
+		"regions": regions + ["mephistopheles"],
+		"mechanics": ["stage_1", "balance_values", "checkpoint", "bus_hub"],
 	}
 
 

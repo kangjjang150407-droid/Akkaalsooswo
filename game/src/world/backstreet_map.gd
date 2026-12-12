@@ -65,6 +65,12 @@ func _generate(rng: RandomNumberGenerator) -> void:
 	buildings.clear()
 	props.clear()
 	poles.clear()
+	puddles.clear()
+	landmark = Rect2i()
+	spawn_cell = Vector2i(5, 20)
+	if theme == "bus":
+		_generate_bus()
+		return
 	for y in H:
 		var row: Array = []
 		for x in W:
@@ -168,6 +174,40 @@ func _generate(rng: RandomNumberGenerator) -> void:
 		for k in rng.randi_range(2, 4):
 			blobs.append([Vector2(rng.randf_range(-10, 10), rng.randf_range(-3, 3)), rng.randf_range(5, 12), rng.randf_range(2.5, 4.5)])
 		puddles.append([cell_to_world(c), blobs])
+
+
+## 메피스토펠레스(버스) 내부: 고정 배치. 뒷벽(창·손잡이), 붉은 좌석, 기둥, 운전석, 왼쪽 붉은 문.
+const BUS_ROOM := Rect2i(8, 17, 44, 7)
+const BUS_VERGILIUS := Vector2i(30, 21)
+const BUS_CHARON := Vector2i(47, 20)
+
+
+func _generate_bus() -> void:
+	for y in H:
+		var row: Array = []
+		for x in W:
+			row.append(Cell.FLOOR if BUS_ROOM.has_point(Vector2i(x, y)) else Cell.WALL)
+		grid.append(row)
+	buildings.append({"rect": Rect2i(BUS_ROOM.position.x, BUS_ROOM.position.y - 3, BUS_ROOM.size.x, 3), "style": 0, "seed": 4242})
+	spawn_cell = Vector2i(12, 21)
+	var y0 := BUS_ROOM.position.y
+	for p: Array in [["red_door", 8], ["seat_long", 10], ["seat_long", 14], ["bus_pole", 18], ["seat", 21], ["seat", 23], ["seat_long", 26], ["bus_pole", 30], ["seat", 33], ["seat", 35], ["seat_long", 38], ["bus_pole", 42], ["console", 48]]:
+		_force_prop(Vector2i(p[1], y0), p[0])
+	_force_prop(Vector2i(20, 22), "bus_pole")
+	_force_prop(Vector2i(40, 22), "bus_pole")
+	_floor_cells.clear()
+	_floor_tiles.clear()
+	for y in H:
+		for x in W:
+			if grid[y][x] == Cell.FLOOR:
+				_floor_cells.append(Vector2i(x, y))
+				_floor_tiles[Vector2i(x, y)] = [BackstreetArt.Tile.ASPHALT, BackstreetArt.Tile.ASPHALT_B, BackstreetArt.Tile.ASPHALT_C][(x * 7 + y * 3) % 3]
+
+
+func _force_prop(c: Vector2i, kind: String) -> void:
+	for k in BackstreetArt.prop_cells(kind):
+		grid[c.y][c.x + k] = Cell.CRATE
+	props.append({"cell": c, "kind": kind, "variant": 0})
 
 
 func _free_cell(c: Vector2i) -> bool:
@@ -304,8 +344,19 @@ func _build_ground_decor() -> void:
 			g.scale = Vector2(2.6, 1.6)
 			g.modulate = Color(0.9, 0.85, 0.6, 0.22)
 			_shadow_layer.add_child(g)
+	# 버스: 창으로 들어온 햇빛이 바닥에 비스듬히 떨어진다
+	if theme == "bus":
+		for x in range(BUS_ROOM.position.x * TILE + 12, BUS_ROOM.end.x * TILE - 20, 56):
+			var g := Sprite2D.new()
+			g.texture = BackstreetArt.glow()
+			g.material = add_mat
+			g.position = Vector2(x + 18, (BUS_ROOM.position.y + 3) * TILE)
+			g.scale = Vector2(1.4, 2.6)
+			g.skew = 0.5
+			g.modulate = Color(1.0, 0.82, 0.55, 0.30)
+			_shadow_layer.add_child(g)
 	# 테마 바닥 빛: 점액·버섯·핏빛이 은은하게 번진다
-	if theme != "backstreet":
+	if theme != "backstreet" and theme != "bus":
 		for pd: Array in puddles:
 			var g := Sprite2D.new()
 			g.texture = BackstreetArt.glow()

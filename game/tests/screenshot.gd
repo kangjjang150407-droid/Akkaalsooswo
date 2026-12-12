@@ -18,6 +18,16 @@ func _run() -> void:
 	var player: Dante = main.player
 	player.inventory.add("bandage", 3)
 	player.inventory.add("scrap_metal", 7)
+	if mode == "busfield":  # 1-1 을 정리하면 필드에 버스가 도착
+		main.start_stage(0)
+		for i in 2:
+			await physics_frame
+		for en: Node in get_nodes_in_group("enemies"):
+			(en as Enemy).take_hit(99999, Vector2.RIGHT)
+		for i in 40:
+			await physics_frame
+	if mode == "busview":  # 버스 안: 단테를 베르길리우스 옆에 세운다
+		player.position = main.map.cell_to_world(BackstreetMap.BUS_VERGILIUS) + Vector2(-26, 0)
 	# "stage3" 처럼 주면 그 스테이지(0부터)로 바꾸고 적을 주위에 모아 찍는다
 	if mode.begins_with("stage"):
 		main.start_stage(int(mode.substr(5)))
@@ -30,7 +40,7 @@ func _run() -> void:
 			k += 1
 	# 적 하나를 앞에 세우고 공격 장면을 찍는다
 	var enemies := get_nodes_in_group("enemies")
-	if enemies.size() > 1 and not mode.begins_with("stage"):
+	if enemies.size() > 1 and not mode.begins_with("stage") and not mode.begins_with("bus"):
 		var e: Enemy = enemies[0]
 		e.global_position = player.global_position + Vector2(18, 2)
 		var e2: Enemy = enemies[1]
@@ -53,7 +63,8 @@ func _run() -> void:
 	player._attack_cd = 0.0
 	if mode in Dante.SUMMONS:  # 예: heathcliff → 그 수감자 차례로 공격
 		player._summon_index = Dante.SUMMONS.find(mode)
-	player.try_attack()
+	if mode != "busfield":
+		player.try_attack()
 	if mode == "inventory":
 		hud._toggle_inventory()
 		hud.inventory_panel._select(0)

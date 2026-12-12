@@ -20,6 +20,8 @@ var hud: Hud
 var stage_index := 0
 var hazards: Node2D
 var stage_cleared := false
+var in_bus := false
+var bus_next := 0  ## 버스에서 출발하면 갈 스테이지
 var wires: WireOverlay
 var tint: CanvasModulate
 var atmosphere: BackstreetAtmosphere
@@ -38,7 +40,7 @@ func _ready() -> void:
 
 	map = BackstreetMap.new()
 	add_child(map)
-	map.build(rng.randi(), STAGES[first]["theme"])
+	map.build(rng.randi(), "bus")
 
 	# 적 범위 공격 예고 표시: 바닥 위, 캐릭터 아래
 	hazards = Node2D.new()
@@ -82,7 +84,7 @@ func _ready() -> void:
 
 	if Checkpoint.has() and not Checkpoint.inventory_data.is_empty():
 		player.inventory.load_dict(Checkpoint.inventory_data)
-	start_stage(first)
+	enter_bus(first)
 
 
 func _enemy_count() -> int:
@@ -93,17 +95,65 @@ func stage_id() -> String:
 	return STAGES[stage_index]["id"]
 
 
-## 스테이지 시작: 남은 적·예고 표시를 치우고 구성대로 적을 배치한다.
-func start_stage(index: int) -> void:
-	stage_index = clampi(index, 0, STAGES.size() - 1)
-	stage_cleared = false
-	_next_wave_t = -1.0
+## 메피스토펠레스(버스) 거점: 베르길리우스가 다음 목적지를 알려 주고, 카론에게 말을 걸면 출발한다.
+## 버스에 타면 체력을 회복한다 (게임 오리지널 규칙). 체크포인트도 여기서 저장한다.
+func enter_bus(next_index: int) -> void:
+	in_bus = true
+	bus_next = clampi(next_index, 0, STAGES.size() - 1)
+	_clear_actors()
+	if map.theme != "bus":
+		_rebuild_map("bus")
+	else:
+		player.position = map.spawn_position()
+		_apply_theme_look()
+	var verg := Npc.character("vergilius", "베르길리우스")
+	verg.position = map.cell_to_world(BackstreetMap.BUS_VERGILIUS)
+	verg.interacted.connect(_on_npc)
+	world.add_child(verg)
+	var charon := Npc.character("charon", "카론")
+	charon.position = map.cell_to_world(BackstreetMap.BUS_CHARON)
+	charon.interacted.connect(_on_npc)
+	world.add_child(charon)
+	if player.hp < player.max_hp:
+		player.heal(player.max_hp - player.hp)
+	Checkpoint.save(bus_next, player.inventory)
+	hud.checkpoint_label = STAGES[bus_next]["id"]
+	hud.stage_label = ""
+	hud.area_name = "메피스토펠레스"
+	hud.enemies_left = 0
+	hud.show_toast("메피스토펠레스 — 다음 목적지: 스테이지 %s" % STAGES[bus_next]["id"])
+
+
+## NPC 대사는 사용자 제공 대사를 그대로 쓴다.
+func _on_npc(npc: Npc) -> void:
+	match npc.npc_id:
+		"vergilius":
+			hud.show_dialog("베르길리우스", "이번 목적지는 %s입니다, 관리자 단테." % STAGES[bus_next]["area"], [["확인", null]])
+		"charon":
+			hud.show_dialog("카론", "부릉부릉. 메피 출발할게.", [["출발", func() -> void: start_stage(bus_next)], ["조금 더 있기", null]])
+		"mephistopheles":
+			enter_bus(stage_index + 1)
+
+
+func _clear_actors() -> void:
 	for e: Node in get_tree().get_nodes_in_group("enemies"):
 		e.remove_from_group("enemies")
 		e.remove_from_group("bosses")
 		e.queue_free()
+	for n: Node in get_tree().get_nodes_in_group("npcs"):
+		n.remove_from_group("npcs")
+		n.queue_free()
 	for h: Node in hazards.get_children():
 		h.queue_free()
+
+
+## 스테이지 시작: 남은 적·예고 표시를 치우고 구성대로 적을 배치한다.
+func start_stage(index: int) -> void:
+	in_bus = false
+	stage_index = clampi(index, 0, STAGES.size() - 1)
+	stage_cleared = false
+	_next_wave_t = -1.0
+	_clear_actors()
 	var st: Dictionary = STAGES[stage_index]
 	if st["theme"] != map.theme:
 		_rebuild_map(st["theme"])
@@ -134,6 +184,7 @@ func _rebuild_map(theme_name: String) -> void:
 	for l: Node in get_tree().get_nodes_in_group("loot"):
 		l.queue_free()
 	map.build(rng.randi(), theme_name)
+	camera.set_bounds(map.pixel_size())
 	map.populate(world, wires)
 	player.position = map.spawn_position()
 	camera.reset_smoothing()
@@ -169,10 +220,33 @@ func _on_enemy_died(_e: Enemy) -> void:
 	if hud.enemies_left == 0 and player.alive and not stage_cleared:
 		stage_cleared = true
 		if stage_index + 1 < STAGES.size():
-			hud.show_toast("스테이지 %s 클리어. 잠시 후 다음 스테이지" % stage_id())
-			_next_wave_t = 2.5
+			_spawn_bus_on_field()
 		else:
 			hud.show_stage_clear("스테이지 1 클리어", "1-1 ~ 1-5 돌파")
+
+
+## 스테이지 클리어: 단테 가까운 곳에 메피스토펠레스가 도착한다. 타면 버스 거점으로.
+func _spawn_bus_on_field() -> void:
+	var bus := Npc.bus()
+	bus.position = _bus_spot()
+	bus.interacted.connect(_on_npc)
+	world.add_child(bus)
+	hud.show_toast("스테이지 %s 클리어 — 메피스토펠레스가 도착했다" % stage_id())
+
+
+## 단테 근처(60~120px)의 넓은 바닥. 버스가 놓일 가로 7칸이 비어 있는 곳을 고른다.
+func _bus_spot() -> Vector2:
+	var base := Vector2i(player.position / BackstreetMap.TILE)
+	for r in range(4, 14):
+		for dy in range(-r, r + 1):
+			for dx in [-r, r]:
+				var c := base + Vector2i(dx, dy)
+				var ok := true
+				for k in range(-3, 4):
+					ok = ok and map.is_floor(c + Vector2i(k, 0)) and map.is_floor(c + Vector2i(k, -1))
+				if ok:
+					return map.cell_to_world(c) + Vector2(0, 8)
+	return player.position + Vector2(70, 0)
 
 
 func _process(delta: float) -> void:

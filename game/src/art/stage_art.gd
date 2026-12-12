@@ -13,14 +13,16 @@ const T := 16
 const RISE := 14
 const FACADE := 22
 const TILE := BackstreetArt.Tile
+const CLEAR_C := Color(0, 0, 0, 0)
 
-const THEMES := ["facility", "forest", "ruins", "golden"]
+const THEMES := ["facility", "forest", "ruins", "golden", "bus"]
 
 const PROP_KINDS := {
 	"facility": ["cabinet", "barrel", "barrel", "pipes", "vines", "vines", "metal_crate"],
 	"forest": ["stump", "roots", "roots", "shrooms", "thorns"],
 	"ruins": ["pillar", "stones", "stones", "slab"],
 	"golden": ["stump", "roots", "roots", "shrooms", "apple"],
+	"bus": ["seat"],
 }
 
 ## 블록 키 → 빛 목록 [[텍스처 좌표, 색, 크기]]
@@ -54,6 +56,7 @@ static func glow_color(theme: String) -> Color:
 		"forest": return Color("#6ad890")
 		"ruins": return Color("#e04030")
 		"golden": return Color("#d8e050")
+		"bus": return Color("#ffd8a0")
 	return BackstreetArt.GLOW_TEAL
 
 
@@ -64,6 +67,7 @@ static func tint(theme: String) -> Color:
 		"forest": return Color(0.66, 0.80, 0.72)
 		"ruins": return Color(0.96, 0.70, 0.66)
 		"golden": return Color(0.86, 0.88, 0.66)
+		"bus": return Color(1.0, 0.92, 0.84)
 	return Color(0.76, 0.82, 0.88)
 
 
@@ -79,6 +83,8 @@ static func _palette(theme: String) -> Dictionary:
 			return {"base": Color("#3a3232"), "lt": Color("#443a39"), "dk": Color("#2e2828"), "line": Color("#1e1a1a")}
 		"golden":
 			return {"base": Color("#262a1e"), "lt": Color("#2f3424"), "dk": Color("#1d2018"), "line": Color("#34301e")}
+		"bus":
+			return {"base": Color("#5a4636"), "lt": Color("#66503e"), "dk": Color("#4a3a2c"), "line": Color("#2e241c")}
 	return {"base": Color("#333"), "lt": Color("#3a3a3a"), "dk": Color("#2a2a2a"), "line": Color("#222")}
 
 
@@ -93,6 +99,12 @@ static func _floor_base(img: Image, ox: int, theme: String, rng: RandomNumberGen
 			_rect(img, ox, 0, T, 1, p["lt"])
 			for q: Vector2i in [Vector2i(2, 2), Vector2i(13, 2), Vector2i(2, 13), Vector2i(13, 13)]:
 				_px(img, ox + q.x, q.y, Color("#4a504e"))
+		"bus":  # 가로로 길게 깐 나무 바닥판 (이음매는 드물게)
+			_rect(img, ox, 7, T, 1, p["line"])
+			_rect(img, ox, 15, T, 1, p["line"])
+			_rect(img, ox, 8, T, 1, p["lt"])
+			if rng.randf() < 0.3:
+				_rect(img, ox + rng.randi_range(2, 13), 0, 1, 7, p["line"])
 		"ruins":  # 돌판 줄눈
 			_rect(img, ox, 15, T, 1, p["line"])
 			_rect(img, ox + rng.randi_range(6, 10), 0, 1, 15, p["line"])
@@ -168,6 +180,8 @@ static func tileset(theme: String) -> ImageTexture:
 		# 테두리 벽
 		ox = TILE.FENCE * T
 		match theme:
+			"bus":  # 버스 바깥 (어둠)
+				_rect(img, ox, 0, T, T, Color("#140e0c"))
 			"facility":
 				_rect(img, ox, 0, T, T, Color("#3a3e3c"))
 				_rect(img, ox, 4, T, 3, Color("#4e5452"))
@@ -209,6 +223,8 @@ static func block(theme: String, wc: int, hc: int, seed_value: int) -> ImageText
 		match theme:
 			"facility":
 				_facility_block(img, w, h, rng, glows)
+			"bus":
+				_bus_wall(img, w, h, rng, glows)
 			"ruins":
 				_ruin_block(img, w, h, rng, glows)
 			_:
@@ -387,6 +403,38 @@ static func _tree_block(img: Image, w: int, h: int, rng: RandomNumberGenerator, 
 		glows.append([g, gc, 0.6])
 
 
+## 메피스토펠레스 내부 뒷벽 (사용자 제공 그림 참고): 검붉은 나무 벽판, 위 가로 손잡이 봉과 늘어진 손잡이,
+## 햇빛이 드는 높은 창들. 윗면은 짙은 천장.
+static func _bus_wall(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	_rect(img, 0, 0, w, h, Color("#3a2220"))
+	_rect(img, 0, 0, w, 6, Color("#1e1414"))
+	for x in range(0, w, 10):
+		_rect(img, x, 0, 1, 6, Color("#2a1a18"))
+	_rect(img, 0, 6, w, 1, Color("#5a3a30"))
+	# 창: 검붉은 창틀 사이로 햇빛 (사이사이 벽판)
+	var x := 8
+	while x < w - 14:
+		_rect(img, x, 9, 12, h - 16, Color("#24120e"))
+		_rect(img, x + 2, 11, 8, h - 20, Color("#9ab0bc"))
+		_rect(img, x + 2, 11, 3, h - 20, Color("#c8d8e0"))
+		_rect(img, x + 6, 11, 1, h - 20, Color("#24120e"))
+		_rect(img, x + 2, 11 + (h - 20) / 2, 8, 1, Color("#24120e"))
+		glows.append([Vector2(x + 6, 11 + (h - 20) * 0.5), Color("#ffe0b0"), 0.7])
+		_rect(img, x + 14, 10, 6, h - 17, Color("#4a2a24"))
+		_rect(img, x + 16, 12, 2, h - 21, Color("#3a1e1a"))
+		x += 22
+	# 손잡이 봉 + 늘어진 손잡이
+	_rect(img, 0, 8, w, 1, Color("#2a2420"))
+	for hx in range(14, w - 4, 22):
+		_rect(img, hx, 9, 1, 3, Color("#2a2420"))
+		_rect(img, hx - 1, 12, 3, 2, Color("#4a4440"))
+	# 아래 벽판 (붉은 나무)
+	_rect(img, 0, h - 6, w, 6, Color("#5a2a24"))
+	_rect(img, 0, h - 6, w, 1, Color("#7a3a30"))
+	for px in range(0, w, 8):
+		_rect(img, px, h - 5, 1, 5, Color("#3a1c18"))
+
+
 # ───────────────────────── 거대한 황금 사과 (1-5 랜드마크) ─────────────────────────
 
 const LANDMARK_CELLS := Vector2i(6, 3)  ## 막는 칸 (가로 x 세로)
@@ -530,6 +578,50 @@ static func prop(theme: String, kind: String, variant: int = 0) -> ImageTexture:
 					var a := rng.randf_range(-PI * 0.9, -PI * 0.1)
 					var p0 := Vector2(9, 13)
 					_line(img, p0, p0 + Vector2(cos(a), sin(a)) * rng.randf_range(7, 12), Color("#141814"))
+			)
+		"seat", "seat_long":  # 붉은 벨벳 좌석 (1칸 / 3칸)
+			var cw := 3 if kind == "seat_long" else 1
+			return PlaceholderArt._make(key, cw * T, 22, func(img: Image) -> void:
+				var w := cw * T
+				_rect(img, 1, 2, w - 2, 9, Color("#6a2a2a"))
+				_rect(img, 1, 2, w - 2, 1, Color("#9a4a44"))
+				for k in cw:
+					_rect(img, k * T + 1, 3, 1, 8, Color("#4a1a1a"))
+				_rect(img, 0, 11, w, 6, Color("#7a3430"))
+				_rect(img, 0, 11, w, 1, Color("#a85a50"))
+				_rect(img, 0, 17, w, 2, Color("#3a1a18"))
+				_rect(img, 1, 19, 2, 3, Color("#2a1c18"))
+				_rect(img, w - 3, 19, 2, 3, Color("#2a1c18"))
+			)
+		"bus_pole":  # 바닥에서 천장까지 세운 손잡이 기둥
+			return PlaceholderArt._make(key, 5, 40, func(img: Image) -> void:
+				_rect(img, 2, 0, 2, 40, Color("#1e1e20"))
+				_rect(img, 2, 0, 1, 40, Color("#4a4a4e"))
+				_rect(img, 1, 38, 4, 2, Color("#2a2a2c"))
+			)
+		"console":  # 운전석: 나무 계기판과 핸들
+			return PlaceholderArt._make(key, 2 * T, 26, func(img: Image) -> void:
+				_rect(img, 2, 8, 28, 16, Color("#4a2c22"))
+				_rect(img, 2, 8, 28, 1, Color("#6a4232"))
+				_rect(img, 2, 14, 28, 1, Color("#2e1c16"))
+				_rect(img, 4, 10, 6, 3, Color("#c8b890"))
+				_rect(img, 12, 10, 3, 3, Color("#8a2a22"))
+				PlaceholderArt._disc(img, 22, 6, 5.5, Color("#1a1a1c"))
+				PlaceholderArt._disc(img, 22, 6, 4.0, CLEAR_C)
+				_line(img, Vector2(18, 6), Vector2(26, 6), Color("#1a1a1c"))
+				_line(img, Vector2(22, 6), Vector2(22, 12), Color("#1a1a1c"))
+				_rect(img, 20, 11, 4, 4, Color("#2a2a2c"))
+			)
+		"red_door":  # 붉은 문 (왼쪽 끝)
+			return PlaceholderArt._make(key, 14, 34, func(img: Image) -> void:
+				_rect(img, 0, 0, 14, 34, Color("#2a1210"))
+				_rect(img, 1, 1, 12, 32, Color("#8a1a16"))
+				_rect(img, 2, 2, 4, 29, Color("#a8261e"))
+				_rect(img, 8, 2, 4, 29, Color("#a8261e"))
+				for y in range(4, 30, 5):
+					_rect(img, 3, y, 2, 2, Color("#d84a30"))
+					_rect(img, 9, y + 2, 2, 2, Color("#d84a30"))
+				_rect(img, 11, 17, 1, 2, Color("#e8c070"))
 			)
 		"apple":  # 떨어진 작은 황금 사과
 			return PlaceholderArt._make(key, 9, 8, func(img: Image) -> void:

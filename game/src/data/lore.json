@@ -12,7 +12,10 @@
     {"id": "doom_calendar_area", "name": "종말 달력 배경", "grade": "확인",
      "sources": [{"type": "사용자 제공", "detail": "'종말 달력 배경' 그림"}]},
     {"id": "false_apple_area", "name": "거짓 사과 배경", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "'거짓 사과 배경' 그림"}]}
+     "sources": [{"type": "사용자 제공", "detail": "'거짓 사과 배경' 그림"}]},
+    {"id": "mephistopheles", "name": "메피스토펠레스 (버스)", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "버스 외관·내부 그림"}],
+     "note": "내부 좌석 배치는 그림을 참고한 게임 배치"}
   ],
   "factions": [
     {"id": "g_corp", "name": "G사", "grade": "확인",
@@ -95,10 +98,20 @@
        "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
        "weapon": {"value": "금속 야구방망이, REVENGE 각인 (스테이지 6 이후 REmember)", "grade": "확인", "source": "사용자 제공"}
      }},
-    {"id": "charon", "name": "카론", "grade": "검증 필요",
-     "sources": [{"type": "설계 문서", "detail": "1차 수록 명단(버스 운전) — 기억 근거, 사용자 자료 대기"}]},
-    {"id": "vergilius", "name": "베르길리우스", "grade": "검증 필요",
-     "sources": [{"type": "설계 문서", "detail": "1차 수록 명단(안내인) — 기억 근거, 사용자 자료 대기"}]}
+    {"id": "charon", "name": "카론", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 대사 '부릉부릉. 메피 출발할게.'"}],
+     "fields": {
+       "appearance": {"value": "사용자 제공 일러스트 (높은 모자, 흰 긴 머리, 녹색 옷, 큰 노)", "grade": "확인", "source": "사용자 제공"},
+       "line": {"value": "부릉부릉. 메피 출발할게.", "grade": "확인", "source": "사용자 제공"},
+       "role_in_game": {"value": "말을 걸면 메피스토펠레스가 출발한다", "grade": "확인", "source": "사용자 제공 대사"}
+     }},
+    {"id": "vergilius", "name": "베르길리우스", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 대사 '이번 목적지는 (장소)입니다, 관리자 단테.'"}],
+     "fields": {
+       "appearance": {"value": "사용자 제공 일러스트 (줄무늬 정장, 검은 머리, 귀걸이)", "grade": "확인", "source": "사용자 제공"},
+       "line": {"value": "이번 목적지는 (장소)입니다, 관리자 단테.", "grade": "확인", "source": "사용자 제공"},
+       "role_in_game": {"value": "다음 목적지를 알려 준다", "grade": "확인", "source": "사용자 제공 대사"}
+     }}
   ],
   "mechanics": [
     {"id": "stage_1", "name": "스테이지 1 구성(1-1~1-5)", "grade": "확인",
@@ -106,6 +119,8 @@
     {"id": "balance_values", "name": "체력·피해·속도·확률 수치", "grade": "게임 오리지널",
      "sources": [{"type": "게임 오리지널", "detail": "밸런스용 임시값"}]},
     {"id": "checkpoint", "name": "체크포인트", "grade": "게임 오리지널",
-     "sources": [{"type": "게임 오리지널", "detail": "사용자 요청 기능"}]}
+     "sources": [{"type": "게임 오리지널", "detail": "사용자 요청 기능"}]},
+    {"id": "bus_hub", "name": "버스 거점 (탑승 시 체력 회복, 클리어 후 버스 도착)", "grade": "게임 오리지널",
+     "sources": [{"type": "게임 오리지널", "detail": "진행 구조"}]}
   ]
 }
