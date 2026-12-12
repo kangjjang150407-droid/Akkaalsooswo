@@ -69,6 +69,15 @@ func _run() -> void:
 		player.apply_status("burn", 2, 3)
 		player.apply_status("bleed", 3, 3)
 		player.apply_status("rupture", 3, 2)
+	if mode == "pause_admin":
+		Codes.admin = true
+		Codes._loaded = true
+		hud._toggle_pause()
+	if mode == "code":
+		hud._toggle_pause()
+		hud.open_code_panel()
+		hud._code_edit.text = "I♡ICB"
+		hud._code_result.text = "안 100개를 받았습니다."
 	if mode == "inventory":
 		hud._toggle_inventory()
 		hud.inventory_panel._select(0)

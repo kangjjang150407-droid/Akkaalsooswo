@@ -157,6 +157,8 @@
     {"id": "status_realtime", "name": "상태 효과 실시간 동작 (화상 2초마다, 출혈 공격 시, 파열 피격 시) · 위력/횟수 수치", "grade": "게임 오리지널",
      "sources": [{"type": "게임 오리지널", "detail": "실시간 게임에 맞게 옮긴 방식, 임시값"}]},
     {"id": "ego_system", "name": "E.G.O 시스템 (카드 대신, 추가 예정)", "grade": "확인",
-     "sources": [{"type": "사용자 제공", "detail": "카드는 E.G.O 시스템으로 한다는 지정"}]}
+     "sources": [{"type": "사용자 제공", "detail": "카드는 E.G.O 시스템으로 한다는 지정"}]},
+    {"id": "redeem_codes", "name": "코드 I♡ICB(안 100개), MYCOCO(관리자 권한: 스테이지 선택)", "grade": "게임 오리지널",
+     "sources": [{"type": "게임 오리지널", "detail": "사용자 지정 게임 기능 (원작 설정 아님)"}]}
   ]
 }

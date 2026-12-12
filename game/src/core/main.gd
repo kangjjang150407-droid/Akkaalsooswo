@@ -84,6 +84,11 @@ func _ready() -> void:
 	layer.add_child(hud)
 	hud.bind(player)
 	hud.restart_requested.connect(_restart)
+	var list: Array = []
+	for st: Dictionary in STAGES:
+		list.append([st["id"], st["short"]])
+	hud.set_stage_list(list)
+	hud.stage_selected.connect(_on_stage_selected)
 
 	if Checkpoint.has() and not Checkpoint.inventory_data.is_empty():
 		player.inventory.load_dict(Checkpoint.inventory_data)
@@ -283,6 +288,16 @@ func _show_update_dialog() -> void:
 		line += "\n(새 버전: %s, 지금 버전: %s)" % [_pending_update[0], UpdateChecker.VERSION_NAME]
 	_pending_update = []
 	hud.show_dialog("업데이트", line, [["업데이트", func() -> void: OS.shell_open(url)], ["나중에", null]])
+
+
+## 관리자 권한(코드 MYCOCO): 깨지 않고도 고른 스테이지로 바로 간다.
+func _on_stage_selected(index: int) -> void:
+	if not Codes.is_admin():
+		return
+	if player.hp < player.max_hp:
+		player.heal(player.max_hp - player.hp)
+	player.clear_status()
+	start_stage(index)
 
 
 func _process(delta: float) -> void:

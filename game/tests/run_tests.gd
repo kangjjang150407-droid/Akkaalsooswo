@@ -68,6 +68,7 @@ func _run() -> void:
 	await _bounds_tests(main)
 	await _update_tests(main, hud)
 	await _status_tests(main, player, hud)
+	await _code_tests(main, player, hud)
 	_ok(main.map.floor_count() > 300, "맵 생성 (바닥 %d칸)" % main.map.floor_count())
 	var m: BackstreetMap = main.map
 	_ok(m.buildings.size() >= 10 and m.props.size() >= 5 and m.poles.size() >= 3, "뒷골목 배치: 건물 %d·소품 %d·전봇대 %d" % [m.buildings.size(), m.props.size(), m.poles.size()])
@@ -457,6 +458,39 @@ func _status_tests(main: Node, player: Dante, hud: Hud) -> void:
 		e.process_mode = Node.PROCESS_MODE_INHERIT
 	player._command_t = 0.0
 	await _frames(25)
+
+
+## 코드 (사용자 지정): I♡ICB → 안 100개, MYCOCO → 관리자 권한(스테이지 선택).
+func _code_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 코드")
+	Codes.reset()
+	hud._toggle_pause()
+	_ok(not hud.stage_button_visible(), "관리자 권한 없으면 '스테이지 선택' 버튼 숨김")
+	hud.open_code_panel()
+	_ok(hud.is_code_panel_open() and paused, "일시정지 → 코드 입력 창")
+	var ahn := player.inventory.count_of("ahn")
+	var msg := hud.submit_code("I♡ICB")
+	_ok(player.inventory.count_of("ahn") == ahn + 100 and msg == "안 100개를 받았습니다.", "I♡ICB → 안 100개 (%d→%d)" % [ahn, player.inventory.count_of("ahn")])
+	_ok(hud.submit_code("i♥icb") == "이미 사용한 코드입니다." and player.inventory.count_of("ahn") == ahn + 100, "같은 코드 두 번 → 거절 (♥·소문자도 같은 코드로 인식)")
+	_ok(hud.submit_code("HELLO") == "없는 코드입니다.", "없는 코드 → 거절")
+	var saved := Inventory.new(40)
+	saved.load_dict(Checkpoint.inventory_data)
+	_ok(saved.count_of("ahn") == ahn + 100, "체크포인트 가방에도 반영 (쓰러져도 유지)")
+	var msg2 := hud.submit_code(" mycoco ")
+	_ok(Codes.is_admin() and msg2.begins_with("관리자 권한이 부여되었습니다.") and hud.stage_button_visible(), "MYCOCO → 관리자 권한, '스테이지 선택' 버튼 표시")
+	Codes.load_file()
+	_ok(Codes.is_admin() and "I♡ICB" in Codes.redeemed, "권한·사용 기록 저장 (codes.json)")
+	hud.close_code_panel()
+	hud.open_stage_select()
+	_ok(hud.is_stage_select_open() and paused, "스테이지 선택 창")
+	hud._pick_stage(2)
+	await _frames(3)
+	_ok(main.stage_id() == "1-3" and main.map.theme == "facility" and not paused and not hud.modal_open(), "깨지 않고 1-3으로 이동 (%s)" % main.stage_id())
+	Codes.reset()
+	main.start_stage(0)
+	player.position = main.map.spawn_position()
+	await _frames(3)
+	_ok(main.stage_id() == "1-1" and not Codes.is_admin(), "원래대로 (1-1, 권한 해제)")
 
 
 func _kill_all() -> void:

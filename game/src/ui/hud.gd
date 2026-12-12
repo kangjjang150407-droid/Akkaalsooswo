@@ -6,6 +6,7 @@ extends Control
 ## 상단 버튼과 팝업(가방·일시정지·게임 오버)은 일반 Button 을 쓴다.
 
 signal restart_requested(from_start: bool)
+signal stage_selected(index: int)  ## 관리자 권한: 일시정지 메뉴에서 스테이지 선택
 
 const TOP_H := 30.0
 const JOY_BASE_R := 34.0
@@ -42,6 +43,12 @@ var _clear_panel: Control
 var _dialog: Control
 var _dialog_options: Array = []
 var _clear_stats: Label
+var _code_panel: Control
+var _code_edit: LineEdit
+var _code_result: Label
+var _stage_panel: Control
+var _stage_btn: Button
+var _admin_label: Label
 
 
 func _ready() -> void:
@@ -66,8 +73,10 @@ func _ready() -> void:
 	inventory_panel.closed.connect(_close_inventory)
 	add_child(inventory_panel)
 
-	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["배경음악", toggle_music], ["효과음", toggle_sfx], ["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
+	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["배경음악", toggle_music], ["효과음", toggle_sfx], ["코드 입력", open_code_panel], ["스테이지 선택 (관리자)", open_stage_select], ["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
 	_refresh_sound_buttons()
+	_stage_btn = (_pause_panel.get_meta("box") as VBoxContainer).get_child(5) as Button
+	_build_code_panel()
 	var ver := Label.new()
 	ver.text = "버전 " + UpdateChecker.VERSION_NAME
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -129,6 +138,99 @@ func _refresh_sound_buttons() -> void:
 	var box := _pause_panel.get_meta("box") as VBoxContainer
 	(box.get_child(2) as Button).text = "배경음악: " + ("켬" if GameAudio.music_on else "끔")
 	(box.get_child(3) as Button).text = "효과음: " + ("켬" if GameAudio.sfx_on else "끔")
+
+
+# ---------------------------------------------------------------- 코드 입력 · 관리자 스테이지 선택
+func _build_code_panel() -> void:
+	_code_panel = _make_modal("코드 입력", [])
+	var box := _code_panel.get_meta("box") as VBoxContainer
+	_code_edit = LineEdit.new()
+	_code_edit.placeholder_text = "코드"
+	_code_edit.custom_minimum_size = Vector2(180, 26)
+	_code_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_code_edit.text_submitted.connect(func(_t: String) -> void: submit_code())
+	box.add_child(_code_edit)
+	_code_result = Label.new()
+	_code_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_code_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_code_result.custom_minimum_size = Vector2(180, 0)
+	_code_result.add_theme_color_override("font_color", UiTheme.COL_DIM)
+	box.add_child(_code_result)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	for a: Array in [["확인", submit_code], ["닫기", close_code_panel]]:
+		var b := Button.new()
+		b.text = a[0]
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(70, 24)
+		b.pressed.connect(_click)
+		b.pressed.connect(a[1])
+		row.add_child(b)
+
+
+func open_code_panel() -> void:
+	_pause_panel.visible = false
+	_code_edit.text = ""
+	_code_result.text = ""
+	_code_panel.visible = true
+	_code_edit.grab_focus()  # 휴대폰에서는 키보드가 올라온다
+
+
+func close_code_panel() -> void:
+	_code_panel.visible = false
+	_code_edit.release_focus()
+	_pause_panel.visible = true
+	_stage_btn.visible = Codes.is_admin()
+
+
+## 입력한 코드를 쓰고 결과 문구를 돌려준다.
+func submit_code(code := "") -> String:
+	var msg := Codes.redeem(code if code != "" else _code_edit.text, player)
+	_code_result.text = msg
+	_stage_btn.visible = Codes.is_admin()
+	return msg
+
+
+## main 이 스테이지 목록을 넘겨준다: [[id, 지역 이름], ...]
+func set_stage_list(stages: Array) -> void:
+	var actions: Array = []
+	for i in stages.size():
+		actions.append(["%s  %s" % [stages[i][0], stages[i][1]], _pick_stage.bind(i)])
+	actions.append(["취소", close_stage_select])
+	_stage_panel = _make_modal("스테이지 선택 (관리자)", actions)
+
+
+func open_stage_select() -> void:
+	if not Codes.is_admin() or _stage_panel == null:
+		return
+	_pause_panel.visible = false
+	_stage_panel.visible = true
+
+
+func close_stage_select() -> void:
+	_stage_panel.visible = false
+	_pause_panel.visible = true
+
+
+func is_stage_select_open() -> bool:
+	return _stage_panel != null and _stage_panel.visible
+
+
+func is_code_panel_open() -> bool:
+	return _code_panel.visible
+
+
+func stage_button_visible() -> bool:
+	return _stage_btn.visible
+
+
+func _pick_stage(i: int) -> void:
+	_stage_panel.visible = false
+	_pause_panel.visible = false
+	get_tree().paused = false
+	stage_selected.emit(i)
 
 
 func _click() -> void:
@@ -221,7 +323,7 @@ func modal_open() -> bool:
 
 
 func _modal_open() -> bool:
-	return inventory_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible or is_dialog_open()
+	return inventory_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible or is_dialog_open() or _code_panel.visible or (_stage_panel != null and _stage_panel.visible)
 
 
 func _input(event: InputEvent) -> void:
@@ -349,7 +451,10 @@ func _close_inventory() -> void:
 func _toggle_pause() -> void:
 	if _over_panel.visible or inventory_panel.visible or _clear_panel.visible:
 		return
+	if _code_panel.visible or (_stage_panel != null and _stage_panel.visible):
+		return
 	_pause_panel.visible = not _pause_panel.visible
+	_stage_btn.visible = Codes.is_admin()
 	_release_all_touches()
 	get_tree().paused = _pause_panel.visible
 
