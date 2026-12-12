@@ -2,6 +2,7 @@ class_name BackstreetThug
 extends CharacterBody2D
 ## 뒷골목 불량배 — 게임 오리지널 일반 적 (도시 뒷골목 설정 안의 무명 조직원).
 ## 상태: 대기 → 추적 → 공격 예고(빨갛게 깜빡임) → 공격 → 회복.
+## 애니메이션: idle / walk / windup(파이프 치켜듦) / attack(내리침) / hurt.
 
 signal died(enemy: BackstreetThug)
 
@@ -36,7 +37,9 @@ var _knock := Vector2.ZERO
 var _flash := 0.0
 var _wander := Vector2.ZERO
 var _wander_t := 0.0
-var _sprite: Sprite2D
+var _hurt_t := 0.0
+var _attack_anim_t := 0.0
+var _sprite: AnimatedSprite2D
 var _alert: Label
 
 
@@ -60,9 +63,11 @@ func _ready() -> void:
 	shadow.position = Vector2(0, -1)
 	add_child(shadow)
 
-	_sprite = Sprite2D.new()
-	_sprite.texture = PlaceholderArt.thug()
+	_sprite = AnimatedSprite2D.new()
+	_sprite.sprite_frames = CharFrames.thug()
 	_sprite.offset = Vector2(0, -12)
+	_sprite.play("idle")
+	_sprite.frame = rng.randi_range(0, 1)  # 여럿이 같은 박자로 숨쉬지 않게
 	add_child(_sprite)
 
 	_alert = Label.new()
@@ -113,6 +118,7 @@ func _physics_process(delta: float) -> void:
 			_t -= delta
 			if _t <= 0.0:
 				_alert.visible = false
+				_attack_anim_t = 0.25
 				if target_alive and dist <= HIT_RANGE:
 					target.take_damage(DAMAGE, to.normalized())
 				state = State.RECOVER
@@ -123,11 +129,31 @@ func _physics_process(delta: float) -> void:
 			if _t <= 0.0:
 				state = State.CHASE
 	move_and_slide()
-	_update_visual(to)
+	_update_visual(to, delta)
 
 
-func _update_visual(to: Vector2) -> void:
-	if absf(to.x) > 1.0:
+func current_anim() -> String:
+	return _sprite.animation
+
+
+func _pick_anim() -> String:
+	if _hurt_t > 0.0:
+		return "hurt"
+	match state:
+		State.WINDUP:
+			return "windup"
+		State.RECOVER:
+			return "attack" if _attack_anim_t > 0.0 else "idle"
+	return "walk" if velocity.length() > 8.0 else "idle"
+
+
+func _update_visual(to: Vector2, delta: float) -> void:
+	_hurt_t = maxf(0.0, _hurt_t - delta)
+	_attack_anim_t = maxf(0.0, _attack_anim_t - delta)
+	var anim := _pick_anim()
+	if _sprite.animation != anim:
+		_sprite.play(anim)
+	if absf(to.x) > 1.0 and state != State.RECOVER:
 		_sprite.flip_h = to.x < 0.0
 	if _flash > 0.0:
 		_sprite.modulate = Color(3, 3, 3, 1)
@@ -144,6 +170,7 @@ func take_hit(amount: int, dir: Vector2) -> void:
 	hp = maxi(0, hp - amount)
 	_knock = dir * 150.0
 	_flash = 0.08
+	_hurt_t = 0.15
 	var fx := get_parent()
 	DamageNumber.spawn(fx, global_position + Vector2(0, -16), str(amount), Color("#ffe08a"))
 	HitSpark.spawn(fx, global_position + Vector2(0, -10))
@@ -171,6 +198,12 @@ func _die() -> void:
 	for drop: Array in roll_drops():
 		LootDrop.spawn(parent, global_position, drop[0], drop[1], rng)
 	died.emit(self)
+	_sprite.play("hurt")
+	# 뒤로 쓰러지며 사라진다
+	var fall := -90.0 if not _sprite.flip_h else 90.0
 	var tw := create_tween()
-	tw.tween_property(_sprite, "modulate", Color(1, 1, 1, 0), 0.35)
+	tw.tween_property(_sprite, "rotation", deg_to_rad(fall), 0.22).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_sprite, "position", Vector2(-6.0 if not _sprite.flip_h else 6.0, 4.0), 0.22)
+	tw.tween_interval(0.15)
+	tw.tween_property(_sprite, "modulate", Color(1, 1, 1, 0), 0.3)
 	tw.tween_callback(queue_free)

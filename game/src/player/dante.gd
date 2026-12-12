@@ -2,7 +2,8 @@ class_name Dante
 extends CharacterBody2D
 ## 주인공 단테 (고정). 필드에는 단테 혼자 다닌다.
 ## 기본 공격: 마지막으로 부른 수감자가 잠깐 나타나 베는 연출 (설계서 4.2 '단테 단독 전투').
-## 2단계에서는 이상 소환(임시 에셋)으로 기본 공격만 구현한다. 카드·되감기는 4단계.
+## 기본 공격은 이상·파우스트를 번갈아 소환한다(임시 에셋). 카드·되감기는 4단계.
+## 애니메이션: idle / walk / command(지휘) / dodge(+잔상) / hurt, 소환 수감자는 strike 4프레임.
 
 signal hp_changed(hp: int, max_hp: int)
 signal sp_changed(sp: int)
@@ -43,14 +44,15 @@ var _dodge_t := 0.0
 var _dodge_dir := Vector2.RIGHT
 var _invuln_t := 0.0
 var _hurt_flash := 0.0
-var _walk_t := 0.0
-var _flame_t := 0.0
-var _flame_frame := 0
+var _hurt_anim_t := 0.0
+var _command_t := 0.0
+var _ghost_t := 0.0
 var _rng := RandomNumberGenerator.new()
-var _sprite: Sprite2D
-var _summon: Sprite2D
+var _sprite: AnimatedSprite2D
+var _summon: AnimatedSprite2D
 var _shadow: Sprite2D
 var _summon_index := 0
+var _summon_tween: Tween
 
 
 func _ready() -> void:
@@ -70,15 +72,15 @@ func _ready() -> void:
 	_shadow.position = Vector2(0, -1)
 	add_child(_shadow)
 
-	_summon = Sprite2D.new()
-	_summon.texture = _summon_texture(SUMMONS[0])
-	_summon.offset = Vector2(0, -16)
+	_summon = AnimatedSprite2D.new()
+	_set_summon_frames(SUMMONS[0])
 	_summon.modulate = Color(1, 1, 1, 0)
 	add_child(_summon)
 
-	_sprite = Sprite2D.new()
-	_sprite.texture = PlaceholderArt.dante(0)
+	_sprite = AnimatedSprite2D.new()
+	_sprite.sprite_frames = CharFrames.dante()
 	_sprite.offset = Vector2(0, -16)
+	_sprite.play("idle")
 	add_child(_sprite)
 
 
@@ -122,28 +124,84 @@ func _physics_process(delta: float) -> void:
 	_update_visual(delta, input)
 
 
+## 지금 상태에 맞는 애니메이션 이름.
+func current_anim() -> String:
+	return _sprite.animation
+
+
+func _pick_anim(input: Vector2) -> String:
+	if _dodge_t > 0.0:
+		return "dodge"
+	if _hurt_anim_t > 0.0:
+		return "hurt"
+	if _command_t > 0.0:
+		return "command"
+	if input.length() > 0.15:
+		return "walk"
+	return "idle"
+
+
 func _update_visual(delta: float, input: Vector2) -> void:
-	# 머리 불꽃 흔들림
-	_flame_t += delta
-	if _flame_t >= 0.16:
-		_flame_t = 0.0
-		_flame_frame = 1 - _flame_frame
-		_sprite.texture = PlaceholderArt.dante(_flame_frame)
+	_hurt_anim_t = maxf(0.0, _hurt_anim_t - delta)
+	_command_t = maxf(0.0, _command_t - delta)
 	if absf(facing.x) > 0.1:
 		_sprite.flip_h = facing.x < 0.0
-	if input.length() > 0.15 and _dodge_t <= 0.0:
-		_walk_t += delta
-		_sprite.position.y = -absf(sin(_walk_t * 12.0))
+	var anim := _pick_anim(input)
+	if _sprite.animation != anim:
+		_sprite.play(anim)
+	if anim == "walk":
+		# 조이스틱을 덜 기울이면 천천히 걷는다
+		_sprite.speed_scale = clampf(input.length(), 0.5, 1.0)
 	else:
-		_sprite.position.y = 0.0
+		_sprite.speed_scale = 1.0
+	# 회피 잔상
+	if _dodge_t > 0.0:
+		_ghost_t -= delta
+		if _ghost_t <= 0.0:
+			_ghost_t = 0.035
+			_spawn_ghost()
 	var m := Color(1, 1, 1, 1)
 	if _dodge_t > 0.0:
-		m = Color(0.75, 0.85, 1.0, 0.55)
+		m = Color(0.85, 0.92, 1.0, 0.85)
 	elif _hurt_flash > 0.0:
 		m = Color(1.0, 0.35, 0.35, 1)
 	elif _invuln_t > 0.0 and int(_invuln_t * 20.0) % 2 == 0:
 		m = Color(1, 1, 1, 0.6)
 	_sprite.modulate = m
+
+
+func _spawn_ghost() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var g := Sprite2D.new()
+	g.texture = _sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame)
+	g.offset = _sprite.offset
+	g.flip_h = _sprite.flip_h
+	g.global_position = global_position
+	g.material = _ghost_material()
+	parent.add_child(g)
+	var tw := g.create_tween()
+	tw.tween_property(g, "modulate:a", 0.0, 0.2)
+	tw.tween_callback(g.queue_free)
+
+
+static var _ghost_mat: ShaderMaterial
+
+
+## 잔상: 단테 모양 그대로의 푸른 실루엣을 더하기 합성으로 그린다.
+static func _ghost_material() -> ShaderMaterial:
+	if _ghost_mat == null:
+		var sh := Shader.new()
+		sh.code = """shader_type canvas_item;
+render_mode blend_add;
+uniform vec4 tint : source_color = vec4(0.3, 0.5, 1.0, 0.45);
+void fragment() {
+	COLOR = vec4(tint.rgb, COLOR.a * tint.a);
+}"""
+		_ghost_mat = ShaderMaterial.new()
+		_ghost_mat.shader = sh
+	return _ghost_mat
 
 
 func is_dodging() -> bool:
@@ -184,12 +242,11 @@ func try_attack() -> int:
 	return hits
 
 
-static func _summon_texture(key: String) -> ImageTexture:
-	match key:
-		"faust":
-			return PlaceholderArt.faust()
-		_:
-			return PlaceholderArt.yi_sang()
+func _set_summon_frames(key: String) -> void:
+	_summon.sprite_frames = SinnerArt.strike_frames(key)
+	_summon.animation = "strike"
+	# 캔버스 맨 아래가 발: 발이 단테 발 높이에 오도록
+	_summon.offset = Vector2(0, -SinnerArt.canvas_size(key).y / 2.0)
 
 
 ## 이번 기본 공격을 맡을 수감자 키.
@@ -197,17 +254,30 @@ func current_summon() -> String:
 	return SUMMONS[_summon_index]
 
 
+## 지금 화면에 나온(또는 마지막으로 나온) 소환 수감자의 애니메이션 프레임 수.
+func summon_frame_count() -> int:
+	return _summon.sprite_frames.get_frame_count("strike")
+
+
 func _play_summon_strike() -> void:
-	# 수감자가 단테 옆에 잠깐 나타나 베고 사라진다 (임시 실루엣)
-	_summon.position = facing * 15.0
+	# 단테가 팔을 뻗어 지휘하면, 수감자가 옆에 나타나 준비 → 공격 → 마무리 동작을 하고 사라진다
+	_command_t = 0.22
+	_sprite.play("command")
+	_set_summon_frames(current_summon())
+	_summon_index = (_summon_index + 1) % SUMMONS.size()
+	_summon.position = facing * 13.0
 	_summon.flip_h = facing.x < 0.0
 	_summon.modulate = Color(0.85, 0.92, 1.15, 0.95)  # 소환 잔상: 살짝 푸른빛
-	_summon.texture = _summon_texture(current_summon())
-	_summon_index = (_summon_index + 1) % SUMMONS.size()
+	_summon.frame = 0
+	_summon.play("strike")
+	# 연타 시 이전 소환의 사라지는 연출이 새 수감자까지 지우지 않도록 멈춘다
+	if _summon_tween and _summon_tween.is_valid():
+		_summon_tween.kill()
 	var tw := create_tween()
-	tw.tween_property(_summon, "position", facing * 21.0, 0.08)
-	tw.tween_interval(0.08)
-	tw.tween_property(_summon, "modulate:a", 0.0, 0.16)
+	_summon_tween = tw
+	tw.tween_property(_summon, "position", facing * 20.0, 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_interval(0.16)
+	tw.tween_property(_summon, "modulate:a", 0.0, 0.14)
 
 
 func try_dodge() -> bool:
@@ -216,6 +286,7 @@ func try_dodge() -> bool:
 	var dir := get_move_input()
 	_dodge_dir = dir.normalized() if dir.length() > 0.15 else facing
 	_dodge_t = DODGE_TIME
+	_ghost_t = 0.03  # 첫 잔상은 조금 움직인 뒤에 (단테와 겹치지 않게)
 	_dodge_cd = DODGE_COOLDOWN
 	_invuln_t = maxf(_invuln_t, DODGE_INVULN)
 	return true
@@ -228,6 +299,7 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	hp = maxi(0, hp - amount)
 	_invuln_t = HURT_INVULN
 	_hurt_flash = 0.12
+	_hurt_anim_t = 0.18
 	set_sp(sp - 2)
 	hp_changed.emit(hp, max_hp)
 	shake_requested.emit(3.0)
@@ -280,6 +352,7 @@ func _die() -> void:
 	alive = false
 	velocity = Vector2.ZERO
 	died.emit()
+	_sprite.play("hurt")
 	var tw := create_tween()
 	tw.tween_property(_sprite, "rotation", deg_to_rad(90.0 if not _sprite.flip_h else -90.0), 0.25)
 	tw.parallel().tween_property(_sprite, "modulate", Color(0.6, 0.6, 0.6, 0.8), 0.25)

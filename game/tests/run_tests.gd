@@ -52,12 +52,26 @@ func _run() -> void:
 	_ok(enemies.size() == 7, "1층 적 7명 생성 (%d)" % enemies.size())
 	_ok(int(ProjectSettings.get_setting("display/window/handheld/orientation")) == 4, "화면 방향: 가로 고정(sensor landscape) 설정")
 
+	# 애니메이션 데이터
+	var df := CharFrames.dante()
+	var anims_ok := true
+	for a: String in ["idle", "walk", "command", "dodge", "hurt"]:
+		anims_ok = anims_ok and df.has_animation(a) and df.get_frame_count(a) >= 1
+	_ok(anims_ok and df.get_frame_count("walk") == 4, "단테 애니메이션 5종 (걷기 4프레임)")
+	var tf := CharFrames.thug()
+	_ok(tf.has_animation("windup") and tf.get_frame_count("attack") == 2 and tf.get_frame_count("walk") == 4, "불량배 애니메이션 (걷기·예고·공격)")
+	_ok(SinnerArt.strike_frames("yi_sang").get_frame_count("strike") == 4 and SinnerArt.strike_frames("faust").get_frame_count("strike") == 4, "이상·파우스트 공격 동작 4프레임")
+	_ok(player.current_anim() == "idle", "가만히 있으면 idle")
+
 	# 이동 (키보드 입력)
 	var start := player.position
 	Input.action_press("move_right")
 	await _frames(20)
+	_ok(player.current_anim() == "walk", "이동 중 walk 애니메이션")
 	Input.action_release("move_right")
 	_ok(player.position.x - start.x > 10.0, "오른쪽 이동 (%.1fpx)" % (player.position.x - start.x))
+	await _frames(2)
+	_ok(player.current_anim() == "idle", "멈추면 idle 로 복귀")
 
 	# 기본 공격 판정
 	var e: BackstreetThug = enemies[0]
@@ -69,6 +83,10 @@ func _run() -> void:
 	player._attack_cd = 0.0
 	var hits := player.try_attack()
 	_ok(hits >= 1 and e.hp < hp_before, "기본 공격 명중 (hits=%d, hp %d→%d)" % [hits, hp_before, e.hp])
+	_ok(player.current_anim() == "command" and player._summon.is_playing() and player._summon.animation == "strike", "공격 시 단테 지휘 + 수감자 공격 동작 재생")
+	_ok(player._summon.sprite_frames == SinnerArt.strike_frames("yi_sang"), "1타 소환: 이상")
+	await _frames(1)
+	_ok(e.current_anim() == "hurt", "맞은 적 피격 애니메이션")
 	# 뒤쪽 적은 맞지 않아야 한다
 	var e2: BackstreetThug = enemies[1]
 	e2.global_position = player.global_position + Vector2(-16, 0)
@@ -77,6 +95,16 @@ func _run() -> void:
 	player._attack_cd = 0.0
 	player.try_attack()
 	_ok(e2.hp == hp2, "등 뒤 적은 공격 범위 밖")
+	_ok(player._summon.sprite_frames == SinnerArt.strike_frames("faust"), "2타 소환: 파우스트")
+	await _frames(6)
+	_ok(player._summon.modulate.a > 0.5, "연타해도 새 소환 수감자가 바로 사라지지 않음 (a=%.2f)" % player._summon.modulate.a)
+	# 적 공격 예고 자세
+	e2.state = BackstreetThug.State.CHASE
+	e2.global_position = player.global_position + Vector2(10, 0)
+	await _frames(3)
+	_ok(e2.current_anim() == "windup", "적 공격 예고 시 windup 애니메이션 (%s)" % e2.current_anim())
+	e2.global_position = player.global_position + Vector2(-200, 0)
+	e2.state = BackstreetThug.State.IDLE
 
 	# 처치 → 전리품 → 획득
 	var ahn_before := player.inventory.count_of("ahn")
@@ -100,6 +128,8 @@ func _run() -> void:
 	player._invuln_t = 0.0
 	player._dodge_cd = 0.0
 	_ok(player.try_dodge(), "회피 실행")
+	await _frames(1)
+	_ok(player.current_anim() == "dodge", "회피 애니메이션")
 	_ok(not player.take_damage(10), "회피 중 무적")
 	await _frames(40)
 
