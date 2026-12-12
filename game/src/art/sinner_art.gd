@@ -43,6 +43,12 @@ const HL_OX := 40
 const HL_OY := 28
 
 ## 공격 동작 이름 (프레임 순서)
+## 히스클리프: 어깨에 멘 큰 야구방망이를 크게 휘두른다
+const HC_W := 88
+const HC_H := 58
+const HC_OX := 34
+const HC_OY := 25
+
 const STRIKE_POSES := ["ready", "strike", "follow", "idle"]
 
 static var _cache: Dictionary = {}
@@ -1015,6 +1021,166 @@ static func hong_lu(pose: String = "idle") -> ImageTexture:
 	)
 
 
+# ───────────────────────── 히스클리프 ─────────────────────────
+
+## 히스클리프 몸통 (20x33, 오른팔 제외). 사용자 제공 공식 일러스트 참고.
+## 큰 키와 긴 다리, 흐트러진 갈색 머리, 구릿빛 피부, 소매를 걷은 흰 셔츠, 검은 가죽 하네스(멜빵),
+## 느슨하게 맨 빨간 넥타이, 사원증, 은색 고리가 달린 검은 벨트, 긴 검은 바지, 갈색 구두. 왼손은 주머니에.
+static func _heathcliff_body() -> Image:
+	var img := Image.create(20, 33, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var shirt := Color("#e8e4d8")
+	var shirt_dk := Color("#c2beb2")
+	var skin := Color("#a8705a")
+	var skin_dk := Color("#86543f")
+	var hair := Color("#4a2e1e")
+	var hair_hi := Color("#6a4630")
+	var pants := Color("#1e2228")
+	var strap := Color("#141416")
+	# 구두
+	PlaceholderArt._rect(img, 5, 31, 4, 2, Color("#2e2018"))
+	PlaceholderArt._rect(img, 11, 31, 4, 2, Color("#2e2018"))
+	PlaceholderArt._px(img, 5, 31, Color("#4a3426"))
+	PlaceholderArt._px(img, 14, 31, Color("#4a3426"))
+	# 긴 검은 바지 (다리 길게)
+	PlaceholderArt._rect(img, 6, 18, 8, 13, pants)
+	PlaceholderArt._rect(img, 9, 22, 2, 9, Color(0, 0, 0, 0))
+	PlaceholderArt._rect(img, 7, 20, 1, 10, Color("#2c3440"))
+	PlaceholderArt._rect(img, 12, 20, 1, 10, Color("#2c3440"))
+	# 검은 벨트 + 은색 고리
+	PlaceholderArt._rect(img, 6, 17, 8, 1, strap)
+	for bx in [6, 9, 12]:
+		PlaceholderArt._px(img, bx, 17, Color("#c8ccd0"))
+	# 흰 셔츠 (몸통)
+	PlaceholderArt._rect(img, 5, 10, 10, 7, shirt)
+	PlaceholderArt._rect(img, 5, 10, 1, 7, shirt_dk)
+	PlaceholderArt._rect(img, 8, 12, 1, 5, shirt_dk)
+	# 하네스: 양쪽 멜빵 + 가슴 가로띠
+	PlaceholderArt._rect(img, 6, 10, 1, 7, strap)
+	PlaceholderArt._rect(img, 13, 10, 1, 7, strap)
+	PlaceholderArt._rect(img, 6, 13, 8, 1, strap)
+	PlaceholderArt._px(img, 6, 13, Color("#a8acb0"))
+	PlaceholderArt._px(img, 13, 13, Color("#a8acb0"))
+	# 느슨한 빨간 넥타이
+	PlaceholderArt._rect(img, 10, 10, 1, 2, Color("#9a1c1c"))
+	PlaceholderArt._rect(img, 10, 12, 2, 4, Color("#8a1818"))
+	PlaceholderArt._px(img, 11, 16, Color("#8a1818"))
+	# 사원증
+	PlaceholderArt._rect(img, 7, 14, 2, 3, Color("#e8e6e0"))
+	PlaceholderArt._px(img, 7, 14, Color("#e0602a"))
+	PlaceholderArt._px(img, 8, 14, Color("#e0602a"))
+	PlaceholderArt._px(img, 7, 15, Color("#8a6a5a"))
+	# 왼팔(화면 왼쪽): 걷은 소매, 손은 바지 주머니에
+	PlaceholderArt._rect(img, 3, 10, 2, 4, shirt)
+	PlaceholderArt._rect(img, 3, 14, 2, 3, skin)
+	PlaceholderArt._px(img, 3, 15, skin_dk)
+	PlaceholderArt._rect(img, 4, 17, 2, 1, skin_dk)
+	# 목, 얼굴 (찌푸린 눈매)
+	PlaceholderArt._rect(img, 9, 9, 2, 1, skin)
+	PlaceholderArt._rect(img, 7, 3, 6, 6, skin)
+	PlaceholderArt._rect(img, 7, 8, 6, 1, skin_dk)
+	PlaceholderArt._rect(img, 8, 5, 1, 1, Color("#2a1a12"))
+	PlaceholderArt._rect(img, 11, 5, 1, 1, Color("#2a1a12"))
+	PlaceholderArt._rect(img, 8, 4, 1, 1, hair)
+	PlaceholderArt._rect(img, 11, 4, 1, 1, hair)
+	PlaceholderArt._rect(img, 9, 7, 2, 1, skin_dk)
+	# 흐트러진 갈색 머리
+	PlaceholderArt._rect(img, 6, 0, 8, 3, hair)
+	PlaceholderArt._rect(img, 6, 3, 1, 4, hair)
+	PlaceholderArt._rect(img, 13, 2, 1, 4, hair)
+	PlaceholderArt._px(img, 5, 1, hair)
+	PlaceholderArt._px(img, 14, 1, hair)
+	PlaceholderArt._px(img, 9, 3, hair)
+	PlaceholderArt._px(img, 12, 3, hair)
+	PlaceholderArt._px(img, 8, 0, hair_hi)
+	PlaceholderArt._px(img, 11, 1, hair_hi)
+	return img
+
+
+## 큰 금속 야구방망이 (사용자 제공 설정): 평범한 금속 배트에 'REVENGE'가 새겨져 있다.
+## 스테이지 6 이후 VENGE 를 갈아내고 'REmember'로 새로 새긴 배트는 engraving="REmember" (아직 쓰지 않음).
+## 픽셀이 작아 글자는 읽히지 않고 긁어 새긴 흰 문자 무늬로 표현한다. hand = 쥔 손, dir = 배트 끝 방향.
+static func _bat(img: Image, hand: Vector2, dir: Vector2, engraving: String = "REVENGE") -> void:
+	const LENGTH := 32.0
+	dir = dir.normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	var put := func(t: float, sv: float, c: Color) -> void:
+		var q := hand + dir * t + perp * sv
+		PlaceholderArt._px(img, int(round(q.x)), int(round(q.y)), c)
+	# 손잡이 끝 노브
+	for sv in [-1.0, 0.0, 1.0]:
+		put.call(-4.0, sv, Color("#2a2a2e"))
+	# 손잡이 (가늘고 감긴 그립)
+	for t in range(-3, 6):
+		put.call(t, 0.0, Color("#3a3a40") if t % 2 == 0 else Color("#24242a"))
+	# 몸통: 끝으로 갈수록 굵어진다 (검은 금속 + 위쪽 밝은 반사 + 긁힌 자국)
+	var letters := engraving.length()
+	var t := 6.0
+	while t <= LENGTH:
+		var k := (t - 6.0) / (LENGTH - 6.0)
+		var half := lerpf(0.6, 2.0, minf(1.0, k * 1.6))
+		var sv := -half
+		while sv <= half + 0.01:
+			var c := Color("#1c1c20")
+			if sv <= -half + 0.5:
+				c = Color("#8a8e96")  # 반사
+			elif sv >= half - 0.5:
+				c = Color("#0c0c0e")
+			put.call(t, sv, c)
+			sv += 0.5
+		# 새긴 글자: 배트 굵은 부분에 글자 수만큼 흰 획
+		if k > 0.35 and k < 0.92:
+			var slot := int((k - 0.35) / 0.57 * letters * 2.0)
+			if slot % 2 == 0:
+				put.call(t, 0.0, Color("#e8e8e4"))
+				if int(t * 4.0) % 3 == 0:
+					put.call(t, -0.8, Color("#c8c8c4"))
+		t += 0.25
+	put.call(LENGTH + 0.5, 0.0, Color("#3a3a40"))
+	put.call(0.0, 0.0, Color("#a8705a"))  # 손
+
+
+## 히스클리프 한 프레임. pose: idle(배트를 어깨에 멤) / ready(높이 치켜듦) / strike(앞으로 크게 휘두름) / follow(휘두른 뒤)
+static func heathcliff(pose: String = "idle") -> ImageTexture:
+	return _cached("hc_" + pose, HC_W, HC_H, func(img: Image) -> void:
+		var ox := HC_OX
+		var oy := HC_OY
+		var cx := ox + 10
+		var hand: Vector2
+		var dir: Vector2
+		var behind := false
+		match pose:
+			"ready":
+				hand = Vector2(cx + 3, oy + 6)
+				dir = Vector2(-0.7, -1)
+				behind = true
+			"strike":
+				hand = Vector2(cx + 8, oy + 13)
+				dir = Vector2(1, -0.12)
+			"follow":
+				hand = Vector2(cx + 6, oy + 16)
+				dir = Vector2(0.75, 0.9)
+			_:
+				hand = Vector2(cx + 5, oy + 7)
+				dir = Vector2(-1, -0.32)
+				behind = true
+		if behind:  # 어깨 뒤로 넘긴 배트는 머리·몸 뒤로 지나간다
+			_bat(img, hand, dir)
+			_blend_body(img, _heathcliff_body(), ox, oy)
+		else:
+			_blend_body(img, _heathcliff_body(), ox, oy)
+			_bat(img, hand, dir)
+		# 오른팔: 걷은 흰 소매 + 구릿빛 팔뚝으로 배트를 쥔다
+		var shoulder := Vector2(cx + 4, oy + 11)
+		var elbow := shoulder.lerp(hand, 0.45)
+		_line(img, shoulder, elbow, Color("#e8e4d8"))
+		_line(img, shoulder + Vector2(0, 1), elbow + Vector2(0, 1), Color("#c2beb2"))
+		_line(img, elbow, hand, Color("#a8705a"))
+		_line(img, elbow + Vector2(0, 1), hand + Vector2(0, 1), Color("#86543f"))
+		PlaceholderArt._px(img, int(round(hand.x)), int(round(hand.y)), Color("#a8705a"))
+	)
+
+
 ## 수감자 공격 동작 SpriteFrames ("strike": 준비 → 공격 → 마무리 → 기본자세).
 static func strike_frames(key: String) -> SpriteFrames:
 	var ck := "frames_" + key
@@ -1044,6 +1210,8 @@ static func canvas_size(key: String) -> Vector2i:
 			return Vector2i(ME_W, ME_H)
 		"hong_lu":
 			return Vector2i(HL_W, HL_H)
+		"heathcliff":
+			return Vector2i(HC_W, HC_H)
 	return Vector2i(YI_W, YI_H)
 
 
@@ -1059,4 +1227,6 @@ static func pose_texture(key: String, pose: String) -> ImageTexture:
 			return meursault(pose)
 		"hong_lu":
 			return hong_lu(pose)
+		"heathcliff":
+			return heathcliff(pose)
 	return yi_sang(pose)

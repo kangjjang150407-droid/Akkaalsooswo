@@ -51,6 +51,8 @@ func _run() -> void:
 	player.external_move = Vector2.ZERO
 	player.facing = Vector2.RIGHT
 	player._attack_cd = 0.0
+	if mode in Dante.SUMMONS:  # 예: heathcliff → 그 수감자 차례로 공격
+		player._summon_index = Dante.SUMMONS.find(mode)
 	player.try_attack()
 	if mode == "inventory":
 		hud._toggle_inventory()

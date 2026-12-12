@@ -2,7 +2,7 @@ class_name Dante
 extends CharacterBody2D
 ## 주인공 단테 (고정). 필드에는 단테 혼자 다닌다.
 ## 기본 공격: 마지막으로 부른 수감자가 잠깐 나타나 베는 연출 (설계서 4.2 '단테 단독 전투').
-## 기본 공격은 이상·파우스트를 번갈아 소환한다(임시 에셋). 카드·되감기는 4단계.
+## 기본 공격은 수감자 7명을 차례로 소환한다(임시 에셋). 카드·되감기는 추가 예정.
 ## 애니메이션: idle / walk / command(지휘) / dodge(+잔상) / hurt, 소환 수감자는 strike 4프레임.
 
 signal hp_changed(hp: int, max_hp: int)
@@ -26,8 +26,8 @@ const SP_MIN := -45
 const SP_MAX := 45
 
 ## 기본 공격 때 번갈아 소환되는 수감자 (사용자 제공 일러스트 기반 임시 픽셀 아트).
-## 카드 시스템(4단계) 전까지 기본 공격은 이 목록을 차례로 돈다.
-const SUMMONS := ["yi_sang", "faust", "don_quixote", "ryoshu", "meursault", "hong_lu"]
+## 카드 시스템이 들어오기 전까지 기본 공격은 이 목록을 차례로 돈다.
+const SUMMONS := ["yi_sang", "faust", "don_quixote", "ryoshu", "meursault", "hong_lu", "heathcliff"]
 const SUMMON_TINT := Color("#9fb4d8")  ## 소환 잔상 색 (단테의 빨간 코트와 구분되도록 푸른빛)
 
 var max_hp := 100
@@ -230,6 +230,9 @@ func try_attack() -> int:
 		SlashVfx.spawn_impact(fx_parent, global_position + Vector2(0, -22) + facing * 33.0, facing, SUMMON_TINT.lightened(0.5))
 	elif striker == "hong_lu":  # 키보다 긴 언월도: 가장 넓게 휩쓰는 참격 궤적
 		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -14) + facing * 12.0, facing, SUMMON_TINT.lightened(0.5), 36.0)
+	elif striker == "heathcliff":  # 큰 야구방망이를 크게 휘두른다: 넓은 궤적 + 맞은 자리 충격
+		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -12) + facing * 10.0, facing, SUMMON_TINT.lightened(0.5), 30.0)
+		SlashVfx.spawn_impact(fx_parent, global_position + Vector2(0, -14) + facing * 28.0, facing, SUMMON_TINT.lightened(0.5))
 	elif striker == "ryoshu":  # 긴 대태도를 칼집째 크게 휘두른다: 넓은 참격 궤적
 		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -12) + facing * 10.0, facing, SUMMON_TINT.lightened(0.5), 30.0)
 	else:
