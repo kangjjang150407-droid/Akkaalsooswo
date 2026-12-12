@@ -325,7 +325,7 @@ func _layout() -> void:
 	_buttons = [
 		{"id": "attack", "center": br - Vector2(56, 58), "r": 26.0, "label": "공격", "enabled": true},
 		{"id": "dodge", "center": br - Vector2(112, 26), "r": 16.0, "label": "회피", "enabled": true},
-		{"id": "ego1", "center": br - Vector2(116, 80), "r": 15.0, "label": "E.G.O", "enabled": false},
+		{"id": "ego1", "center": br - Vector2(116, 80), "r": 15.0, "label": "오감도", "enabled": true},
 		{"id": "ego2", "center": br - Vector2(96, 118), "r": 15.0, "label": "E.G.O", "enabled": false},
 		{"id": "ego3", "center": br - Vector2(56, 128), "r": 15.0, "label": "E.G.O", "enabled": false},
 		{"id": "rewind", "center": br - Vector2(18, 108), "r": 17.0, "label": "되감기", "enabled": false},
@@ -421,8 +421,11 @@ func _on_press(target: String, pos: Vector2, index: int) -> void:
 			player.try_attack()
 		"dodge":
 			player.try_dodge()
-		"ego1", "ego2", "ego3":
-			show_toast("E.G.O 시스템 추가 예정")
+		"ego1":
+			if player.try_ego(0) < 0 and player.ego_cooldown_ratio(0) > 0.0:
+				show_toast("오감도 대기 중")
+		"ego2", "ego3":
+			show_toast("E.G.O 추가 예정")
 		"rewind":
 			show_toast("시계 되감기 추가 예정")
 		_:
@@ -871,6 +874,8 @@ func _draw_buttons() -> void:
 			ratio = player.attack_cooldown_ratio()
 		elif b["id"] == "dodge":
 			ratio = player.dodge_cooldown_ratio()
+		elif b["id"] == "ego1":
+			ratio = player.ego_cooldown_ratio(0)
 		if ratio > 0.0:
 			draw_arc(c, r - 3, -PI / 2, -PI / 2 + TAU * ratio, 24, Color(0, 0, 0, 0.6), 4.0)
 		var col := UiTheme.COL_TEXT if enabled else Color(1, 1, 1, 0.3)
@@ -880,10 +885,27 @@ func _draw_buttons() -> void:
 			if npc:
 				label = npc.prompt
 				col = Color("#ffd860")
-		_text(c + Vector2(-r, 4), label, col, HORIZONTAL_ALIGNMENT_CENTER, r * 2)
+		if b["id"] == "ego1":  # 오감도: 버튼 안은 철조망 원 아이콘, 이름은 버튼 아래
+			_draw_crow_icon(c, r - 5, enabled and ratio == 0.0)
+			_text(c + Vector2(-r - 12, r + 10), label, col, HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 24)
+		else:
+			_text(c + Vector2(-r, 4), label, col, HORIZONTAL_ALIGNMENT_CENTER, r * 2)
 		if not enabled:
 			# 잠금 표시
 			draw_rect(Rect2(c + Vector2(-3, -r + 3), Vector2(6, 4)), Color(1, 1, 1, 0.3))
+
+
+## 오감도 버튼 아이콘: 잿빛 원 + 기울어진 철조망 고리 두 개 + 까마귀 날개 그림자.
+func _draw_crow_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.9 if ready else 0.45
+	draw_circle(c, r, Color(0.8, 0.8, 0.84, 0.35 * a))
+	for i in 2:
+		var pts := PackedVector2Array()
+		for s in 25:
+			var t := TAU * s / 24.0
+			pts.append(c + Vector2(cos(t) * r, sin(t) * r * 0.4).rotated(0.6 + i * 1.6))
+		draw_polyline(pts, Color(0.05, 0.05, 0.07, a), 1.0)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.7, -1), c + Vector2(r * 0.6, -r * 0.6), c + Vector2(r * 0.1, r * 0.3)]), Color(0.05, 0.05, 0.08, 0.6 * a))
 
 
 func _draw_quickslots() -> void:

@@ -45,7 +45,7 @@ static func used_content() -> Dictionary:
 		"abnormalities": abnormalities,
 		"characters": ["dante"] + Dante.SUMMONS + ["vergilius", "charon"],
 		"regions": regions + ["mephistopheles"],
-		"mechanics": ["stage_1", "stage_2", "stage2_abilities", "sp_damage", "admin_items", "crafting", "mirror_dungeon", "ego_gifts", "stagger", "balance_values", "checkpoint", "bus_hub", "status_effects", "status_realtime", "ego_system", "redeem_codes"],
+		"mechanics": ["stage_1", "stage_2", "stage2_abilities", "sp_damage", "admin_items", "crafting", "mirror_dungeon", "ego_gifts", "stagger", "ego_crow_eye_view", "balance_values", "checkpoint", "bus_hub", "status_effects", "status_realtime", "ego_system", "redeem_codes"],
 	}
 
 

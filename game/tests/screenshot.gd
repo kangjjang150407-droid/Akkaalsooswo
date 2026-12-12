@@ -110,6 +110,20 @@ func _run() -> void:
 		b.global_position = player.global_position + Vector2(40, 0)
 		while not b.is_staggered():
 			b.take_hit(40, Vector2.RIGHT)
+	if mode == "ego":  # E.G.O 오감도 사용 직후
+		main.start_dungeon(11)
+		main.dungeon.choices = ["combat"]
+		main.show_dungeon_map()
+		hud.choose_menu_text("전투")
+		for i in 2:
+			await physics_frame
+		var k := 0
+		for e: Node in get_nodes_in_group("enemies"):
+			(e as Node2D).global_position = player.global_position + Vector2(60, 0).rotated(k * 1.3)
+			k += 1
+		player.try_ego(0)
+		for i in 14:
+			await physics_frame
 	for i in 4:
 		await process_frame
 	await RenderingServer.frame_post_draw

@@ -43,6 +43,7 @@ var alive := true
 
 var _attack_cd := 0.0
 var _dodge_cd := 0.0
+var ego_cd := {}  ## E.G.O id → 남은 대기 시간
 var _dodge_t := 0.0
 var _dodge_dir := Vector2.RIGHT
 var _invuln_t := 0.0
@@ -130,6 +131,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_attack_cd = maxf(0.0, _attack_cd - delta)
 	_dodge_cd = maxf(0.0, _dodge_cd - delta)
+	for k: String in ego_cd:
+		ego_cd[k] = maxf(0.0, float(ego_cd[k]) - delta)
 	_invuln_t = maxf(0.0, _invuln_t - delta)
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
 	if frozen_t > 0.0:  # 얼어붙음: 움직이지도, 공격·회피도 못 한다
@@ -160,6 +163,8 @@ func _physics_process(delta: float) -> void:
 		try_attack()
 	if Input.is_action_just_pressed("dodge"):
 		try_dodge()
+	if InputMap.has_action("ego_1") and Input.is_action_just_pressed("ego_1"):
+		try_ego(0)
 	_update_visual(delta, input)
 
 
@@ -379,6 +384,55 @@ func _play_summon_strike() -> void:
 	tw.tween_property(_summon, "position", facing * reach, 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	tw.tween_interval(0.16)
 	tw.tween_property(_summon, "modulate:a", 0.0, 0.14)
+
+
+## E.G.O 사용. 맞힌(디버프를 건) 적 수를 돌려준다. 못 쓰면 -1.
+func try_ego(slot: int) -> int:
+	if slot < 0 or slot >= Ego.SLOTS.size():
+		return -1
+	var id: String = Ego.SLOTS[slot]
+	if id == "" or not alive or is_frozen() or _dodge_t > 0.0 or float(ego_cd.get(id, 0.0)) > 0.0:
+		return -1
+	var d := Ego.get_def(id)
+	ego_cd[id] = float(d["cooldown"])
+	var n := 0
+	if id == "crow_eye_view":
+		var r: float = d["radius"]
+		CrowViewVfx.spawn(get_parent(), global_position + Vector2(0, -8), r)
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("summon")
+		for e: Node in get_tree().get_nodes_in_group("enemies"):
+			if e is Enemy and (e as Enemy).is_alive() and (e as Node2D).global_position.distance_to(global_position) <= r:
+				(e as Enemy).apply_crow_view(d)
+				n += 1
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "E.G.O 오감도", Color("#d8d8e0"))
+		shake_requested.emit(2.0)
+	return n
+
+
+func ego_cooldown_ratio(slot: int) -> float:
+	var id: String = Ego.SLOTS[slot] if slot < Ego.SLOTS.size() else ""
+	if id == "":
+		return 0.0
+	return float(ego_cd.get(id, 0.0)) / float(Ego.get_def(id)["cooldown"])
+
+
+## E.G.O 를 쓴 수감자가 단테 곁에 잠깐 모습을 드러낸다.
+func _play_ego_sinner(key: String) -> void:
+	_command_t = 0.3
+	_sprite.play("command")
+	_set_summon_frames(key)
+	_summon.position = Vector2(-facing.x * 14.0, -2)
+	_summon.flip_h = facing.x < 0.0
+	_summon.modulate = Color(0.9, 0.9, 0.95, 0.95)
+	_summon.frame = 0
+	_summon.play("strike")
+	if _summon_tween and _summon_tween.is_valid():
+		_summon_tween.kill()
+	var tw := create_tween()
+	_summon_tween = tw
+	tw.tween_interval(0.5)
+	tw.tween_property(_summon, "modulate:a", 0.0, 0.3)
 
 
 func try_dodge() -> bool:

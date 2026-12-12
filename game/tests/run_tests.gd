@@ -395,7 +395,7 @@ func _status_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(EnemyDB.DEFS["ebony_apple"]["inflict"][0] == "rupture" and EnemyDB.DEFS["doom_clay"]["inflict"][0] == "burn" and EnemyDB.DEFS["golden_apple"]["inflict"][0] == "bleed" and EnemyDB.DEFS["false_apple"]["inflict"][0] == "bleed", "부여 설정: 흑단 파열 / 종말 토우 화상 / 황금·거짓 사과 출혈")
 	_ok(EnemyDB.DEFS["backstreet_rat"]["hp"] == 46 and EnemyDB.DEFS["ebony_apple"]["hp"] == 640 and EnemyDB.DEFS["false_apple"]["damage"] == 18, "스테이지 1 적 강화 (쥐 체력 46, 흑단 640, 거짓 사과 피해 18)")
 	var hud_btns: Array = hud._buttons.filter(func(b: Dictionary) -> bool: return str(b["id"]).begins_with("ego"))
-	_ok(hud_btns.size() == 3 and hud_btns.all(func(b: Dictionary) -> bool: return b["label"] == "E.G.O" and not b["enabled"]), "카드 칸 → E.G.O 3칸 (아직 비활성)")
+	_ok(hud_btns.size() == 3 and hud_btns[0]["label"] == "오감도" and hud_btns[0]["enabled"] and not hud_btns[1]["enabled"] and not hud_btns[2]["enabled"], "E.G.O 3칸: 1칸 오감도, 나머지 잠금")
 	# 기존 적은 잠시 멈춰 둔다
 	for e: Node in get_nodes_in_group("enemies"):
 		e.process_mode = Node.PROCESS_MODE_DISABLED
@@ -594,6 +594,20 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	boss._t = 0.01
 	await _frames(3)
 	_ok(not boss.is_staggered() and boss.stagger == 0.0, "시간이 지나면 풀리고 게이지 초기화")
+	# E.G.O 오감도: 범위 안 적 전체에 디버프
+	var far := _first("kong_tough")
+	boss.global_position = player.global_position + Vector2(50, 0)
+	far.global_position = player.global_position + Vector2(400, 0)
+	var tm0 := boss.damage_taken_mult()
+	var dm0 := boss.damage_mult()
+	player.ego_cd.clear()
+	var hits := player.try_ego(0)
+	_ok(hits >= 1 and boss.has_crow_view() and not far.has_crow_view(), "오감도: 범위 안 적만 디버프 (%d명)" % hits)
+	_ok(is_equal_approx(boss.damage_taken_mult(), tm0 * 1.2) and is_equal_approx(boss.damage_mult(), dm0 * 0.75), "오감도: 받는 피해 +20%, 주는 피해 -25%")
+	_ok(player.try_ego(0) == -1 and player.ego_cooldown_ratio(0) > 0.9, "오감도: 대기 시간 18초")
+	boss.crow_t = 0.01
+	await _frames(3)
+	_ok(not boss.has_crow_view(), "오감도: 6초 뒤 해제")
 	_kill_all()
 	await _frames(3)
 	_ok(hud.menu_title() == "E.G.O 기프트 선택" and hud.menu_labels().size() == 3, "정예 처치 → 기프트 3개 중 선택")

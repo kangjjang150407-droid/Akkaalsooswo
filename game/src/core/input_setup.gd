@@ -9,6 +9,7 @@ const BINDINGS := {
 	"move_down": [KEY_S, KEY_DOWN],
 	"attack": [KEY_J, KEY_SPACE],
 	"dodge": [KEY_K, KEY_SHIFT],
+	"ego_1": [KEY_E, KEY_L],
 	"inventory": [KEY_I, KEY_TAB],
 	"quickslot_1": [KEY_1],
 	"quickslot_2": [KEY_2],

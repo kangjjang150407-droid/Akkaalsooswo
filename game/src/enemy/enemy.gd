@@ -41,6 +41,10 @@ var dmg_bonus := 0.0   ## 피해량 증가 비율 (콩콩이파 적중 누적, �
 var sp := 0            ## 적 정신력 (철공회 보스 연기 지원)
 var endure_used := 0   ## 버티기 발동 횟수
 var _smoke_t := 2.0
+var crow_t := 0.0  ## 오감도 남은 시간
+var crow_slow := 0.0
+var crow_weaken := 0.0
+var crow_expose := 0.0
 var stagger := 0.0     ## 쌓인 흐트러짐 피해 (보스만)
 
 var _t := 0.0
@@ -153,6 +157,7 @@ func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		return
 	_flash = maxf(0.0, _flash - delta)
+	crow_t = maxf(0.0, crow_t - delta)
 	_spawn_cd = maxf(0.0, _spawn_cd - delta)
 	if def.has("smoke_support"):
 		_smoke_t -= delta
@@ -164,7 +169,7 @@ func _physics_process(delta: float) -> void:
 	var target_alive: bool = target != null and target.get("alive") == true
 	var to := (target.global_position - global_position) if target else Vector2.ZERO
 	var dist := to.length()
-	var speed: float = def["speed"]
+	var speed: float = float(def["speed"]) * (1.0 - crow_slow if crow_t > 0.0 else 1.0)
 	var attack: String = def["attack"]
 
 	match state:
@@ -316,7 +321,24 @@ func deal_damage(target: Node, base: int) -> bool:
 
 ## 주는 피해 배율: 피해량 증가 누적 × 정신력.
 func damage_mult() -> float:
-	return maxf(0.1, (1.0 + dmg_bonus) * (1.0 + sp * SP_DAMAGE_STEP))
+	var m := (1.0 + dmg_bonus) * (1.0 + sp * SP_DAMAGE_STEP)
+	if crow_t > 0.0:
+		m *= 1.0 - crow_weaken
+	return maxf(0.1, m)
+
+
+## E.G.O 오감도 디버프 (게임 오리지널 수치): 이동 속도·주는 피해 감소, 받는 피해 증가.
+func apply_crow_view(d: Dictionary) -> void:
+	if not is_alive():
+		return
+	crow_t = float(d["duration"])
+	crow_slow = float(d["slow"])
+	crow_weaken = float(d["weaken"])
+	crow_expose = float(d["expose"])
+
+
+func has_crow_view() -> bool:
+	return crow_t > 0.0
 
 
 ## 스테이지 2 적중 효과 (사용자 지정).
@@ -398,6 +420,8 @@ func damage_taken_mult() -> float:
 		m *= ENDURE_TAKEN_MULT
 	if state == State.STAGGER:
 		m *= STAGGER_TAKEN
+	if crow_t > 0.0:
+		m *= 1.0 + crow_expose
 	return m
 
 
@@ -435,6 +459,8 @@ func _update_visual(to: Vector2, delta: float) -> void:
 		_sprite.modulate = Color(2.2, 1.9, 0.6, 1) if blink else Color(0.7, 0.9, 0.5, 1)
 	elif state == State.STAGGER:
 		_sprite.modulate = Color(0.75, 0.75, 1.15, 1)
+	elif crow_t > 0.0:  # 오감도: 잿빛으로 바랜다
+		_sprite.modulate = Color(0.62, 0.62, 0.7, 1)
 	elif state == State.WINDUP:
 		var blink := int(_t * 16.0) % 2 == 0
 		_sprite.modulate = Color(1.6, 0.6, 0.6, 1) if blink else Color(1, 1, 1, 1)
