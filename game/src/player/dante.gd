@@ -27,7 +27,7 @@ const SP_MAX := 45
 
 ## 기본 공격 때 번갈아 소환되는 수감자 (사용자 제공 일러스트 기반 임시 픽셀 아트).
 ## 카드 시스템(4단계) 전까지 기본 공격은 이 목록을 차례로 돈다.
-const SUMMONS := ["yi_sang", "faust", "don_quixote"]
+const SUMMONS := ["yi_sang", "faust", "don_quixote", "ryoshu"]
 const SUMMON_TINT := Color("#9fb4d8")  ## 소환 잔상 색 (단테의 빨간 코트와 구분되도록 푸른빛)
 
 var max_hp := 100
@@ -226,6 +226,8 @@ func try_attack() -> int:
 	var fx_parent := get_parent()
 	if striker == "don_quixote":  # 랜스 찌르기: 곧게 뻗는 관통 궤적
 		SlashVfx.spawn_thrust(fx_parent, global_position + Vector2(0, -17) + facing * 10.0, facing, SUMMON_TINT.lightened(0.5))
+	elif striker == "ryoshu":  # 긴 대태도를 칼집째 크게 휘두른다: 넓은 참격 궤적
+		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -12) + facing * 10.0, facing, SUMMON_TINT.lightened(0.5), 30.0)
 	else:
 		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -8) + facing * 8.0, facing, SUMMON_TINT.lightened(0.5))
 	var hits := 0

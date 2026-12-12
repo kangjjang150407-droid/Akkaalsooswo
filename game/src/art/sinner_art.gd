@@ -1,6 +1,6 @@
 class_name SinnerArt
 extends RefCounted
-## 수감자(이상·파우스트·돈키호테) 임시 픽셀 아트와 공격 동작 프레임.
+## 수감자(이상·파우스트·돈키호테·료슈) 임시 픽셀 아트와 공격 동작 프레임.
 ## 사용자 제공 공식 일러스트와 사용자 제공 설정을 참고해 코드로 새로 그렸다. 원작 이미지 추출 아님. 6단계에서 교체.
 ##
 ## 몸통은 20x32 임시 이미지에 그린 뒤, 무기가 휘둘러질 공간이 있는 큰 캔버스 가운데에 붙인다.
@@ -23,6 +23,12 @@ const DQ_W := 92
 const DQ_H := 56
 const DQ_OX := 36
 const DQ_OY := 24
+
+## 료슈 캔버스 (긴 대태도를 칼집째 머리 뒤로 들었다가 앞으로 휘두를 공간)
+const RY_W := 92
+const RY_H := 56
+const RY_OX := 36
+const RY_OY := 24
 
 ## 공격 동작 이름 (프레임 순서)
 const STRIKE_POSES := ["ready", "strike", "follow", "idle"]
@@ -530,6 +536,161 @@ static func don_quixote(pose: String = "idle") -> ImageTexture:
 	)
 
 
+# ───────────────────────── 료슈 ─────────────────────────
+
+## 료슈 몸통 (20x32, 오른팔·대태도 제외). 사용자 제공 공식 일러스트 참고.
+## 일자 앞머리의 검은 단발, 붉은 눈, 담배를 문 손, 몸에 맞는 흰 셔츠(조끼형 재단선)와 가슴 하네스,
+## 어깨에 걸친 검은 코트(붉은 안감·빨간 소매 띠·사원증), 검은 바지와 구두.
+static func _ryoshu_body() -> Image:
+	var img := Image.create(20, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var coat := Color("#2b2c31")
+	var coat_dk := Color("#202024")
+	var coat_hi := Color("#44454c")
+	var lining := Color("#6a1212")
+	var shirt := Color("#ecebe6")
+	var shirt_dk := Color("#c4c4bf")
+	var skin := Color("#efe0d4")
+	var hair := Color("#121216")
+	var pants := Color("#1d1d22")
+	# 구두
+	PlaceholderArt._rect(img, 6, 30, 3, 2, Color("#0e0e10"))
+	PlaceholderArt._rect(img, 11, 30, 3, 2, Color("#0e0e10"))
+	PlaceholderArt._px(img, 7, 30, Color("#5a5a60"))
+	PlaceholderArt._px(img, 12, 30, Color("#5a5a60"))
+	# 긴 바지
+	PlaceholderArt._rect(img, 7, 19, 6, 11, pants)
+	PlaceholderArt._rect(img, 9, 23, 2, 7, Color(0, 0, 0, 0))
+	PlaceholderArt._px(img, 8, 25, Color("#2c2c32"))
+	PlaceholderArt._px(img, 11, 25, Color("#2c2c32"))
+	# 어깨에 걸친 코트 (붉은 안감이 넓게 보임)
+	PlaceholderArt._rect(img, 3, 11, 4, 15, coat)
+	PlaceholderArt._rect(img, 13, 11, 4, 15, coat)
+	PlaceholderArt._rect(img, 3, 11, 1, 15, coat_dk)
+	PlaceholderArt._rect(img, 16, 11, 1, 15, coat_dk)
+	PlaceholderArt._rect(img, 5, 13, 2, 13, lining)
+	PlaceholderArt._rect(img, 13, 13, 1, 12, lining)
+	for t: Vector2i in [Vector2i(3, 25), Vector2i(16, 25)]:
+		PlaceholderArt._px(img, t.x, t.y, Color(0, 0, 0, 0))
+	PlaceholderArt._rect(img, 2, 11, 16, 1, coat_hi)
+	# 빈 소매 (빨간 띠)
+	PlaceholderArt._rect(img, 1, 12, 2, 11, coat)
+	PlaceholderArt._rect(img, 17, 12, 2, 11, coat)
+	PlaceholderArt._rect(img, 1, 20, 2, 1, Color("#c0302a"))
+	PlaceholderArt._rect(img, 17, 20, 2, 1, Color("#c0302a"))
+	# 사원증 (코트 앞자락)
+	PlaceholderArt._rect(img, 3, 15, 2, 3, Color("#e8e6e0"))
+	PlaceholderArt._px(img, 3, 15, Color("#c0302a"))
+	PlaceholderArt._px(img, 4, 15, Color("#c0302a"))
+	PlaceholderArt._px(img, 3, 16, Color("#8a7a6a"))
+	# 흰 셔츠 (조끼형 재단선, 단추) + 가슴 하네스
+	PlaceholderArt._rect(img, 7, 11, 6, 9, shirt)
+	PlaceholderArt._rect(img, 8, 14, 1, 5, shirt_dk)
+	PlaceholderArt._rect(img, 11, 14, 1, 5, shirt_dk)
+	PlaceholderArt._px(img, 10, 15, Color("#9a9a96"))
+	PlaceholderArt._px(img, 10, 17, Color("#9a9a96"))
+	PlaceholderArt._rect(img, 7, 13, 6, 1, Color("#1a1a1e"))
+	PlaceholderArt._rect(img, 11, 11, 1, 2, Color("#1a1a1e"))
+	PlaceholderArt._rect(img, 7, 19, 6, 1, Color("#141418"))
+	# 목, 얼굴 (붉은 눈)
+	PlaceholderArt._rect(img, 9, 10, 2, 1, skin)
+	PlaceholderArt._rect(img, 7, 4, 6, 6, skin)
+	PlaceholderArt._px(img, 8, 6, Color("#b81e1e"))
+	PlaceholderArt._px(img, 11, 6, Color("#b81e1e"))
+	# 검은 단발: 일자 앞머리, 턱선에서 일자로 자른 옆머리
+	PlaceholderArt._rect(img, 6, 1, 8, 4, hair)
+	PlaceholderArt._rect(img, 7, 0, 6, 1, hair)
+	PlaceholderArt._rect(img, 7, 5, 6, 1, hair)
+	PlaceholderArt._rect(img, 6, 4, 1, 6, hair)
+	PlaceholderArt._rect(img, 13, 4, 1, 6, hair)
+	PlaceholderArt._px(img, 9, 1, Color("#2a2a32"))
+	PlaceholderArt._px(img, 10, 2, Color("#2a2a32"))
+	# 왼손(화면 왼쪽): 흰 소매를 올려 입가에 담배
+	SinnerArt._line(img, Vector2(7, 12), Vector2(7, 10), shirt)
+	PlaceholderArt._px(img, 8, 9, skin)
+	PlaceholderArt._px(img, 9, 9, Color("#f4f4f0"))
+	PlaceholderArt._px(img, 10, 9, Color("#ff8a3a"))
+	return img
+
+
+## 대태도 (사용자 제공 설정): 매우 긴 칼을 칼집째 휘두른다. 칼집에 '無我夢中 阿鼻叫喚 支離滅裂' 문자가 새겨져 있고
+## 칼집 자체가 날카롭고 튼튼하다. 픽셀이 작아 글자는 읽히지 않고 흰 문자 무늬로만 표현한다.
+## 일러스트 기준: 파란 손잡이(마름모 무늬), 둥근 코등이, 검은 칼집, 칼집 끝쪽 빨간 감개, 손잡이 끝의 빨간 끈.
+## hand = 쥔 손, dir = 칼집 끝 방향.
+static func _odachi(img: Image, hand: Vector2, dir: Vector2) -> void:
+	const LENGTH := 36.0
+	dir = dir.normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	var put := func(t: float, s: float, c: Color) -> void:
+		# 살짝 휜 칼 (가운데가 1px 정도 휜다)
+		var bend := 0.0035 * maxf(0.0, t - 2.0) * maxf(0.0, LENGTH - t)
+		var p := hand + dir * t + perp * (s - bend)
+		PlaceholderArt._px(img, int(round(p.x)), int(round(p.y)), c)
+	# 손잡이 끝 쇠붙이 + 빨간 끈
+	put.call(-7.0, 0.0, Color("#c8c8cc"))
+	var end := hand - dir * 7.0
+	for k in range(1, 4):
+		PlaceholderArt._px(img, int(round(end.x)) + (k % 2), int(round(end.y)) + k, Color("#c02424"))
+	# 파란 손잡이, 흰 마름모 무늬
+	for t in range(-6, 1):
+		put.call(t, 0.0, Color("#e8e8f0") if t % 2 == 0 else Color("#2a4a8a"))
+		put.call(t, 0.6, Color("#1e3466"))
+	# 둥근 코등이 (금속)
+	for s in [-2.0, -1.0, 0.0, 1.0, 2.0]:
+		put.call(1.0, s, Color("#c8b880") if absf(s) < 2.0 else Color("#7a7050"))
+	# 검은 칼집 (폭 2) + 문자 각인 + 끝쪽 빨간 감개
+	var t := 2.0
+	while t <= LENGTH:
+		var red := t >= LENGTH - 11.0 and t <= LENGTH - 1.0
+		var wrap_dark := red and int(t * 2.0) % 3 == 0
+		# 폭 3: 밝은 테두리 / 검은 몸통 / 어두운 그늘 (어두운 바닥에서도 보이게)
+		put.call(t, -1.0, Color("#e04a3a") if red else Color("#7c7c86"))
+		put.call(t, 0.0, Color("#9a1c1c") if wrap_dark else (Color("#c02a24") if red else Color("#16161a")))
+		put.call(t, 1.0, Color("#701414") if red else Color("#0a0a0c"))
+		# 칼집 앞쪽의 흰 문자 (네 글자씩 끊어 세 묶음)
+		if t >= 5.0 and t <= 20.0 and int(t * 2.0) % 3 != 0 and int(t) % 6 != 5:
+			put.call(t, 0.0, Color("#e0e0e0"))
+		t += 0.25
+	put.call(LENGTH + 0.5, 0.0, Color("#202024"))  # 칼집 끝 (코지리)
+	put.call(0.0, 0.0, Color("#efe0d4"))  # 손
+
+
+## 료슈 한 프레임. pose: idle(칼집째 비스듬히 내려 듦) / ready(어깨 뒤로 젖힘) / strike(앞으로 휘두름) / follow(휘두른 뒤)
+static func ryoshu(pose: String = "idle") -> ImageTexture:
+	return _cached("ry_" + pose, RY_W, RY_H, func(img: Image) -> void:
+		var ox := RY_OX
+		var oy := RY_OY
+		var cx := ox + 10
+		var hand: Vector2
+		var dir: Vector2
+		var behind := false
+		match pose:
+			"ready":
+				hand = Vector2(cx + 5, oy + 11)
+				dir = Vector2(-0.55, -1)
+				behind = true
+			"strike":
+				hand = Vector2(cx + 8, oy + 15)
+				dir = Vector2(1, -0.08)
+			"follow":
+				hand = Vector2(cx + 6, oy + 17)
+				dir = Vector2(1, 0.75)
+			_:
+				hand = Vector2(cx + 7, oy + 18)
+				dir = Vector2(-1, 0.5)
+				behind = true
+		if behind:  # 칼이 몸 뒤로 지나간다
+			_odachi(img, hand, dir)
+			_blend_body(img, _ryoshu_body(), ox, oy)
+		else:
+			_blend_body(img, _ryoshu_body(), ox, oy)
+			_odachi(img, hand, dir)
+		# 오른팔: 흰 셔츠 소매로 손잡이를 쥔다
+		_sleeve_arm(img, Vector2(cx + 3, oy + 12), hand - dir.normalized(), Color("#ecebe6"))
+		PlaceholderArt._px(img, int(round(hand.x)), int(round(hand.y)), Color("#efe0d4"))
+	)
+
+
 ## 수감자 공격 동작 SpriteFrames ("strike": 준비 → 공격 → 마무리 → 기본자세).
 static func strike_frames(key: String) -> SpriteFrames:
 	var ck := "frames_" + key
@@ -553,6 +714,8 @@ static func canvas_size(key: String) -> Vector2i:
 			return Vector2i(FA_W, FA_H)
 		"don_quixote":
 			return Vector2i(DQ_W, DQ_H)
+		"ryoshu":
+			return Vector2i(RY_W, RY_H)
 	return Vector2i(YI_W, YI_H)
 
 
@@ -562,4 +725,6 @@ static func pose_texture(key: String, pose: String) -> ImageTexture:
 			return faust(pose)
 		"don_quixote":
 			return don_quixote(pose)
+		"ryoshu":
+			return ryoshu(pose)
 	return yi_sang(pose)

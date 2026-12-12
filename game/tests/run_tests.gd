@@ -63,7 +63,7 @@ func _run() -> void:
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
-	_ok(strikes_ok and Dante.SUMMONS.size() == 3, "소환 수감자 3명(이상·파우스트·돈키호테) 공격 동작 4프레임")
+	_ok(strikes_ok and Dante.SUMMONS.size() == 4, "소환 수감자 4명(이상·파우스트·돈키호테·료슈) 공격 동작 4프레임")
 	_ok(player.current_anim() == "idle", "가만히 있으면 idle")
 
 	# 이동 (키보드 입력)
