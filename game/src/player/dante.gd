@@ -27,7 +27,7 @@ const SP_MAX := 45
 
 ## 기본 공격 때 번갈아 소환되는 수감자 (사용자 제공 일러스트 기반 임시 픽셀 아트).
 ## 카드 시스템(4단계) 전까지 기본 공격은 이 목록을 차례로 돈다.
-const SUMMONS := ["yi_sang", "faust"]
+const SUMMONS := ["yi_sang", "faust", "don_quixote"]
 const SUMMON_TINT := Color("#9fb4d8")  ## 소환 잔상 색 (단테의 빨간 코트와 구분되도록 푸른빛)
 
 var max_hp := 100
@@ -221,9 +221,13 @@ func try_attack() -> int:
 	if not alive or _attack_cd > 0.0 or _dodge_t > 0.0:
 		return -1
 	_attack_cd = ATTACK_COOLDOWN
+	var striker := current_summon()
 	_play_summon_strike()
 	var fx_parent := get_parent()
-	SlashVfx.spawn(fx_parent, global_position + Vector2(0, -8) + facing * 8.0, facing, SUMMON_TINT.lightened(0.5))
+	if striker == "don_quixote":  # 랜스 찌르기: 곧게 뻗는 관통 궤적
+		SlashVfx.spawn_thrust(fx_parent, global_position + Vector2(0, -17) + facing * 10.0, facing, SUMMON_TINT.lightened(0.5))
+	else:
+		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -8) + facing * 8.0, facing, SUMMON_TINT.lightened(0.5))
 	var hits := 0
 	for e: Node in get_tree().get_nodes_in_group("enemies"):
 		if not e.has_method("take_hit") or not e.is_alive():
@@ -263,9 +267,13 @@ func _play_summon_strike() -> void:
 	# 단테가 팔을 뻗어 지휘하면, 수감자가 옆에 나타나 준비 → 공격 → 마무리 동작을 하고 사라진다
 	_command_t = 0.22
 	_sprite.play("command")
-	_set_summon_frames(current_summon())
+	var key := current_summon()
+	_set_summon_frames(key)
 	_summon_index = (_summon_index + 1) % SUMMONS.size()
-	_summon.position = facing * 13.0
+	# 돈키호테는 랜스를 내지르며 앞으로 크게 돌진한다
+	var start := 8.0 if key == "don_quixote" else 13.0
+	var reach := 26.0 if key == "don_quixote" else 20.0
+	_summon.position = facing * start
 	_summon.flip_h = facing.x < 0.0
 	_summon.modulate = Color(0.85, 0.92, 1.15, 0.95)  # 소환 잔상: 살짝 푸른빛
 	_summon.frame = 0
@@ -275,7 +283,7 @@ func _play_summon_strike() -> void:
 		_summon_tween.kill()
 	var tw := create_tween()
 	_summon_tween = tw
-	tw.tween_property(_summon, "position", facing * 20.0, 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(_summon, "position", facing * reach, 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	tw.tween_interval(0.16)
 	tw.tween_property(_summon, "modulate:a", 0.0, 0.14)
 

@@ -60,7 +60,10 @@ func _run() -> void:
 	_ok(anims_ok and df.get_frame_count("walk") == 4, "단테 애니메이션 5종 (걷기 4프레임)")
 	var tf := CharFrames.thug()
 	_ok(tf.has_animation("windup") and tf.get_frame_count("attack") == 2 and tf.get_frame_count("walk") == 4, "불량배 애니메이션 (걷기·예고·공격)")
-	_ok(SinnerArt.strike_frames("yi_sang").get_frame_count("strike") == 4 and SinnerArt.strike_frames("faust").get_frame_count("strike") == 4, "이상·파우스트 공격 동작 4프레임")
+	var strikes_ok := true
+	for k: String in Dante.SUMMONS:
+		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
+	_ok(strikes_ok and Dante.SUMMONS.size() == 3, "소환 수감자 3명(이상·파우스트·돈키호테) 공격 동작 4프레임")
 	_ok(player.current_anim() == "idle", "가만히 있으면 idle")
 
 	# 이동 (키보드 입력)
@@ -96,6 +99,7 @@ func _run() -> void:
 	player.try_attack()
 	_ok(e2.hp == hp2, "등 뒤 적은 공격 범위 밖")
 	_ok(player._summon.sprite_frames == SinnerArt.strike_frames("faust"), "2타 소환: 파우스트")
+	_ok(player.current_summon() == "don_quixote", "3타 소환 차례: 돈키호테")
 	await _frames(6)
 	_ok(player._summon.modulate.a > 0.5, "연타해도 새 소환 수감자가 바로 사라지지 않음 (a=%.2f)" % player._summon.modulate.a)
 	# 적 공격 예고 자세

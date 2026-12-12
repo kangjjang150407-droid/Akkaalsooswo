@@ -1,6 +1,6 @@
 class_name SinnerArt
 extends RefCounted
-## 수감자(이상·파우스트) 임시 픽셀 아트와 공격 동작 프레임.
+## 수감자(이상·파우스트·돈키호테) 임시 픽셀 아트와 공격 동작 프레임.
 ## 사용자 제공 공식 일러스트와 사용자 제공 설정을 참고해 코드로 새로 그렸다. 원작 이미지 추출 아님. 6단계에서 교체.
 ##
 ## 몸통은 20x32 임시 이미지에 그린 뒤, 무기가 휘둘러질 공간이 있는 큰 캔버스 가운데에 붙인다.
@@ -17,6 +17,12 @@ const FA_W := 68
 const FA_H := 50
 const FA_OX := 24
 const FA_OY := 18
+
+## 돈키호테 캔버스 (약 2m 주스팅 랜스: 세우면 머리 위로, 찌르면 앞으로 길게)
+const DQ_W := 92
+const DQ_H := 56
+const DQ_OX := 36
+const DQ_OY := 24
 
 ## 공격 동작 이름 (프레임 순서)
 const STRIKE_POSES := ["ready", "strike", "follow", "idle"]
@@ -344,6 +350,185 @@ static func faust(pose: String = "idle") -> ImageTexture:
 			PlaceholderArt._px(img, int(round(h.x)), int(round(h.y)), skin)
 	)
 
+# ───────────────────────── 돈키호테 ─────────────────────────
+
+## 돈키호테 몸통 (20x32, 오른팔·랜스 제외). 사용자 제공 공식 일러스트 참고.
+## 짧은 금발 단발, 흰 셔츠와 검붉은 넥타이, 여러 줄의 넓은 검은 코르셋 벨트,
+## 소매를 꿴 검은 롱코트(검붉은 안감·해진 밑단·빨간 소매 띠·여러 패치), 주머니에 넣은 왼손, 짙은 회색 바지, 노란 끈 부츠.
+static func _don_quixote_body() -> Image:
+	var img := Image.create(20, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var coat := Color("#2f3035")
+	var coat_dk := Color("#232328")
+	var coat_hi := Color("#474850")
+	var lining := Color("#4a1515")
+	var shirt := Color("#ebe7dc")
+	var skin := Color("#f0e2d4")
+	var hair := Color("#f0c838")
+	var hair_dk := Color("#d6aa2c")
+	var pants := Color("#2c2e34")
+	var boot := Color("#c9a032")
+	var boot_dk := Color("#6e4c1e")
+	# 노란 끈 부츠 (밑창 어둡게, 끈 X)
+	PlaceholderArt._rect(img, 5, 29, 4, 3, boot)
+	PlaceholderArt._rect(img, 11, 29, 4, 3, boot)
+	PlaceholderArt._rect(img, 5, 31, 4, 1, boot_dk)
+	PlaceholderArt._rect(img, 11, 31, 4, 1, boot_dk)
+	PlaceholderArt._px(img, 6, 29, boot_dk)
+	PlaceholderArt._px(img, 13, 29, boot_dk)
+	# 바지 (주름선)
+	PlaceholderArt._rect(img, 6, 20, 3, 9, pants)
+	PlaceholderArt._rect(img, 11, 20, 3, 9, pants)
+	PlaceholderArt._rect(img, 9, 20, 2, 3, pants)
+	PlaceholderArt._rect(img, 7, 22, 1, 7, Color("#3a3d44"))
+	PlaceholderArt._rect(img, 12, 22, 1, 7, Color("#3a3d44"))
+	# 롱코트 양 자락 (열린 앞섶, 안감)
+	PlaceholderArt._rect(img, 3, 11, 4, 18, coat)
+	PlaceholderArt._rect(img, 13, 11, 4, 18, coat)
+	PlaceholderArt._rect(img, 3, 11, 1, 18, coat_dk)
+	PlaceholderArt._rect(img, 16, 11, 1, 18, coat_dk)
+	PlaceholderArt._rect(img, 6, 13, 1, 16, lining)
+	PlaceholderArt._rect(img, 13, 13, 1, 16, lining)
+	for t: Vector2i in [Vector2i(3, 28), Vector2i(5, 28), Vector2i(14, 28), Vector2i(16, 28), Vector2i(4, 27), Vector2i(16, 27)]:
+		PlaceholderArt._px(img, t.x, t.y, Color(0, 0, 0, 0))
+	# 옷깃, 어깨
+	PlaceholderArt._rect(img, 3, 11, 14, 1, coat_hi)
+	PlaceholderArt._px(img, 6, 12, coat_hi)
+	PlaceholderArt._px(img, 13, 12, coat_hi)
+	# 코트의 패치·배지 (색 점으로 단순화)
+	PlaceholderArt._px(img, 4, 14, Color("#c8c8c0"))
+	PlaceholderArt._px(img, 5, 16, Color("#7ab0a0"))
+	PlaceholderArt._px(img, 4, 21, Color("#d8d4c8"))
+	PlaceholderArt._px(img, 15, 13, Color("#c0302a"))
+	PlaceholderArt._px(img, 14, 19, Color("#9a6ad0"))
+	PlaceholderArt._px(img, 14, 22, Color("#e07a30"))
+	PlaceholderArt._px(img, 15, 25, Color("#d8c890"))
+	# 왼팔: 소매를 꿴 채 주머니에 손을 넣음 (빨간 소매 띠)
+	PlaceholderArt._rect(img, 1, 12, 2, 9, coat)
+	PlaceholderArt._rect(img, 1, 12, 1, 9, coat_dk)
+	PlaceholderArt._rect(img, 1, 19, 2, 1, Color("#c0302a"))
+	PlaceholderArt._rect(img, 3, 20, 2, 2, coat)
+	# 셔츠, 넥타이
+	PlaceholderArt._rect(img, 7, 11, 6, 7, shirt)
+	PlaceholderArt._rect(img, 9, 11, 2, 6, Color("#6e1c1c"))
+	PlaceholderArt._px(img, 11, 13, Color("#c9a032"))  # 가슴 배지
+	# 넓은 코르셋 벨트 (여러 줄 스트랩 + 버클)
+	PlaceholderArt._rect(img, 7, 17, 6, 4, Color("#16161a"))
+	PlaceholderArt._rect(img, 7, 18, 6, 1, Color("#3a3a40"))
+	PlaceholderArt._rect(img, 7, 20, 6, 1, Color("#3a3a40"))
+	PlaceholderArt._px(img, 8, 17, Color("#9a9aa0"))
+	PlaceholderArt._px(img, 11, 19, Color("#9a9aa0"))
+	# 목, 얼굴 (호박색 눈)
+	PlaceholderArt._rect(img, 9, 10, 2, 1, skin)
+	PlaceholderArt._rect(img, 7, 4, 6, 6, skin)
+	PlaceholderArt._px(img, 8, 7, Color("#c8862a"))
+	PlaceholderArt._px(img, 11, 7, Color("#c8862a"))
+	# 금발 단발: 앞머리가 이마를 덮고 옆머리가 턱까지
+	PlaceholderArt._rect(img, 6, 1, 8, 4, hair)
+	PlaceholderArt._rect(img, 7, 0, 6, 1, hair)
+	PlaceholderArt._rect(img, 6, 4, 1, 6, hair)
+	PlaceholderArt._rect(img, 13, 4, 1, 6, hair)
+	PlaceholderArt._rect(img, 7, 5, 2, 1, hair)
+	PlaceholderArt._px(img, 10, 5, hair)
+	PlaceholderArt._px(img, 12, 5, hair)
+	PlaceholderArt._px(img, 5, 6, hair)
+	PlaceholderArt._px(img, 14, 7, hair)
+	for h: Vector2i in [Vector2i(6, 8), Vector2i(13, 8), Vector2i(8, 4), Vector2i(11, 4)]:
+		PlaceholderArt._px(img, h.x, h.y, hair_dk)
+	return img
+
+
+## 주스팅 랜스 (사용자 제공 설정): 길이 약 2m(몸의 1.4배 ≈ 44px), 검은 자루와 손 보호 고리,
+## 거대한 원뿔형 날, 날 아랫부분에 'SUEÑO IMPOSIBLE' 각인. 픽셀이 작아 글자는 읽히지 않고 밝은 각인 무늬로만 표현한다.
+## hand = 쥔 손, dir = 날 끝 방향.
+static func _jousting_lance(img: Image, hand: Vector2, dir: Vector2) -> void:
+	dir = dir.normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	var put := func(t: float, s: float, c: Color) -> void:
+		var p := hand + dir * t + perp * s
+		PlaceholderArt._px(img, int(round(p.x)), int(round(p.y)), c)
+	var shaft := Color("#45474e")
+	var metal := Color("#3c3f46")
+	var metal_hi := Color("#7a8089")
+	var metal_dk := Color("#25272c")
+	# 자루 끝 뾰족한 물미
+	put.call(-13.0, 0.0, Color("#4a4c52"))
+	put.call(-12.0, 0.0, metal_dk)
+	put.call(-11.0, 0.0, Color("#4a4c52"))
+	var t := -10.5
+	while t <= 7.0:  # 긴 자루
+		put.call(t, 0.0, shaft)
+		t += 0.5
+	# 손 보호 고리 (자루 옆으로 튀어나온 사각 고리)
+	for k in range(1, 7):
+		put.call(k, 2.0, metal)
+	put.call(1.0, 1.0, metal)
+	put.call(6.0, 1.0, metal)
+	# 날 밑동 깃
+	for s in [-2.0, -1.0, 0.0, 1.0, 2.0]:
+		put.call(7.5, s, metal_dk)
+		put.call(8.0, s, metal)
+	# 원뿔형 날 (밑에서 끝으로 가늘어짐)
+	const BASE := 8.5
+	const TIP := 33.0
+	t = BASE
+	while t <= TIP:
+		var k := (t - BASE) / (TIP - BASE)
+		var half := lerpf(3.6, 0.0, pow(k, 0.85))
+		var s := -half
+		while s <= half:
+			var c := metal_hi if s < -half + 0.8 else (metal_dk if s > half - 0.6 else metal)
+			put.call(t, s, c)
+			s += 0.5
+		# 날 아랫부분의 'SUEÑO IMPOSIBLE' 각인: 밝은 글자 무늬
+		if t >= BASE + 2.0 and t <= BASE + 9.0 and int(t * 2.0) % 4 != 0:
+			put.call(t, 0.5, Color("#b4b8be"))
+		t += 0.25
+	put.call(0.0, 0.0, Color("#f0e2d4"))  # 손
+
+
+## 돈키호테 한 프레임. pose: idle(랜스를 세워 듦) / ready(수평으로 당김) / strike(앞으로 찌르기) / follow(찌른 뒤 거둠)
+static func don_quixote(pose: String = "idle") -> ImageTexture:
+	return _cached("dq_" + pose, DQ_W, DQ_H, func(img: Image) -> void:
+		var ox := DQ_OX
+		var oy := DQ_OY
+		var cx := ox + 10
+		var coat := Color("#2f3035")
+		var hand: Vector2
+		var dir: Vector2
+		var lean := 0
+		# 찌르기: 랜스를 수평으로 옆구리에 끼고 뒤로 당겼다가 → 앞으로 쭉 내지르고 → 조금 거둔다
+		match pose:
+			"ready":
+				hand = Vector2(cx + 2, oy + 16)
+				dir = Vector2(1, 0.0)
+				lean = -1
+			"strike":
+				hand = Vector2(cx + 12, oy + 15)
+				dir = Vector2(1, 0.0)
+				lean = 2
+			"follow":
+				hand = Vector2(cx + 9, oy + 15)
+				dir = Vector2(1, 0.0)
+				lean = 1
+			_:
+				hand = Vector2(cx + 7, oy + 18)
+				dir = Vector2(0, -1)
+		var body := _don_quixote_body()
+		if lean != 0:  # 상체를 뒤로 젖히거나(준비) 앞으로 내민다(찌르기)
+			var top := body.get_region(Rect2i(0, 0, 20, 12))
+			body.fill_rect(Rect2i(0, 0, 20, 12), Color(0, 0, 0, 0))
+			body.blend_rect(top, Rect2i(0, 0, 20, 12), Vector2i(lean, 0))
+		_blend_body(img, body, ox, oy)
+		_jousting_lance(img, hand, dir)
+		# 오른팔: 소매(빨간 띠)로 랜스를 쥔다
+		var shoulder := Vector2(cx + 6, oy + 12)
+		_sleeve_arm(img, shoulder, hand - Vector2(1, 0), coat)
+		var cuff := shoulder.lerp(hand, 0.8)
+		PlaceholderArt._px(img, int(round(cuff.x)), int(round(cuff.y)), Color("#c0302a"))
+		PlaceholderArt._px(img, int(round(hand.x)), int(round(hand.y)), Color("#f0e2d4"))
+	)
+
 
 ## 수감자 공격 동작 SpriteFrames ("strike": 준비 → 공격 → 마무리 → 기본자세).
 static func strike_frames(key: String) -> SpriteFrames:
@@ -356,11 +541,25 @@ static func strike_frames(key: String) -> SpriteFrames:
 	sf.set_animation_loop("strike", false)
 	sf.set_animation_speed("strike", 16.0)
 	for pose: String in STRIKE_POSES:
-		sf.add_frame("strike", faust(pose) if key == "faust" else yi_sang(pose))
+		sf.add_frame("strike", pose_texture(key, pose))
 	_cache[ck] = sf
 	return sf
 
 
 ## 캔버스 크기 (발이 원점에 오도록 offset 을 맞출 때 쓴다).
 static func canvas_size(key: String) -> Vector2i:
-	return Vector2i(FA_W, FA_H) if key == "faust" else Vector2i(YI_W, YI_H)
+	match key:
+		"faust":
+			return Vector2i(FA_W, FA_H)
+		"don_quixote":
+			return Vector2i(DQ_W, DQ_H)
+	return Vector2i(YI_W, YI_H)
+
+
+static func pose_texture(key: String, pose: String) -> ImageTexture:
+	match key:
+		"faust":
+			return faust(pose)
+		"don_quixote":
+			return don_quixote(pose)
+	return yi_sang(pose)
