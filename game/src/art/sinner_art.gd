@@ -1,6 +1,6 @@
 class_name SinnerArt
 extends RefCounted
-## 수감자(이상·파우스트·돈키호테·료슈) 임시 픽셀 아트와 공격 동작 프레임.
+## 수감자(이상·파우스트·돈키호테·료슈·뫼르소) 임시 픽셀 아트와 공격 동작 프레임.
 ## 사용자 제공 공식 일러스트와 사용자 제공 설정을 참고해 코드로 새로 그렸다. 원작 이미지 추출 아님. 6단계에서 교체.
 ##
 ## 몸통은 20x32 임시 이미지에 그린 뒤, 무기가 휘둘러질 공간이 있는 큰 캔버스 가운데에 붙인다.
@@ -29,6 +29,12 @@ const RY_W := 92
 const RY_H := 56
 const RY_OX := 36
 const RY_OY := 24
+
+## 뫼르소 캔버스 (키가 커서 몸이 20x35, 주먹이 앞으로 뻗을 공간)
+const ME_W := 48
+const ME_H := 36
+const ME_OX := 14
+const ME_OY := 1
 
 ## 공격 동작 이름 (프레임 순서)
 const STRIKE_POSES := ["ready", "strike", "follow", "idle"]
@@ -691,6 +697,135 @@ static func ryoshu(pose: String = "idle") -> ImageTexture:
 	)
 
 
+# ───────────────────────── 뫼르소 ─────────────────────────
+
+## 뫼르소 몸통 (20x35, 두 팔 제외). 사용자 제공 공식 일러스트 참고.
+## 큰 키, 뒤로 넘긴 검은 머리, 무표정한 얼굴, 흰 셔츠와 빨간 넥타이, 스티치가 있는 검은 조끼와 가슴 주머니·D링,
+## 사원증, 구릿빛 버클 벨트, 긴 검은 바지, 검은 구두.
+static func _meursault_body() -> Image:
+	var img := Image.create(20, 35, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var vest := Color("#24262b")
+	var vest_hi := Color("#363940")
+	var shirt := Color("#e8e2d2")
+	var skin := Color("#d2a682")
+	var hair := Color("#141418")
+	var pants := Color("#1e2024")
+	# 구두
+	PlaceholderArt._rect(img, 6, 33, 3, 2, Color("#0e0e10"))
+	PlaceholderArt._rect(img, 11, 33, 3, 2, Color("#0e0e10"))
+	PlaceholderArt._px(img, 7, 33, Color("#55555a"))
+	PlaceholderArt._px(img, 12, 33, Color("#55555a"))
+	# 긴 바지 (주름선)
+	PlaceholderArt._rect(img, 7, 20, 6, 13, pants)
+	PlaceholderArt._rect(img, 9, 24, 2, 9, Color(0, 0, 0, 0))
+	PlaceholderArt._rect(img, 8, 22, 1, 11, Color("#2c2f34"))
+	PlaceholderArt._rect(img, 11, 22, 1, 11, Color("#2c2f34"))
+	# 조끼 (넓은 어깨)
+	PlaceholderArt._rect(img, 5, 11, 10, 9, vest)
+	PlaceholderArt._rect(img, 5, 11, 10, 1, vest_hi)
+	# 셔츠 V넥 + 빨간 넥타이
+	PlaceholderArt._rect(img, 8, 11, 4, 2, shirt)
+	PlaceholderArt._rect(img, 9, 13, 2, 2, shirt)
+	PlaceholderArt._rect(img, 9, 11, 2, 7, Color("#8a1e1e"))
+	PlaceholderArt._px(img, 9, 11, Color("#a82626"))
+	# 조끼 스티치(화면 왼쪽 가슴), 주머니·D링(오른쪽), 단추
+	for k in 3:
+		PlaceholderArt._px(img, 6 + k, 12 + (k % 2), Color("#9a9a96"))
+	PlaceholderArt._rect(img, 12, 12, 2, 2, Color("#16171a"))
+	PlaceholderArt._px(img, 13, 15, Color("#a8a8a4"))
+	PlaceholderArt._px(img, 10, 18, Color("#3e4148"))
+	# 사원증
+	PlaceholderArt._rect(img, 6, 14, 2, 3, Color("#e8e6e0"))
+	PlaceholderArt._px(img, 6, 14, Color("#c0302a"))
+	PlaceholderArt._px(img, 7, 14, Color("#c0302a"))
+	# 벨트 + 구릿빛 버클
+	PlaceholderArt._rect(img, 6, 19, 8, 2, Color("#121214"))
+	PlaceholderArt._rect(img, 9, 19, 3, 2, Color("#b07a4a"))
+	PlaceholderArt._px(img, 10, 19, Color("#121214"))
+	# 목, 얼굴 (가는 눈, 짙은 눈썹, 무표정)
+	PlaceholderArt._rect(img, 9, 9, 2, 2, skin.darkened(0.08))
+	PlaceholderArt._rect(img, 7, 3, 6, 6, skin)
+	PlaceholderArt._rect(img, 7, 5, 2, 1, Color("#1e1a18"))
+	PlaceholderArt._rect(img, 11, 5, 2, 1, Color("#1e1a18"))
+	PlaceholderArt._px(img, 8, 6, Color("#3a302a"))
+	PlaceholderArt._px(img, 11, 6, Color("#3a302a"))
+	PlaceholderArt._rect(img, 9, 8, 2, 1, skin.darkened(0.15))
+	# 뒤로 넘긴 검은 머리 (이마가 드러남, 옆은 짧게)
+	PlaceholderArt._rect(img, 8, 0, 4, 1, hair)
+	PlaceholderArt._rect(img, 7, 1, 6, 2, hair)
+	PlaceholderArt._rect(img, 6, 2, 1, 3, hair)
+	PlaceholderArt._rect(img, 13, 2, 1, 3, hair)
+	PlaceholderArt._px(img, 7, 3, hair)
+	PlaceholderArt._px(img, 12, 3, hair)
+	PlaceholderArt._rect(img, 8, 1, 3, 1, Color("#2c2c34"))  # 넘긴 머리결
+	PlaceholderArt._px(img, 11, 2, Color("#2c2c34"))
+	return img
+
+
+## 건틀릿 (사용자 제공 설정): 양손에 끼며 아랫부분(팔꿈치 쪽 띠)에 'SOLEIL' 각인.
+## 픽셀이 작아 글자는 읽히지 않고 띠 위의 밝은 각인 점으로만 표현한다. elbow → fist 로 그린다.
+static func _gauntlet(img: Image, elbow: Vector2, fist: Vector2) -> void:
+	var dir := (fist - elbow).normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	var n := int(ceil(elbow.distance_to(fist)))
+	for i in n + 1:
+		var p := elbow.lerp(fist, float(i) / maxf(1.0, n))
+		for sv in [-1.0, 0.0, 1.0]:
+			var q: Vector2 = p + perp * sv
+			var c := Color("#6e5c50") if sv < 0.0 else (Color("#1a1716") if sv > 0.0 else Color("#33302d"))
+			if i % 3 == 2 and sv == 0.0:
+				c = Color("#1e1b1a")  # 마디
+			PlaceholderArt._px(img, int(round(q.x)), int(round(q.y)), c)
+	# 팔꿈치 쪽 띠 + 'SOLEIL' 각인 점
+	for sv in [-1.0, 0.0, 1.0]:
+		var q: Vector2 = elbow + perp * sv
+		PlaceholderArt._px(img, int(round(q.x)), int(round(q.y)), Color("#8a7666"))
+	var e1 := elbow + dir * 1.0
+	PlaceholderArt._px(img, int(round(e1.x)), int(round(e1.y)), Color("#d8c8b0"))
+	# 주먹 (3x3, 손가락 마디 밝게)
+	var fx := int(round(fist.x))
+	var fy := int(round(fist.y))
+	PlaceholderArt._rect(img, fx - 1, fy - 1, 3, 3, Color("#2a2725"))
+	PlaceholderArt._px(img, fx + (1 if dir.x >= 0.0 else -1), fy - 1, Color("#9a8676"))
+	PlaceholderArt._px(img, fx + (1 if dir.x >= 0.0 else -1), fy, Color("#7a6858"))
+
+
+## 셔츠 소매(어깨 → 팔꿈치) + 건틀릿(팔꿈치 → 주먹)
+static func _meursault_arm(img: Image, shoulder: Vector2, elbow: Vector2, fist: Vector2) -> void:
+	_sleeve_arm(img, shoulder, elbow, Color("#e8e2d2"))
+	_gauntlet(img, elbow, fist)
+
+
+## 뫼르소 한 프레임. pose: idle(한 주먹을 가슴께에) / ready(가드) / strike(앞손 스트레이트) / follow(뒷손 펀치)
+static func meursault(pose: String = "idle") -> ImageTexture:
+	return _cached("me_" + pose, ME_W, ME_H, func(img: Image) -> void:
+		var ox := ME_OX
+		var oy := ME_OY
+		var cx := ox + 10
+		var body := _meursault_body()
+		var ls := Vector2(cx - 5, oy + 12)  # 화면 왼쪽 어깨 (뒷손)
+		var rs := Vector2(cx + 4, oy + 12)  # 화면 오른쪽 어깨 (앞손)
+		match pose:
+			"ready":
+				_blend_body(img, body, ox, oy)
+				_meursault_arm(img, ls, Vector2(cx - 5, oy + 17), Vector2(cx - 2, oy + 12))
+				_meursault_arm(img, rs, Vector2(cx + 6, oy + 17), Vector2(cx + 4, oy + 14))
+			"strike":
+				_blend_body(img, body, ox + 1, oy)
+				_meursault_arm(img, ls + Vector2(1, 0), Vector2(cx - 4, oy + 17), Vector2(cx - 1, oy + 13))
+				_meursault_arm(img, rs + Vector2(1, 0), Vector2(cx + 9, oy + 13), Vector2(cx + 15, oy + 13))
+			"follow":
+				_blend_body(img, body, ox + 1, oy)
+				_meursault_arm(img, rs + Vector2(1, 0), Vector2(cx + 7, oy + 18), Vector2(cx + 6, oy + 15))
+				_meursault_arm(img, ls + Vector2(1, 0), Vector2(cx + 3, oy + 14), Vector2(cx + 12, oy + 14))
+			_:
+				_blend_body(img, body, ox, oy)
+				_meursault_arm(img, ls, Vector2(cx - 5, oy + 18), Vector2(cx - 2, oy + 15))
+				_meursault_arm(img, rs, Vector2(cx + 6, oy + 17), Vector2(cx + 6, oy + 22))
+	)
+
+
 ## 수감자 공격 동작 SpriteFrames ("strike": 준비 → 공격 → 마무리 → 기본자세).
 static func strike_frames(key: String) -> SpriteFrames:
 	var ck := "frames_" + key
@@ -716,6 +851,8 @@ static func canvas_size(key: String) -> Vector2i:
 			return Vector2i(DQ_W, DQ_H)
 		"ryoshu":
 			return Vector2i(RY_W, RY_H)
+		"meursault":
+			return Vector2i(ME_W, ME_H)
 	return Vector2i(YI_W, YI_H)
 
 
@@ -727,4 +864,6 @@ static func pose_texture(key: String, pose: String) -> ImageTexture:
 			return don_quixote(pose)
 		"ryoshu":
 			return ryoshu(pose)
+		"meursault":
+			return meursault(pose)
 	return yi_sang(pose)
