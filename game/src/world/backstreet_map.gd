@@ -30,6 +30,26 @@ var _floor_tiles: Dictionary = {}  ## Vector2i → BackstreetArt.Tile
 var _shadow_layer: Node2D
 
 
+func _init() -> void:
+	add_to_group("level_map")
+
+
+## 맵 밖이나 벽 속에 들어간 좌표를 가장 가까운 바닥 칸 중심으로 돌려놓을 때 쓴다.
+func nearest_floor_position(p: Vector2) -> Vector2:
+	var best := spawn_position()
+	var best_d := INF
+	for c: Vector2i in _floor_cells:
+		var d := cell_to_world(c).distance_squared_to(p)
+		if d < best_d:
+			best_d = d
+			best = cell_to_world(c)
+	return best
+
+
+func cell_at(p: Vector2) -> Vector2i:
+	return Vector2i(floori(p.x / TILE), floori(p.y / TILE))
+
+
 func build(seed_value: int, theme_name: String = "backstreet") -> void:
 	theme = theme_name
 	var rng := RandomNumberGenerator.new()

@@ -110,6 +110,12 @@
        "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
        "weapon": {"value": "거대한 할버드, 날에 VOGEL 각인", "grade": "확인", "source": "사용자 제공"}
      }},
+    {"id": "outis", "name": "오티스", "faction": "limbus_company", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
+     "fields": {
+       "appearance": {"value": "사용자 제공 일러스트", "grade": "확인", "source": "사용자 제공"},
+       "weapon": {"value": "군용 장비 팔카타, 칼날에 ΟΥΤΙΣ 각인", "grade": "확인", "source": "사용자 제공"}
+     }},
     {"id": "heathcliff", "name": "히스클리프", "faction": "limbus_company", "grade": "확인",
      "sources": [{"type": "사용자 제공", "detail": "일러스트, 무기 설정"}],
      "fields": {

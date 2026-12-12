@@ -67,6 +67,12 @@ const SC_H := 62
 const SC_OX := 44
 const SC_OY := 28
 
+## 오티스: 칼날에 'ΟΥΤΙΣ'가 새겨진 군용 팔카타
+const OU_W := 88
+const OU_H := 60
+const OU_OX := 34
+const OU_OY := 26
+
 const STRIKE_POSES := ["ready", "strike", "follow", "idle"]
 
 static var _cache: Dictionary = {}
@@ -1743,6 +1749,166 @@ static func sinclair(pose: String = "idle") -> ImageTexture:
 	)
 
 
+# ───────────────── 오티스 (사용자 제공 일러스트·설정) ─────────────────
+## 짧은 짙은 갈색 머리, 호박색 눈, 갈색 피부, 귀걸이, 허리까지 오는 짧은 검은 재킷(빨간 줄),
+## 흰 셔츠 + 빨간 넥타이, 은색 버클 벨트, 허리에 찬 가죽 칼집, 통 넓은 검은 바지, 끈 묶은 군화.
+static func _outis_body() -> Image:
+	var img := Image.create(22, 34, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var hair := Color("#4a2e1e")
+	var hair_hi := Color("#6e4a32")
+	var jacket := Color("#26282e")
+	var jacket_hi := Color("#40444c")
+	var skin := Color("#9a6646")
+	var skin_dk := Color("#7a4e34")
+	# 끈 묶은 군화 (정강이까지)
+	PlaceholderArt._rect(img, 5, 27, 5, 7, Color("#1c1816"))
+	PlaceholderArt._rect(img, 12, 27, 5, 7, Color("#1c1816"))
+	for ly in [28, 30, 32]:
+		PlaceholderArt._px(img, 7, ly, Color("#8a8278"))
+		PlaceholderArt._px(img, 14, ly, Color("#8a8278"))
+	PlaceholderArt._rect(img, 4, 33, 2, 1, Color("#1c1816"))
+	# 통 넓은 검은 바지 (주름선)
+	PlaceholderArt._rect(img, 5, 18, 12, 10, Color("#22242a"))
+	PlaceholderArt._rect(img, 10, 21, 2, 6, Color(0, 0, 0, 0))
+	PlaceholderArt._rect(img, 7, 19, 1, 8, Color("#383c44"))
+	PlaceholderArt._rect(img, 14, 19, 1, 8, Color("#383c44"))
+	# 은색 버클 벨트
+	PlaceholderArt._rect(img, 5, 17, 12, 2, Color("#101012"))
+	PlaceholderArt._rect(img, 7, 17, 2, 2, Color("#c0c4ca"))
+	PlaceholderArt._px(img, 12, 17, Color("#9a9ea6"))
+	# 허리에 찬 가죽 칼집 (비스듬히, 갈색 끈)
+	for i in 8:
+		PlaceholderArt._px(img, 16 + int(i / 4.0), 18 + i, Color("#3a2a20"))
+		PlaceholderArt._px(img, 17 + int(i / 4.0), 18 + i, Color("#2a1e16"))
+	PlaceholderArt._px(img, 16, 20, Color("#a8acb2"))
+	PlaceholderArt._px(img, 17, 23, Color("#a8acb2"))
+	# 짧은 재킷 (허리까지) + 흰 셔츠 + 빨간 넥타이
+	PlaceholderArt._rect(img, 5, 10, 12, 7, jacket)
+	PlaceholderArt._rect(img, 5, 10, 1, 7, jacket_hi)
+	PlaceholderArt._rect(img, 9, 10, 4, 4, Color("#ecebe4"))
+	PlaceholderArt._rect(img, 10, 10, 2, 1, Color("#9a1c1c"))
+	PlaceholderArt._rect(img, 10, 11, 2, 5, Color("#8a1818"))
+	PlaceholderArt._px(img, 8, 10, jacket_hi)
+	PlaceholderArt._px(img, 13, 10, jacket_hi)
+	PlaceholderArt._rect(img, 6, 16, 3, 1, Color("#c02a2a"))  # 재킷 밑단 빨간 줄
+	PlaceholderArt._rect(img, 13, 16, 3, 1, Color("#c02a2a"))
+	PlaceholderArt._px(img, 14, 11, Color("#e8e8e8"))  # 가슴 번호 표식
+	PlaceholderArt._px(img, 15, 11, Color("#c02a2a"))
+	# 왼팔: 재킷 소매(빨간 줄) + 갈색 손
+	PlaceholderArt._rect(img, 3, 11, 2, 7, jacket)
+	PlaceholderArt._px(img, 3, 16, Color("#c02a2a"))
+	PlaceholderArt._px(img, 4, 16, Color("#c02a2a"))
+	PlaceholderArt._rect(img, 3, 18, 2, 2, skin)
+	# 목, 얼굴: 호박색 눈, 귀걸이
+	PlaceholderArt._rect(img, 10, 9, 2, 1, skin_dk)
+	PlaceholderArt._rect(img, 8, 3, 6, 6, skin)
+	PlaceholderArt._rect(img, 8, 8, 6, 1, skin_dk)
+	PlaceholderArt._px(img, 9, 5, Color("#e0a040"))
+	PlaceholderArt._px(img, 12, 5, Color("#e0a040"))
+	PlaceholderArt._px(img, 9, 4, Color("#2a1a12"))
+	PlaceholderArt._px(img, 12, 4, Color("#2a1a12"))
+	PlaceholderArt._px(img, 10, 7, skin_dk)
+	PlaceholderArt._px(img, 14, 6, Color("#e0b040"))  # 귀걸이
+	# 짧은 머리 (귀를 덮는 단발, 흐트러진 앞머리)
+	PlaceholderArt._rect(img, 7, 0, 8, 3, hair)
+	PlaceholderArt._rect(img, 7, 3, 1, 5, hair)
+	PlaceholderArt._rect(img, 14, 3, 1, 3, hair)
+	PlaceholderArt._px(img, 6, 2, hair)
+	PlaceholderArt._px(img, 6, 5, hair)
+	PlaceholderArt._px(img, 8, 3, hair)
+	PlaceholderArt._px(img, 10, 3, hair)
+	PlaceholderArt._px(img, 13, 3, hair)
+	PlaceholderArt._px(img, 9, 0, hair_hi)
+	PlaceholderArt._px(img, 12, 1, hair_hi)
+	return img
+
+
+## 팔카타 (사용자 제공 설정: 군용 장비): 앞으로 굽은 외날 칼. 칼끝 쪽이 넓고 무겁다.
+## 손잡이 끝은 새 부리처럼 뒤로 휜다. 칼날에 'ΟΥΤΙΣ'가 새겨져 있다 (등 쪽 검은 획 다섯 개).
+## hand = 쥔 손, dir = 칼끝 방향. 날은 perp 쪽.
+static func _falcata(img: Image, hand: Vector2, dir: Vector2) -> void:
+	const LENGTH := 19.0
+	dir = dir.normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	var put := func(t: float, sv: float, c: Color) -> void:
+		var q := hand + dir * t + perp * sv
+		PlaceholderArt._px(img, int(round(q.x)), int(round(q.y)), c)
+	# 손잡이 + 뒤로 휜 부리 모양 끝
+	for t in range(-3, 1):
+		put.call(t, 0.0, Color("#3a2a20"))
+	put.call(-4.0, 0.0, Color("#a8acb2"))
+	put.call(-4.5, 1.0, Color("#a8acb2"))
+	put.call(-3.6, 1.6, Color("#c8ccd2"))
+	put.call(0.6, -1.0, Color("#8a8e96"))  # 작은 코등이
+	put.call(0.6, 1.0, Color("#8a8e96"))
+	# 칼날: 처음엔 안쪽으로 오목, 칼끝 쪽에서 넓어졌다가 뾰족하게
+	var t := 1.0
+	while t <= LENGTH:
+		var k := (t - 1.0) / (LENGTH - 1.0)
+		var bend := -0.8 * sin(k * PI) + 1.2 * k * k  # 앞으로 굽는다
+		var width := 0.8 + 2.2 * sin(minf(1.0, k * 1.25) * PI * 0.5) * (1.0 - maxf(0.0, (k - 0.8) / 0.2))
+		var sv := -0.5
+		while sv <= width:
+			var c := Color("#b8bcc2")
+			if sv < 0.0:
+				c = Color("#4a4e56")  # 등
+			elif sv > width - 0.7:
+				c = Color("#f0f2f4")  # 벼린 날
+			elif int(round(t * 1.1 + sv)) % 4 == 0:
+				c = Color("#8a8e96")
+			put.call(t, bend + sv, c)
+			sv += 0.4
+		t += 0.3
+	# 새긴 글자 ΟΥΤΙΣ: 날 등 가까이 검은 획 다섯 개
+	for i in 5:
+		var tt := 6.0 + i * 1.6
+		var kk := (tt - 1.0) / (LENGTH - 1.0)
+		put.call(tt, -0.8 * sin(kk * PI) + 1.2 * kk * kk + 0.6, Color("#1a1a1e"))
+
+
+## 오티스 한 프레임. pose: idle(칼을 낮게 내림) / ready(어깨 위로 치켜듦)
+## / strike(앞으로 크게 벰) / follow(벤 뒤)
+static func outis(pose: String = "idle") -> ImageTexture:
+	return _cached("ou_" + pose, OU_W, OU_H, func(img: Image) -> void:
+		var ox := OU_OX
+		var oy := OU_OY
+		var cx := ox + 11
+		var hand: Vector2
+		var dir: Vector2
+		var behind := false
+		match pose:
+			"ready":
+				hand = Vector2(cx + 4, oy + 6)
+				dir = Vector2(-0.6, -1)
+				behind = true
+			"strike":
+				hand = Vector2(cx + 9, oy + 12)
+				dir = Vector2(1, -0.2)
+			"follow":
+				hand = Vector2(cx + 7, oy + 15)
+				dir = Vector2(0.9, 0.6)
+			_:
+				hand = Vector2(cx + 6, oy + 17)
+				dir = Vector2(0.55, 0.8)
+		if behind:
+			_falcata(img, hand, dir)
+			_blend_body(img, _outis_body(), ox, oy)
+		else:
+			_blend_body(img, _outis_body(), ox, oy)
+			_falcata(img, hand, dir)
+		# 오른팔: 재킷 소매(빨간 줄) + 갈색 손
+		var shoulder := Vector2(cx + 5, oy + 11)
+		var elbow := shoulder.lerp(hand, 0.5)
+		_line(img, shoulder, elbow, Color("#26282e"))
+		_line(img, shoulder + Vector2(0, 1), elbow + Vector2(0, 1), Color("#40444c"))
+		_line(img, elbow, hand, Color("#26282e"))
+		var cuff := elbow.lerp(hand, 0.75)
+		PlaceholderArt._px(img, int(round(cuff.x)), int(round(cuff.y)), Color("#c02a2a"))
+		PlaceholderArt._px(img, int(round(hand.x)), int(round(hand.y)), Color("#9a6646"))
+	)
+
+
 ## 수감자 공격 동작 SpriteFrames ("strike": 준비 → 공격 → 마무리 → 기본자세).
 static func strike_frames(key: String) -> SpriteFrames:
 	var ck := "frames_" + key
@@ -1780,6 +1946,8 @@ static func canvas_size(key: String) -> Vector2i:
 			return Vector2i(RO_W, RO_H)
 		"sinclair":
 			return Vector2i(SC_W, SC_H)
+		"outis":
+			return Vector2i(OU_W, OU_H)
 	return Vector2i(YI_W, YI_H)
 
 
@@ -1803,4 +1971,6 @@ static func pose_texture(key: String, pose: String) -> ImageTexture:
 			return rodya(pose)
 		"sinclair":
 			return sinclair(pose)
+		"outis":
+			return outis(pose)
 	return yi_sang(pose)

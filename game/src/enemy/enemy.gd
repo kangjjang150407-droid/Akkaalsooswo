@@ -34,6 +34,7 @@ var always_aggro := false
 
 var _t := 0.0
 var _knock := Vector2.ZERO
+var _last_floor := Vector2.INF  ## 마지막으로 바닥 위에 있던 위치
 var _flash := 0.0
 var _wander := Vector2.ZERO
 var _wander_t := 0.0
@@ -191,7 +192,22 @@ func _physics_process(delta: float) -> void:
 			if _t <= 0.0:
 				_finish_transform()
 	move_and_slide()
+	_keep_on_floor()
 	_update_visual(to, delta)
+
+
+## 안전장치: 적이 서로 밀치거나 넉백·돌진으로 벽 속이나 맵 밖으로 빠지면
+## 마지막으로 서 있던 바닥(없으면 가장 가까운 바닥)으로 되돌린다.
+func _keep_on_floor() -> void:
+	var m := get_tree().get_first_node_in_group("level_map") as BackstreetMap
+	if m == null or m.floor_count() == 0:
+		return
+	if m.is_floor(m.cell_at(global_position)):
+		_last_floor = global_position
+		return
+	global_position = _last_floor if _last_floor != Vector2.INF else m.nearest_floor_position(global_position)
+	velocity = Vector2.ZERO
+	_knock = Vector2.ZERO
 
 
 func _begin_windup(target: Node2D, to: Vector2) -> void:

@@ -65,6 +65,7 @@ func _run() -> void:
 	_ok(player != null and player.alive, "단테 생성")
 	await _bus_tests(main, player, hud)
 	await _audio_tests(main, player, hud)
+	await _bounds_tests(main)
 	_ok(main.map.floor_count() > 300, "맵 생성 (바닥 %d칸)" % main.map.floor_count())
 	var m: BackstreetMap = main.map
 	_ok(m.buildings.size() >= 10 and m.props.size() >= 5 and m.poles.size() >= 3, "뒷골목 배치: 건물 %d·소품 %d·전봇대 %d" % [m.buildings.size(), m.props.size(), m.poles.size()])
@@ -97,7 +98,7 @@ func _run() -> void:
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
-	_ok(strikes_ok and Dante.SUMMONS.size() == 10 and Dante.SUMMONS[7] == "ishmael" and Dante.SUMMONS[8] == "rodya" and Dante.SUMMONS[9] == "sinclair", "소환 수감자 10명(이상·파우스트·돈키호테·료슈·뫼르소·홍루·히스클리프·이스마엘·로쟈·싱클레어) 공격 동작 4프레임")
+	_ok(strikes_ok and Dante.SUMMONS.size() == 11 and Dante.SUMMONS[9] == "sinclair" and Dante.SUMMONS[10] == "outis", "소환 수감자 11명(이상·파우스트·돈키호테·료슈·뫼르소·홍루·히스클리프·이스마엘·로쟈·싱클레어·오티스) 공격 동작 4프레임")
 	_ok(player.current_anim() == "idle", "가만히 있으면 idle")
 
 	# 이동 (키보드 입력)
@@ -321,6 +322,35 @@ func _audio_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player._attack_cd = 0.0
 	player._command_t = 0.0
 	await _frames(25)  # 지휘 동작이 끝나 idle 로 돌아오게
+
+
+## 친구 제보: 적이 맵 밖에 있음. 같은 자리에 겹친 적끼리 밀어내다 벽 속·맵 밖으로 튕겨 나가던 문제.
+func _bounds_tests(main: Node) -> void:
+	print("== 맵 경계")
+	var m: BackstreetMap = main.map
+	var c: Vector2i = m.spawn_cell
+	var extra: Array[Enemy] = []
+	for i in 6:  # 같은 칸에 6마리를 겹쳐 놓고 서로 밀치게 한다
+		var e := Enemy.create("backstreet_rat", i)
+		e.position = m.cell_to_world(c)
+		e._knock = Vector2.RIGHT.rotated(i) * 150.0
+		main.world.add_child(e)
+		extra.append(e)
+	var lost := Enemy.create("backstreet_rat", 99)
+	lost.position = Vector2(m.pixel_size().x * 0.5, -800.0)  # 맵 밖
+	main.world.add_child(lost)
+	extra.append(lost)
+	for f in 90:
+		await physics_frame
+	var off := 0
+	for e: Enemy in extra:
+		if not m.is_floor(m.cell_at(e.global_position)):
+			off += 1
+	_ok(off == 0, "겹친 적·맵 밖 적 모두 바닥 위로 (벗어난 적 %d)" % off)
+	for e: Enemy in extra:
+		e.remove_from_group("enemies")
+		e.queue_free()
+	await _frames(2)
 
 
 func _kill_all() -> void:

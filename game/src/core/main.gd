@@ -163,12 +163,20 @@ func start_stage(index: int) -> void:
 	if st["theme"] != map.theme:
 		_rebuild_map(st["theme"])
 	var total := 0
+	var used := {}
 	for row: Array in st["enemies"]:
 		for i in int(row[1]):
 			var e := Enemy.create(row[0], rng.randi())
 			var min_dist := BOSS_MIN_DIST if e.is_boss() else ENEMY_MIN_DIST
 			var side: String = row[2] if row.size() > 2 else ""
-			e.position = map.random_floor_position(rng, player.position, min_dist, side)
+			# 같은 칸에 두 마리가 겹쳐 나오면 물리 엔진이 서로를 엉뚱한 방향(벽 속·맵 밖)으로 밀어낸다
+			var pos := map.random_floor_position(rng, player.position, min_dist, side)
+			for retry in 20:
+				if not used.has(map.cell_at(pos)):
+					break
+				pos = map.random_floor_position(rng, player.position, min_dist, side)
+			used[map.cell_at(pos)] = true
+			e.position = pos
 			_register(e)
 			world.add_child(e)
 			total += 1

@@ -27,7 +27,7 @@ const SP_MAX := 45
 
 ## 기본 공격 때 번갈아 소환되는 수감자 (사용자 제공 일러스트 기반 임시 픽셀 아트).
 ## 카드 시스템이 들어오기 전까지 기본 공격은 이 목록을 차례로 돈다.
-const SUMMONS := ["yi_sang", "faust", "don_quixote", "ryoshu", "meursault", "hong_lu", "heathcliff", "ishmael", "rodya", "sinclair"]
+const SUMMONS := ["yi_sang", "faust", "don_quixote", "ryoshu", "meursault", "hong_lu", "heathcliff", "ishmael", "rodya", "sinclair", "outis"]
 const SUMMON_TINT := Color("#9fb4d8")  ## 소환 잔상 색 (단테의 빨간 코트와 구분되도록 푸른빛)
 
 ## 휘두르는 소리가 무거운 수감자 (방망이·메이스·도끼·할버드·건틀릿·랜스)
@@ -266,6 +266,8 @@ func try_attack() -> int:
 	elif striker == "sinclair":  # 거대한 할버드를 길게 휩쓴다: 가장 넓은 궤적 + 끝자락 충격
 		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -13) + facing * 13.0, facing, SUMMON_TINT.lightened(0.5), 36.0)
 		SlashVfx.spawn_impact(fx_parent, global_position + Vector2(0, -12) + facing * 32.0, facing, SUMMON_TINT.lightened(0.5))
+	elif striker == "outis":  # 팔카타로 빠르게 베어 넘긴다: 중간 크기 참격 궤적
+		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -12) + facing * 10.0, facing, SUMMON_TINT.lightened(0.5), 28.0)
 	elif striker == "ryoshu":  # 긴 대태도를 칼집째 크게 휘두른다: 넓은 참격 궤적
 		SlashVfx.spawn(fx_parent, global_position + Vector2(0, -12) + facing * 10.0, facing, SUMMON_TINT.lightened(0.5), 30.0)
 	else:
