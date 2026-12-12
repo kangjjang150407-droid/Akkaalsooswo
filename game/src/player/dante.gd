@@ -26,7 +26,7 @@ const SP_MAX := 45
 
 ## 기본 공격을 맡는 수감자 (임시: 료슈). 표시 색상은 플레이스홀더.
 const SUMMON_KEY := "ryoshu"
-const SUMMON_TINT := Color("#b8433b")
+const SUMMON_TINT := Color("#9fb4d8")  ## 소환 잔상 색 (단테의 빨간 코트와 구분되도록 푸른빛)
 
 var max_hp := 100
 var hp := 100
@@ -43,6 +43,8 @@ var _dodge_dir := Vector2.RIGHT
 var _invuln_t := 0.0
 var _hurt_flash := 0.0
 var _walk_t := 0.0
+var _flame_t := 0.0
+var _flame_frame := 0
 var _rng := RandomNumberGenerator.new()
 var _sprite: Sprite2D
 var _summon: Sprite2D
@@ -73,8 +75,8 @@ func _ready() -> void:
 	add_child(_summon)
 
 	_sprite = Sprite2D.new()
-	_sprite.texture = PlaceholderArt.dante()
-	_sprite.offset = Vector2(0, -12)
+	_sprite.texture = PlaceholderArt.dante(0)
+	_sprite.offset = Vector2(0, -16)
 	add_child(_sprite)
 
 
@@ -119,6 +121,12 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_visual(delta: float, input: Vector2) -> void:
+	# 머리 불꽃 흔들림
+	_flame_t += delta
+	if _flame_t >= 0.16:
+		_flame_t = 0.0
+		_flame_frame = 1 - _flame_frame
+		_sprite.texture = PlaceholderArt.dante(_flame_frame)
 	if absf(facing.x) > 0.1:
 		_sprite.flip_h = facing.x < 0.0
 	if input.length() > 0.15 and _dodge_t <= 0.0:
@@ -205,7 +213,7 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	set_sp(sp - 2)
 	hp_changed.emit(hp, max_hp)
 	shake_requested.emit(3.0)
-	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -14), str(amount), Color("#ff6b6b"))
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -22), str(amount), Color("#ff6b6b"))
 	if hp == 0:
 		_die()
 	return true
@@ -216,7 +224,7 @@ func heal(amount: int) -> void:
 		return
 	hp = mini(max_hp, hp + amount)
 	hp_changed.emit(hp, max_hp)
-	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -14), "+%d" % amount, Color("#7bd88f"))
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -22), "+%d" % amount, Color("#7bd88f"))
 
 
 func set_sp(value: int) -> void:

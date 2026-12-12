@@ -35,27 +35,88 @@ static func _disc(img: Image, cx: float, cy: float, r: float, c: Color) -> void:
 				_px(img, x, y, c)
 
 
-## 단테 (16x24, 발 위치가 아래 가운데). 시계 머리 + 어두운 코트. 임시 실루엣.
-static func dante() -> ImageTexture:
-	return _make("dante", 16, 24, func(img: Image) -> void:
-		var coat := Color("#24242c")
-		var coat_hi := Color("#34343f")
-		var leg := Color("#15151a")
-		# 다리
-		_rect(img, 5, 20, 2, 4, leg)
-		_rect(img, 9, 20, 2, 4, leg)
-		# 코트
-		_rect(img, 4, 11, 8, 10, coat)
-		_rect(img, 3, 12, 10, 3, coat)
-		_rect(img, 4, 11, 1, 9, coat_hi)
-		# 셔츠 깃
-		_rect(img, 7, 11, 2, 2, Color("#e8e6df"))
-		# 시계 머리
-		_disc(img, 8, 6, 5.5, Color("#c9a227"))
-		_disc(img, 8, 6, 4.5, Color("#f2efe6"))
-		_rect(img, 8, 3, 1, 3, Color("#111111"))
-		_rect(img, 8, 6, 3, 1, Color("#111111"))
-		_px(img, 8, 6, Color("#b03030"))
+## 단테 (20x32, 발 위치가 아래 가운데). 사용자 제공 공식 일러스트를 참고해 새로 그린 임시 픽셀 아트.
+## 빨간 롱코트 + 노란 테두리, 소매 줄무늬, 검은 셔츠와 빨간 넥타이, 흰 벨트, 빨간 시계 머리와 노란 바늘, 머리 위 불꽃.
+## frame 0/1: 불꽃 흔들림 2프레임.
+static func dante(frame: int = 0) -> ImageTexture:
+	return _make("dante_%d" % frame, 20, 32, func(img: Image) -> void:
+		var coat := Color("#8e2a24")
+		var coat_dk := Color("#6b1d19")
+		var coat_hi := Color("#a8352d")
+		var trim := Color("#e0b020")
+		var black := Color("#141416")
+		var white := Color("#d8d8d8")
+		# 신발 (흰 리본)
+		_rect(img, 6, 30, 3, 2, Color("#2a2020"))
+		_rect(img, 11, 30, 3, 2, Color("#2a2020"))
+		_px(img, 7, 30, white)
+		_px(img, 12, 30, white)
+		# 바지
+		_rect(img, 7, 22, 2, 8, black)
+		_rect(img, 11, 22, 2, 8, black)
+		# 코트 몸판 (발목까지)
+		_rect(img, 4, 15, 12, 15, coat)
+		_rect(img, 4, 15, 1, 15, coat_dk)
+		_rect(img, 15, 15, 1, 15, coat_dk)
+		_rect(img, 5, 16, 1, 13, coat_hi)
+		# 앞섶 열림: 가운데로 셔츠·바지가 보인다
+		_rect(img, 8, 15, 4, 15, black)
+		_rect(img, 9, 22, 2, 8, Color("#1c1c20"))
+		# 노란 테두리 (앞섶 양쪽 + 아랫단)
+		_rect(img, 7, 15, 1, 15, trim)
+		_rect(img, 12, 15, 1, 15, trim)
+		_rect(img, 4, 29, 4, 1, trim)
+		_rect(img, 12, 29, 4, 1, trim)
+		# 넥타이, 벨트
+		_rect(img, 9, 15, 2, 6, Color("#b8312a"))
+		_px(img, 9, 21, Color("#b8312a"))
+		_rect(img, 8, 21, 4, 1, white)
+		# 소매 (팔은 주머니 쪽으로 내림) + 노란·흰 줄무늬
+		_rect(img, 2, 16, 2, 8, coat)
+		_rect(img, 16, 16, 2, 8, coat)
+		_rect(img, 2, 21, 2, 1, trim)
+		_rect(img, 16, 21, 2, 1, trim)
+		_rect(img, 2, 22, 2, 1, white)
+		_rect(img, 16, 22, 2, 1, white)
+		# 어깨
+		_rect(img, 3, 15, 14, 2, coat)
+		_rect(img, 3, 15, 14, 1, coat_hi)
+		# 왼쪽 가슴 번호표 (흰 줄)
+		_rect(img, 13, 17, 2, 1, white)
+		# 시계 머리: 빨간 테 + 볼트, 어두운 얼굴, 노란 바늘
+		_disc(img, 9.5, 9.0, 5.6, Color("#a8231f"))
+		_disc(img, 9.5, 9.0, 4.1, Color("#2a1414"))
+		for b: Vector2i in [Vector2i(9, 3), Vector2i(14, 8), Vector2i(9, 14), Vector2i(4, 9), Vector2i(13, 5), Vector2i(5, 12)]:
+			_px(img, b.x, b.y, Color("#d0453a"))
+		var hand := Color("#f2c230")
+		_rect(img, 9, 6, 1, 3, hand)       # 분침 (위)
+		_px(img, 8, 8, hand)              # 시침 (왼쪽 위)
+		_px(img, 7, 7, hand)
+		_px(img, 9, 9, hand)
+		_px(img, 10, 9, Color("#b08a1a"))
+		# 불꽃: 시계 테 바깥, 위쪽~오른쪽 위로 몰려 타오른다 (오른쪽 위로 갈수록 두껍다)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 91 + frame * 17
+		var cx := 9.5
+		var cy := 9.0
+		for y in range(0, 12):
+			for x in range(2, 20):
+				var v := Vector2(x + 0.5 - cx, y + 0.5 - cy)
+				var d := v.length()
+				var ang := rad_to_deg(v.angle())  # 위쪽 = -90
+				if ang < -150.0 or ang > 20.0 or d <= 5.7:
+					continue
+				var rmax := 6.8 + 4.2 * maxf(0.0, cos(deg_to_rad(ang + 45.0)))
+				if d > rmax:
+					continue
+				var t := (d - 5.7) / (rmax - 5.7)
+				if rng.randf() < t * 0.55:
+					continue
+				var c := Color("#f2c230") if t < 0.35 else (Color("#e07a1f") if t < 0.7 else Color("#2a1a14"))
+				_px(img, x, y, c)
+		# 흩날리는 불티
+		for i in 3:
+			_px(img, rng.randi_range(14, 19), rng.randi_range(0, 3), Color("#f2c230") if i % 2 == 0 else Color("#e07a1f"))
 	)
 
 
@@ -154,11 +215,15 @@ static func item_icon(id: String) -> ImageTexture:
 	)
 
 
-## 시계 얼굴 아이콘 (HUD 초상화용, 14x14).
+## 시계 얼굴 아이콘 (HUD 초상화용, 14x14). 빨간 테 + 노란 바늘 + 불꽃 한 점.
 static func clock_icon() -> ImageTexture:
 	return _make("clock_icon", 14, 14, func(img: Image) -> void:
-		_disc(img, 7, 7, 6.5, Color("#c9a227"))
-		_disc(img, 7, 7, 5.2, Color("#f2efe6"))
-		_rect(img, 7, 3, 1, 4, Color("#111111"))
-		_rect(img, 7, 7, 3, 1, Color("#111111"))
+		_disc(img, 7, 7.5, 6.2, Color("#a8231f"))
+		_disc(img, 7, 7.5, 4.6, Color("#2a1414"))
+		_rect(img, 7, 4, 1, 4, Color("#f2c230"))
+		_px(img, 6, 6, Color("#f2c230"))
+		_px(img, 5, 5, Color("#f2c230"))
+		_px(img, 11, 1, Color("#f2c230"))
+		_px(img, 12, 0, Color("#e07a1f"))
+		_px(img, 10, 1, Color("#e07a1f"))
 	)

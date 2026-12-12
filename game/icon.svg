@@ -1,8 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 16 16" shape-rendering="crispEdges">
-<!-- 임시 아이콘: 시계 얼굴 (최종 에셋 아님) -->
+<!-- 임시 아이콘: 단테의 시계 머리 (최종 에셋 아님) -->
 <rect width="16" height="16" fill="#121217"/>
-<circle cx="8" cy="8" r="6" fill="#c9a227"/>
-<circle cx="8" cy="8" r="5" fill="#f2efe6"/>
-<rect x="7.5" y="4" width="1" height="4" fill="#111"/>
-<rect x="8" y="7.5" width="3" height="1" fill="#111"/>
+<path d="M9 2 L11 0 L12 2 L14 1 L13 4 L15 4 L13 6 Z" fill="#e07a1f"/>
+<path d="M10 3 L12 1 L12 3 L14 3 L12 5 Z" fill="#f2c230"/>
+<circle cx="7.5" cy="9" r="6" fill="#a8231f"/>
+<circle cx="7.5" cy="9" r="4.4" fill="#2a1414"/>
+<rect x="7" y="5.5" width="1" height="3.5" fill="#f2c230"/>
+<rect x="5" y="6.5" width="1" height="1" fill="#f2c230"/>
+<rect x="6" y="7.5" width="1" height="1" fill="#f2c230"/>
 </svg>
