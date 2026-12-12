@@ -146,24 +146,6 @@ static func sinner_silhouette(key: String, tint: Color) -> ImageTexture:
 	)
 
 
-## 뒷골목 불량배 (16x24). 게임 오리지널 일반 적. 임시.
-static func thug() -> ImageTexture:
-	return _make("thug", 16, 24, func(img: Image) -> void:
-		var hood := Color("#5b5f66")
-		var pants := Color("#30343a")
-		_rect(img, 5, 19, 2, 5, pants)
-		_rect(img, 9, 19, 2, 5, pants)
-		_rect(img, 4, 10, 8, 10, hood)
-		_rect(img, 3, 11, 10, 3, hood)
-		_disc(img, 8, 6, 4, Color("#d8b48c"))
-		_rect(img, 4, 3, 8, 2, Color("#a83232"))  # 두건
-		_px(img, 6, 6, Color("#111111"))
-		_px(img, 9, 6, Color("#111111"))
-		# 쇠파이프
-		_rect(img, 13, 8, 1, 11, Color("#8a8f96"))
-	)
-
-
 ## 타일 아틀라스 (48x16): 0 바닥, 1 벽, 2 상자.
 static func tileset_texture() -> ImageTexture:
 	return _make("tiles", TILE * 3, TILE, func(img: Image) -> void:

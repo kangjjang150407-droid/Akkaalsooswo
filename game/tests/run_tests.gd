@@ -56,7 +56,12 @@ func _run() -> void:
 			spawn_clear = false
 	_ok(spawn_clear and m.is_floor(m.spawn_cell), "시작 지점이 비어 있음")
 	var enemies := get_nodes_in_group("enemies")
-	_ok(enemies.size() == 7, "1층 적 7명 생성 (%d)" % enemies.size())
+	_ok(enemies.size() == 9 and main.stage_id() == "1-1", "스테이지 1-1: 뒷골목 쥐 9명 (%d)" % enemies.size())
+	var all_rats := true
+	for en: Node in enemies:
+		all_rats = all_rats and (en as Enemy).key == "backstreet_rat" and (en as Enemy).display_name == "뒷골목 쥐"
+	_ok(all_rats, "1-1 적은 모두 뒷골목 쥐")
+	_ok(hud.stage_label == "1-1", "HUD 표기: 스테이지 1-1")
 	_ok(int(ProjectSettings.get_setting("display/window/handheld/orientation")) == 4, "화면 방향: 가로 고정(sensor landscape) 설정")
 
 	# 애니메이션 데이터
@@ -65,8 +70,12 @@ func _run() -> void:
 	for a: String in ["idle", "walk", "command", "dodge", "hurt"]:
 		anims_ok = anims_ok and df.has_animation(a) and df.get_frame_count(a) >= 1
 	_ok(anims_ok and df.get_frame_count("walk") == 4, "단테 애니메이션 5종 (걷기 4프레임)")
-	var tf := CharFrames.thug()
-	_ok(tf.has_animation("windup") and tf.get_frame_count("attack") == 2 and tf.get_frame_count("walk") == 4, "불량배 애니메이션 (걷기·예고·공격)")
+	var enemy_anims_ok := true
+	for k: String in EnemyDB.DEFS:
+		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
+		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
+			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 10, "적 10종 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -84,9 +93,9 @@ func _run() -> void:
 	_ok(player.current_anim() == "idle", "멈추면 idle 로 복귀")
 
 	# 기본 공격 판정
-	var e: BackstreetThug = enemies[0]
+	var e: Enemy = enemies[0]
 	e.global_position = player.global_position + Vector2(14, 0)
-	e.state = BackstreetThug.State.RECOVER
+	e.state = Enemy.State.RECOVER
 	player.facing = Vector2.RIGHT
 	await _frames(1)
 	var hp_before := e.hp
@@ -98,7 +107,7 @@ func _run() -> void:
 	await _frames(1)
 	_ok(e.current_anim() == "hurt", "맞은 적 피격 애니메이션")
 	# 뒤쪽 적은 맞지 않아야 한다
-	var e2: BackstreetThug = enemies[1]
+	var e2: Enemy = enemies[1]
 	e2.global_position = player.global_position + Vector2(-16, 0)
 	await _frames(1)
 	var hp2 := e2.hp
@@ -110,12 +119,12 @@ func _run() -> void:
 	await _frames(6)
 	_ok(player._summon.modulate.a > 0.5, "연타해도 새 소환 수감자가 바로 사라지지 않음 (a=%.2f)" % player._summon.modulate.a)
 	# 적 공격 예고 자세
-	e2.state = BackstreetThug.State.CHASE
+	e2.state = Enemy.State.CHASE
 	e2.global_position = player.global_position + Vector2(10, 0)
 	await _frames(3)
 	_ok(e2.current_anim() == "windup", "적 공격 예고 시 windup 애니메이션 (%s)" % e2.current_anim())
 	e2.global_position = player.global_position + Vector2(-200, 0)
-	e2.state = BackstreetThug.State.IDLE
+	e2.state = Enemy.State.IDLE
 
 	# 처치 → 전리품 → 획득
 	var ahn_before := player.inventory.count_of("ahn")
@@ -125,7 +134,7 @@ func _run() -> void:
 	await _frames(2)
 	var loot := get_nodes_in_group("loot")
 	_ok(loot.size() >= 1, "처치 시 전리품 드롭 (%d개)" % loot.size())
-	_ok(get_nodes_in_group("enemies").size() == 6, "남은 적 6명")
+	_ok(get_nodes_in_group("enemies").size() == 8, "남은 적 8명")
 	for l: Node in loot:
 		(l as Node2D).global_position = player.global_position
 	await _frames(30)
@@ -189,6 +198,8 @@ func _run() -> void:
 	await process_frame
 	_ok(not paused, "가방 닫으면 재개")
 
+	await _stage_tests(main, player, hud)
+
 	# 사망 → 게임 오버
 	player._invuln_t = 0.0
 	player.take_damage(9999)
@@ -197,3 +208,132 @@ func _run() -> void:
 
 	print("== 결과: %d 통과, %d 실패" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
+
+
+func _kill_all() -> void:
+	for en: Node in get_nodes_in_group("enemies"):
+		if (en as Enemy).is_alive():
+			(en as Enemy).take_hit(99999, Vector2.RIGHT)
+			if (en as Enemy).state == Enemy.State.TRANSFORM:
+				(en as Enemy)._finish_transform()
+				(en as Enemy).take_hit(99999, Vector2.RIGHT)
+
+
+func _count(keyname: String) -> int:
+	var n := 0
+	for en: Node in get_nodes_in_group("enemies"):
+		if (en as Enemy).key == keyname:
+			n += 1
+	return n
+
+
+func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 스테이지 1")
+	player._invuln_t = 9999.0
+	# 1-1 정리 → 1-2 로 자동 진행
+	_kill_all()
+	await _frames(2)
+	_ok(main.stage_cleared and main._next_wave_t > 0.0, "1-1 적을 모두 처치하면 클리어")
+	main._next_wave_t = 0.01
+	await _frames(3)
+	_ok(main.stage_id() == "1-2" and _count("backstreet_rat") == 5 and _count("head_rat") == 3, "1-2: 뒷골목 쥐 5 + 대가리 쥐 3 (%d/%d)" % [_count("backstreet_rat"), _count("head_rat")])
+	_ok(hud.stage_label == "1-2", "HUD 표기: 스테이지 1-2")
+
+	main.start_stage(2)
+	await _frames(2)
+	_ok(_count("g_remnant") == 4 and _count("g_remnant_keen") == 2 and _count("g_manager_old") == 1, "1-3: G사 패잔병 4 + 예리한 2 + 노쇠한 부장 1")
+	var mgr: Enemy
+	var grunt: Enemy
+	for en: Node in get_nodes_in_group("enemies"):
+		if (en as Enemy).key == "g_manager_old":
+			mgr = en
+		elif (en as Enemy).key == "g_remnant":
+			grunt = en
+	player._invuln_t = 0.0
+	var hp_p := player.hp
+	mgr.deal_damage(player, 10)
+	_ok(player.hp < hp_p and grunt.g_buff_stacks == 1 and mgr.g_buff_stacks == 1, "부장 공격 적중 → G사 아군 받는 피해 5%% 감소 (중첩 %d)" % grunt.g_buff_stacks)
+	var ghp := grunt.hp
+	grunt.take_hit(20, Vector2.RIGHT)
+	_ok(ghp - grunt.hp == 19, "피해 감소 적용 (20 → %d)" % (ghp - grunt.hp))
+	for i in 10:
+		grunt.add_g_buff()
+	_ok(grunt.g_buff_stacks == Enemy.G_BUFF_MAX_STACK, "피해 감소 중첩 상한")
+	var keen: Enemy
+	for en: Node in get_nodes_in_group("enemies"):
+		if (en as Enemy).key == "g_remnant_keen":
+			keen = en
+	var extra_seen := false
+	for i in 30:
+		player._invuln_t = 0.0
+		player.hp = player.max_hp
+		keen.deal_damage(player, 10)
+		if player.max_hp - player.hp == 15:
+			extra_seen = true
+	_ok(extra_seen, "예리한 G사 패잔병: 일정 확률 추가 피해 (10 → 15)")
+	player.hp = player.max_hp
+	player._invuln_t = 9999.0
+	# 부장 충격파: 예고 후 범위 판정
+	mgr.global_position = player.global_position + Vector2(30, 0)
+	mgr.state = Enemy.State.CHASE
+	player._invuln_t = 0.0
+	var hp_sw := player.hp
+	await _frames(70)
+	_ok(player.hp < hp_sw, "부장 충격파 범위 공격 적중 (%d→%d)" % [hp_sw, player.hp])
+	player.hp = player.max_hp
+	player._invuln_t = 9999.0
+
+	main.start_stage(3)
+	await _frames(2)
+	_ok(_count("ebony_apple") == 1 and _count("doom_calendar") == 1 and get_nodes_in_group("bosses").size() == 2, "1-4: 흑단여왕의 사과 + 종말 달력 (보스 바 2)")
+	var ebony: Enemy
+	var cal: Enemy
+	for en: Node in get_nodes_in_group("enemies"):
+		if (en as Enemy).key == "ebony_apple":
+			ebony = en
+		elif (en as Enemy).key == "doom_calendar":
+			cal = en
+	var ehp := ebony.hp
+	ebony.take_hit(20, Vector2.RIGHT)
+	_ok(ehp - ebony.hp == 10, "흑단여왕의 사과 단단한 껍질: 받는 피해 절반")
+	_ok(ebony.risk == "WAW" and cal.risk == "HE", "위험 등급 표기 WAW / HE")
+	for i in 8:
+		cal._spawn_cd = 0.0
+		cal.take_hit(1, Vector2.RIGHT)
+	await _frames(1)
+	_ok(_count("doom_clay") == 4 and cal.alive_minions() == 4, "종말 달력 피격 시 종말 토우 생성, 최대 4마리 (%d)" % _count("doom_clay"))
+	_ok(cal.state != Enemy.State.WINDUP and cal.state != Enemy.State.CHASE, "종말 달력은 스스로 공격하지 않음")
+	cal.take_hit(99999, Vector2.RIGHT)
+	await _frames(1)
+	_ok(_count("doom_clay") == 0, "종말 달력이 죽으면 종말 토우도 사망")
+	# 흑단 덩굴 공격: 꿰뚫기(일직선) → 솟구치기(바닥 원)
+	ebony.global_position = player.global_position + Vector2(60, 0)
+	ebony.state = Enemy.State.CHASE
+	await _frames(3)
+	var lines := 0
+	for h: Node in main.hazards.get_children():
+		if (h as EnemyHazard).kind == "line":
+			lines += 1
+	_ok(lines == 1, "흑단여왕의 사과: 덩굴 꿰뚫기 예고 표시")
+
+	main.start_stage(4)
+	await _frames(2)
+	var apple: Enemy = get_nodes_in_group("enemies")[0]
+	_ok(apple.key == "golden_apple" and get_nodes_in_group("enemies").size() == 1, "1-5: 황금빛의 사과")
+	player._invuln_t = 0.0
+	apple.hp = 50
+	apple.deal_damage(player, 10)
+	_ok(apple.hp == 60, "황금빛의 사과: 공격 적중 시 체력 회복 (50→%d)" % apple.hp)
+	player.hp = player.max_hp
+	player._invuln_t = 9999.0
+	apple.take_hit(99999, Vector2.RIGHT)
+	_ok(apple.is_alive() and apple.state == Enemy.State.TRANSFORM, "쓰러뜨리면 죽지 않고 변신 시작")
+	await _frames(45)
+	_ok(apple.key == "false_apple" and apple.hp > 0 and apple.display_name == "거짓 사과", "거짓 사과로 변신 (%s, hp %d)" % [apple.key, apple.hp])
+	_ok(apple.state == Enemy.State.WINDUP or apple.state == Enemy.State.ATTACK or apple.state == Enemy.State.RECOVER, "변신 직후 기습 (상태 %d)" % apple.state)
+	apple.take_hit(99999, Vector2.RIGHT)
+	await _frames(2)
+	_ok(not apple.is_alive() and hud.is_clear_shown(), "거짓 사과 처치 → 스테이지 1 클리어 화면")
+	paused = false
+	hud._clear_panel.visible = false
+	player._invuln_t = 0.0

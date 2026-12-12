@@ -18,12 +18,22 @@ func _run() -> void:
 	var player: Dante = main.player
 	player.inventory.add("bandage", 3)
 	player.inventory.add("scrap_metal", 7)
+	# "stage3" 처럼 주면 그 스테이지(0부터)로 바꾸고 적을 주위에 모아 찍는다
+	if mode.begins_with("stage"):
+		main.start_stage(int(mode.substr(5)))
+		for i in 2:
+			await physics_frame
+		var k := 0
+		for en: Node in get_nodes_in_group("enemies"):
+			var ang := -0.9 + k * 0.55
+			(en as Node2D).global_position = player.global_position + Vector2(cos(ang) * (50 + (k % 3) * 22), sin(ang) * 40)
+			k += 1
 	# 적 하나를 앞에 세우고 공격 장면을 찍는다
 	var enemies := get_nodes_in_group("enemies")
-	if enemies.size() > 1:
-		var e: BackstreetThug = enemies[0]
+	if enemies.size() > 1 and not mode.begins_with("stage"):
+		var e: Enemy = enemies[0]
 		e.global_position = player.global_position + Vector2(18, 2)
-		var e2: BackstreetThug = enemies[1]
+		var e2: Enemy = enemies[1]
 		e2.global_position = player.global_position + Vector2(60, -30)
 	# 조이스틱을 누른 상태를 보여준다
 	var hud: Hud = main.hud

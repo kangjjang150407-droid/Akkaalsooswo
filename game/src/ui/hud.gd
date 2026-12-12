@@ -15,8 +15,8 @@ const SLOT_GAP := 4.0
 const QUICKSLOTS := 4
 
 var player: Dante
-var area_name := "뒷골목 외곽"
-var floor_no := 1
+var area_name := "뒷골목"
+var stage_label := "1-1"
 var enemies_left := 0
 
 var _safe := Rect2()
@@ -37,6 +37,8 @@ var inventory_panel: InventoryPanel
 var _pause_panel: Control
 var _over_panel: Control
 var _over_stats: Label
+var _clear_panel: Control
+var _clear_stats: Label
 
 
 func _ready() -> void:
@@ -68,6 +70,12 @@ func _ready() -> void:
 	_over_stats.add_theme_color_override("font_color", UiTheme.COL_DIM)
 	(_over_panel.get_meta("box") as VBoxContainer).add_child(_over_stats)
 	(_over_panel.get_meta("box") as VBoxContainer).move_child(_over_stats, 1)
+	_clear_panel = _make_modal("스테이지 클리어", [["처음부터 다시", _request_restart]])
+	_clear_stats = Label.new()
+	_clear_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_clear_stats.add_theme_color_override("font_color", UiTheme.COL_DIM)
+	(_clear_panel.get_meta("box") as VBoxContainer).add_child(_clear_stats)
+	(_clear_panel.get_meta("box") as VBoxContainer).move_child(_clear_stats, 1)
 
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -165,18 +173,18 @@ func _layout() -> void:
 	_bag_btn.size = Vector2(44, 22)
 	_bag_btn.position = Vector2(br.x - 60 - 4 - 44, _safe.position.y + 3)
 	_toast.size = Vector2(300, 16)
-	_toast.position = Vector2(_safe.position.x + _safe.size.x * 0.5 - 150, _safe.position.y + TOP_H + 8)
+	_toast.position = Vector2(_safe.position.x + _safe.size.x * 0.5 - 150, _safe.position.y + TOP_H + 34)  # 보스 체력 바 아래
 	queue_redraw()
 
 
 # ---------------------------------------------------------------- 입력
 
 func _modal_open() -> bool:
-	return inventory_panel.visible or _pause_panel.visible or _over_panel.visible
+	return inventory_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible
 
 
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("inventory") and not _pause_panel.visible and not _over_panel.visible:
+	if event.is_action_pressed("inventory") and not _pause_panel.visible and not _over_panel.visible and not _clear_panel.visible:
 		_toggle_inventory()
 		get_viewport().set_input_as_handled()
 		return
@@ -298,7 +306,7 @@ func _close_inventory() -> void:
 
 
 func _toggle_pause() -> void:
-	if _over_panel.visible or inventory_panel.visible:
+	if _over_panel.visible or inventory_panel.visible or _clear_panel.visible:
 		return
 	_pause_panel.visible = not _pause_panel.visible
 	_release_all_touches()
@@ -318,8 +326,20 @@ func _request_restart() -> void:
 
 func _on_player_died() -> void:
 	_release_all_touches()
-	_over_stats.text = "도달: %s %d층" % [area_name, floor_no]
+	_over_stats.text = "도달: 스테이지 %s (%s)" % [stage_label, area_name]
 	_over_panel.visible = true
+
+
+func show_stage_clear(title: String, stats: String) -> void:
+	_release_all_touches()
+	((_clear_panel.get_meta("box") as VBoxContainer).get_child(0) as Label).text = title
+	_clear_stats.text = stats
+	_clear_panel.visible = true
+	get_tree().paused = true
+
+
+func is_clear_shown() -> bool:
+	return _clear_panel.visible
 
 
 func show_toast(text_value: String) -> void:
@@ -346,6 +366,7 @@ func _draw() -> void:
 	if player == null:
 		return
 	_draw_top_bar()
+	_draw_boss_bars()
 	_draw_joystick()
 	_draw_buttons()
 	_draw_quickslots()
@@ -388,8 +409,29 @@ func _draw_top_bar() -> void:
 	_text(o + Vector2(210, 12), "상태 효과 없음", UiTheme.COL_DIM)
 	# 오른쪽(상단 버튼 왼쪽): 구역·층·남은 적. 4:3 화면에서도 상태 효과와 겹치지 않게 오른쪽 정렬
 	var rx := _bag_btn.position.x - 8.0
-	_text(Vector2(rx - 160, o.y + 12), "%s · %d층" % [area_name, floor_no], UiTheme.COL_ACCENT, HORIZONTAL_ALIGNMENT_RIGHT, 160)
+	_text(Vector2(rx - 200, o.y + 12), "스테이지 %s · %s" % [stage_label, area_name], UiTheme.COL_ACCENT, HORIZONTAL_ALIGNMENT_RIGHT, 200)
 	_text(Vector2(rx - 160, o.y + 26), "남은 적 %d" % enemies_left, UiTheme.COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 160)
+
+
+## 보스·엘리트 체력 바: 화면 위 가운데에 이름과 위험 등급(HE·WAW).
+func _draw_boss_bars() -> void:
+	var bosses := get_tree().get_nodes_in_group("bosses")
+	if bosses.is_empty():
+		return
+	var vw := get_viewport_rect().size.x
+	var w := 150.0
+	var gap := 12.0
+	var n := mini(bosses.size(), 2)
+	var x0 := vw * 0.5 - (w * n + gap * (n - 1)) * 0.5
+	var y := _safe.position.y + TOP_H + 14.0
+	for i in n:
+		var b: Node = bosses[i]
+		if not b.has_method("is_alive") or not b.is_alive():
+			continue
+		var x := x0 + i * (w + gap)
+		var label: String = b.display_name + ("  [%s]" % b.risk if b.risk != "" else "")
+		_text(Vector2(x, y), label, Color("#e8d0a0"), HORIZONTAL_ALIGNMENT_CENTER, w)
+		_bar(Rect2(Vector2(x, y + 3), Vector2(w, 5)), float(b.hp) / maxf(1.0, b.max_hp), Color("#c83a3a"))
 
 
 func _draw_joystick() -> void:
