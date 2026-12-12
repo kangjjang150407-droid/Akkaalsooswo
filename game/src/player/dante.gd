@@ -2,7 +2,7 @@ class_name Dante
 extends CharacterBody2D
 ## 주인공 단테 (고정). 필드에는 단테 혼자 다닌다.
 ## 기본 공격: 마지막으로 부른 수감자가 잠깐 나타나 베는 연출 (설계서 4.2 '단테 단독 전투').
-## 기본 공격은 수감자 7명을 차례로 소환한다(임시 에셋). 카드·되감기는 추가 예정.
+## 기본 공격은 수감자 7명을 차례로 소환한다(임시 에셋). E.G.O·되감기는 추가 예정.
 ## 애니메이션: idle / walk / command(지휘) / dodge(+잔상) / hurt, 소환 수감자는 strike 4프레임.
 
 signal hp_changed(hp: int, max_hp: int)
@@ -26,7 +26,7 @@ const SP_MIN := -45
 const SP_MAX := 45
 
 ## 기본 공격 때 번갈아 소환되는 수감자 (사용자 제공 일러스트 기반 임시 픽셀 아트).
-## 카드 시스템이 들어오기 전까지 기본 공격은 이 목록을 차례로 돈다.
+## E.G.O 시스템이 들어오기 전까지 기본 공격은 이 목록을 차례로 돈다.
 const SUMMONS := ["yi_sang", "faust", "don_quixote", "ryoshu", "meursault", "hong_lu", "heathcliff", "ishmael", "rodya", "sinclair", "outis", "gregor"]
 const SUMMON_TINT := Color("#9fb4d8")  ## 소환 잔상 색 (단테의 빨간 코트와 구분되도록 푸른빛)
 
@@ -56,6 +56,20 @@ var _summon: AnimatedSprite2D
 var _shadow: Sprite2D
 var _summon_index := 0
 var _summon_tween: Tween
+
+# ───────── 상태 효과 (사용자 지정: 파열·화상·출혈) ─────────
+## 이름과 어느 적이 부여하는지는 사용자 지정. 원작은 턴제이므로 실시간 동작 방식은 게임 오리지널로 옮겼다.
+##   화상: BURN_TICK 초마다 위력만큼 피해, 횟수 -1
+##   출혈: 단테가 공격(수감자 소환)할 때마다 위력만큼 피해, 횟수 -1
+##   파열: 적의 공격에 맞을 때마다 위력만큼 추가 피해, 횟수 -1
+## 부여할 때마다 위력·횟수가 더해진다(각각 STATUS_CAP 까지). 횟수가 0이 되면 사라진다.
+const STATUS_KINDS := ["burn", "bleed", "rupture"]
+const STATUS_NAMES := {"burn": "화상", "bleed": "출혈", "rupture": "파열"}
+const STATUS_COLORS := {"burn": Color("#ff8a3a"), "bleed": Color("#e0404a"), "rupture": Color("#4ad8c0")}
+const STATUS_CAP := 20
+const BURN_TICK := 2.0
+var status := {}  ## kind → {"potency": int, "count": int}
+var _burn_t := BURN_TICK
 
 
 func _ready() -> void:
@@ -109,6 +123,13 @@ func _physics_process(delta: float) -> void:
 	_dodge_cd = maxf(0.0, _dodge_cd - delta)
 	_invuln_t = maxf(0.0, _invuln_t - delta)
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
+	if status.has("burn"):
+		_burn_t -= delta
+		if _burn_t <= 0.0:
+			_burn_t = BURN_TICK
+			_trigger_status("burn")
+		if not alive:
+			return
 
 	var input := get_move_input()
 	if _dodge_t > 0.0:
@@ -243,6 +264,10 @@ func try_attack() -> int:
 		npc.interact()
 		return 0
 	_attack_cd = ATTACK_COOLDOWN
+	if status.has("bleed"):  # 출혈: 움직여 공격하면 상처가 벌어진다
+		_trigger_status("bleed")
+		if not alive:
+			return 0
 	var striker := current_summon()
 	GameAudio.play("summon")
 	GameAudio.play("swing_heavy" if striker in HEAVY_SWING else "swing")
@@ -363,7 +388,53 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -22), str(amount), Color("#ff6b6b"))
 	if hp == 0:
 		_die()
+	elif status.has("rupture"):  # 파열: 맞을 때마다 추가 피해
+		_trigger_status("rupture")
 	return true
+
+
+## 상태 효과 부여: 위력·횟수를 더한다.
+func apply_status(kind: String, potency: int, count: int) -> void:
+	if not alive or not kind in STATUS_KINDS or potency <= 0 or count <= 0:
+		return
+	var st: Dictionary = status.get(kind, {"potency": 0, "count": 0})
+	if kind == "burn" and not status.has("burn"):
+		_burn_t = BURN_TICK
+	st["potency"] = mini(STATUS_CAP, int(st["potency"]) + potency)
+	st["count"] = mini(STATUS_CAP, int(st["count"]) + count)
+	status[kind] = st
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), STATUS_NAMES[kind], STATUS_COLORS[kind])
+
+
+func status_potency(kind: String) -> int:
+	return int(status[kind]["potency"]) if status.has(kind) else 0
+
+
+func status_count(kind: String) -> int:
+	return int(status[kind]["count"]) if status.has(kind) else 0
+
+
+func clear_status() -> void:
+	status.clear()
+	_burn_t = BURN_TICK
+
+
+## 상태 효과 발동: 위력만큼 피해(회피 무적과 상관없음), 횟수 -1.
+func _trigger_status(kind: String) -> void:
+	if not status.has(kind) or not alive:
+		return
+	var st: Dictionary = status[kind]
+	var dmg := int(st["potency"])
+	st["count"] = int(st["count"]) - 1
+	if int(st["count"]) <= 0:
+		status.erase(kind)
+	hp = maxi(0, hp - dmg)
+	_hurt_flash = 0.08
+	hp_changed.emit(hp, max_hp)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -28), str(dmg), STATUS_COLORS[kind])
+	GameAudio.play("player_hurt", 0.15)
+	if hp == 0:
+		_die()
 
 
 func heal(amount: int) -> void:
@@ -409,6 +480,7 @@ func pick_up(id: String, count: int) -> int:
 
 func _die() -> void:
 	alive = false
+	status.clear()
 	velocity = Vector2.ZERO
 	died.emit()
 	_sprite.play("hurt")

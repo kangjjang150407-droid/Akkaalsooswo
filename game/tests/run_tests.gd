@@ -67,6 +67,7 @@ func _run() -> void:
 	await _audio_tests(main, player, hud)
 	await _bounds_tests(main)
 	await _update_tests(main, hud)
+	await _status_tests(main, player, hud)
 	_ok(main.map.floor_count() > 300, "맵 생성 (바닥 %d칸)" % main.map.floor_count())
 	var m: BackstreetMap = main.map
 	_ok(m.buildings.size() >= 10 and m.props.size() >= 5 and m.poles.size() >= 3, "뒷골목 배치: 건물 %d·소품 %d·전봇대 %d" % [m.buildings.size(), m.props.size(), m.poles.size()])
@@ -384,6 +385,78 @@ func _update_tests(main: Node, hud: Hud) -> void:
 	var presets := FileAccess.get_file_as_string(root_dir.path_join("export_presets.cfg"))
 	var codes := presets.count("version/code=%d" % UpdateChecker.VERSION)
 	_ok(vj is Dictionary and int(vj["version"]) == UpdateChecker.VERSION and codes == 2 and vj["windows"].ends_with("windows.zip") and vj["android"].ends_with("debug.apk"), "버전 번호 일치: 코드 %d · version.json · 빌드 설정" % UpdateChecker.VERSION)
+
+
+## 상태 효과 (사용자 지정): 흑단여왕의 사과 파열, 종말 달력(종말 토우) 화상, 황금빛의 사과·거짓 사과 출혈.
+func _status_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 상태 효과 · 강화")
+	_ok(EnemyDB.DEFS["ebony_apple"]["inflict"][0] == "rupture" and EnemyDB.DEFS["doom_clay"]["inflict"][0] == "burn" and EnemyDB.DEFS["golden_apple"]["inflict"][0] == "bleed" and EnemyDB.DEFS["false_apple"]["inflict"][0] == "bleed", "부여 설정: 흑단 파열 / 종말 토우 화상 / 황금·거짓 사과 출혈")
+	_ok(EnemyDB.DEFS["backstreet_rat"]["hp"] == 46 and EnemyDB.DEFS["ebony_apple"]["hp"] == 640 and EnemyDB.DEFS["false_apple"]["damage"] == 18, "스테이지 1 적 강화 (쥐 체력 46, 흑단 640, 거짓 사과 피해 18)")
+	var hud_btns: Array = hud._buttons.filter(func(b: Dictionary) -> bool: return str(b["id"]).begins_with("ego"))
+	_ok(hud_btns.size() == 3 and hud_btns.all(func(b: Dictionary) -> bool: return b["label"] == "E.G.O" and not b["enabled"]), "카드 칸 → E.G.O 3칸 (아직 비활성)")
+	# 기존 적은 잠시 멈춰 둔다
+	for e: Node in get_nodes_in_group("enemies"):
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+	var mk := func(k: String) -> Enemy:
+		var e := Enemy.create(k, 1)
+		e.position = player.position + Vector2(400, 0)
+		main.world.add_child(e)
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+		return e
+	var ebony: Enemy = mk.call("ebony_apple")
+	var clay: Enemy = mk.call("doom_clay")
+	var golden: Enemy = mk.call("golden_apple")
+	var rat: Enemy = mk.call("backstreet_rat")
+	player.hp = player.max_hp
+	player.clear_status()
+	_ok(hud.status_text() == "상태 효과 없음", "상태 효과 없음 표시")
+	# 파열
+	player._invuln_t = 0.0
+	ebony.deal_damage(player, 5)
+	_ok(player.status_potency("rupture") == 3 and player.status_count("rupture") == 2, "흑단여왕의 사과 적중 → 파열 3/2")
+	player._invuln_t = 0.0
+	var before := player.hp
+	rat.deal_damage(player, 5)
+	_ok(before - player.hp == 5 + 3 and player.status_count("rupture") == 1, "파열: 맞을 때 추가 피해 3, 횟수 -1 (%d)" % (before - player.hp))
+	# 화상
+	player.clear_status()
+	player._invuln_t = 0.0
+	clay.deal_damage(player, 5)
+	_ok(player.status_potency("burn") == 2 and player.status_count("burn") == 3, "종말 토우(종말 달력) 적중 → 화상 2/3")
+	before = player.hp
+	for f in int(Dante.BURN_TICK * 60) + 10:
+		await physics_frame
+	_ok(before - player.hp == 2 and player.status_count("burn") == 2, "화상: %.0f초마다 피해 2, 횟수 -1 (%d)" % [Dante.BURN_TICK, before - player.hp])
+	# 출혈
+	player.clear_status()
+	player._invuln_t = 0.0
+	golden.deal_damage(player, 5)
+	_ok(player.status_potency("bleed") == 2 and player.status_count("bleed") == 2, "황금빛의 사과 적중 → 출혈 2/2")
+	before = player.hp
+	player._attack_cd = 0.0
+	player.try_attack()
+	_ok(before - player.hp == 2 and player.status_count("bleed") == 1, "출혈: 공격할 때 피해 2, 횟수 -1")
+	_ok(hud.status_text() == "출혈 2/1", "상단 표시: %s" % hud.status_text())
+	player._attack_cd = 0.0
+	player.try_attack()
+	_ok(not player.status.has("bleed"), "횟수 0 → 출혈 사라짐")
+	# 누적
+	player._invuln_t = 0.0
+	golden.deal_damage(player, 1)
+	player._invuln_t = 0.0
+	golden.deal_damage(player, 1)
+	_ok(player.status_potency("bleed") == 4 and player.status_count("bleed") == 4, "다시 부여하면 위력·횟수 누적 (4/4)")
+	player.clear_status()
+	player.hp = player.max_hp
+	player._summon_index = 0
+	for e: Enemy in [ebony, clay, golden, rat]:
+		e.remove_from_group("enemies")
+		e.remove_from_group("bosses")
+		e.queue_free()
+	for e: Node in get_nodes_in_group("enemies"):
+		e.process_mode = Node.PROCESS_MODE_INHERIT
+	player._command_t = 0.0
+	await _frames(25)
 
 
 func _kill_all() -> void:

@@ -272,6 +272,9 @@ func deal_damage(target: Node, base: int) -> bool:
 		return false
 	if extra:
 		DamageNumber.spawn(get_parent(), (target as Node2D).global_position + Vector2(0, -34), "추가 피해", Color("#ff8a5a"))
+	if def.has("inflict") and target.has_method("apply_status"):  # 적중 시 상태 효과 부여 (사용자 지정)
+		var inf: Array = def["inflict"]
+		target.apply_status(inf[0], int(inf[1]), int(inf[2]))
 	if def.get("lifesteal", false):  # 황금빛의 사과/거짓 사과: 적중마다 체력 회복
 		heal_self(dmg)
 	if def.get("buff_allies", false):  # 노쇠한 G사 부장: G사 아군 받는 피해 감소

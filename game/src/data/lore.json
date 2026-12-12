@@ -151,6 +151,12 @@
     {"id": "checkpoint", "name": "체크포인트", "grade": "게임 오리지널",
      "sources": [{"type": "게임 오리지널", "detail": "사용자 요청 기능"}]},
     {"id": "bus_hub", "name": "버스 거점 (탑승 시 체력 회복, 클리어 후 버스 도착)", "grade": "게임 오리지널",
-     "sources": [{"type": "게임 오리지널", "detail": "진행 구조"}]}
+     "sources": [{"type": "게임 오리지널", "detail": "진행 구조"}]},
+    {"id": "status_effects", "name": "상태 효과 파열·화상·출혈 (이름·부여하는 적)", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "흑단여왕의 사과 파열, 종말 달력 화상, 거짓 사과·황금빛의 사과 출혈 지정"}]},
+    {"id": "status_realtime", "name": "상태 효과 실시간 동작 (화상 2초마다, 출혈 공격 시, 파열 피격 시) · 위력/횟수 수치", "grade": "게임 오리지널",
+     "sources": [{"type": "게임 오리지널", "detail": "실시간 게임에 맞게 옮긴 방식, 임시값"}]},
+    {"id": "ego_system", "name": "E.G.O 시스템 (카드 대신, 추가 예정)", "grade": "확인",
+     "sources": [{"type": "사용자 제공", "detail": "카드는 E.G.O 시스템으로 한다는 지정"}]}
   ]
 }

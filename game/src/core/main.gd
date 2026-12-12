@@ -123,6 +123,7 @@ func enter_bus(next_index: int) -> void:
 	world.add_child(charon)
 	if player.hp < player.max_hp:
 		player.heal(player.max_hp - player.hp)
+	player.clear_status()  # 버스에서 쉬면 상태 효과도 풀린다 (게임 오리지널 규칙)
 	Checkpoint.save(bus_next, player.inventory)
 	hud.checkpoint_label = STAGES[bus_next]["id"]
 	hud.stage_label = ""

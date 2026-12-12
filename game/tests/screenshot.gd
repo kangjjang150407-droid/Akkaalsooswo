@@ -65,6 +65,10 @@ func _run() -> void:
 		player._summon_index = Dante.SUMMONS.find(mode)
 	if mode != "busfield":
 		player.try_attack()
+	if mode == "status":  # 상단에 상태 효과 세 가지를 표시
+		player.apply_status("burn", 2, 3)
+		player.apply_status("bleed", 3, 3)
+		player.apply_status("rupture", 3, 2)
 	if mode == "inventory":
 		hud._toggle_inventory()
 		hud.inventory_panel._select(0)

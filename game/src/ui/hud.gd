@@ -1,7 +1,7 @@
 class_name Hud
 extends Control
 ## 가로 화면 전용 HUD (설계서 4.1).
-## 왼쪽: 플로팅 가상 조이스틱 / 오른쪽: 공격·회피·카드 3장·시계 되감기 / 상단: 상태 바 / 하단: 퀵슬롯.
+## 왼쪽: 플로팅 가상 조이스틱 / 오른쪽: 공격·회피·E.G.O 3칸·시계 되감기 / 상단: 상태 바 / 하단: 퀵슬롯.
 ## 터치는 _input 에서 직접 처리해 멀티터치(이동하면서 공격)를 지원한다.
 ## 상단 버튼과 팝업(가방·일시정지·게임 오버)은 일반 Button 을 쓴다.
 
@@ -192,9 +192,9 @@ func _layout() -> void:
 	_buttons = [
 		{"id": "attack", "center": br - Vector2(56, 58), "r": 26.0, "label": "공격", "enabled": true},
 		{"id": "dodge", "center": br - Vector2(112, 26), "r": 16.0, "label": "회피", "enabled": true},
-		{"id": "card1", "center": br - Vector2(116, 80), "r": 15.0, "label": "카드", "enabled": false},
-		{"id": "card2", "center": br - Vector2(96, 118), "r": 15.0, "label": "카드", "enabled": false},
-		{"id": "card3", "center": br - Vector2(56, 128), "r": 15.0, "label": "카드", "enabled": false},
+		{"id": "ego1", "center": br - Vector2(116, 80), "r": 15.0, "label": "E.G.O", "enabled": false},
+		{"id": "ego2", "center": br - Vector2(96, 118), "r": 15.0, "label": "E.G.O", "enabled": false},
+		{"id": "ego3", "center": br - Vector2(56, 128), "r": 15.0, "label": "E.G.O", "enabled": false},
 		{"id": "rewind", "center": br - Vector2(18, 108), "r": 17.0, "label": "되감기", "enabled": false},
 	]
 	_qs_rects.clear()
@@ -288,8 +288,8 @@ func _on_press(target: String, pos: Vector2, index: int) -> void:
 			player.try_attack()
 		"dodge":
 			player.try_dodge()
-		"card1", "card2", "card3":
-			show_toast("카드 시스템 추가 예정")
+		"ego1", "ego2", "ego3":
+			show_toast("E.G.O 시스템 추가 예정")
 		"rewind":
 			show_toast("시계 되감기 추가 예정")
 		_:
@@ -524,8 +524,8 @@ func _draw_top_bar() -> void:
 	draw_line(Vector2(mid, sp_rect.position.y - 1), Vector2(mid, sp_rect.end.y + 1), UiTheme.COL_TEXT, 1.0)
 	draw_rect(sp_rect, UiTheme.COL_LINE, false, 1.0)
 	_text(o + Vector2(148, 26), "%+d" % player.sp)
-	# 상태 효과 (4단계에서 아이콘으로 표시)
-	_text(o + Vector2(210, 12), "상태 효과 없음", UiTheme.COL_DIM)
+	# 상태 효과: 이름 위력/횟수 (예: 화상 2/3)
+	_draw_status(o + Vector2(210, 12))
 	# 오른쪽(상단 버튼 왼쪽): 구역·층·남은 적. 4:3 화면에서도 상태 효과와 겹치지 않게 오른쪽 정렬
 	var rx := _bag_btn.position.x - 8.0
 	var place := area_name if stage_label == "" else "스테이지 %s · %s" % [stage_label, area_name]
@@ -535,6 +535,27 @@ func _draw_top_bar() -> void:
 
 
 ## 보스·엘리트 체력 바: 화면 위 가운데에 이름과 위험 등급(HE·WAW).
+func status_text() -> String:
+	var parts: Array[String] = []
+	for k: String in Dante.STATUS_KINDS:
+		if player.status.has(k):
+			parts.append("%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)])
+	return "  ".join(parts) if not parts.is_empty() else "상태 효과 없음"
+
+
+func _draw_status(pos: Vector2) -> void:
+	if player.status.is_empty():
+		_text(pos, "상태 효과 없음", UiTheme.COL_DIM)
+		return
+	var x := pos.x
+	for k: String in Dante.STATUS_KINDS:
+		if not player.status.has(k):
+			continue
+		var s := "%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)]
+		_text(Vector2(x, pos.y), s, Dante.STATUS_COLORS[k])
+		x += _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.FONT_SIZE).x + 10.0
+
+
 func _draw_boss_bars() -> void:
 	var bosses := get_tree().get_nodes_in_group("bosses")
 	if bosses.is_empty():
@@ -609,4 +630,3 @@ func _draw_quickslots() -> void:
 			_text(r.position + Vector2(0, r.size.y - 1), str(player.inventory.count_of(id)), UiTheme.COL_TEXT, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 2)
 		_text(r.position + Vector2(2, 9), str(i + 1), UiTheme.COL_DIM)
 	var first := _qs_rects[0]
-	_text(Vector2(first.position.x - 120, first.position.y + 16), "덱 —  빛 —", UiTheme.COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 112)
