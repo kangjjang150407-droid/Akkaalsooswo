@@ -109,6 +109,8 @@ static func check() -> Dictionary:
 		var st := str(ItemDB.get_item(id).get("lore_status", ""))
 		if st == "needs_check":
 			blockers.append("items/%s(%s): 검증 필요" % [id, ItemDB.display_name(id)])
+		elif st == "confirmed" and str(ItemDB.get_item(id).get("lore_source", "")) == "":
+			errors.append("items/%s: '확인' 인데 출처(lore_source)가 없음" % id)
 		elif st not in ["original", "confirmed"]:
 			errors.append("items/%s: lore_status 없음" % id)
 	return {"errors": errors, "blockers": blockers, "warnings": warnings}

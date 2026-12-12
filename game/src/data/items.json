@@ -7,7 +7,8 @@
       "type": "currency",
       "stack": 9999,
       "description": "도시에서 쓰는 화폐.",
-      "lore_status": "needs_check"
+      "lore_status": "confirmed",
+      "lore_source": "사용자 확인 (원작 화폐)"
     },
     {
       "id": "scrap_metal",
