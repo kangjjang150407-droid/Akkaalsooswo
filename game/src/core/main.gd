@@ -41,6 +41,8 @@ var atmosphere: BackstreetAtmosphere
 var rng := RandomNumberGenerator.new()
 var _next_wave_t := -1.0
 var updater: UpdateChecker
+var in_dungeon := false
+var dungeon: MirrorDungeon
 var _pending_update: Array = []  ## [버전 이름, 링크]: 다른 창이 열려 있으면 닫힌 뒤에 띄운다
 
 
@@ -96,6 +98,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	layer.add_child(hud)
 	hud.bind(player)
+	player.died.connect(_on_player_died_main)
 	hud.restart_requested.connect(_restart)
 	var list: Array = []
 	for st: Dictionary in STAGES:
@@ -139,6 +142,10 @@ func enter_bus(next_index: int) -> void:
 	charon.position = map.cell_to_world(BackstreetMap.BUS_CHARON)
 	charon.interacted.connect(_on_npc)
 	world.add_child(charon)
+	var bench := Npc.object("workbench", "제작대", NpcArt.workbench(), "제작")
+	bench.position = map.cell_to_world(BackstreetMap.BUS_WORKBENCH)
+	bench.interacted.connect(_on_npc)
+	world.add_child(bench)
 	if player.hp < player.max_hp:
 		player.heal(player.max_hp - player.hp)
 	player.clear_status()  # 버스에서 쉬면 상태 효과도 풀린다 (게임 오리지널 규칙)
@@ -160,7 +167,11 @@ func _on_npc(npc: Npc) -> void:
 		"charon":
 			hud.show_dialog("카론", "부릉부릉. 메피 출발할게.", [["출발", func() -> void:
 				GameAudio.play("bus_engine", 0.0)
-				start_stage(bus_next)], ["조금 더 있기", null]])
+				start_stage(bus_next)], ["조금 더 있기", null], ["거울 던전", func() -> void:
+				GameAudio.play("bus_engine", 0.0)
+				start_dungeon()]])
+		"workbench":
+			open_workbench()
 		"mephistopheles":
 			GameAudio.play("bus_engine", 0.0)
 			enter_bus(stage_index + 1)
@@ -180,13 +191,23 @@ func _clear_actors() -> void:
 
 ## 스테이지 시작: 남은 적·예고 표시를 치우고 구성대로 적을 배치한다.
 func start_stage(index: int) -> void:
-	in_bus = false
 	stage_index = clampi(index, 0, STAGES.size() - 1)
+	var st: Dictionary = STAGES[stage_index]
+	_spawn_fight(st, st["theme"] != map.theme)
+	Codes.fill_items(player.inventory)
+	# 체크포인트: 스테이지 시작 시점(가방 포함)을 저장
+	Checkpoint.save(stage_index, player.inventory)
+	hud.checkpoint_label = st["id"]
+	hud.show_toast("스테이지 %s — %s · 체크포인트 저장" % [st["id"], st["area"]])
+
+
+## 전투 구역을 펼친다: 스테이지와 거울 던전 전투 방이 같이 쓴다.
+func _spawn_fight(st: Dictionary, rebuild: bool) -> void:
+	in_bus = false
 	stage_cleared = false
 	_next_wave_t = -1.0
 	_clear_actors()
-	var st: Dictionary = STAGES[stage_index]
-	if st["theme"] != map.theme:
+	if rebuild:
 		_rebuild_map(st["theme"])
 	var total := 0
 	var used := {}
@@ -210,11 +231,6 @@ func start_stage(index: int) -> void:
 	hud.area_name = st["short"]
 	hud.stage_label = st["id"]
 	hud.enemies_left = _enemy_count()
-	Codes.fill_items(player.inventory)
-	# 체크포인트: 스테이지 시작 시점(가방 포함)을 저장
-	Checkpoint.save(stage_index, player.inventory)
-	hud.checkpoint_label = st["id"]
-	hud.show_toast("스테이지 %s — %s · 체크포인트 저장" % [st["id"], st["area"]])
 
 
 ## 스테이지 배경이 바뀌면 맵을 새로 만들고 단테를 시작 지점으로 옮긴다.
@@ -260,6 +276,9 @@ func _on_enemy_died(_e: Enemy) -> void:
 	hud.enemies_left = _enemy_count()
 	if hud.enemies_left == 0 and player.alive and not stage_cleared:
 		stage_cleared = true
+		if in_dungeon:
+			_dungeon_room_cleared()
+			return
 		if stage_index + 1 < STAGES.size():
 			_spawn_bus_on_field()
 		else:
@@ -347,3 +366,229 @@ func _restart(from_start: bool = false) -> void:
 	if from_start:
 		Checkpoint.clear()
 	get_tree().reload_current_scene()
+
+
+# ───────────────────────── 제작대 (4단계) ─────────────────────────
+
+## 해금 단계: 스테이지 2에 도달했으면(또는 관리자) 2단계 레시피까지.
+func craft_tier() -> int:
+	return 2 if Codes.is_admin() or bus_next >= 5 or Checkpoint.stage_index >= 5 else 1
+
+
+func open_workbench(msg: String = "") -> void:
+	var inv := player.inventory
+	var body := "무기: %s\n방어구: %s\n안 %d · 고철 %d · 천 조각 %d" % [Crafting.describe(inv.equipment["weapon"]), Crafting.describe(inv.equipment["armor"]), inv.count_of("ahn"), inv.count_of("scrap_metal"), inv.count_of("cloth_scrap")]
+	if msg != "":
+		body = msg + "\n\n" + body
+	hud.show_menu("제작대", body, [
+		["장비 제작", _workbench_craft],
+		["강화", _workbench_upgrade],
+		["수리 (안 %d)" % (Crafting.repair_cost(inv.equipment["weapon"]) + Crafting.repair_cost(inv.equipment["armor"])), func() -> void: open_workbench(Crafting.repair(player.inventory))],
+		["닫기", null],
+	])
+
+
+func _workbench_craft(msg: String = "") -> void:
+	var opts: Array = []
+	for id: String in Crafting.RECIPE_ORDER:
+		var r: Dictionary = Crafting.RECIPES[id]
+		if not Crafting.unlocked(id, craft_tier()):
+			opts.append(["%s — 스테이지 2에서 해금" % ItemDB.display_name(id), null, false])
+			continue
+		opts.append(["%s — %s" % [ItemDB.display_name(id), Crafting.cost_text(r["cost"])], func() -> void:
+			_workbench_craft(Crafting.craft(player.inventory, id, craft_tier())), Crafting.has_cost(player.inventory, r["cost"])])
+	opts.append(["뒤로", open_workbench])
+	hud.show_menu("장비 제작", (msg + "\n" if msg != "" else "") + "만든 장비는 가방에서 '장착'한다. (레시피는 게임 오리지널)", opts)
+
+
+func _workbench_upgrade(msg: String = "") -> void:
+	var opts: Array = []
+	for k: String in ["weapon", "armor"]:
+		var e: Variant = player.inventory.equipment[k]
+		var label := "무기" if k == "weapon" else "방어구"
+		if e == null:
+			opts.append(["%s: 장착 안 함" % label, null, false])
+		elif int(e["lv"]) >= Crafting.MAX_LEVEL:
+			opts.append(["%s: %s — 최대 강화" % [label, Crafting.describe(e)], null, false])
+		else:
+			var cost := Crafting.upgrade_cost(e)
+			opts.append(["%s +1 — %s" % [label, Crafting.cost_text(cost)], func() -> void:
+				_workbench_upgrade(Crafting.upgrade(player.inventory, k)), Crafting.has_cost(player.inventory, cost)])
+	opts.append(["뒤로", open_workbench])
+	hud.show_menu("강화 (최대 +%d, 단계마다 +%d)" % [Crafting.MAX_LEVEL, Crafting.LEVEL_STAT], msg, opts)
+
+
+# ───────────────────────── 거울 던전 (4단계) ─────────────────────────
+
+func start_dungeon(seed_value: int = 0) -> void:
+	dungeon = MirrorDungeon.new(seed_value if seed_value != 0 else rng.randi())
+	in_dungeon = true
+	hud.dungeon_mode = true
+	player.gifts.clear()
+	if player.hp < player.max_hp:
+		player.heal(player.max_hp - player.hp)
+	show_dungeon_map()
+
+
+func _gift_text() -> String:
+	if player.gifts.is_empty():
+		return "E.G.O 기프트: 없음"
+	var names: Array[String] = []
+	for g: String in player.gifts:
+		names.append("%s(%s)" % [Gifts.name_of(g), Gifts.desc_of(g)])
+	return "E.G.O 기프트: " + ", ".join(names)
+
+
+func show_dungeon_map() -> void:
+	var opts: Array = []
+	for r: String in dungeon.choices:
+		opts.append([MirrorDungeon.ROOM_NAMES[r], _enter_room.bind(r)])
+	opts.append(["던전 포기 (버스로)", func() -> void: end_dungeon(false)])
+	var body := "%s\n%s\n체력 %d/%d" % [dungeon.path_text(), _gift_text(), player.hp, player.max_hp]
+	hud.show_menu("거울 던전 %d층 — 방 %d/%d" % [dungeon.floor_no, dungeon.step + 1, MirrorDungeon.STEPS], body, opts)
+
+
+func _enter_room(room: String) -> void:
+	if not dungeon.enter(room):
+		return
+	match room:
+		"combat", "elite", "boss":
+			var st := dungeon.fight_def(room)
+			_spawn_fight(st, true)
+			if room == "boss":
+				GameAudio.music("boss")
+			hud.show_toast("%s — %s" % [st["area"], MirrorDungeon.ROOM_NAMES[room]])
+		"shop":
+			_dungeon_shop()
+		"rest":
+			hud.show_menu("휴식", "잠시 숨을 돌린다.", [
+				["쉰다 (체력 50% 회복)", func() -> void:
+					player.heal(mini(player.max_hp - player.hp, player.max_hp / 2))
+					_next_room()],
+				["장비를 손본다 (무료 수리)", func() -> void:
+					hud.show_toast(Crafting.repair(player.inventory, true))
+					_next_room()],
+			])
+		"treasure":
+			var got: Array[String] = []
+			for row: Array in dungeon.treasure():
+				if ItemDB.item_type(row[0]) == "equipment":
+					if player.inventory.add_instance(row[0]):
+						got.append(ItemDB.display_name(row[0]))
+				else:
+					var left := player.inventory.add(row[0], int(row[1]))
+					got.append("%s ×%d" % [ItemDB.display_name(row[0]), int(row[1]) - left])
+			hud.show_menu("보물", "상자 안에서 찾았다:\n" + ", ".join(got), [["계속", _next_room]])
+		"event":
+			hud.show_menu("이상한 기척", "어둠 속에서 무언가가 단테를 지켜본다. 다가갈까?\n(게임 오리지널 사건: 기프트를 얻거나, 다친다)", [
+				["다가간다", func() -> void:
+					if dungeon.event_roll():
+						_offer_gifts("기척이 사라진 자리에 무언가 남았다.", 1)
+					else:
+						player.take_damage(maxi(1, player.max_hp / 4))
+						player.apply_status("bleed", 2, 2)
+						if player.alive:
+							hud.show_menu("이상한 기척", "무언가가 할퀴고 사라졌다. (체력 -25%, 출혈)", [["계속", _next_room]])],
+				["모른 척 지나간다", _next_room],
+			])
+
+
+func _dungeon_shop(msg: String = "") -> void:
+	if dungeon.shop_gift == "":
+		var g := Gifts.pick(player.gifts, 1, dungeon.rng)
+		dungeon.shop_gift = g[0] if not g.is_empty() else "-"
+	var inv := player.inventory
+	var opts: Array = [["붕대 — 안 %d" % MirrorDungeon.SHOP_BANDAGE, func() -> void:
+		inv.remove("ahn", MirrorDungeon.SHOP_BANDAGE)
+		inv.add("bandage", 1)
+		_dungeon_shop("붕대를 샀다."), inv.count_of("ahn") >= MirrorDungeon.SHOP_BANDAGE]]
+	if dungeon.shop_gift != "-":
+		var gid := dungeon.shop_gift
+		opts.append(["기프트 %s(%s) — 안 %d" % [Gifts.name_of(gid), Gifts.desc_of(gid), MirrorDungeon.SHOP_GIFT], func() -> void:
+			inv.remove("ahn", MirrorDungeon.SHOP_GIFT)
+			player.gifts.append(gid)
+			dungeon.shop_gift = "-"
+			_dungeon_shop("%s 을(를) 얻었다." % Gifts.name_of(gid)), inv.count_of("ahn") >= MirrorDungeon.SHOP_GIFT])
+	var rc := Crafting.repair_cost(inv.equipment["weapon"]) + Crafting.repair_cost(inv.equipment["armor"])
+	opts.append(["장비 수리 — 안 %d" % rc, func() -> void: _dungeon_shop(Crafting.repair(player.inventory)), rc > 0 and inv.count_of("ahn") >= rc])
+	opts.append(["나간다", _next_room])
+	hud.show_menu("상점", (msg + "\n" if msg != "" else "") + "안 %d" % inv.count_of("ahn"), opts)
+
+
+## 기프트 n 개 중 하나 고르기 (정예 보상·이상한 기척).
+func _offer_gifts(line: String, n: int = 3) -> void:
+	var picks := Gifts.pick(player.gifts, n, dungeon.rng)
+	if picks.is_empty():
+		hud.show_menu("E.G.O 기프트", line + "\n(더 얻을 기프트가 없다)", [["계속", _next_room]])
+		return
+	var opts: Array = []
+	for g: String in picks:
+		opts.append(["%s — %s" % [Gifts.name_of(g), Gifts.desc_of(g)], func() -> void:
+			player.gifts.append(g)
+			_next_room()])
+	hud.show_menu("E.G.O 기프트 선택", line + "\n던전 안에서만 유지된다.", opts)
+
+
+## 방을 마치고 다음 갈림길로. 던전이 끝났으면 보상 후 버스로.
+func _next_room() -> void:
+	if not in_dungeon:
+		return
+	if not player.alive:
+		return
+	var floor_before := dungeon.floor_no
+	if dungeon.finish_room():
+		var got := _give(MirrorDungeon.FINISH_REWARD)
+		hud.show_menu("거울 던전 돌파", "%d층을 모두 돌파했다.\n보상: %s\nE.G.O 기프트는 사라진다." % [MirrorDungeon.FLOORS, got], [["버스로", func() -> void: end_dungeon(true)]])
+		return
+	if dungeon.floor_no != floor_before:
+		var got := _give(MirrorDungeon.FLOOR_REWARD)
+		hud.show_menu("%d층 돌파" % floor_before, "보상: %s\n더 깊은 %d층으로 내려간다." % [got, dungeon.floor_no], [["계속", show_dungeon_map]])
+		return
+	show_dungeon_map()
+
+
+func _give(reward: Dictionary) -> String:
+	var parts: Array[String] = []
+	for id: String in reward:
+		player.inventory.add(id, int(reward[id]))
+		parts.append("%s ×%d" % [ItemDB.display_name(id), int(reward[id])])
+	return ", ".join(parts)
+
+
+## 전투 방 정리: 떨어진 전리품을 모두 줍고, 정예면 기프트 선택.
+func _dungeon_room_cleared() -> void:
+	for l: Node in get_tree().get_nodes_in_group("loot"):
+		var d := l as LootDrop
+		if d and is_instance_valid(d):
+			player.pick_up(d.item_id, d.count)
+			d.queue_free()
+	var bonus := int(Gifts.total(player.gifts, "ahn_on_clear"))
+	if bonus > 0:
+		player.inventory.add("ahn", bonus)
+	GameAudio.play("stage_clear", 0.0)
+	if dungeon.current == "elite":
+		_offer_gifts("정예를 쓰러뜨렸다.")
+	elif dungeon.current == "boss":
+		_next_room()
+	else:
+		hud.show_menu("전투 정리", "방을 정리했다. 전리품을 챙겼다.", [["계속", _next_room]])
+
+
+## 던전을 나온다: 기프트는 사라지고 재료·장비는 남는다 (설계서 4.3).
+func end_dungeon(success: bool) -> void:
+	in_dungeon = false
+	hud.dungeon_mode = false
+	player.gifts.clear()
+	hud.close_menu()
+	enter_bus(bus_next)
+	hud.show_toast("거울 던전 돌파! 버스로 돌아왔다" if success else "거울 던전에서 물러나 버스로 돌아왔다")
+
+
+## 던전에서 쓰러지면 게임 오버 대신 버스로 (게임 오리지널 규칙).
+func _on_player_died_main() -> void:
+	if not in_dungeon:
+		return
+	await get_tree().create_timer(1.0).timeout
+	player.revive()
+	end_dungeon(false)
+	hud.show_toast("거울 던전에서 쓰러졌다 — 버스로 돌아왔다 (기프트 잃음)")

@@ -86,6 +86,30 @@ func _run() -> void:
 	if mode == "inventory":
 		hud._toggle_inventory()
 		hud.inventory_panel._select(0)
+	if mode == "workbench":  # 버스 제작대: 장비 제작 목록
+		player.inventory.add("cloth_scrap", 6)
+		player.inventory.add("ahn", 120)
+		main.bus_next = 5
+		main.open_workbench()
+		hud.choose_menu_text("장비 제작")
+	if mode == "dungeon_map":  # 거울 던전 갈림길
+		main.start_dungeon(11)
+		player.gifts.append("sharp_spring")
+		main.dungeon.path = ["combat", "shop"]
+		main.dungeon.step = 2
+		main.show_dungeon_map()
+	if mode == "stagger":  # 정예 방에서 보스가 흐트러진 장면
+		main.start_dungeon(11)
+		main.dungeon.choices = ["elite"]
+		main.show_dungeon_map()
+		player.gifts.append_array(["wishing_power", "sharp_spring", "bloodthirst"])
+		hud.choose_menu_text("정예")
+		for i in 2:
+			await physics_frame
+		var b := get_nodes_in_group("bosses")[0] as Enemy
+		b.global_position = player.global_position + Vector2(40, 0)
+		while not b.is_staggered():
+			b.take_hit(40, Vector2.RIGHT)
 	for i in 4:
 		await process_frame
 	await RenderingServer.frame_post_draw

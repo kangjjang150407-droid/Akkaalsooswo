@@ -75,6 +75,7 @@ const SP_DAMAGE_STEP := 0.004   ## 정신력 1당 주는 피해 ±0.4% (게임 �
 const FREEZE_HITS := 7          ## 얼어버린 노예·깨어난 이웃: 7회 적중 시
 const FREEZE_TIME := 5.0        ## 5초 동안 얼어붙음
 var damage_down := 0.0
+var gifts: Array = []  ## 거울 던전 E.G.O 기프트 (던전 안에서만)
 var freeze_hits := 0
 var frozen_t := 0.0
 var _burn_t := BURN_TICK
@@ -150,7 +151,7 @@ func _physics_process(delta: float) -> void:
 		_dodge_t -= delta
 		velocity = _dodge_dir * DODGE_SPEED
 	else:
-		velocity = input * SPEED
+		velocity = input * SPEED * (1.0 + Gifts.total(gifts, "speed_mult"))
 		if input.length() > 0.15:
 			facing = input.normalized()
 	move_and_slide()
@@ -281,7 +282,7 @@ func try_attack() -> int:
 		_attack_cd = ATTACK_COOLDOWN
 		npc.interact()
 		return 0
-	_attack_cd = ATTACK_COOLDOWN
+	_attack_cd = ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult"))
 	if status.has("bleed"):  # 출혈: 움직여 공격하면 상처가 벌어진다
 		_trigger_status("bleed")
 		if not alive:
@@ -328,11 +329,13 @@ func try_attack() -> int:
 			continue
 		if dist > 6.0 and rad_to_deg(absf(facing.angle_to(to))) > ATTACK_ARC_DEG:
 			continue
-		var dmg := maxi(1, int(round(_rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) * attack_mult())))
+		var dmg := maxi(1, int(round((_rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)) * attack_mult())))
 		e.take_hit(dmg, to.normalized() if dist > 0.01 else facing)
 		hits += 1
 	if hits > 0:
 		shake_requested.emit(1.5)
+		if Crafting.wear(inventory, "weapon"):
+			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "무기 부서짐!", Color("#e8a040"))
 	return hits
 
 
@@ -385,7 +388,7 @@ func try_dodge() -> bool:
 	_dodge_dir = dir.normalized() if dir.length() > 0.15 else facing
 	_dodge_t = DODGE_TIME
 	_ghost_t = 0.03  # 첫 잔상은 조금 움직인 뒤에 (단테와 겹치지 않게)
-	_dodge_cd = DODGE_COOLDOWN
+	_dodge_cd = DODGE_COOLDOWN * (1.0 + Gifts.total(gifts, "dodge_cd_mult"))
 	_invuln_t = maxf(_invuln_t, DODGE_INVULN)
 	GameAudio.play("dodge")
 	return true
@@ -395,6 +398,10 @@ func try_dodge() -> bool:
 func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	if not alive or _invuln_t > 0.0:
 		return false
+	# 방어구: 받는 피해 감소(최소 1), 기프트 배율
+	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")))))
+	if Crafting.wear(inventory, "armor"):
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "방어구 부서짐!", Color("#e8a040"))
 	hp = maxi(0, hp - amount)
 	_invuln_t = HURT_INVULN
 	_hurt_flash = 0.12
@@ -442,7 +449,7 @@ func clear_status() -> void:
 
 ## 주는 피해 배율: 마리아치 피해량 감소 × 정신력.
 func attack_mult() -> float:
-	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP)
+	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult"))
 
 
 func add_damage_down(v: float) -> void:
@@ -500,6 +507,9 @@ func set_sp(value: int) -> void:
 
 func on_enemy_killed() -> void:
 	set_sp(sp + 3)
+	var h := int(Gifts.total(gifts, "heal_on_kill"))
+	if h > 0 and hp < max_hp:
+		heal(h)
 
 
 ## 소모품 사용. 성공하면 true.
@@ -524,6 +534,21 @@ func pick_up(id: String, count: int) -> int:
 		item_picked.emit(id, count - left)
 		GameAudio.play("pickup", 0.03)
 	return left
+
+
+## 거울 던전에서 쓰러지면 게임 오버 대신 버스로 돌아온다: 다시 일으킨다.
+func revive() -> void:
+	alive = true
+	hp = max_hp
+	status.clear()
+	frozen_t = 0.0
+	damage_down = 0.0
+	freeze_hits = 0
+	_invuln_t = 1.0
+	_sprite.rotation = 0.0
+	_sprite.modulate = Color(1, 1, 1, 1)
+	_sprite.play("idle")
+	hp_changed.emit(hp, max_hp)
 
 
 func _die() -> void:

@@ -49,6 +49,9 @@ var _code_result: Label
 var _stage_panel: Control
 var _stage_btn: Button
 var _admin_label: Label
+var _menu: Control
+var _menu_options: Array = []
+var dungeon_mode := false  ## 거울 던전 안: 쓰러져도 게임 오버 화면 대신 main 이 버스로 돌려보낸다
 
 
 func _ready() -> void:
@@ -351,7 +354,7 @@ func modal_open() -> bool:
 
 
 func _modal_open() -> bool:
-	return inventory_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible or is_dialog_open() or _code_panel.visible or (_stage_panel != null and _stage_panel.visible)
+	return inventory_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible or is_dialog_open() or _code_panel.visible or (_stage_panel != null and _stage_panel.visible) or is_menu_open()
 
 
 func _input(event: InputEvent) -> void:
@@ -505,6 +508,8 @@ func _request_restart_from_start() -> void:
 
 func _on_player_died() -> void:
 	_release_all_touches()
+	if dungeon_mode:
+		return
 	_over_stats.text = "도달: 스테이지 %s (%s)\n체크포인트: 스테이지 %s 시작 지점" % [stage_label, area_name, checkpoint_label]
 	_over_panel.visible = true
 	GameAudio.stop_music(0.4)
@@ -564,6 +569,106 @@ func show_dialog(speaker: String, line: String, options: Array) -> void:
 	get_tree().paused = true
 
 
+## 선택 메뉴 (제작대·던전 지도·상점·이벤트 등): 가운데 창, 제목·설명·세로 버튼 목록.
+## options: [[글, Callable 또는 null, 켜짐(생략 시 true)], ...]. 고르면 창을 닫은 뒤 Callable 을 부른다.
+func show_menu(title: String, body: String, options: Array) -> void:
+	close_menu()
+	close_dialog()
+	_release_all_touches()
+	_menu = Control.new()
+	_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_menu)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.55)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(320, 0)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 5)
+	panel.add_child(box)
+	var t := Label.new()
+	t.text = title
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_color_override("font_color", UiTheme.COL_ACCENT)
+	box.add_child(t)
+	if body != "":
+		var b := Label.new()
+		b.text = body
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(300, 0)
+		b.add_theme_color_override("font_color", UiTheme.COL_DIM)
+		box.add_child(b)
+	_menu_options = options
+	for i in options.size():
+		var o: Array = options[i]
+		var btn := Button.new()
+		btn.text = o[0]
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.custom_minimum_size = Vector2(0, 22)
+		btn.disabled = o.size() > 2 and not bool(o[2])
+		btn.pressed.connect(_click)
+		btn.pressed.connect(choose_menu.bind(i))
+		box.add_child(btn)
+	_menu.set_meta("body", body)
+	get_tree().paused = true
+
+
+func is_menu_open() -> bool:
+	return _menu != null and is_instance_valid(_menu)
+
+
+func menu_title() -> String:
+	if not is_menu_open():
+		return ""
+	return (((_menu.get_child(1) as CenterContainer).get_child(0) as PanelContainer).get_child(0).get_child(0) as Label).text
+
+
+func menu_body() -> String:
+	return str(_menu.get_meta("body", "")) if is_menu_open() else ""
+
+
+## 메뉴 항목 글 목록 (테스트·확인용)
+func menu_labels() -> Array:
+	var out: Array = []
+	for o: Array in _menu_options:
+		out.append(o[0])
+	return out
+
+
+func choose_menu(i: int) -> void:
+	if i < 0 or i >= _menu_options.size():
+		return
+	var opt: Array = _menu_options[i]
+	if opt.size() > 2 and not bool(opt[2]):
+		return
+	close_menu()
+	if opt.size() > 1 and opt[1] is Callable:
+		(opt[1] as Callable).call()
+
+
+## 메뉴 항목을 글로 찾아 고른다 (앞부분 일치).
+func choose_menu_text(prefix: String) -> bool:
+	for i in _menu_options.size():
+		if str(_menu_options[i][0]).begins_with(prefix):
+			choose_menu(i)
+			return true
+	return false
+
+
+func close_menu() -> void:
+	if is_menu_open():
+		_menu.queue_free()
+	_menu = null
+	_menu_options = []
+	get_tree().paused = false
+
+
 func is_dialog_open() -> bool:
 	return _dialog != null and is_instance_valid(_dialog)
 
@@ -619,6 +724,7 @@ func _draw() -> void:
 		return
 	_draw_top_bar()
 	_draw_boss_bars()
+	_draw_gifts()
 	_draw_joystick()
 	_draw_buttons()
 	_draw_quickslots()
@@ -661,10 +767,21 @@ func _draw_top_bar() -> void:
 	_draw_status(o + Vector2(210, 12))
 	# 오른쪽(상단 버튼 왼쪽): 구역·층·남은 적. 4:3 화면에서도 상태 효과와 겹치지 않게 오른쪽 정렬
 	var rx := _bag_btn.position.x - 8.0
-	var place := area_name if stage_label == "" else "스테이지 %s · %s" % [stage_label, area_name]
+	var place := area_name if stage_label == "" else ("%s · %s" if stage_label.begins_with("던전") else "스테이지 %s · %s") % [stage_label, area_name]
 	_text(Vector2(rx - 200, o.y + 12), place, UiTheme.COL_ACCENT, HORIZONTAL_ALIGNMENT_RIGHT, 200)
 	if stage_label != "":
 		_text(Vector2(rx - 160, o.y + 26), "남은 적 %d" % enemies_left, UiTheme.COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 160)
+
+
+## 거울 던전에서 가진 E.G.O 기프트 아이콘을 상단 바 아래 왼쪽에 한 줄로.
+func _draw_gifts() -> void:
+	if not dungeon_mode or player.gifts.is_empty():
+		return
+	var pos := _safe.position + Vector2(4, TOP_H + 4)
+	for g: String in player.gifts:
+		draw_rect(Rect2(pos - Vector2(1, 1), Vector2(14, 14)), Color(0, 0, 0, 0.55))
+		draw_texture(PlaceholderArt.gift_icon(g), pos)
+		pos.x += 16
 
 
 func status_text() -> String:
@@ -719,6 +836,12 @@ func _draw_boss_bars() -> void:
 		var label: String = b.display_name + ("  [%s]" % b.risk if b.risk != "" else "")
 		_text(Vector2(x, y), label, Color("#e8d0a0"), HORIZONTAL_ALIGNMENT_CENTER, w)
 		_bar(Rect2(Vector2(x, y + 3), Vector2(w, 5)), float(b.hp) / maxf(1.0, b.max_hp), Color("#c83a3a"))
+		# 흐트러짐 게이지: 차면 잠시 무방비
+		if b.is_staggered():
+			_bar(Rect2(Vector2(x, y + 9), Vector2(w, 2)), 1.0, Color("#f0d060"))
+			_text(Vector2(x, y + 20), "흐트러짐!", Color("#f0d060"), HORIZONTAL_ALIGNMENT_CENTER, w)
+		else:
+			_bar(Rect2(Vector2(x, y + 9), Vector2(w, 2)), b.stagger_ratio(), Color("#d8c070"))
 
 
 func _draw_joystick() -> void:

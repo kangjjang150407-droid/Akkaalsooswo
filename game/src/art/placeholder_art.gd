@@ -202,8 +202,53 @@ static func item_icon(id: String) -> ImageTexture:
 				_rect(img, 5, 1, 1, 7, Color("#c7c0b4"))
 				_rect(img, 3, 8, 6, 1, Color("#4a3a2a"))
 				_rect(img, 5, 9, 2, 3, Color("#6b4f2e"))
+			"workshop_dagger":
+				_rect(img, 5, 1, 2, 7, Color("#c8ccd0"))
+				_rect(img, 5, 1, 1, 7, Color("#e8ecf0"))
+				_rect(img, 3, 8, 6, 1, Color("#8a6a3a"))
+				_rect(img, 5, 9, 2, 3, Color("#3a2a1a"))
+			"workshop_sword":
+				for k in 9:
+					_px(img, 2 + k, 9 - k, Color("#d8dce0"))
+					_px(img, 3 + k, 9 - k, Color("#9aa0a8"))
+				_rect(img, 1, 8, 4, 1, Color("#8a6a3a"))
+				_rect(img, 0, 10, 2, 2, Color("#b9a98a"))
+			"cloth_vest":
+				_rect(img, 2, 2, 8, 9, Color("#b9a98a"))
+				_rect(img, 5, 2, 2, 4, Color(0, 0, 0, 0))
+				_rect(img, 2, 6, 8, 1, Color("#8f8167"))
+			"patched_coat":
+				_rect(img, 2, 1, 8, 10, Color("#5a4a3a"))
+				_rect(img, 3, 3, 3, 3, Color("#8a8f96"))
+				_rect(img, 6, 7, 3, 3, Color("#8a8f96"))
+				_rect(img, 5, 1, 2, 4, Color("#3a2a1a"))
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
+	)
+
+
+## E.G.O 기프트 아이콘 (12x12). 소망력은 피부 위 먹선 문신 모양, 나머지는 색 구슬.
+static func gift_icon(id: String) -> ImageTexture:
+	return _make("gift_" + id, 12, 12, func(img: Image) -> void:
+		if id == "wishing_power":
+			var ink := Color("#1c1a24")
+			var red := Color("#b02a2a")
+			_disc(img, 6, 6, 5.8, Color("#d9b79a"))
+			# 가운데 마름모 + 양옆으로 휘는 덩굴 먹선
+			for k in 3:
+				_px(img, 6 - k, 3 + k, ink); _px(img, 6 + k, 3 + k, ink)
+				_px(img, 6 - k, 8 - k + 1, ink); _px(img, 6 + k, 8 - k + 1, ink)
+			_px(img, 6, 6, red); _px(img, 6, 5, red); _px(img, 5, 6, red); _px(img, 7, 6, red)
+			_px(img, 1, 4, ink); _px(img, 2, 3, ink); _px(img, 1, 8, ink); _px(img, 2, 9, ink)
+			_px(img, 10, 4, ink); _px(img, 9, 3, ink); _px(img, 10, 8, ink); _px(img, 9, 9, ink)
+			_px(img, 6, 1, ink); _px(img, 6, 10, ink)
+			return
+		var cols := {"sharp_spring": "#c8a040", "thick_coat": "#5a4a3a", "bloodthirst": "#a01818",
+			"quick_steps": "#50a0d0", "quick_hands": "#d08040", "rewound": "#8a6ac4", "spare_change": "#c9a227"}
+		var c := Color(str(cols.get(id, "#7a7a90")))
+		_disc(img, 6, 6, 5, c.darkened(0.4))
+		_disc(img, 6, 6, 3.8, c)
+		_px(img, 4, 4, c.lightened(0.5))
 	)
 
 

@@ -18,7 +18,10 @@ const SP_DAMAGE_STEP := 0.004   ## 정신력 1당 주는 피해 ±0.4% (게임 �
 const SP_MAX := 45
 const ENDURE_TAKEN_MULT := 2.0  ## 버티기를 모두 쓴 뒤 받는 피해 +100% (사용자 지정)
 
-enum State { IDLE, CHASE, WINDUP, ATTACK, RECOVER, TRANSFORM, DEAD }
+enum State { IDLE, CHASE, WINDUP, ATTACK, RECOVER, TRANSFORM, DEAD, STAGGER }
+const STAGGER_RATIO := 0.35   ## 보스: 최대 체력의 35% 만큼 피해가 쌓이면 흐트러짐 (게임 오리지널 수치)
+const STAGGER_TIME := 3.0     ## 흐트러진 동안 행동 불가
+const STAGGER_TAKEN := 1.5    ## 흐트러진 동안 받는 피해 +50%
 
 var key := "backstreet_rat"
 var def: Dictionary = {}
@@ -38,6 +41,7 @@ var dmg_bonus := 0.0   ## 피해량 증가 비율 (콩콩이파 적중 누적, �
 var sp := 0            ## 적 정신력 (철공회 보스 연기 지원)
 var endure_used := 0   ## 버티기 발동 횟수
 var _smoke_t := 2.0
+var stagger := 0.0     ## 쌓인 흐트러짐 피해 (보스만)
 
 var _t := 0.0
 var _knock := Vector2.ZERO
@@ -198,6 +202,12 @@ func _physics_process(delta: float) -> void:
 			_t -= delta
 			if _t <= 0.0:
 				state = State.CHASE
+		State.STAGGER:
+			velocity = _knock
+			_t -= delta
+			if _t <= 0.0:
+				state = State.CHASE
+				stagger = 0.0
 		State.TRANSFORM:
 			velocity = Vector2.ZERO
 			_t -= delta
@@ -351,6 +361,24 @@ func smoke_support() -> int:
 	return n
 
 
+## 보스 흐트러짐: 쌓인 피해가 기준을 넘으면 잠시 무방비 (설계서 4.2 '흐트러짐', 실시간 해석).
+func _begin_stagger() -> void:
+	state = State.STAGGER
+	_t = STAGGER_TIME
+	_alert.visible = false
+	stagger = max_hp * STAGGER_RATIO
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -38), "흐트러짐!", Color("#f0d060"))
+	GameAudio.play("warn", 0.0)
+
+
+func is_staggered() -> bool:
+	return state == State.STAGGER
+
+
+func stagger_ratio() -> float:
+	return clampf(stagger / maxf(1.0, max_hp * STAGGER_RATIO), 0.0, 1.0)
+
+
 func add_g_buff() -> void:
 	if g_buff_stacks < G_BUFF_MAX_STACK:
 		g_buff_stacks += 1
@@ -368,6 +396,8 @@ func damage_taken_mult() -> float:
 	var m := float(def.get("defense", 1.0)) * (1.0 - G_BUFF_STEP * g_buff_stacks)
 	if def.has("endure") and endure_used >= int(def["endure"]):  # 버티기를 다 쓰면 받는 피해 +100%
 		m *= ENDURE_TAKEN_MULT
+	if state == State.STAGGER:
+		m *= STAGGER_TAKEN
 	return m
 
 
@@ -376,7 +406,7 @@ func current_anim() -> String:
 
 
 func _pick_anim() -> String:
-	if _hurt_t > 0.0 or state == State.TRANSFORM:
+	if _hurt_t > 0.0 or state == State.TRANSFORM or state == State.STAGGER:
 		return "hurt"
 	match state:
 		State.WINDUP:
@@ -403,6 +433,8 @@ func _update_visual(to: Vector2, delta: float) -> void:
 	elif state == State.TRANSFORM:
 		var blink := int(_t * 20.0) % 2 == 0
 		_sprite.modulate = Color(2.2, 1.9, 0.6, 1) if blink else Color(0.7, 0.9, 0.5, 1)
+	elif state == State.STAGGER:
+		_sprite.modulate = Color(0.75, 0.75, 1.15, 1)
 	elif state == State.WINDUP:
 		var blink := int(_t * 16.0) % 2 == 0
 		_sprite.modulate = Color(1.6, 0.6, 0.6, 1) if blink else Color(1, 1, 1, 1)
@@ -424,6 +456,10 @@ func take_hit(amount: int, dir: Vector2) -> void:
 	GameAudio.play("hit")
 	if state == State.IDLE and def["attack"] != "none":
 		state = State.CHASE
+	if is_boss() and state != State.STAGGER and hp > 0:
+		stagger += dmg
+		if stagger >= max_hp * STAGGER_RATIO:
+			_begin_stagger()
 	if hp == 0 and def.has("endure") and endure_used < int(def["endure"]):
 		# 체력이 1 미만으로 내려갈 피해를 버티고 체력을 모두 회복한다 (최대 횟수, 사용자 지정)
 		endure_used += 1

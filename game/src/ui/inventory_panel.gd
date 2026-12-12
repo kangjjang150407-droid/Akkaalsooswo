@@ -163,7 +163,13 @@ func _show_detail() -> void:
 	_name.text = str(item.get("name", s["id"]))
 	_meta.text = "%s · %d개" % [_type_name(str(item.get("type", ""))), player.inventory.count_of(s["id"])]
 	_desc.text = str(item.get("description", ""))
-	_use_btn.disabled = item.get("type", "") != "consumable"
+	var is_eq: bool = item.get("type", "") == "equipment"
+	if is_eq:
+		var inst := {"id": s["id"], "lv": int(s.get("lv", 0)), "dur": int(s.get("dur", int(item.get("durability", 1))))}
+		_meta.text = "장비 · " + Crafting.describe(inst)
+	_desc.text += "\n\n장착 중\n무기: %s\n방어구: %s" % [Crafting.describe(player.inventory.equipment["weapon"]), Crafting.describe(player.inventory.equipment["armor"])]
+	_use_btn.text = "장착" if is_eq else "사용"
+	_use_btn.disabled = item.get("type", "") != "consumable" and not is_eq
 
 
 func _use_selected() -> void:
@@ -171,7 +177,10 @@ func _use_selected() -> void:
 		return
 	var s: Variant = player.inventory.slots[_selected]
 	if s != null:
-		player.use_item(s["id"])
+		if ItemDB.item_type(s["id"]) == "equipment":
+			player.inventory.equip_from(_selected)
+		else:
+			player.use_item(s["id"])
 	_refresh()
 
 

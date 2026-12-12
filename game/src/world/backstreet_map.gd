@@ -3,7 +3,7 @@ extends Node2D
 ## 뒷골목 외곽 구역 맵 (2단계 프로토타입, 게임 오리지널 구역 배치).
 ## 지형 파괴 없음. 건물·소품·전봇대는 고정 장애물이다.
 ## 바닥은 타일맵, 건물·소품·전봇대는 World(y 정렬)에 넣어 캐릭터와 앞뒤가 맞게 그린다.
-## 4단계에서 거울 던전식 층·방 구조 생성기로 교체한다.
+## 거울 던전(4단계)도 방마다 이 생성기로 새 구역을 만든다 (층·갈림길 구조는 MirrorDungeon).
 ## theme 로 스테이지 배경을 바꾼다: backstreet(뒷골목) / facility(D-02 지부) / split(왼쪽 흑단 숲 + 오른쪽 종말 폐허) / golden(거짓 사과 숲).
 ## 배치 규칙은 같고 바닥·장애물·소품 그림과 장식만 다르다.
 
@@ -202,6 +202,7 @@ func _generate(rng: RandomNumberGenerator) -> void:
 const BUS_ROOM := Rect2i(8, 17, 44, 7)
 const BUS_VERGILIUS := Vector2i(30, 21)
 const BUS_CHARON := Vector2i(47, 20)
+const BUS_WORKBENCH := Vector2i(24, 22)  ## 제작대 (4단계, 게임 오리지널 설정)
 
 
 func _generate_bus() -> void:

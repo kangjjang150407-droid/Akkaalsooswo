@@ -40,7 +40,54 @@
       "name": "녹슨 단검",
       "type": "equipment",
       "stack": 1,
-      "description": "뒷골목 쥐가 쓰던 단검. (장비 장착 추가 예정)",
+      "description": "뒷골목 쥐가 쓰던 단검. 공격 피해 +1.",
+      "lore_status": "original",
+      "slot": "weapon",
+      "atk": 1,
+      "durability": 40
+    },
+    {
+      "id": "workshop_dagger",
+      "name": "공방 단검",
+      "type": "equipment",
+      "stack": 1,
+      "slot": "weapon",
+      "atk": 3,
+      "durability": 80,
+      "description": "버스 제작대에서 고철로 두드려 만든 단검. 공격 피해 +3.",
+      "lore_status": "original"
+    },
+    {
+      "id": "workshop_sword",
+      "name": "공방 장검",
+      "type": "equipment",
+      "stack": 1,
+      "slot": "weapon",
+      "atk": 6,
+      "durability": 100,
+      "description": "고철과 천을 감아 만든 긴 칼. 공격 피해 +6.",
+      "lore_status": "original"
+    },
+    {
+      "id": "cloth_vest",
+      "name": "천 조끼",
+      "type": "equipment",
+      "stack": 1,
+      "slot": "armor",
+      "def": 2,
+      "durability": 80,
+      "description": "천 조각을 겹쳐 꿰맨 조끼. 받는 피해 -2.",
+      "lore_status": "original"
+    },
+    {
+      "id": "patched_coat",
+      "name": "덧댄 코트",
+      "type": "equipment",
+      "stack": 1,
+      "slot": "armor",
+      "def": 4,
+      "durability": 100,
+      "description": "고철 판을 덧댄 코트. 받는 피해 -4.",
       "lore_status": "original"
     }
   ]

@@ -1,0 +1,44 @@
+class_name Gifts
+extends RefCounted
+## 거울 던전 E.G.O 기프트: 던전 안에서만 유지되는 효과 (설계서 4.3). 나가면 사라진다.
+## 기프트 이름·효과·수치는 모두 게임 오리지널이다 (원작 기프트를 옮긴 것이 아님).
+
+const DEFS := {
+	"sharp_spring": {"name": "날 선 태엽", "desc": "공격 피해 +15%", "atk_mult": 0.15},
+	"thick_coat": {"name": "두꺼운 외투", "desc": "받는 피해 -15%", "taken_mult": -0.15},
+	"bloodthirst": {"name": "피의 맛", "desc": "적을 처치할 때마다 체력 +4", "heal_on_kill": 4},
+	"quick_steps": {"name": "가벼운 걸음", "desc": "이동 속도 +12%", "speed_mult": 0.12},
+	"quick_hands": {"name": "재빠른 손", "desc": "공격 대기 시간 -15%", "attack_cd_mult": -0.15},
+	"rewound": {"name": "되감긴 초침", "desc": "회피 대기 시간 -30%", "dodge_cd_mult": -0.30},
+	"spare_change": {"name": "잔돈 주머니", "desc": "방을 정리할 때마다 안 +15", "ahn_on_clear": 15},
+	# 사용자 지정 기프트(이름·효과·문신 모양 아이콘): 원작 확인 안 됨 → 게임 오리지널로 취급
+	"wishing_power": {"name": "소망력", "desc": "공격 적중 시 피해량 +3%", "atk_mult": 0.03},
+}
+
+
+static func name_of(id: String) -> String:
+	return str(DEFS.get(id, {}).get("name", id))
+
+
+static func desc_of(id: String) -> String:
+	return str(DEFS.get(id, {}).get("desc", ""))
+
+
+## 가진 기프트들의 한 효과 합.
+static func total(owned: Array, key: String) -> float:
+	var t := 0.0
+	for id: String in owned:
+		t += float(DEFS.get(id, {}).get(key, 0.0))
+	return t
+
+
+## 아직 없는 기프트 중 n개를 무작위로.
+static func pick(owned: Array, n: int, rng: RandomNumberGenerator) -> Array:
+	var pool: Array = []
+	for id: String in DEFS:
+		if not owned.has(id):
+			pool.append(id)
+	var out: Array = []
+	while out.size() < n and not pool.is_empty():
+		out.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return out

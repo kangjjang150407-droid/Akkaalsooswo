@@ -28,6 +28,20 @@ static func character(id: String, name_text: String) -> Npc:
 	return n
 
 
+## 말을 걸 수 있는 물건 (제작대 등).
+static func object(id: String, name_text: String, tex: Texture2D, prompt_text: String) -> Npc:
+	var n := Npc.new()
+	n.npc_id = id
+	n.display_name = name_text
+	n.prompt = prompt_text
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.offset = Vector2(0, -tex.get_height() / 2.0)
+	n._visual = s
+	n._setup(Vector2(tex.get_width() - 4, 6), tex.get_height())
+	return n
+
+
 ## 필드에 도착한 메피스토펠레스. 차체가 길어서 말 걸 수 있는 거리를 넓힌다.
 static func bus() -> Npc:
 	var n := Npc.new()

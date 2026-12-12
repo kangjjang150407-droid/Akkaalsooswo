@@ -210,3 +210,22 @@ static func bus() -> ImageTexture:
 			PlaceholderArt._disc(img, wx, 41, 6.5, Color("#0c0c0e"))
 			PlaceholderArt._disc(img, wx, 41, 2.5, Color("#3a3a3e"))
 	)
+
+
+## 버스 안 제작대 (게임 오리지널 설정): 나무 작업대, 바이스, 망치·집게, 고철 조각, 작은 등.
+static func workbench() -> ImageTexture:
+	return PlaceholderArt._make("npc_workbench", 30, 24, func(img: Image) -> void:
+		_r(img, 1, 10, 28, 4, Color("#6a4428"))
+		_r(img, 1, 10, 28, 1, Color("#8a5a34"))
+		_r(img, 2, 14, 3, 10, Color("#4a2e1a"))
+		_r(img, 25, 14, 3, 10, Color("#4a2e1a"))
+		_r(img, 5, 19, 20, 2, Color("#4a2e1a"))
+		_r(img, 3, 6, 5, 4, Color("#5a5e64"))   # 바이스
+		_r(img, 4, 4, 1, 2, Color("#8a8e94"))
+		_ln(img, Vector2(11, 9), Vector2(17, 6), Color("#7a5a34"))  # 망치
+		_r(img, 16, 4, 3, 3, Color("#8a8e94"))
+		_r(img, 20, 8, 4, 2, Color("#8a8f96"))  # 고철
+		_r(img, 21, 7, 2, 1, Color("#a9aeb5"))
+		_r(img, 26, 2, 1, 8, Color("#2a2a2e"))  # 등
+		_r(img, 25, 1, 3, 2, Color("#f0c070"))
+	)

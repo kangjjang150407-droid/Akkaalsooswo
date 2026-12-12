@@ -3,7 +3,7 @@ extends SceneTree
 ## 실행: godot --headless --path game --script res://tests/run_tests.gd
 ## 1) 단위 테스트 (tests/test_*.gd)  2) 스모크 테스트: 실제 메인 씬을 띄워 이동·공격·처치·획득·HUD 터치를 자동 조작한다.
 
-const UNIT_TESTS := ["res://tests/test_inventory.gd"]
+const UNIT_TESTS := ["res://tests/test_inventory.gd", "res://tests/test_crafting.gd"]
 
 var _fail := 0
 var _pass := 0
@@ -221,6 +221,7 @@ func _run() -> void:
 	_ok(not paused, "가방 닫으면 재개")
 
 	await _stage_tests(main, player, hud)
+	await _stage4_tests(main, player, hud)
 
 	# 사망 → 게임 오버
 	player._invuln_t = 0.0
@@ -503,6 +504,136 @@ func _code_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.position = main.map.spawn_position()
 	await _frames(3)
 	_ok(main.stage_id() == "1-1" and not Codes.is_admin(), "원래대로 (1-1, 권한 해제)")
+
+
+## 4단계: 제작대(제작·장착·강화), 거울 던전(갈림길·전투·상점·정예·기프트·보스·쓰러짐), 보스 흐트러짐.
+func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 4단계: 제작대·거울 던전·흐트러짐")
+	paused = false
+	hud._clear_panel.visible = false
+	player.hp = player.max_hp
+	player.clear_status()
+	var keep_bag := player.inventory.to_dict()
+	main.enter_bus(5)
+	await _frames(2)
+	_ok(_npc("workbench") != null, "버스 안 제작대")
+	await _talk(player, hud, "workbench")
+	_ok(hud.is_menu_open() and hud.menu_title() == "제작대" and paused, "제작대 → 제작 메뉴 (일시정지)")
+	player.inventory.add("scrap_metal", 30)
+	player.inventory.add("cloth_scrap", 20)
+	player.inventory.add("ahn", 500)
+	hud.choose_menu_text("장비 제작")
+	_ok(hud.menu_title() == "장비 제작" and hud.menu_labels().size() == 5, "제작 목록 (%s)" % ", ".join(hud.menu_labels()))
+	var daggers := player.inventory.count_of("workshop_dagger")
+	hud.choose_menu_text("공방 단검")
+	_ok(player.inventory.count_of("workshop_dagger") == daggers + 1 and hud.menu_body().begins_with("공방 단검 제작 완료."), "공방 단검 제작")
+	hud.choose_menu_text("천 조끼")
+	hud.close_menu()
+	for id: String in ["workshop_dagger", "cloth_vest"]:
+		for i in player.inventory.size:
+			var sl: Variant = player.inventory.slots[i]
+			if sl != null and sl["id"] == id:
+				hud.inventory_panel.open()
+				hud.inventory_panel._select(i)
+				_ok(hud.inventory_panel._use_btn.text == "장착" and not hud.inventory_panel._use_btn.disabled, "가방: %s → '장착' 버튼" % ItemDB.display_name(id))
+				hud.inventory_panel._use_selected()
+				hud.inventory_panel.visible = false
+				break
+	_ok(player.inventory.equipment["weapon"]["id"] == "workshop_dagger" and player.inventory.equipment["armor"]["id"] == "cloth_vest", "단검·조끼 장착")
+	player._invuln_t = 0.0
+	var hp0 := player.hp
+	player.take_damage(10)
+	_ok(hp0 - player.hp == 8, "조끼: 받는 피해 10 → %d" % (hp0 - player.hp))
+	_ok(player.inventory.equipment["armor"]["dur"] == 79, "맞으면 방어구 내구도 -1")
+	main.open_workbench()
+	hud.choose_menu_text("강화")
+	hud.choose_menu_text("무기 +1")
+	_ok(player.inventory.equipment["weapon"]["lv"] == 1 and Crafting.attack_bonus(player.inventory) == 4, "제작대에서 무기 +1 강화")
+	hud.close_menu()
+
+	# 거울 던전
+	player.hp = player.max_hp
+	await _talk(player, hud, "charon")
+	_ok(hud.dialog_text() == "카론: 부릉부릉. 메피 출발할게.", "카론: 출발 / 조금 더 있기 / 거울 던전")
+	hud.choose_dialog(2)
+	await _frames(2)
+	_ok(main.in_dungeon and hud.dungeon_mode and hud.menu_title().begins_with("거울 던전 1층 — 방 1/5"), "거울 던전 시작 → 갈림길 (%s / %s)" % [hud.menu_title(), ", ".join(hud.menu_labels())])
+	hud.choose_menu_text("전투")
+	await _frames(3)
+	_ok(not main.in_bus and main.map.theme == "backstreet" and _enemy_total() >= 6 and hud.stage_label == "던전 1-1", "전투 방: 적 %d마리, %s" % [_enemy_total(), hud.stage_label])
+	player._invuln_t = 9999.0
+	_kill_all()
+	await _frames(3)
+	_ok(hud.menu_title() == "전투 정리", "전투 방 정리 → 전리품 챙김")
+	hud.choose_menu_text("계속")
+	_ok(hud.menu_title().begins_with("거울 던전 1층 — 방 2/5"), "다음 갈림길 (%s)" % hud.menu_title())
+	# 상점
+	hud.close_menu()
+	main.dungeon.choices = ["shop", "combat"]
+	main.show_dungeon_map()
+	hud.choose_menu_text("상점")
+	_ok(hud.menu_title() == "상점", "상점 방")
+	hud.choose_menu_text("기프트")
+	_ok(player.gifts.size() == 1, "상점에서 E.G.O 기프트 구매 (%s)" % Gifts.name_of(player.gifts[0]))
+	hud.choose_menu_text("나간다")
+	# 정예 + 흐트러짐
+	hud.close_menu()
+	main.dungeon.choices = ["elite", "combat"]
+	main.show_dungeon_map()
+	hud.choose_menu_text("정예")
+	await _frames(3)
+	var boss := _first("kong_boss")
+	_ok(boss != null, "정예 방: 콩콩이파 보스")
+	var need := boss.max_hp * Enemy.STAGGER_RATIO
+	while not boss.is_staggered() and boss.is_alive():
+		boss.take_hit(40, Vector2.RIGHT)
+	_ok(boss.is_staggered() and boss.stagger_ratio() >= 1.0, "보스: 피해가 %d 쌓이면 흐트러짐" % int(need))
+	var bh := boss.hp
+	boss.take_hit(20, Vector2.RIGHT)
+	_ok(bh - boss.hp == 30, "흐트러진 동안 받는 피해 +50%% (20 → %d)" % (bh - boss.hp))
+	boss._t = 0.01
+	await _frames(3)
+	_ok(not boss.is_staggered() and boss.stagger == 0.0, "시간이 지나면 풀리고 게이지 초기화")
+	_kill_all()
+	await _frames(3)
+	_ok(hud.menu_title() == "E.G.O 기프트 선택" and hud.menu_labels().size() == 3, "정예 처치 → 기프트 3개 중 선택")
+	hud.choose_menu(0)
+	_ok(player.gifts.size() == 2, "기프트 2개 보유")
+	# 쓰러지면 게임 오버 대신 버스로
+	hud.close_menu()
+	main.dungeon.choices = ["combat"]
+	main.show_dungeon_map()
+	hud.choose_menu_text("전투")
+	await _frames(2)
+	player._invuln_t = 0.0
+	player.take_damage(9999)
+	await create_timer(1.3).timeout
+	await _frames(2)
+	_ok(main.in_bus and player.alive and player.hp == player.max_hp and player.gifts.is_empty() and not hud._over_panel.visible and not main.in_dungeon, "던전에서 쓰러짐 → 게임 오버 없이 버스로, 기프트 잃음")
+	_ok(player.inventory.equipment["weapon"]["id"] == "workshop_dagger", "장비·재료는 남음")
+	# 마지막 층 보스 → 돌파 보상
+	main.start_dungeon(7)
+	main.dungeon.floor_no = 3
+	main.dungeon.step = MirrorDungeon.STEPS - 1
+	main.dungeon.roll_choices()
+	main.show_dungeon_map()
+	_ok(hud.menu_labels()[0] == "보스", "층 마지막: 보스 방만")
+	hud.choose_menu_text("보스")
+	await _frames(3)
+	_ok(_first("iron_boss") != null and GameAudio.instance().current_track == "boss", "3층 보스: 철공회 보스, 보스 곡")
+	var ahn0 := player.inventory.count_of("ahn")
+	_kill_all()
+	await _frames(3)
+	_ok(hud.menu_title() == "거울 던전 돌파" and player.inventory.count_of("ahn") >= ahn0 + MirrorDungeon.FINISH_REWARD["ahn"], "3층 보스 처치 → 던전 돌파 보상")
+	hud.choose_menu_text("버스로")
+	await _frames(2)
+	_ok(main.in_bus and not main.in_dungeon and not hud.dungeon_mode, "돌파 후 버스로")
+	player._invuln_t = 0.0
+	player.inventory.load_dict(keep_bag)
+
+
+func _enemy_total() -> int:
+	return get_nodes_in_group("enemies").size()
 
 
 ## 스테이지 2: 구성·배경·음악, 적 능력 (사용자 지정).
