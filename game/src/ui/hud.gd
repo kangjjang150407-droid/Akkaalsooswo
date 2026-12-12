@@ -21,6 +21,9 @@ var player: Dante
 var area_name := "뒷골목"
 var stage_label := "1-1"
 var _card_rects: Array[Rect2] = []
+var _card_seen: Array = ["", "", ""]    ## 지난 프레임 손패 (새 카드·쓴 카드 연출용)
+var _card_pop: Array = [0.0, 0.0, 0.0]  ## 새 카드가 들어올 때 튀어나오는 연출 남은 시간
+var _card_used: Array = [0.0, 0.0, 0.0] ## 카드를 쓴 칸이 하얗게 번쩍이는 연출 남은 시간
 var checkpoint_label := "1-1"
 var enemies_left := 0
 
@@ -84,9 +87,9 @@ func _ready() -> void:
 	deck_panel.closed.connect(close_deck)
 	add_child(deck_panel)
 
-	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["배경음악", toggle_music], ["효과음", toggle_sfx], ["코드 입력", open_code_panel], ["스테이지 선택 (관리자)", open_stage_select], ["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
+	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["배경음악", toggle_music], ["효과음", toggle_sfx], ["그래픽", toggle_graphics], ["코드 입력", open_code_panel], ["스테이지 선택 (관리자)", open_stage_select], ["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
 	_refresh_sound_buttons()
-	_stage_btn = (_pause_panel.get_meta("box") as VBoxContainer).get_child(5) as Button
+	_stage_btn = (_pause_panel.get_meta("box") as VBoxContainer).get_child(6) as Button
 	_build_code_panel()
 	var ver := Label.new()
 	ver.text = "버전 " + UpdateChecker.VERSION_NAME
@@ -141,6 +144,16 @@ func toggle_sfx() -> void:
 	_refresh_sound_buttons()
 
 
+## 그래픽 높음/낮음: 낮음이면 2D 조명·파티클·히트스톱·피격 찌그러짐을 끈다 (저사양 기기용).
+func toggle_graphics() -> void:
+	Gfx.set_high(not Gfx.high, get_tree())
+	_refresh_sound_buttons()
+
+
+func graphics_button_text() -> String:
+	return ((_pause_panel.get_meta("box") as VBoxContainer).get_child(4) as Button).text
+
+
 func sound_button_texts() -> Array[String]:
 	var box := _pause_panel.get_meta("box") as VBoxContainer
 	return [(box.get_child(2) as Button).text, (box.get_child(3) as Button).text]
@@ -150,6 +163,7 @@ func _refresh_sound_buttons() -> void:
 	var box := _pause_panel.get_meta("box") as VBoxContainer
 	(box.get_child(2) as Button).text = "배경음악: " + ("켬" if GameAudio.music_on else "끔")
 	(box.get_child(3) as Button).text = "효과음: " + ("켬" if GameAudio.sfx_on else "끔")
+	(box.get_child(4) as Button).text = "그래픽: " + ("높음" if Gfx.high else "낮음 (조명·파티클 끔)")
 
 
 # ---------------------------------------------------------------- 코드 입력 · 관리자 스테이지 선택
@@ -751,6 +765,17 @@ func _process(delta: float) -> void:
 		_toast_t -= delta
 		if _toast_t < 0.4:
 			_toast.modulate.a = maxf(0.0, _toast_t / 0.4)
+	if player:
+		for i in Cards.HAND:
+			_card_pop[i] = maxf(0.0, float(_card_pop[i]) - delta)
+			_card_used[i] = maxf(0.0, float(_card_used[i]) - delta)
+			var now: String = player.cards.hand[i]
+			if now != _card_seen[i]:
+				if now == "":
+					_card_used[i] = 0.25
+				else:
+					_card_pop[i] = 0.18
+				_card_seen[i] = now
 	if player and not _modal_open():
 		for t: String in _touches.values():
 			if t == "attack":
@@ -957,6 +982,8 @@ func _draw_cards() -> void:
 		var fillv := clampf(h.light - k, 0.0, 1.0)
 		draw_rect(r, Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(r.position, Vector2(r.size.x * fillv, r.size.y)), Color("#f2d060") if fillv >= 1.0 else Color("#a08a40"))
+		if h.light >= Cards.LIGHT_MAX:  # 빛이 가득 차면 은은하게 깜박인다
+			draw_rect(r.grow(1.0), Color(1, 0.9, 0.5, 0.25 + 0.2 * sin(Time.get_ticks_msec() / 150.0)), false, 1.0)
 	_text(first.position + Vector2(54, -3), "덱 %d" % h.pile_count(), UiTheme.COL_DIM)
 	for i in _card_rects.size():
 		var r := _card_rects[i]
@@ -964,7 +991,12 @@ func _draw_cards() -> void:
 		if id == "":
 			draw_rect(r, Color(0, 0, 0, 0.4))
 			draw_rect(r, UiTheme.COL_LINE, false, 1.0)
+			if _card_used[i] > 0.0:  # 방금 쓴 칸: 하얀 잔상이 위로 날아가며 사라진다
+				var k: float = _card_used[i] / 0.25
+				draw_rect(Rect2(r.position + Vector2(0, -(1.0 - k) * 14.0), r.size), Color(1, 1, 1, 0.6 * k))
 			continue
+		if _card_pop[i] > 0.0:
+			r = r.grow(3.0 * _card_pop[i] / 0.18)
 		var ok := h.can_play(i)
 		var col := Cards.color_of(id)
 		draw_rect(r, col if ok else col.darkened(0.6))

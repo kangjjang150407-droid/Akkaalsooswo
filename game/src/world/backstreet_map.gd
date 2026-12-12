@@ -369,6 +369,10 @@ func _build_ground_decor() -> void:
 			g.scale = Vector2(2.6, 1.6)
 			g.modulate = Color(0.9, 0.85, 0.6, 0.22)
 			_shadow_layer.add_child(g)
+			# 6단계 조명: 가로등마다 실제 2D 빛 (저사양 옵션이면 꺼짐)
+			var l := Gfx.make_light(Color("#ffe2a0"), 0.7, 1.3)
+			l.position = cell_to_world(p["cell"]) + Vector2(10, 0)
+			_shadow_layer.add_child(l)
 	# 버스: 창으로 들어온 햇빛이 바닥에 비스듬히 떨어진다
 	if theme == "bus":
 		for x in range(BUS_ROOM.position.x * TILE + 12, BUS_ROOM.end.x * TILE - 20, 56):

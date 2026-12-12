@@ -479,6 +479,9 @@ func take_hit(amount: int, dir: Vector2) -> void:
 	var fx := get_parent()
 	DamageNumber.spawn(fx, global_position + Vector2(0, -16), str(dmg), Color("#ffe08a") if dmg >= amount else Color("#b8c0c8"))
 	HitSpark.spawn(fx, global_position + Vector2(0, -10))
+	if Gfx.high:  # 6단계 애니메이션: 맞으면 찌그러졌다가 돌아온다
+		_sprite.scale = Vector2(1.18, 0.84)
+		create_tween().tween_property(_sprite, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	GameAudio.play("hit")
 	if state == State.IDLE and def["attack"] != "none":
 		state = State.CHASE
@@ -572,6 +575,12 @@ func _die(silent: bool = false) -> void:
 	var parent := get_parent()
 	if not silent:
 		GameAudio.play("boss_die" if is_boss() else "enemy_die")
+		# 6단계 VFX: 쓰러질 때 검붉은 파편, 보스는 더 크게 + 번쩍임 + 히트스톱
+		Gfx.burst(parent, global_position + Vector2(0, -8), Color("#8a1a1a"), 30 if is_boss() else 14, 110.0 if is_boss() else 70.0, 0.6, 2.4 if is_boss() else 1.8)
+		Gfx.burst(parent, global_position + Vector2(0, -6), Color(0.6, 0.6, 0.62, 0.7), 8, 30.0, 0.8, 3.0)
+		if is_boss():
+			Gfx.flash(parent, global_position + Vector2(0, -10), Color("#ffd0a0"), 1.6, 2.0, 0.6)
+			Gfx.hit_stop(get_tree(), 0.12)
 	if not silent and not def.get("no_drop", false):
 		var table: Array = EnemyDB.DROP_BOSS if is_boss() else EnemyDB.DROP_COMMON
 		for row: Array in table:

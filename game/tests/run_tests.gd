@@ -727,6 +727,49 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _frames(3)
 	_ok(h.hand[0] != "" and h.draw_pile.size() == disc - 1, "덱이 비면 버린 카드를 섞어 다시 씀")
 	player.hp = player.max_hp
+	await _gfx_tests(main, player, hud)
+
+
+func _gfx_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 6단계: 조명·VFX·사운드·그래픽 옵션")
+	var lights := get_nodes_in_group("gfx_light")
+	_ok(lights.size() >= 2 and lights.all(func(l: Node) -> bool: return (l as Light2D).enabled), "2D 조명: 가로등·단테 빛 %d개 켜짐" % lights.size())
+	GameAudio.instance().played.clear()
+	player.cards.hand[0] = "fa_cleave"
+	player.cards.light = 5.0
+	player.try_card(0)
+	_ok(GameAudio.instance().played.has("card"), "카드 효과음")
+	player.ego_cd.clear()
+	player.try_ego(0)
+	_ok(GameAudio.instance().played.has("ego"), "E.G.O 효과음")
+	var parts := 0
+	var e: Enemy = null
+	for n: Node in get_nodes_in_group("enemies"):
+		if (n as Enemy).is_alive():
+			e = n
+	var parent := e.get_parent()
+	e.take_hit(99999, Vector2.RIGHT)
+	await _frames(1)
+	for c: Node in parent.get_children():
+		if c is CPUParticles2D:
+			parts += 1
+	_ok(parts >= 1, "적 처치: 파편 파티클 (%d)" % parts)
+	hud._toggle_pause()
+	hud.toggle_graphics()
+	_ok(not Gfx.high and hud.graphics_button_text().begins_with("그래픽: 낮음") and get_nodes_in_group("gfx_light").all(func(l: Node) -> bool: return not (l as Light2D).enabled), "그래픽 낮음: 조명 모두 끔")
+	var before := 0
+	for c: Node in parent.get_children():
+		if c is CPUParticles2D:
+			before += 1
+	Gfx.burst(parent, Vector2.ZERO, Color.WHITE)
+	var after := 0
+	for c: Node in parent.get_children():
+		if c is CPUParticles2D:
+			after += 1
+	_ok(after == before, "그래픽 낮음: 파티클 안 만듦")
+	hud.toggle_graphics()
+	_ok(Gfx.high and get_nodes_in_group("gfx_light").all(func(l: Node) -> bool: return (l as Light2D).enabled), "그래픽 높음: 조명 다시 켬")
+	hud._toggle_pause()
 
 
 func _enemy_total() -> int:

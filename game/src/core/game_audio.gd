@@ -27,6 +27,7 @@ const SFX := {
 	"boss_die": -3.0, "player_hurt": -4.0, "dodge": -8.0, "pickup": -9.0, "heal": -6.0,
 	"click": -10.0, "dialog": -14.0, "warn": -12.0, "bus_engine": -3.0, "stage_clear": -4.0,
 	"game_over": -4.0, "transform": -4.0, "maracas": -6.0, "freeze": -4.0,
+	"card": -7.0, "ego": -4.0, "guard": -5.0,
 }
 
 static var music_on := true
@@ -223,9 +224,10 @@ static func load_settings() -> void:
 	if d is Dictionary:
 		music_on = bool(d.get("music_on", true))
 		sfx_on = bool(d.get("sfx_on", true))
+		Gfx.high = bool(d.get("graphics_high", true))
 
 
 static func save_settings() -> void:
 	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"music_on": music_on, "sfx_on": sfx_on}))
+		f.store_string(JSON.stringify({"music_on": music_on, "sfx_on": sfx_on, "graphics_high": Gfx.high}))

@@ -88,6 +88,9 @@ var _burn_t := BURN_TICK
 func _ready() -> void:
 	add_to_group("player")
 	cards.setup(inventory.deck)
+	var lamp := Gfx.make_light(Color("#ffd8b0"), 0.5, 1.1)  # 단테 주변 은은한 빛 (6단계 조명)
+	lamp.position = Vector2(0, -10)
+	add_child(lamp)
 	collision_layer = 2
 	collision_mask = 1
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
@@ -415,14 +418,16 @@ func try_card(i: int) -> int:
 	var id := cards.play(i)
 	var d := Cards.get_def(id)
 	var key: String = d["sinner"]
-	GameAudio.play("summon")
+	GameAudio.play("card")
 	var fx := get_parent()
-	var tint := Color("#ffd8a0")
+	var tint := Cards.color_of(id).lightened(0.45)
 	DamageNumber.spawn(fx, global_position + Vector2(0, -40), Cards.name_of(id), tint)
 	if d["kind"] == "guard":
 		_play_ego_sinner(key)
 		guard_t = float(d["time"])
 		guard_amount = float(d["guard"])
+		GameAudio.play("guard")
+		Gfx.flash(fx, global_position + Vector2(0, -10), Color("#e8c070"), 0.9, 0.8, 0.4)
 		return 0
 	_show_strike(key)
 	GameAudio.play("swing_heavy" if key in HEAVY_SWING else "swing")
@@ -455,9 +460,12 @@ func try_card(i: int) -> int:
 				break
 			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
 			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), dir * float(d.get("knock", 1.0)))
+		Gfx.burst(fx, en.global_position + Vector2(0, -8), tint, 10, 60.0, 0.35, 1.6)
 		hits += 1
 	if hits > 0:
 		shake_requested.emit(2.5)
+		Gfx.flash(fx, global_position + facing * 20.0 + Vector2(0, -10), tint, 1.0, 1.0, 0.2)
+		Gfx.hit_stop(get_tree(), 0.05)
 		if Crafting.wear(inventory, "weapon"):
 			DamageNumber.spawn(fx, global_position + Vector2(0, -52), "무기 부서짐!", Color("#e8a040"))
 	return hits
@@ -497,7 +505,8 @@ func try_ego(slot: int) -> int:
 		var r: float = d["radius"]
 		CrowViewVfx.spawn(get_parent(), global_position + Vector2(0, -8), r)
 		_play_ego_sinner(str(d["sinner"]))
-		GameAudio.play("summon")
+		GameAudio.play("ego")
+		Gfx.flash(get_parent(), global_position + Vector2(0, -8), Color("#d8dce8"), 1.3, r / 40.0, 0.7)
 		for e: Node in get_tree().get_nodes_in_group("enemies"):
 			if e is Enemy and (e as Enemy).is_alive() and (e as Node2D).global_position.distance_to(global_position) <= r:
 				(e as Enemy).apply_crow_view(d)

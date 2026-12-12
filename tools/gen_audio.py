@@ -664,6 +664,39 @@ def sfx_freeze():
     return crack * 0.7 + shim
 
 
+def sfx_card():
+    """도상구축 카드: 종이 넘기는 소리 + 짧게 올라가는 맑은 음."""
+    dur = 0.32
+    n = int(dur * SR)
+    flick = fft_filter(noise(n), lo=2500, hi=8000) * env_exp(n, 0.02) * 0.6
+    tt = t_axis(dur)
+    tone = (np.sin(2 * np.pi * 1318.5 * tt) * env_exp(n, 0.06) + np.sin(2 * np.pi * 1975.5 * tt) * env_exp(n, 0.12) * 0.7) * 0.3
+    tone[: int(0.05 * SR)] *= 0.0
+    return flick + tone
+
+
+def sfx_ego():
+    """E.G.O 발현: 낮게 울리는 웅웅거림 + 철사가 조여드는 듯한 긁힘."""
+    dur = 0.9
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    drone = (osc("saw", 55, n) * 0.5 + osc("saw", 82.4, n) * 0.35)
+    drone = fft_filter(drone, hi=900) * env_adsr(n, a=0.08, d=0.2, s=0.6, r=0.4) * 0.5
+    scrape = fft_filter(noise(n), lo=1800, hi=5000) * (np.sin(2 * np.pi * 9 * tt) * 0.5 + 0.5) * env_exp(n, 0.35) * 0.35
+    return reverb(drone + scrape, wet=0.3)
+
+
+def sfx_guard():
+    """방패 막기: 묵직한 금속 부딪힘."""
+    dur = 0.4
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    ring = sum(np.sin(2 * np.pi * f * tt) * env_exp(n, tau) * a for f, tau, a in [(420, 0.18, 0.5), (1130, 0.1, 0.3), (2270, 0.06, 0.2)])
+    thud = osc("sine", 110, n) * env_exp(n, 0.05) * 0.5
+    clank = fft_filter(noise(n), lo=2000) * env_exp(n, 0.01) * 0.4
+    return ring + thud + clank
+
+
 def edge_fade(x, fin=0.001, fout=0.012):
     """효과음 앞뒤 끝을 아주 짧게 줄여 '딱' 하는 잡음을 없앤다."""
     x = x.copy()
@@ -716,9 +749,12 @@ def main():
         "heal": sfx_heal(), "click": sfx_click(), "dialog": sfx_dialog(), "warn": sfx_warn(),
         "bus_engine": sfx_bus_engine(), "stage_clear": sfx_stage_clear(), "game_over": sfx_game_over(),
         "transform": sfx_transform(), "maracas": sfx_maracas(), "freeze": sfx_freeze(),
+        "card": sfx_card(), "ego": sfx_ego(), "guard": sfx_guard(),
     }
-    if not only or "sfx" in only:
+    if not only or "sfx" in only or any(k in effects for k in only):
         for name, x in effects.items():
+            if only and "sfx" not in only and name not in only:
+                continue
             write_wav(os.path.join(sfx_dir, name + ".wav"), normalize(edge_fade(x), 0.8))
             print("sfx", name, "%.2fs" % (len(x) / SR))
 

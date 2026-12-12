@@ -75,6 +75,7 @@ func _ready() -> void:
 	wires = WireOverlay.new()
 	add_child(wires)
 	map.populate(world, wires)
+	add_to_group("gfx_listener")
 	tint = CanvasModulate.new()
 	add_child(tint)
 	atmosphere = BackstreetAtmosphere.new()
@@ -265,7 +266,14 @@ func _theme_tint(px: float) -> Color:
 	if map.theme == "split":
 		var k := clampf((px / (BackstreetMap.W * BackstreetMap.TILE) - 0.4) / 0.2, 0.0, 1.0)
 		return StageArt.tint("forest").lerp(StageArt.tint("ruins"), k)
-	return Color(0.76, 0.82, 0.88) if map.theme == "backstreet" else StageArt.tint(map.theme)
+	var c := Color(0.76, 0.82, 0.88) if map.theme == "backstreet" else StageArt.tint(map.theme)
+	# 6단계 조명: 그래픽 높음이면 화면을 조금 어둡게 하고 가로등·단테 빛이 밝힌다
+	return Color(c.r * Gfx.DIM, c.g * Gfx.DIM, c.b * Gfx.DIM) if Gfx.high else c
+
+
+## 그래픽 옵션이 바뀌면 (Gfx.set_high → 그룹 gfx_listener).
+func apply_gfx() -> void:
+	tint.color = _theme_tint(player.position.x if player else 0.0)
 
 
 func _register(e: Enemy) -> void:
