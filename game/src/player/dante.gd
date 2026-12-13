@@ -48,6 +48,7 @@ var cards := CardHand.new()  ## 도상구축 손패 (덱은 inventory.deck)
 var guard_t := 0.0           ## 이스마엘 방패 막기 남은 시간
 var guard_amount := 0.0
 var _guard_drawn := false
+var last_lifesteal := 0  ## 라 샹그레 데 산초로 마지막에 회복한 양 (테스트·표시용)
 var _dodge_t := 0.0
 var _dodge_dir := Vector2.RIGHT
 var _invuln_t := 0.0
@@ -179,6 +180,8 @@ func _physics_process(delta: float) -> void:
 		try_ego(0)
 	if InputMap.has_action("ego_2") and Input.is_action_just_pressed("ego_2"):
 		try_ego(1)
+	if InputMap.has_action("ego_3") and Input.is_action_just_pressed("ego_3"):
+		try_ego(2)
 	for ci in Cards.HAND:
 		var act := "card_%d" % (ci + 1)
 		if InputMap.has_action(act) and Input.is_action_just_pressed(act):
@@ -588,6 +591,41 @@ func try_ego(slot: int) -> int:
 		shake_requested.emit(4.0)
 		if n > 0:
 			Gfx.hit_stop(get_tree(), 0.08)
+	elif id == "la_sangre_de_sancho":
+		# 라 샹그레 데 산초: 사거리 안 가장 가까운 적 하나에 돌진 찌르기, 실제로 준 피해의 50% 회복
+		var fx := get_parent()
+		var target: Enemy = null
+		var best := float(d["range"])
+		for e: Node in get_tree().get_nodes_in_group("enemies"):
+			if e is Enemy and (e as Enemy).is_alive():
+				var dist := (e as Enemy).global_position.distance_to(global_position) - (e as Enemy).radius
+				if dist <= best:
+					best = dist
+					target = e
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		var to := target.global_position - global_position
+		facing = to.normalized() if to.length() > 0.01 else facing
+		SancreVfx.spawn(fx, global_position + Vector2(0, -12), target.global_position + Vector2(0, -10))
+		GameAudio.play("swing_heavy")
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var hp0 := target.hp
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
+		var dealt := maxi(0, hp0 - target.hp) if target.hp <= hp0 else hp0  # 버티기로 회복하면 깎인 만큼
+		Gfx.burst(fx, target.global_position + Vector2(0, -10), Color("#c01830"), 18, 90.0, 0.5, 2.0)
+		Gfx.flash(fx, target.global_position + Vector2(0, -10), Color("#ff4060"), 1.4, 1.6, 0.4)
+		var amount := int(round(dealt * float(d["lifesteal"])))
+		if amount > 0:
+			heal(amount)
+		last_lifesteal = amount
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 라 샹그레 데 산초", Color("#ff8090"))
+		shake_requested.emit(3.5)
+		Gfx.hit_stop(get_tree(), 0.1)
+		n = 1
 	return n
 
 

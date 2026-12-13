@@ -2,6 +2,8 @@ class_name Ego
 extends RefCounted
 ## E.G.O 스킬 정의. 이름·소유 수감자는 원작, 효과·수치는 게임 오리지널.
 ## 오감도: 이상의 E.G.O (원작 이름). "광역 디버프" 는 사용자 지정, 세부 수치는 게임 오리지널.
+## 라 샹그레 데 산초: 돈키호테의 E.G.O (사용자 제공 이름). "단일 딜링, 적중 시 피해의 50% 회복" 은 사용자 지정,
+##   사거리·피해 배율·대기 시간은 게임 오리지널.
 ## 표상 방출기: 파우스트의 E.G.O (사용자 제공 이름). "광역 딜링기" 는 사용자 지정, 세부 수치는 게임 오리지널.
 
 const DEFS := {
@@ -16,9 +18,14 @@ const DEFS := {
 		"desc": "주변 적 전체에 큰 피해 (기본 공격의 250%), 가까울수록 더 크게 (최대 +50%)",
 		"cooldown": 22.0, "radius": 115.0, "mult": 2.5, "close_bonus": 0.5,
 	},
+	"la_sangre_de_sancho": {
+		"name": "라 샹그레 데 산초", "sinner": "don_quixote",
+		"desc": "가장 가까운 적 하나를 꿰뚫어 큰 피해 (기본 공격의 450%), 준 피해의 50%만큼 체력 회복",
+		"cooldown": 20.0, "range": 110.0, "mult": 4.5, "lifesteal": 0.5,
+	},
 }
 ## 화면 오른쪽 E.G.O 버튼 3칸 (빈 칸은 잠금)
-const SLOTS := ["crow_eye_view", "representation_emitter", ""]
+const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho"]
 
 
 static func get_def(id: String) -> Dictionary:

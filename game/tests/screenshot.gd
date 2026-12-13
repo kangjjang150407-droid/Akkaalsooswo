@@ -149,6 +149,18 @@ func _run() -> void:
 		player.try_ego(1)
 		for i in 12:
 			await physics_frame
+	if mode == "sancho":  # E.G.O 라 샹그레 데 산초 사용 직후
+		main.start_stage(0)
+		for i in 3:
+			await physics_frame
+		var k := 0
+		for e: Node in get_nodes_in_group("enemies"):
+			(e as Node2D).global_position = player.global_position + Vector2(80 + k * 30, -20 + (k % 3) * 20)
+			k += 1
+		player.hp = 50
+		player.try_ego(2)
+		for i in 15:
+			await physics_frame
 	if mode == "ego":  # E.G.O 오감도 사용 직후
 		main.start_dungeon(11)
 		main.dungeon.choices = ["combat"]

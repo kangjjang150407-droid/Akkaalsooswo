@@ -400,7 +400,7 @@ func _status_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(EnemyDB.DEFS["ebony_apple"]["inflict"][0] == "rupture" and EnemyDB.DEFS["doom_clay"]["inflict"][0] == "burn" and EnemyDB.DEFS["golden_apple"]["inflict"][0] == "bleed" and EnemyDB.DEFS["false_apple"]["inflict"][0] == "bleed", "부여 설정: 흑단 파열 / 종말 토우 화상 / 황금·거짓 사과 출혈")
 	_ok(EnemyDB.DEFS["backstreet_rat"]["hp"] == 46 and EnemyDB.DEFS["ebony_apple"]["hp"] == 640 and EnemyDB.DEFS["false_apple"]["damage"] == 18, "스테이지 1 적 강화 (쥐 체력 46, 흑단 640, 거짓 사과 피해 18)")
 	var hud_btns: Array = hud._buttons.filter(func(b: Dictionary) -> bool: return str(b["id"]).begins_with("ego"))
-	_ok(hud_btns.size() == 3 and hud_btns[0]["label"] == "오감도" and hud_btns[0]["enabled"] and hud_btns[1]["label"] == "표상 방출기" and hud_btns[1]["enabled"] and not hud_btns[2]["enabled"], "E.G.O 3칸: 오감도, 표상 방출기, 잠금 1칸")
+	_ok(hud_btns.size() == 3 and hud_btns[0]["label"] == "오감도" and hud_btns[0]["enabled"] and hud_btns[1]["label"] == "표상 방출기" and hud_btns[1]["enabled"] and hud_btns[2]["label"] == "라 샹그레 데 산초" and hud_btns[2]["enabled"], "E.G.O 3칸: 오감도, 표상 방출기, 라 샹그레 데 산초")
 	# 기존 적은 잠시 멈춰 둔다
 	for e: Node in get_nodes_in_group("enemies"):
 		e.process_mode = Node.PROCESS_MODE_DISABLED
@@ -629,6 +629,26 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(eh >= 2 and near_e.hp < hp_near and boss.hp < hp_boss, "표상 방출기: 범위 안 적 모두 피해 (%d명)" % eh)
 	_ok(far.hp == hp_far, "표상 방출기: 범위 밖 적은 안 맞음")
 	_ok(player.try_ego(1) == -1 and player.ego_cooldown_ratio(1) > 0.9, "표상 방출기: 대기 시간 22초")
+	# E.G.O 라 샹그레 데 산초: 가장 가까운 적 하나만, 준 피해의 50% 회복
+	near_e.global_position = player.global_position + Vector2(30, 0)
+	boss.global_position = player.global_position + Vector2(70, 0)
+	far.global_position = player.global_position + Vector2(400, 0)
+	hp_near = near_e.hp
+	hp_boss = boss.hp
+	player.hp = 40
+	player.ego_cd.clear()
+	var sh := player.try_ego(2)
+	var dealt := hp_near - near_e.hp if near_e.is_alive() else hp_near
+	_ok(sh == 1 and near_e.hp < hp_near and boss.hp == hp_boss, "라 샹그레 데 산초: 가장 가까운 적 하나만 피해")
+	_ok(player.last_lifesteal == int(round(dealt * 0.5)) and player.hp == mini(player.max_hp, 40 + player.last_lifesteal), "라 샹그레 데 산초: 준 피해 %d의 50%% 회복 (+%d)" % [dealt, player.last_lifesteal])
+	_ok(player.try_ego(2) == -1 and player.ego_cooldown_ratio(2) > 0.9, "라 샹그레 데 산초: 대기 시간 20초")
+	for n: Node in get_nodes_in_group("enemies"):
+		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego(2) == 0 and player.ego_cooldown_ratio(2) == 0.0, "라 샹그레 데 산초: 사거리 안에 적이 없으면 대기 시간 안 씀")
+	player.hp = player.max_hp
+	player.ego_cd.clear()
+	player.try_ego(1)
 	player.ego_cd["crow_eye_view"] = 0.0
 	_ok(player.ego_cooldown_ratio(0) == 0.0 and player.ego_cooldown_ratio(1) > 0.9, "E.G.O 대기 시간은 칸마다 따로")
 	_kill_all()
