@@ -94,6 +94,15 @@ var gifts: Array = []  ## 거울 던전 E.G.O 기프트 (던전 안에서만)
 var freeze_hits := 0
 var frozen_t := 0.0
 var _burn_t := BURN_TICK
+## 단테 흐트러짐 (게임 오리지널, 사용자 선택): 받은 피해가 최대 체력의 60% 만큼 쌓이면 2초 동안 행동 불가,
+## 그동안 받는 피해 +50%. 초당 1씩 자연 회복, 싱클레어 '피냐타 파티'로 회복.
+const STAGGER_RATIO := 0.6
+const STAGGER_TIME := 2.0
+const STAGGER_TAKEN := 1.5
+const STAGGER_REGEN := 1.0
+var stagger := 0.0      ## 쌓인 흐트러짐
+var stagger_t := 0.0    ## 흐트러진 남은 시간
+var unhurt := true      ## 이번 전투(스테이지·던전 방)에서 아직 피해를 받지 않았다
 
 
 func _ready() -> void:
@@ -155,7 +164,7 @@ func _physics_process(delta: float) -> void:
 	_snap_t -= delta
 	if _snap_t <= 0.0:
 		_snap_t = SNAP_EVERY
-		_snaps.append({"hp": hp, "sp": sp, "status": status.duplicate(true), "damage_down": damage_down, "freeze_hits": freeze_hits})
+		_snaps.append({"hp": hp, "sp": sp, "status": status.duplicate(true), "damage_down": damage_down, "freeze_hits": freeze_hits, "stagger": stagger})
 		while _snaps.size() > int(REWIND_SECONDS / SNAP_EVERY) + 1:
 			_snaps.pop_front()
 	if guard_t > 0.0 or _guard_drawn:
@@ -169,6 +178,13 @@ func _physics_process(delta: float) -> void:
 		_dodge_t = 0.0
 		_update_visual(delta, Vector2.ZERO)
 		return
+	if stagger_t > 0.0:  # 흐트러짐: 움직이지도, 공격·회피도 못 한다
+		stagger_t = maxf(0.0, stagger_t - delta)
+		velocity = Vector2.ZERO
+		_dodge_t = 0.0
+		_update_visual(delta, Vector2.ZERO)
+		return
+	stagger = maxf(0.0, stagger - STAGGER_REGEN * delta)
 	if status.has("burn"):
 		_burn_t -= delta
 		if _burn_t <= 0.0:
@@ -236,7 +252,7 @@ func _update_visual(delta: float, input: Vector2) -> void:
 		_sprite.speed_scale = clampf(input.length(), 0.5, 1.0)
 	else:
 		_sprite.speed_scale = 1.0
-	if frozen_t > 0.0:
+	if frozen_t > 0.0 or stagger_t > 0.0:
 		_sprite.speed_scale = 0.0
 	# 회피 잔상
 	if _dodge_t > 0.0:
@@ -247,6 +263,8 @@ func _update_visual(delta: float, input: Vector2) -> void:
 	var m := Color(1, 1, 1, 1)
 	if frozen_t > 0.0:
 		m = Color(0.6, 0.85, 1.4, 1)
+	elif stagger_t > 0.0:
+		m = Color(1.25, 1.1, 0.55, 1)
 	elif _dodge_t > 0.0:
 		m = Color(0.85, 0.92, 1.0, 0.85)
 	elif _hurt_flash > 0.0:
@@ -408,10 +426,12 @@ func _play_summon_strike() -> void:
 
 
 ## 수감자 key 가 단테 앞에 나타나 한 번 치고 사라지는 연출 (기본 공격·카드 공용).
-func _show_strike(key: String) -> void:
+func _show_strike(key: String, identity := "") -> void:
 	_command_t = 0.22
 	_sprite.play("command")
 	_set_summon_frames(key)
+	if identity != "":  # 인격 카드: 인격 옷차림으로 나온다
+		_summon.sprite_frames = IdentityArt.strike_frames(identity)
 	# 돈키호테는 랜스를 내지르며 앞으로 크게 돌진한다
 	var start := 8.0 if key == "don_quixote" else 13.0
 	var reach := 26.0 if key == "don_quixote" else 20.0
@@ -454,7 +474,7 @@ func try_card(i: int) -> int:
 		GameAudio.play("guard")
 		Gfx.flash(fx, global_position + Vector2(0, -10), Color("#e8c070"), 0.9, 0.8, 0.4)
 		return 0
-	_show_strike(key)
+	_show_strike(key, id if Cards.is_identity(id) else "")
 	GameAudio.play("swing_heavy" if key in HEAVY_SWING else "swing")
 	var rng_: float = d["range"]
 	var origin := global_position
@@ -485,7 +505,11 @@ func try_card(i: int) -> int:
 			if not en.is_alive():
 				break
 			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
-			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), dir * float(d.get("knock", 1.0)))
+			var mult := float(d["mult"]) * identity_mult(d, en, fx)
+			var dealt := maxi(1, int(round(base * mult * attack_mult())))
+			var hp_before := en.hp
+			en.take_hit(dealt, dir * float(d.get("knock", 1.0)))
+			_identity_after_hit(d, en, maxi(0, hp_before - en.hp) if en.hp <= hp_before else dealt, fx)
 		Gfx.burst(fx, en.global_position + Vector2(0, -8), tint, 10, 60.0, 0.35, 1.6)
 		hits += 1
 	if hits > 0:
@@ -495,6 +519,44 @@ func try_card(i: int) -> int:
 		if Crafting.wear(inventory, "weapon"):
 			DamageNumber.spawn(fx, global_position + Vector2(0, -52), "무기 부서짐!", Color("#e8a040"))
 	return hits
+
+
+## 인격 카드 피해 배율 (사용자 지정 효과). 맞히기 전 대상 상태로 계산한다.
+func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
+	var m := 1.0
+	if d.has("sp_bonus"):  # 홍루 콩콩이파 두목: 자신의 정신력 10당 +10%
+		m += float(d["sp_bonus"]) * float(maxi(0, sp) / 10)
+	if d.has("lucky_chance") and _rng.randf() < float(d["lucky_chance"]):  # 50% 확률로 +200%
+		m += float(d["lucky_bonus"])
+		DamageNumber.spawn(fx, en.global_position + Vector2(0, -34), "난도질!", Color("#ff7a6a"))
+	if d.has("rupture_bonus") and en.status.has("rupture"):  # 그레고르: 대상에게 파열이 있으면 +30%
+		m += float(d["rupture_bonus"])
+	if d.has("unhurt_bonus") and unhurt:  # 파우스트: 피해를 한 번도 받지 않았다면 +100%
+		m += float(d["unhurt_bonus"])
+	if d.get("crit_from_sp", false) and _rng.randf() < crit_chance(en):  # 싱클레어: 대상 정신력이 낮을수록
+		m *= Cards.CRIT_MULT
+		DamageNumber.spawn(fx, en.global_position + Vector2(0, -34), "크리티컬!", Color("#ffd04a"))
+	return m
+
+
+## 피냐타 파티 크리티컬 확률: 대상 정신력이 0 미만이면 정신력에 비례 (-45 → 100%, 게임 오리지널 비율).
+static func crit_chance(en: Enemy) -> float:
+	return clampf(-float(en.sp) / float(Enemy.SP_MAX), 0.0, 1.0) if en.sp < 0 else 0.0
+
+
+func _identity_after_hit(d: Dictionary, en: Enemy, dealt: int, fx: Node) -> void:
+	if d.has("lifesteal") and dealt > 0:
+		var amt := maxi(1, int(round(dealt * float(d["lifesteal"]))))
+		if hp < max_hp:
+			heal(mini(amt, max_hp - hp))
+	if d.has("stagger_heal") and dealt > 0:
+		recover_stagger(dealt * float(d["stagger_heal"]))
+	if d.has("weaken") and en.is_alive():
+		en.add_weaken(float(d["weaken"]))
+		DamageNumber.spawn(fx, en.global_position + Vector2(0, -30), "피해량 -%d%%" % int(round(en.weaken * 100.0)), Color("#c0a0e0"))
+	if d.has("inflict") and en.is_alive():
+		var inf: Array = d["inflict"]
+		en.apply_status(str(inf[0]), int(inf[1]))
 
 
 ## 방패 막기 중: 단테 둘레에 금빛 방패 고리 (6단계 VFX).
@@ -575,6 +637,8 @@ func try_rewind() -> int:
 	damage_down = float(snap["damage_down"])
 	freeze_hits = int(snap["freeze_hits"])
 	frozen_t = 0.0
+	stagger = minf(stagger, float(snap.get("stagger", stagger)))
+	stagger_t = 0.0
 	ego_cd.clear()
 	_invuln_t = maxf(_invuln_t, REWIND_INVULN)
 	_snaps.clear()
@@ -722,6 +786,9 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 		return false
 	# 방어구: 받는 피해 감소(최소 1), 기프트 배율
 	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * (1.0 - guard_amount if guard_t > 0.0 else 1.0))))
+	if stagger_t > 0.0:
+		amount = int(round(amount * STAGGER_TAKEN))
+	unhurt = false
 	if Crafting.wear(inventory, "armor"):
 		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "방어구 부서짐!", Color("#e8a040"))
 	hp = maxi(0, hp - amount)
@@ -735,9 +802,45 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -22), str(amount), Color("#ff6b6b"))
 	if hp == 0:
 		_die()
-	elif status.has("rupture"):  # 파열: 맞을 때마다 추가 피해
+		return true
+	_add_stagger(amount)
+	if status.has("rupture"):  # 파열: 맞을 때마다 추가 피해
 		_trigger_status("rupture")
 	return true
+
+
+func stagger_max() -> float:
+	return max_hp * STAGGER_RATIO
+
+
+func stagger_ratio() -> float:
+	return clampf(stagger / maxf(1.0, stagger_max()), 0.0, 1.0)
+
+
+func is_staggered() -> bool:
+	return stagger_t > 0.0
+
+
+func _add_stagger(v: float) -> void:
+	if stagger_t > 0.0 or not alive:
+		return
+	stagger += v
+	if stagger >= stagger_max():
+		stagger = 0.0
+		stagger_t = STAGGER_TIME
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -50), "흐트러짐!", Color("#f0d060"))
+		GameAudio.play("warn", 0.0)
+
+
+func recover_stagger(v: float) -> void:
+	stagger = maxf(0.0, stagger - v)
+
+
+## 전투(스테이지·던전 방)를 새로 시작할 때: 흐트러짐 초기화, '피해 안 받음' 다시 켬.
+func begin_fight() -> void:
+	stagger = 0.0
+	stagger_t = 0.0
+	unhurt = true
 
 
 ## 상태 효과 부여: 위력·횟수를 더한다.
@@ -767,6 +870,8 @@ func clear_status() -> void:
 	damage_down = 0.0
 	freeze_hits = 0
 	frozen_t = 0.0
+	stagger = 0.0
+	stagger_t = 0.0
 
 
 ## 주는 피해 배율: 마리아치 피해량 감소 × 정신력.
@@ -780,13 +885,14 @@ func add_damage_down(v: float) -> void:
 	damage_down = minf(DAMAGE_DOWN_CAP, damage_down + v)
 
 
+## 행동 불가 (얼어붙음 또는 흐트러짐)
 func is_frozen() -> bool:
-	return frozen_t > 0.0
+	return frozen_t > 0.0 or stagger_t > 0.0
 
 
 ## 빙결 적중 누적: FREEZE_HITS 회째에 얼어붙는다. 얼어 있는 동안은 쌓이지 않는다.
 func add_freeze_hit() -> void:
-	if not alive or is_frozen():
+	if not alive or frozen_t > 0.0:
 		return
 	freeze_hits += 1
 	if freeze_hits >= FREEZE_HITS:
@@ -806,6 +912,7 @@ func _trigger_status(kind: String) -> void:
 	if int(st["count"]) <= 0:
 		status.erase(kind)
 	hp = maxi(0, hp - dmg)
+	unhurt = false
 	_hurt_flash = 0.08
 	hp_changed.emit(hp, max_hp)
 	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -28), str(dmg), STATUS_COLORS[kind])
@@ -864,6 +971,8 @@ func revive() -> void:
 	hp = max_hp
 	status.clear()
 	frozen_t = 0.0
+	stagger = 0.0
+	stagger_t = 0.0
 	damage_down = 0.0
 	freeze_hits = 0
 	_invuln_t = 1.0

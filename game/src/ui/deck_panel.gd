@@ -49,6 +49,10 @@ func _ready() -> void:
 	scroll.add_child(_rows)
 	for id: String in Cards.ORDER:
 		_rows.add_child(_make_row(id))
+	for id: String in Cards.IDENTITY_ORDER:  # 인격 카드: 얻은 것만 보인다
+		var row := _make_row(id)
+		row.name = id
+		_rows.add_child(row)
 
 
 func _btn(text_value: String, w: float, cb: Callable) -> Button:
@@ -69,7 +73,7 @@ func _make_row(id: String) -> Control:
 	sw.custom_minimum_size = Vector2(8, 30)
 	row.add_child(sw)
 	var face := TextureRect.new()  # 6단계 UI: 수감자 그림 (임시 픽셀 아트)
-	face.texture = _portrait(str(d["sinner"]))
+	face.texture = _portrait(str(d["sinner"]), id if Cards.is_identity(id) else "")
 	face.custom_minimum_size = Vector2(26, 30)
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -77,11 +81,18 @@ func _make_row(id: String) -> Control:
 	var info := VBoxContainer.new()
 	info.add_theme_constant_override("separation", 0)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.custom_minimum_size = Vector2(380, 0)
 	var name_l := Label.new()
-	name_l.text = "[빛 %d] %s · %s" % [int(d["cost"]), Cards.sinner_of(id), Cards.name_of(id)]
+	name_l.text = "[빛 %d] %s%s · %s" % [int(d["cost"]), "★ " if Cards.is_identity(id) else "", Cards.sinner_of(id), Cards.name_of(id)]
+	if Cards.is_identity(id):
+		name_l.add_theme_color_override("font_color", Color("#f2d060"))
 	info.add_child(name_l)
 	var desc := Label.new()
 	desc.text = str(d["desc"])
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # 긴 설명(인격 카드)은 줄을 바꿔 창이 넓어지지 않게
+	desc.custom_minimum_size = Vector2(380, 0)
+	name_l.clip_text = true
+	name_l.custom_minimum_size = Vector2(380, 0)
 	desc.add_theme_color_override("font_color", UiTheme.COL_DIM)
 	info.add_child(desc)
 	row.add_child(info)
@@ -98,8 +109,8 @@ func _make_row(id: String) -> Control:
 
 
 ## 수감자 서 있는 그림을 빈 여백 없이 잘라 작은 초상으로 쓴다 (무기 포함 전신).
-static func _portrait(key: String) -> Texture2D:
-	var tex := SinnerArt.pose_texture(key, "idle")
+static func _portrait(key: String, identity := "") -> Texture2D:
+	var tex := IdentityArt.pose_texture(identity, "idle") if identity != "" else SinnerArt.pose_texture(key, "idle")
 	var at := AtlasTexture.new()
 	at.atlas = tex
 	at.region = Rect2(tex.get_image().get_used_rect())
@@ -158,6 +169,8 @@ func _refresh() -> void:
 	_title.add_theme_color_override("font_color", UiTheme.COL_ACCENT if Cards.validate(inv.deck, inv.cards_owned) == "" else Color("#e07060"))
 	for id: String in _row_labels:
 		var arr: Array = _row_labels[id]
+		if Cards.is_identity(id):
+			(arr[0] as Label).get_parent().visible = int(inv.cards_owned.get(id, 0)) > 0
 		(arr[0] as Label).text = "덱 %d / 소지 %d" % [int(inv.deck.get(id, 0)), int(inv.cards_owned.get(id, 0))]
 		(arr[1] as Button).disabled = int(inv.deck.get(id, 0)) == 0
 		(arr[2] as Button).disabled = not Cards.can_add(inv.deck, inv.cards_owned, id)

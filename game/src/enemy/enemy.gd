@@ -46,6 +46,12 @@ var crow_slow := 0.0
 var crow_weaken := 0.0
 var crow_expose := 0.0
 var stagger := 0.0     ## 쌓인 흐트러짐 피해 (보스만)
+var status := {}       ## 인격 카드가 남긴 출혈·파열 {kind: {potency, count}}
+var weaken := 0.0      ## 오티스 '기합': 주는 피해 감소 (누적, 최대 50%)
+const SP_HIT_LOSS := 2  ## 맞을 때마다 정신력 -2 (단테와 같은 규칙, 게임 오리지널 — 사용자 선택)
+const WEAKEN_CAP := 0.5
+const STATUS_COLORS := {"bleed": Color("#e0404a"), "rupture": Color("#4ad8c0")}
+const STATUS_NAMES := {"bleed": "출혈", "rupture": "파열"}
 
 var _t := 0.0
 var _knock := Vector2.ZERO
@@ -277,6 +283,10 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 
 func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: float) -> void:
 	_attack_anim_t = 0.25
+	if status.has("bleed"):  # 출혈: 공격할 때마다 위력만큼 피해
+		_trigger_status("bleed")
+		if not is_alive():
+			return
 	match def["attack"]:
 		"melee":
 			if target_alive and dist <= float(def["hit_range"]):
@@ -324,6 +334,7 @@ func damage_mult() -> float:
 	var m := (1.0 + dmg_bonus) * (1.0 + sp * SP_DAMAGE_STEP)
 	if crow_t > 0.0:
 		m *= 1.0 - crow_weaken
+	m *= 1.0 - weaken
 	return maxf(0.1, m)
 
 
@@ -483,6 +494,7 @@ func take_hit(amount: int, dir: Vector2) -> void:
 		_sprite.scale = Vector2(1.18, 0.84)
 		create_tween().tween_property(_sprite, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	GameAudio.play("hit")
+	sp = maxi(-SP_MAX, sp - SP_HIT_LOSS)
 	if state == State.IDLE and def["attack"] != "none":
 		state = State.CHASE
 	if is_boss() and state != State.STAGGER and hp > 0:
@@ -507,6 +519,67 @@ func take_hit(amount: int, dir: Vector2) -> void:
 		return
 	if def.has("spawns"):
 		_try_spawn_minion()
+	if status.has("rupture"):  # 파열: 맞을 때마다 위력만큼 추가 피해
+		_trigger_status("rupture")
+
+
+# ───────────────── 인격 카드 상태 효과 (출혈·파열) ─────────────────
+
+## 위력 +potency. 횟수가 없으면 1회로 시작하고, 있으면 그대로 둔다 (원작식 해석).
+func apply_status(kind: String, potency: int) -> void:
+	if not is_alive() or potency <= 0 or not STATUS_NAMES.has(kind):
+		return
+	var st: Dictionary = status.get(kind, {"potency": 0, "count": 0})
+	st["potency"] = mini(99, int(st["potency"]) + potency)
+	st["count"] = maxi(1, int(st["count"]))
+	status[kind] = st
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -30), "%s %d" % [STATUS_NAMES[kind], int(st["potency"])], STATUS_COLORS[kind])
+	queue_redraw()
+
+
+func status_potency(kind: String) -> int:
+	return int(status[kind]["potency"]) if status.has(kind) else 0
+
+
+func add_weaken(v: float) -> void:
+	weaken = minf(WEAKEN_CAP, weaken + v)
+
+
+## 위력만큼 피해(받는 피해 배율 없음), 횟수 -1.
+func _trigger_status(kind: String) -> void:
+	var st: Dictionary = status[kind]
+	var dmg := int(st["potency"])
+	st["count"] = int(st["count"]) - 1
+	if int(st["count"]) <= 0:
+		status.erase(kind)
+	queue_redraw()
+	if dmg <= 0 or not is_alive():
+		return
+	hp = maxi(0, hp - dmg)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-5, 5), -24), str(dmg), STATUS_COLORS[kind])
+	if hp == 0:
+		if def.has("endure") and endure_used < int(def["endure"]):
+			hp = 1
+		elif def.has("transform_into") and not transformed:
+			_begin_transform()
+		else:
+			_die()
+
+
+## 머리 위 상태 표시: 출혈·파열 위력
+func _draw() -> void:
+	if status.is_empty() or not is_alive():
+		return
+	var x := -float(status.size()) * 7.0 + 1.0
+	var font := ThemeDB.fallback_font
+	for k: String in ["bleed", "rupture"]:
+		if not status.has(k):
+			continue
+		var pos := Vector2(x, -radius * 2.0 - 26.0)
+		draw_rect(Rect2(pos, Vector2(12, 8)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(pos + Vector2(1, 1), Vector2(3, 6)), STATUS_COLORS[k])
+		draw_string(font, pos + Vector2(5, 7), str(status_potency(k)), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1))
+		x += 14.0
 
 
 # ───────────────── 종말 달력: 종말 토우 생성 ─────────────────

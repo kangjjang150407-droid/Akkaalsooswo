@@ -41,6 +41,30 @@ const DEFS := {
 	"gr_claw": {"name": "벌레 팔 할퀴기", "sinner": "gregor", "cost": 1, "kind": "arc", "range": 34.0, "arc": 100.0, "mult": 0.7, "hits": 2,
 		"desc": "벌레 팔로 두 번 할퀸다 (넓은 피해 70% x2)"},
 }
+## 인격 카드: 수감자의 다른 인격(사용자 제공 이름·효과·획득 조건). 사거리·빛 비용·기본 배율은 게임 오리지널.
+## identity = 인격 이름, chapter = 이 큰 스테이지를 클리어하면 얻는다.
+const IDENTITY := {
+	"id_hl_kkk": {"name": "난도질", "sinner": "hong_lu", "identity": "콩콩이파 두목", "chapter": "2", "cost": 2, "kind": "arc", "range": 36.0, "arc": 90.0, "mult": 0.9, "hits": 2,
+		"sp_bonus": 0.1, "lucky_chance": 0.5, "lucky_bonus": 2.0, "inflict": ["bleed", 1],
+		"desc": "피해 90% x2, 정신력 10당 +10%, 50% 확률로 +200%, 출혈 1"},
+	"id_si_mariachi": {"name": "피냐타 파티", "sinner": "sinclair", "identity": "마리아치 보스", "chapter": "2", "cost": 2, "kind": "spot", "range": 30.0, "radius": 28.0, "mult": 1.6, "hits": 1,
+		"crit_from_sp": true, "stagger_heal": 0.5,
+		"desc": "피해 160%, 대상 정신력이 0 미만이면 비례해 크리티컬 확률 증가, 피해의 50% 흐트러짐 회복"},
+	"id_gr_gcorp": {"name": "내장 파기", "sinner": "gregor", "identity": "G사 일등대리", "chapter": "1", "cost": 2, "kind": "arc", "range": 36.0, "arc": 80.0, "mult": 1.5, "hits": 1,
+		"lifesteal": 0.1, "inflict": ["rupture", 1], "rupture_bonus": 0.3,
+		"desc": "피해 150%, 피해의 10% 회복, 파열 1, 대상에 파열이 있으면 +30%"},
+	"id_ou_gcorp": {"name": "기합", "sinner": "outis", "identity": "G사 부장", "chapter": "1", "cost": 1, "kind": "ring", "range": 46.0, "mult": 0.8, "hits": 1,
+		"weaken": 0.1,
+		"desc": "주변 피해 80%, 맞은 적이 주는 피해 -10% (최대 -50%)"},
+	"id_fa_lobotomy": {"name": "기회 노리기", "sinner": "faust", "identity": "살아남은 로보토미 직원", "chapter": "1", "cost": 2, "kind": "line", "range": 70.0, "width": 14.0, "mult": 1.6, "hits": 1,
+		"inflict": ["rupture", 5], "unhurt_bonus": 1.0,
+		"desc": "일직선 피해 160%, 파열 5, 이번 전투에서 피해를 받지 않았다면 +100%"},
+}
+const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi"]
+## 인격 카드 손패 칸 색 (참고 이미지의 옷 색)
+const IDENTITY_COLORS := {"id_hl_kkk": "#3f86bd", "id_si_mariachi": "#b8902a", "id_gr_gcorp": "#4a5262", "id_ou_gcorp": "#5c4d6b", "id_fa_lobotomy": "#a02848"}
+const CRIT_MULT := 1.5          ## 크리티컬 피해 배율 (게임 오리지널)
+
 const ORDER := ["ys_stab", "fa_cleave", "dq_charge", "ry_slash", "me_smash", "hl_spin", "hc_swing", "is_guard", "ro_chop", "si_sweep", "ou_flurry", "gr_claw"]
 const SINNER_NAMES := {"yi_sang": "이상", "faust": "파우스트", "don_quixote": "돈키호테", "ryoshu": "료슈", "meursault": "뫼르소", "hong_lu": "홍루",
 	"heathcliff": "히스클리프", "ishmael": "이스마엘", "rodya": "로쟈", "sinclair": "싱클레어", "outis": "오티스", "gregor": "그레고르"}
@@ -53,23 +77,38 @@ const COLORS := {"yi_sang": "#4a5a78", "faust": "#7a6a8a", "don_quixote": "#8a7a
 
 
 static func short_of(id: String) -> String:
-	return str(SHORT.get(str(DEFS.get(id, {}).get("sinner", "")), "?"))
+	return str(SHORT.get(str(get_def(id).get("sinner", "")), "?"))
 
 
 static func color_of(id: String) -> Color:
-	return Color(str(COLORS.get(str(DEFS.get(id, {}).get("sinner", "")), "#555566")))
+	if IDENTITY_COLORS.has(id):
+		return Color(str(IDENTITY_COLORS[id]))
+	return Color(str(COLORS.get(str(get_def(id).get("sinner", "")), "#555566")))
 
 
 static func get_def(id: String) -> Dictionary:
+	if IDENTITY.has(id):
+		return IDENTITY[id]
 	return DEFS.get(id, {})
 
 
+static func is_identity(id: String) -> bool:
+	return IDENTITY.has(id)
+
+
 static func name_of(id: String) -> String:
-	return str(DEFS.get(id, {}).get("name", id))
+	return str(get_def(id).get("name", id))
 
 
+## "G사 일등대리 그레고르" 처럼 인격 이름까지 붙인 수감자 이름.
 static func sinner_of(id: String) -> String:
-	return str(SINNER_NAMES.get(str(DEFS.get(id, {}).get("sinner", "")), ""))
+	var n := str(SINNER_NAMES.get(str(get_def(id).get("sinner", "")), ""))
+	return (str(IDENTITY[id]["identity"]) + " " + n) if IDENTITY.has(id) else n
+
+
+## 이 큰 스테이지(예: "1")를 클리어하면 얻는 인격 카드들.
+static func identities_for_chapter(ch: String) -> Array:
+	return IDENTITY_ORDER.filter(func(id: String) -> bool: return str(IDENTITY[id]["chapter"]) == ch)
 
 
 ## 처음 갖는 카드 (모든 카드 3장)와 시작 덱 (모든 카드 2장 = 24장).

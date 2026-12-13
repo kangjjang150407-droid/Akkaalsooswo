@@ -860,6 +860,11 @@ func _draw_top_bar() -> void:
 	draw_line(Vector2(mid, sp_rect.position.y - 1), Vector2(mid, sp_rect.end.y + 1), UiTheme.COL_TEXT, 1.0)
 	draw_rect(sp_rect, UiTheme.COL_LINE, false, 1.0)
 	_text(o + Vector2(148, 26), "%+d" % player.sp)
+	# 흐트러짐 (정신력 막대 바로 아래 가는 막대): 가득 차면 잠시 행동 불가
+	var st_rect := Rect2(o + Vector2(52, 28), Vector2(90, 2))
+	draw_rect(st_rect, Color(0, 0, 0, 0.6))
+	var st_col := Color("#f0d060") if not player.is_staggered() else Color(1, 0.95, 0.6, 0.5 + 0.5 * sin(Time.get_ticks_msec() / 60.0))
+	draw_rect(Rect2(st_rect.position, Vector2(st_rect.size.x * (1.0 if player.is_staggered() else player.stagger_ratio()), 2)), st_col)
 	# 상태 효과: 이름 위력/횟수 (예: 화상 2/3)
 	_draw_status(o + Vector2(210, 12))
 	# 오른쪽(상단 버튼 왼쪽): 구역·층·남은 적. 4:3 화면에서도 상태 효과와 겹치지 않게 오른쪽 정렬
@@ -896,7 +901,9 @@ func status_entries() -> Array:
 			out.append(["%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)], Dante.STATUS_COLORS[k]])
 	if player.damage_down > 0.0:
 		out.append(["피해량 -%d%%" % int(round(player.damage_down * 100.0)), Color("#e8a040")])
-	if player.is_frozen():
+	if player.is_staggered():
+		out.append(["흐트러짐 %.1f초" % player.stagger_t, Color("#f0d060")])
+	if player.frozen_t > 0.0:
 		out.append(["얼어붙음 %.1f초" % player.frozen_t, Color("#a8e0ff")])
 	elif player.freeze_hits > 0:
 		out.append(["빙결 %d/%d" % [player.freeze_hits, Dante.FREEZE_HITS], Color("#a8e0ff")])
@@ -1082,7 +1089,10 @@ func _draw_cards() -> void:
 		var cost := int(Cards.get_def(id)["cost"])
 		draw_circle(r.position + Vector2(7, 7), 5.5, Color(0, 0, 0, 0.7))
 		_text(r.position + Vector2(2, 11), str(cost), Color("#f2d060"), HORIZONTAL_ALIGNMENT_CENTER, 10)
-		_text(r.position + Vector2(0, r.size.y - 4), Cards.short_of(id), UiTheme.COL_TEXT if ok else UiTheme.COL_DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		var ident := Cards.is_identity(id)
+		if ident:  # 인격 카드: 금빛 안쪽 테두리 + 별
+			draw_rect(r.grow(-2.0), Color(1, 0.85, 0.5, 0.55 + 0.25 * sin(Time.get_ticks_msec() / 200.0)), false, 1.0)
+		_text(r.position + Vector2(0, r.size.y - 4), Cards.short_of(id) + ("★" if ident else ""), UiTheme.COL_TEXT if ok else UiTheme.COL_DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		_text(r.position + Vector2(r.size.x - 9, 11), "ZXC"[i], UiTheme.COL_DIM)
 
 

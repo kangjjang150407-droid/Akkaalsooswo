@@ -114,6 +114,44 @@ func _run() -> void:
 	if mode == "tutorial":  # 파우스트 튜토리얼 창 (글자 연출 끝난 상태)
 		main.hud.open_tutorial(Tutorial.PAGES)
 		main.hud.tutorial_panel.next_page()
+	if mode == "identity_deck":  # 인격 카드를 얻은 뒤 도상구축 창 (인격 카드 줄이 보이게 아래로)
+		main.grant_identities("1")
+		main.grant_identities("2")
+		hud.close_dialog()
+		main.enter_bus(5)
+		await physics_frame
+		hud.open_deck()
+		await process_frame
+		var sc := hud.deck_panel._rows.get_parent() as ScrollContainer
+		sc.scroll_vertical = 10000
+	if mode == "identity_fight":  # 전투: 인격 카드 손패 + 피냐타 파티 소환 + 적 머리 위 출혈·파열
+		main.grant_identities("1")
+		main.grant_identities("2")
+		hud.close_dialog()
+		main.start_stage(0)
+		for i in 3:
+			await physics_frame
+		var k := 0
+		for e: Node in get_nodes_in_group("enemies"):
+			(e as Node2D).global_position = player.global_position + Vector2(30 + k * 16, (k % 2) * 10 - 5)
+			(e as Enemy).max_hp = 999
+			(e as Enemy).hp = 999
+			k += 1
+		player.facing = Vector2.RIGHT
+		player.cards.light = 5.0
+		player.cards.hand = ["id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi"]
+		player.try_card(0)
+		player.cards.light = 5.0
+		player.cards.hand[0] = "id_gr_gcorp"
+		player.try_card(1)
+		player.cards.light = 5.0
+		player.cards.hand[1] = "id_ou_gcorp"
+		player.stagger = player.stagger_max() * 0.45
+		player.try_card(2)
+		player.cards.hand[2] = "id_si_mariachi"
+		player.cards.light = 4.0
+		for i in 3:
+			await process_frame
 	if mode == "deck":  # 도상구축 창
 		main.enter_bus(5)
 		await physics_frame

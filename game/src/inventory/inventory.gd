@@ -144,7 +144,7 @@ static func _int_dict(v: Variant) -> Dictionary:
 	var out := {}
 	if v is Dictionary:
 		for k: Variant in v:
-			if Cards.DEFS.has(str(k)) and int(v[k]) > 0:
+			if not Cards.get_def(str(k)).is_empty() and int(v[k]) > 0:
 				out[str(k)] = int(v[k])
 	return out
 

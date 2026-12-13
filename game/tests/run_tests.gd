@@ -776,6 +776,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _rewind_tests(main, player, hud)
 	await _gfx_tests(main, player, hud)
 	await _tutorial_tests(hud)
+	await _identity_tests(main, player, hud)
 
 
 func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
@@ -822,6 +823,136 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 	main.start_stage(0)
 	await _frames(3)
 	player.hp = player.max_hp
+
+
+## 전투 하나를 새로 열고, 적 하나만 단테 앞에 둔다.
+func _one_enemy(main: Node, player: Dante) -> Enemy:
+	main.start_stage(0)
+	await _frames(3)
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	for e: Node in get_nodes_in_group("enemies"):
+		(e as Node2D).global_position = player.global_position + Vector2(900, 900)
+	var en: Enemy = get_nodes_in_group("enemies")[0]
+	en.max_hp = 9999
+	en.hp = 9999
+	en.global_position = player.global_position + player.facing * 28.0
+	return en
+
+
+func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
+	paused = false
+	hud.close_dialog()
+	_ok(Cards.IDENTITY_ORDER.size() == 5 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.LOOKS.has(id)), "인격 카드 5종 정의 + 옷차림")
+	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2, "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종")
+	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
+	# 획득
+	player.inventory.cards_owned = Cards.starter_owned()
+	player.inventory.deck = Cards.starter_deck()
+	var got: Array = main.grant_identities("1")
+	_ok(got.size() == 3 and int(player.inventory.cards_owned["id_fa_lobotomy"]) == Cards.COPY_MAX and int(player.inventory.deck["id_ou_gcorp"]) == 1 and hud.is_dialog_open(), "스테이지 1 클리어: 3장씩 획득, 덱에 1장, 안내 창")
+	hud.close_dialog()
+	_ok(main.grant_identities("1").is_empty(), "이미 가진 인격 카드는 다시 안 줌")
+	_ok(Cards.validate(player.inventory.deck, player.inventory.cards_owned) == "" and Cards.deck_size(player.inventory.deck) == 27, "인격 카드가 든 덱도 규칙 통과 (27장)")
+	var inv2 := Inventory.new(40)
+	inv2.load_dict(player.inventory.to_dict())
+	_ok(int(inv2.cards_owned.get("id_gr_gcorp", 0)) == 3 and int(inv2.deck.get("id_gr_gcorp", 0)) == 1, "인격 카드 저장/불러오기")
+	# 그림: 기본 수감자 그림은 그대로, 인격 그림은 다르다
+	var base := SinnerArt.pose_texture("hong_lu", "idle").get_image()
+	var b0 := base.get_pixel(base.get_width() / 2, base.get_height() / 2)
+	var idi := IdentityArt.pose_texture("id_hl_kkk", "idle").get_image()
+	_ok(SinnerArt.pose_texture("hong_lu", "idle").get_image().get_pixel(base.get_width() / 2, base.get_height() / 2) == b0 and idi.get_data() != base.get_data(), "인격 옷차림 그림 (기본 그림은 안 바뀜)")
+	_ok(IdentityArt.strike_frames("id_si_mariachi").get_frame_count("strike") == 4, "인격 소환 동작 4프레임")
+	# 적 정신력
+	var en: Enemy = await _one_enemy(main, player)
+	en.sp = 0
+	en.take_hit(1, Vector2.ZERO)
+	_ok(en.sp == -Enemy.SP_HIT_LOSS, "적이 맞으면 정신력 -2")
+	for i in 40:
+		en.take_hit(1, Vector2.ZERO)
+	_ok(en.sp == -Enemy.SP_MAX, "적 정신력 최저 -45")
+	# 그레고르: 파열 1, 회복 10%, 파열 있으면 +30%
+	var h := player.cards
+	player.hp = 50
+	h.hand[0] = "id_gr_gcorp"
+	h.light = 5.0
+	_ok(player.try_card(0) == 1 and en.status_potency("rupture") == 1 and player.hp > 50, "내장 파기: 파열 1 + 피해의 10%% 회복 (체력 50 → %d)" % player.hp)
+	_ok(player.identity_mult(Cards.get_def("id_gr_gcorp"), en, main) > 1.29, "내장 파기: 대상에게 파열이 있으면 피해 +30%")
+	var hp1 := en.hp
+	en.take_hit(1, Vector2.ZERO)
+	_ok(hp1 - en.hp >= 2 and not en.status.has("rupture"), "적 파열: 맞으면 위력만큼 추가 피해, 횟수 소진")
+	# 파우스트: 파열 5, 안 맞았으면 +100%
+	player.unhurt = true
+	_ok(is_equal_approx(player.identity_mult(Cards.get_def("id_fa_lobotomy"), en, main), 2.0), "기회 노리기: 피해를 안 받았으면 피해 +100%")
+	player._invuln_t = 0.0
+	player.take_damage(1, Vector2.ZERO)
+	_ok(not player.unhurt and is_equal_approx(player.identity_mult(Cards.get_def("id_fa_lobotomy"), en, main), 1.0), "한 번 맞으면 보너스 없음")
+	h.hand[0] = "id_fa_lobotomy"
+	h.light = 5.0
+	player.try_card(0)
+	_ok(en.status_potency("rupture") == 5, "기회 노리기: 파열 5")
+	# 홍루: 출혈 1, 정신력 10당 +10%
+	player.set_sp(30)
+	var dq := Cards.get_def("id_hl_kkk").duplicate()
+	dq["lucky_chance"] = 0.0
+	_ok(is_equal_approx(player.identity_mult(dq, en, main), 1.3), "난도질: 정신력 30 → 피해 +30%")
+	dq["lucky_chance"] = 1.0
+	_ok(is_equal_approx(player.identity_mult(dq, en, main), 3.3), "난도질: 50% 확률 발동 시 +200%")
+	player.set_sp(0)
+	h.hand[0] = "id_hl_kkk"
+	h.light = 5.0
+	player.try_card(0)
+	_ok(en.status_potency("bleed") >= 1, "난도질: 출혈 부여")
+	var hp2 := en.hp
+	en._release_attack(player, true, Vector2.ZERO, 999.0)
+	_ok(en.hp < hp2, "적 출혈: 공격할 때 위력만큼 피해")
+	# 오티스: 대상 피해량 -10%
+	var dm0 := en.damage_mult()
+	h.hand[0] = "id_ou_gcorp"
+	h.light = 5.0
+	player.try_card(0)
+	_ok(is_equal_approx(en.weaken, 0.1) and en.damage_mult() < dm0, "기합: 대상이 주는 피해 -10%")
+	# 싱클레어: 크리티컬 확률, 흐트러짐 회복
+	en.sp = 0
+	_ok(Dante.crit_chance(en) == 0.0, "피냐타 파티: 대상 정신력 0 이상이면 크리티컬 없음")
+	en.sp = -45
+	_ok(is_equal_approx(Dante.crit_chance(en), 1.0) and is_equal_approx(player.identity_mult(Cards.get_def("id_si_mariachi"), en, main), Cards.CRIT_MULT), "피냐타 파티: 정신력 -45 → 크리티컬 100% (피해 x1.5)")
+	en.sp = -18
+	_ok(is_equal_approx(Dante.crit_chance(en), 0.4), "피냐타 파티: 정신력에 비례 (-18 → 40%)")
+	player.stagger = 40.0
+	h.hand[0] = "id_si_mariachi"
+	h.light = 5.0
+	player.try_card(0)
+	_ok(player.stagger < 40.0, "피냐타 파티: 피해의 50%%만큼 흐트러짐 회복 (40 → %.1f)" % player.stagger)
+	# 단테 흐트러짐
+	player.hp = player.max_hp
+	player.stagger = 0.0
+	player._invuln_t = 0.0
+	player.take_damage(int(player.stagger_max()) + 5, Vector2.ZERO)
+	_ok(player.is_staggered() and player.is_frozen() and player.try_card(1) == -1, "단테 흐트러짐: 받은 피해가 최대 체력 60%% 쌓이면 행동 불가")
+	_ok(hud.status_text().contains("흐트러짐"), "상태 줄에 흐트러짐 표시")
+	var hp3 := player.hp
+	player._invuln_t = 0.0
+	player.take_damage(10, Vector2.ZERO)
+	_ok(hp3 - player.hp == 15, "흐트러진 동안 받는 피해 +50%% (10 → %d)" % (hp3 - player.hp))
+	player.stagger_t = 0.01
+	await _frames(3)
+	_ok(not player.is_staggered(), "흐트러짐 풀림")
+	player.stagger = 10.0
+	player.begin_fight()
+	_ok(player.stagger == 0.0 and player.unhurt, "새 전투: 흐트러짐 초기화, 피해 안 받음 다시")
+	# 도상구축 창: 얻은 인격 카드만 보인다
+	main.enter_bus(5)
+	await _frames(2)
+	hud.open_deck()
+	await _frames(1)
+	var rows := hud.deck_panel._rows
+	_ok(rows.get_node("id_gr_gcorp").visible and not rows.get_node("id_hl_kkk").visible, "도상구축 창: 얻은 인격 카드만 보임")
+	hud.deck_panel.try_close()
+	player.inventory.cards_owned = Cards.starter_owned()
+	player.inventory.deck = Cards.starter_deck()
+	player.clear_status()
 
 
 func _tutorial_tests(hud: Hud) -> void:
@@ -1023,6 +1154,8 @@ func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 
 	# 빙결: 7회 적중 → 5초 얼어붙음
 	main.start_stage(16)
+	hud.close_dialog()  # 앞에서 큰 스테이지를 깨면 인격 카드 획득 창이 열려 있을 수 있다
+	paused = false
 	await _frames(2)
 	var fs: Enemy = _first("frozen_slave")
 	var wn: Enemy = _first("woken_neighbor")
@@ -1038,7 +1171,7 @@ func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(player.try_attack() == -1 and not player.try_dodge(), "얼어붙으면 공격·회피 불가")
 	player.frozen_t = 0.05
 	await _frames(6)
-	_ok(not player.is_frozen(), "시간이 지나면 풀림")
+	_ok(player.frozen_t == 0.0, "시간이 지나면 풀림")
 	player.hp = player.max_hp
 	player.clear_status()
 

@@ -110,6 +110,11 @@ func _ready() -> void:
 
 	if Checkpoint.has() and not Checkpoint.inventory_data.is_empty():
 		player.inventory.load_dict(Checkpoint.inventory_data)
+	# 이전 버전 저장: 이미 스테이지 1을 지났으면 그 인격 카드를 준다 (대화창 없이)
+	for ch_i in range(1, int(chapter_of(first))):
+		for id: String in Cards.identities_for_chapter(str(ch_i)):
+			if int(player.inventory.cards_owned.get(id, 0)) == 0:
+				player.inventory.cards_owned[id] = Cards.COPY_MAX
 	enter_bus(first)
 
 	if Tutorial.auto_open:
@@ -220,6 +225,7 @@ func _spawn_fight(st: Dictionary, rebuild: bool) -> void:
 	_next_wave_t = -1.0
 	_clear_actors()
 	player.reset_cards()
+	player.begin_fight()
 	if rebuild:
 		_rebuild_map(st["theme"])
 	var total := 0
@@ -303,6 +309,7 @@ func _on_enemy_died(_e: Enemy) -> void:
 			_spawn_bus_on_field()
 		else:
 			var ch := chapter_of(stage_index)
+			grant_identities(ch)
 			hud.show_stage_clear("스테이지 %s 클리어" % ch, "%s ~ %s 돌파" % [STAGES[first_of_chapter(ch)]["id"], stage_id()])
 
 
@@ -314,9 +321,29 @@ func _spawn_bus_on_field() -> void:
 	world.add_child(bus)
 	GameAudio.play("stage_clear", 0.0)
 	if chapter_of(stage_index + 1) != chapter_of(stage_index):  # 큰 스테이지의 마지막 (예: 1-5 → 스테이지 2)
+		grant_identities(chapter_of(stage_index))
 		hud.show_toast("스테이지 %s 클리어! 메피스토펠레스를 타고 스테이지 %s로" % [chapter_of(stage_index), chapter_of(stage_index + 1)])
 	else:
 		hud.show_toast("스테이지 %s 클리어 — 메피스토펠레스가 도착했다" % stage_id())
+
+
+## 큰 스테이지 클리어 보상: 인격 카드 (사용자 지정 획득 조건). 3장을 갖고, 덱에 자리가 있으면 1장 넣는다.
+## 이미 가진 카드는 다시 주지 않는다. 받은 카드 id 목록을 돌려준다.
+func grant_identities(ch: String) -> Array:
+	var got: Array = []
+	var inv := player.inventory
+	for id: String in Cards.identities_for_chapter(ch):
+		if int(inv.cards_owned.get(id, 0)) > 0:
+			continue
+		inv.cards_owned[id] = Cards.COPY_MAX
+		if Cards.deck_size(inv.deck) < Cards.DECK_MAX:
+			inv.deck[id] = 1
+		got.append(id)
+	if not got.is_empty():
+		var names: Array = got.map(func(id: String) -> String: return "%s - %s" % [Cards.sinner_of(id), Cards.name_of(id)])
+		hud.show_dialog("인격 카드 획득", "\n".join(names) + "\n\n도상구축 책상에서 덱을 조정할 수 있습니다.", [["확인", null]])
+		GameAudio.play("card")
+	return got
 
 
 ## 큰 스테이지 번호: "2-12" → "2"
