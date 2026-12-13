@@ -112,6 +112,9 @@ func _ready() -> void:
 		player.inventory.load_dict(Checkpoint.inventory_data)
 	enter_bus(first)
 
+	if Tutorial.auto_open:
+		hud.open_tutorial(Tutorial.pending())  # 첫 실행: 전부 / 업데이트 뒤: 새 페이지만
+
 	updater = UpdateChecker.new()
 	updater.update_available.connect(_on_update_available)
 	add_child(updater)

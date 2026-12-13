@@ -11,6 +11,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := args[0] if args.size() > 0 else "user://shot.png"
 	var mode := args[1] if args.size() > 1 else "field"
+	Tutorial.auto_open = false
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	for i in 10:
@@ -110,6 +111,9 @@ func _run() -> void:
 		b.global_position = player.global_position + Vector2(40, 0)
 		while not b.is_staggered():
 			b.take_hit(40, Vector2.RIGHT)
+	if mode == "tutorial":  # 파우스트 튜토리얼 창 (글자 연출 끝난 상태)
+		main.hud.open_tutorial(Tutorial.PAGES)
+		main.hud.tutorial_panel.next_page()
 	if mode == "deck":  # 도상구축 창
 		main.enter_bus(5)
 		await physics_frame

@@ -57,6 +57,7 @@ func _run() -> void:
 	GameAudio.load_settings()
 	GameAudio.music_on = true
 	GameAudio.sfx_on = true
+	Tutorial.auto_open = false
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await _frames(5)
@@ -774,6 +775,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.hp = player.max_hp
 	await _rewind_tests(main, player, hud)
 	await _gfx_tests(main, player, hud)
+	await _tutorial_tests(hud)
 
 
 func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
@@ -820,6 +822,34 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 	main.start_stage(0)
 	await _frames(3)
 	player.hp = player.max_hp
+
+
+func _tutorial_tests(hud: Hud) -> void:
+	print("== 튜토리얼 (파우스트)")
+	var now := UpdateChecker.VERSION
+	_ok(Tutorial.PAGES.any(func(p: Dictionary) -> bool: return int(p["since"]) == now), "튜토리얼: 현재 버전(%d) 새 페이지가 있다 — 업데이트마다 추가할 것" % now)
+	_ok(Tutorial.latest_since() <= now, "튜토리얼: 미래 버전 페이지 없음")
+	_ok(Tutorial.pages_since(0).size() == Tutorial.PAGES.size(), "튜토리얼: 처음 실행이면 전부")
+	_ok(Tutorial.pages_since(now - 1).all(func(p: Dictionary) -> bool: return int(p["since"]) == now), "튜토리얼: 업데이트 뒤엔 새 페이지만")
+	_ok(Tutorial.pages_since(now).is_empty(), "튜토리얼: 이미 본 버전이면 안 뜸")
+	var keep := Tutorial.load_seen()
+	hud.open_tutorial(Tutorial.pages_since(now - 1))
+	_ok(hud.is_tutorial_open() and paused and hud.modal_open(), "튜토리얼: 열리면 일시정지")
+	await _frames(2)
+	var tp := hud.tutorial_panel
+	tp.next_page()  # 글자 연출 건너뛰기
+	_ok(tp._text.visible_characters == -1 and tp.index == 0, "튜토리얼: 첫 누름은 글자를 전부 보여 줌")
+	for i in 20:
+		if not hud.is_tutorial_open():
+			break
+		tp.next_page()
+	_ok(not hud.is_tutorial_open() and not paused, "튜토리얼: 끝까지 넘기면 닫히고 재개")
+	_ok(Tutorial.load_seen() == now and Tutorial.pending().is_empty(), "튜토리얼: 본 버전 저장 → 다음 실행엔 안 뜸")
+	hud.replay_tutorial()
+	_ok(hud.is_tutorial_open() and hud.tutorial_panel.pages.size() == Tutorial.PAGES.size(), "튜토리얼: 일시정지 메뉴에서 전부 다시 보기")
+	hud.tutorial_panel.finish()
+	Tutorial.save_seen(keep)
+	_ok(not paused, "튜토리얼: 건너뛰기로 닫힘")
 
 
 func _gfx_tests(main: Node, player: Dante, hud: Hud) -> void:

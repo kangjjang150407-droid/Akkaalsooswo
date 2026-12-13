@@ -43,6 +43,7 @@ var _toast: Label
 var _toast_t := 0.0
 var inventory_panel: InventoryPanel
 var deck_panel: DeckPanel
+var tutorial_panel: TutorialPanel
 var _pause_panel: Control
 var _over_panel: Control
 var _over_stats: Label
@@ -87,10 +88,14 @@ func _ready() -> void:
 	deck_panel.closed.connect(close_deck)
 	add_child(deck_panel)
 
-	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["배경음악", toggle_music], ["효과음", toggle_sfx], ["그래픽", toggle_graphics], ["코드 입력", open_code_panel], ["스테이지 선택 (관리자)", open_stage_select], ["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start]])
+	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["배경음악", toggle_music], ["효과음", toggle_sfx], ["그래픽", toggle_graphics], ["코드 입력", open_code_panel], ["스테이지 선택 (관리자)", open_stage_select], ["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start], ["튜토리얼", replay_tutorial]])
 	_refresh_sound_buttons()
 	_stage_btn = (_pause_panel.get_meta("box") as VBoxContainer).get_child(6) as Button
 	_build_code_panel()
+	tutorial_panel = TutorialPanel.new()
+	tutorial_panel.visible = false
+	tutorial_panel.closed.connect(_on_tutorial_closed)
+	add_child(tutorial_panel)
 	var ver := Label.new()
 	ver.text = "버전 " + UpdateChecker.VERSION_NAME
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -381,7 +386,7 @@ func modal_open() -> bool:
 
 
 func _modal_open() -> bool:
-	return inventory_panel.visible or deck_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible or is_dialog_open() or _code_panel.visible or (_stage_panel != null and _stage_panel.visible) or is_menu_open()
+	return inventory_panel.visible or deck_panel.visible or tutorial_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible or is_dialog_open() or _code_panel.visible or (_stage_panel != null and _stage_panel.visible) or is_menu_open()
 
 
 func _input(event: InputEvent) -> void:
@@ -528,6 +533,28 @@ func close_deck() -> void:
 	get_tree().paused = false
 
 
+## 튜토리얼 (파우스트). pages 가 비어 있으면 아무것도 안 한다.
+func open_tutorial(pages: Array) -> void:
+	if pages.is_empty():
+		return
+	_release_all_touches()
+	_pause_panel.visible = false
+	tutorial_panel.open(pages)
+	get_tree().paused = true
+
+
+func replay_tutorial() -> void:
+	open_tutorial(Tutorial.PAGES)
+
+
+func _on_tutorial_closed() -> void:
+	get_tree().paused = false
+
+
+func is_tutorial_open() -> bool:
+	return tutorial_panel.visible
+
+
 func is_deck_open() -> bool:
 	return deck_panel.visible
 
@@ -538,7 +565,7 @@ func _close_inventory() -> void:
 
 
 func _toggle_pause() -> void:
-	if _over_panel.visible or inventory_panel.visible or _clear_panel.visible:
+	if _over_panel.visible or inventory_panel.visible or _clear_panel.visible or tutorial_panel.visible:
 		return
 	if _code_panel.visible or (_stage_panel != null and _stage_panel.visible):
 		return
