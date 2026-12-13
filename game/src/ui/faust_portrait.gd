@@ -125,7 +125,7 @@ func _ellipse(c: Vector2, rx: float, ry: float, top: Color, bot: Color) -> void:
 func _draw() -> void:
 	# 뒤 배경: 은은한 금빛 후광
 	for i in 6:
-		_circle(Vector2(100, 120), 95.0 - i * 12.0, Color(1.0, 0.82, 0.45, 0.035 + i * 0.012))
+		_circle(Vector2(100, 118), 92.0 - i * 12.0, Color(1.0, 0.82, 0.45, 0.03 + i * 0.01))
 	_draw_back_hair()
 	_draw_body()
 	_draw_neck_face()
@@ -134,117 +134,115 @@ func _draw() -> void:
 
 
 func _draw_back_hair() -> void:
-	_grad([Vector2(100, 16), Vector2(134, 22), Vector2(152, 48), Vector2(156, 90), Vector2(153, 128), Vector2(144, 154),
-		Vector2(124, 150), Vector2(100, 154), Vector2(76, 150), Vector2(56, 154), Vector2(47, 128), Vector2(44, 90), Vector2(48, 48), Vector2(66, 22)], HAIR_SH, HAIR_DEEP)
+	# 뒷머리: 둥근 단발, 턱 아래에서 안쪽으로 말린다
+	_grad([Vector2(100, 30), Vector2(130, 34), Vector2(148, 56), Vector2(153, 92), Vector2(152, 128), Vector2(147, 152), Vector2(133, 160),
+		Vector2(100, 154), Vector2(67, 160), Vector2(53, 152), Vector2(48, 128), Vector2(47, 92), Vector2(52, 56), Vector2(70, 34)], HAIR_SH, HAIR_DEEP, 8)
 
 
 func _draw_body() -> void:
-	# 스웨터 몸통 (어깨선은 부드럽게)
-	_grad([Vector2(48, 200), Vector2(66, 184), Vector2(100, 178), Vector2(134, 184), Vector2(152, 200), Vector2(156, 262), Vector2(44, 262)], KNIT_HI, KNIT_SH)
-	# 꽈배기 무늬 세 줄
-	for col: float in [86.0, 100.0, 114.0]:
-		for k in 6:
-			var y := 192.0 + k * 11.0
-			_line([Vector2(col - 3, y), Vector2(col, y + 5), Vector2(col + 3, y)], Color(KNIT_SH, 0.8), 1.6, 3)
-	# 조끼 (가슴 아래, 브이넥) + 벨트·버클·D링
-	_grad([Vector2(64, 262), Vector2(66, 226), Vector2(84, 216), Vector2(100, 232), Vector2(116, 216), Vector2(134, 226), Vector2(136, 262)], Color("#34353f"), VEST, 3)
-	_fill([Vector2(64, 244), Vector2(136, 244), Vector2(136, 251), Vector2(64, 251)], Color("#17171d"), Color(0, 0, 0, 0), 1.0, 1)
-	_fill([Vector2(93, 241), Vector2(107, 241), Vector2(107, 254), Vector2(93, 254)], METAL, Color("#7c808c"), 1.0, 1)
-	_fill([Vector2(97, 245), Vector2(103, 245), Vector2(103, 250), Vector2(97, 250)], Color("#17171d"), Color(0, 0, 0, 0), 1.0, 1)
-	_line([Vector2(120, 226), Vector2(124, 231), Vector2(120, 236)], METAL, 2.0, 3)
-	# 어깨에 걸친 검은 코트: 둥근 어깨 + 곧게 떨어지는 앞자락
+	# 스웨터 몸통 (좁은 어깨, 완만한 경사)
+	_grad([Vector2(58, 190), Vector2(80, 180), Vector2(100, 183), Vector2(120, 180), Vector2(142, 190), Vector2(152, 214), Vector2(154, 256), Vector2(46, 256), Vector2(48, 214)], KNIT_HI, KNIT_SH)
+	for col: float in [92.0, 108.0]:  # 꽈배기 무늬 (옅게)
+		for k in 7:
+			var y := 192.0 + k * 10.0
+			_line([Vector2(col - 3, y), Vector2(col, y + 4), Vector2(col + 3, y)], Color(KNIT_SH, 0.55), 1.4, 3)
+	# 조끼 (브이넥) + 벨트 + 버클
+	_grad([Vector2(66, 262), Vector2(66, 200), Vector2(80, 192), Vector2(100, 238), Vector2(120, 192), Vector2(134, 200), Vector2(134, 262)], Color("#383944"), VEST, 1)
+	_line([Vector2(80, 192), Vector2(100, 238), Vector2(120, 192)], Color("#55566a"), 1.4, 1)
+	_fill([Vector2(66, 246), Vector2(134, 246), Vector2(134, 252), Vector2(66, 252)], Color("#17171d"), Color(0, 0, 0, 0), 1.0, 1)
+	_fill([Vector2(95, 243), Vector2(105, 243), Vector2(105, 255), Vector2(95, 255)], METAL, Color("#7c808c"), 1.0, 1)
+	_fill([Vector2(98, 246), Vector2(102, 246), Vector2(102, 252), Vector2(98, 252)], Color("#17171d"), Color(0, 0, 0, 0), 1.0, 1)
+	# 어깨에 걸친 검은 코트: 둥근 어깨 → 곧게 떨어지는 앞자락
 	for side: float in [-1.0, 1.0]:
-		var pts := [Vector2(100 + 34 * side, 180), Vector2(100 + 62 * side, 186), Vector2(100 + 86 * side, 204), Vector2(100 + 96 * side, 236), Vector2(100 + 98 * side, 262),
-			Vector2(100 + 40 * side, 262), Vector2(100 + 42 * side, 222), Vector2(100 + 36 * side, 196)]
-		_grad(pts, COAT_HI if side < 0 else COAT_HI.darkened(0.15), COAT, 4)
-		_line([Vector2(100 + 36 * side, 196), Vector2(100 + 42 * side, 222), Vector2(100 + 40 * side, 262)], Color("#4a4b58"), 1.4, 3)  # 앞자락 모서리 빛
-		_line([Vector2(100 + 40 * side, 183), Vector2(100 + 66 * side, 190), Vector2(100 + 84 * side, 206)], Color("#55566a"), 1.5, 4)  # 어깨 솔기
-	# 오른쪽 어깨 붉은 표식 두 개, 왼쪽 가슴 스티치 xxxx
-	_fill([Vector2(160, 214), Vector2(173, 212), Vector2(174, 218), Vector2(161, 220)], RED, Color(0, 0, 0, 0), 1.0, 1)
-	_fill([Vector2(163, 226), Vector2(175, 224), Vector2(176, 230), Vector2(164, 232)], RED, Color(0, 0, 0, 0), 1.0, 1)
+		var x := func(dx: float) -> float: return 100.0 + dx * side
+		var pts := [Vector2(x.call(14), 180), Vector2(x.call(38), 181), Vector2(x.call(56), 194), Vector2(x.call(66), 222), Vector2(x.call(70), 262),
+			Vector2(x.call(32), 262), Vector2(x.call(34), 228), Vector2(x.call(30), 200), Vector2(x.call(20), 188)]
+		_grad(pts, COAT_HI, COAT, 5)
+		_line([Vector2(x.call(20), 188), Vector2(x.call(30), 200), Vector2(x.call(34), 228), Vector2(x.call(32), 262)], Color("#5a5b6b"), 1.6, 4)  # 앞자락 가장자리 빛
+		_line([Vector2(x.call(24), 182), Vector2(x.call(42), 184), Vector2(x.call(55), 196)], Color(1, 1, 1, 0.16), 2.2, 4)  # 어깨 윤기
+	# 붉은 표식 두 개 (화면 오른쪽 어깨), 왼쪽 가슴 스티치
+	_fill([Vector2(140, 206), Vector2(151, 203), Vector2(153, 208), Vector2(142, 211)], RED, Color(0, 0, 0, 0), 1.0, 1)
+	_fill([Vector2(143, 216), Vector2(154, 213), Vector2(156, 218), Vector2(145, 221)], RED, Color(0, 0, 0, 0), 1.0, 1)
 	for i in 4:
-		var x := 30.0 + i * 6.0
-		_line([Vector2(x, 230), Vector2(x + 4, 235)], COAT_HI.lightened(0.2), 1.2, 1)
-		_line([Vector2(x + 4, 230), Vector2(x, 235)], COAT_HI.lightened(0.2), 1.2, 1)
+		var sx := 44.0 + i * 5.0
+		_line([Vector2(sx, 232), Vector2(sx + 3.5, 236)], Color(1, 1, 1, 0.35), 1.1, 1)
+		_line([Vector2(sx + 3.5, 232), Vector2(sx, 236)], Color(1, 1, 1, 0.35), 1.1, 1)
 
 
 func _draw_neck_face() -> void:
-	# 목
-	_grad([Vector2(88, 134), Vector2(112, 134), Vector2(113, 170), Vector2(87, 170)], SKIN_SH, SKIN)
-	# 터틀넥 칼라 (골지)
-	_grad([Vector2(80, 160), Vector2(100, 155), Vector2(120, 160), Vector2(124, 186), Vector2(100, 190), Vector2(76, 186)], KNIT_HI, KNIT)
-	for i in 9:
-		var x := 82.0 + i * 4.5
-		_line([Vector2(x, 160), Vector2(x - 0.5, 186)], KNIT_SH, 1.3, 1)
-	# 얼굴 (갸름한 V 턱)
-	_fill([Vector2(64, 76), Vector2(66, 104), Vector2(74, 126), Vector2(88, 142), Vector2(100, 148), Vector2(112, 142), Vector2(126, 126), Vector2(134, 104), Vector2(136, 76), Vector2(100, 62)], SKIN, SKIN_LINE, 1.4, 8)
-	_fill([Vector2(88, 142), Vector2(100, 150), Vector2(112, 142), Vector2(112, 156), Vector2(88, 156)], Color(SKIN_SH.darkened(0.08), 0.9))  # 턱 아래 그림자
-	_fill([Vector2(130, 100), Vector2(134, 104), Vector2(126, 126), Vector2(114, 140), Vector2(124, 122)], Color(SKIN_SH, 0.7))  # 오른뺨 그늘
-	# 앞머리 아래 그림자
-	_fill([Vector2(65, 78), Vector2(100, 70), Vector2(135, 78), Vector2(134, 92), Vector2(118, 86), Vector2(100, 94), Vector2(82, 86), Vector2(66, 94)], Color(SKIN_SH, 0.85))
-	# 볼 홍조 (빗금)
+	# 목 (짧게) + 턱 그림자
+	_grad([Vector2(90, 136), Vector2(110, 136), Vector2(111, 166), Vector2(89, 166)], SKIN_SH.darkened(0.05), SKIN_SH, 1)
+	# 터틀넥 칼라 (접힌 골지)
+	_grad([Vector2(81, 162), Vector2(100, 157), Vector2(119, 162), Vector2(122, 175), Vector2(118, 186), Vector2(100, 189), Vector2(82, 186), Vector2(78, 175)], KNIT_HI, KNIT, 5)
+	for i in 8:
+		var lx := 85.0 + i * 4.3
+		_line([Vector2(lx, 163), Vector2(lx, 185)], Color(KNIT_SH, 0.5), 1.1, 1)
+	# 얼굴: 부드러운 갸름한 턱
+	_fill([Vector2(68, 84), Vector2(69, 108), Vector2(76, 128), Vector2(88, 142), Vector2(100, 148), Vector2(112, 142), Vector2(124, 128), Vector2(131, 108), Vector2(132, 84), Vector2(118, 64), Vector2(100, 60), Vector2(82, 64)], SKIN, Color(SKIN_LINE, 0.8), 1.2, 8)
+	# 앞머리가 드리운 그림자
+	_fill([Vector2(69, 86), Vector2(100, 80), Vector2(131, 86), Vector2(130, 100), Vector2(116, 96), Vector2(100, 104), Vector2(84, 96), Vector2(70, 100)], Color(SKIN_SH, 0.7), Color(0, 0, 0, 0), 1.0, 6)
+	# 볼 홍조 (은은하게)
 	for side: float in [-1.0, 1.0]:
-		var cx := 100.0 + side * 25.0
-		_circle(Vector2(cx, 124), 8.0, Color(0.96, 0.7, 0.7, 0.22))
-		for i in 3:
-			_line([Vector2(cx - 4 + i * 3.5, 121), Vector2(cx - 6 + i * 3.5, 126)], Color(0.92, 0.55, 0.58, 0.55), 1.1, 1)
-	# 코와 입
-	_line([Vector2(101, 118), Vector2(99, 124), Vector2(101, 125)], SKIN_LINE, 1.2, 3)
+		var cx := 100.0 + side * 21.0
+		_ellipse(Vector2(cx, 127), 8.0, 4.0, Color(0.97, 0.66, 0.68, 0.22), Color(0.97, 0.66, 0.68, 0.16))
+		for i in 2:
+			_line([Vector2(cx - 2 + i * 4, 125), Vector2(cx - 3.5 + i * 4, 128.5)], Color(0.92, 0.55, 0.58, 0.35), 1.0, 1)
+	# 코와 입 (작게)
+	_line([Vector2(100.5, 126), Vector2(99.5, 129.5)], Color(SKIN_LINE, 0.8), 1.1, 1)
 	if mouth_open > 0.05:
-		_fill([Vector2(96, 135), Vector2(104, 135), Vector2(102, 135 + 3.0 * mouth_open), Vector2(98, 135 + 3.0 * mouth_open)], Color("#c9706e"))
+		_fill([Vector2(96.5, 137), Vector2(103.5, 137), Vector2(102, 137 + 3.5 * mouth_open), Vector2(98, 137 + 3.5 * mouth_open)], Color("#c76f6f"))
 	else:
-		_line([Vector2(95, 135), Vector2(100, 136), Vector2(105, 135)], Color("#c98a86"), 1.4, 3)
+		_line([Vector2(96, 137.5), Vector2(100, 138.5), Vector2(104, 137.5)], Color("#c4807d"), 1.3, 3)
 
 
 func _draw_eyes() -> void:
 	for side: float in [-1.0, 1.0]:
-		var c := Vector2(100.0 + side * 19.0, 106.0)
+		var c := Vector2(100.0 + side * 16.0, 113.0)
 		var m := Vector2(side, 1.0)  # 바깥쪽(눈꼬리)이 +x
-		# 눈썹 (가늘게, 앞머리 사이로 비침)
-		_line([c + Vector2(-9, -17) * m, c + Vector2(1, -19) * m, c + Vector2(11, -16) * m], HAIR_DEEP, 1.5, 4)
 		if blink:
-			_line([c + Vector2(-12, 1) * m, c + Vector2(0, 4) * m, c + Vector2(13, 1) * m], LASH, 2.8, 4)
+			_line([c + Vector2(-10, 1) * m, c + Vector2(0, 3.5) * m, c + Vector2(11, 0) * m], LASH, 2.4, 4)
 			continue
-		# 흰자 (큰 아몬드형, 살짝 내리깐 차분한 눈)
-		_fill([c + Vector2(-12, 2) * m, c + Vector2(-5, -6) * m, c + Vector2(7, -7) * m, c + Vector2(14, -1) * m, c + Vector2(8, 8) * m, c + Vector2(-5, 8) * m], Color("#fbfbff"))
-		# 홍채 (위는 짙고 아래는 맑은 청회색) + 동공 + 빛
-		_ellipse(c + Vector2(1, 1.5) * m, 8.0, 9.0, EYE_TOP, EYE_BOT)
-		_ellipse(c + Vector2(1, 1.5) * m, 6.2, 7.2, EYE_TOP.lerp(EYE_BOT, 0.15), EYE_BOT.lightened(0.15))
-		_ellipse(c + Vector2(1, 0.5) * m, 3.0, 4.0, Color("#1f2b38"), Color("#3a5064"))
-		_fill([c + Vector2(-6, -6) * m, c + Vector2(8, -7) * m, c + Vector2(7, -2) * m, c + Vector2(-6, -2) * m], Color(EYE_TOP.darkened(0.3), 0.3))  # 윗눈꺼풀 그림자
-		_circle(c + Vector2(-2.5, -2.5) * m, 2.4, Color(1, 1, 1, 0.97))
-		_circle(c + Vector2(4.0, 5.0) * m, 1.2, Color(1, 1, 1, 0.85))
-		# 윗눈꺼풀 (두꺼운 속눈썹 선, 눈꼬리 살짝 길게) + 쌍꺼풀 + 아랫속눈썹
-		_line([c + Vector2(-13, 3) * m, c + Vector2(-6, -6.5) * m, c + Vector2(6, -7.5) * m, c + Vector2(13, -3) * m, c + Vector2(17, 0) * m], LASH, 3.8, 5)
-		_line([c + Vector2(12, -3) * m, c + Vector2(16, -5) * m], LASH, 2.0, 1)  # 속눈썹 끝
-		_line([c + Vector2(-9, -10.5) * m, c + Vector2(2, -12) * m, c + Vector2(12, -8) * m], SKIN_LINE, 1.1, 4)
-		_line([c + Vector2(-4, 9) * m, c + Vector2(5, 9.3) * m, c + Vector2(10, 6.5) * m], Color(LASH, 0.5), 1.2, 3)
-
-
-func _strand(root: Vector2, mid: Vector2, tip: Vector2, w: float, col: Color, line: Color) -> void:
-	var d := (tip - root).normalized().orthogonal()
-	_fill([root - d * w, mid - d * w * 0.7, tip, mid + d * w * 0.7, root + d * w], col, line, 1.1, 5)
+		# 흰자 (아몬드형)
+		_fill([c + Vector2(-10, 1.5) * m, c + Vector2(-5, -5) * m, c + Vector2(5, -6.5) * m, c + Vector2(11, -2) * m, c + Vector2(9, 5) * m, c + Vector2(1, 9) * m, c + Vector2(-7, 7) * m], Color("#fbfbff"), Color(0, 0, 0, 0), 1.0, 5)
+		# 홍채: 위는 짙은 청회색, 아래로 맑아진다
+		_ellipse(c + Vector2(0.5, 1.4) * m, 7.0, 7.8, EYE_TOP, EYE_BOT)
+		_ellipse(c + Vector2(0.5, 2.0) * m, 5.2, 5.8, Color(EYE_TOP.lerp(EYE_BOT, 0.35), 0.9), Color(EYE_BOT.lightened(0.25), 0.9))
+		_ellipse(c + Vector2(0.5, 0.8) * m, 2.6, 3.4, Color("#22303e"), Color("#3a5064"))
+		_fill([c + Vector2(-6, -5.5) * m, c + Vector2(7, -6.5) * m, c + Vector2(7, -3) * m, c + Vector2(-6, -2.5) * m], Color(EYE_TOP.darkened(0.2), 0.25), Color(0, 0, 0, 0), 1.0, 3)
+		_circle(c + Vector2(-2.3, -2.2) * m, 2.1, Color(1, 1, 1, 0.97))
+		_circle(c + Vector2(3.2, 4.2) * m, 1.0, Color(1, 1, 1, 0.8))
+		# 윗속눈썹 선 + 눈꼬리, 쌍꺼풀, 아랫속눈썹
+		_line([c + Vector2(-11, 2) * m, c + Vector2(-6, -5.2) * m, c + Vector2(4, -7) * m, c + Vector2(11, -3) * m, c + Vector2(13, -0.5) * m], LASH, 2.8, 5)
+		_line([c + Vector2(10.5, -3) * m, c + Vector2(14, -5.5) * m], LASH, 1.5, 1)
+		_line([c + Vector2(-6, -9.5) * m, c + Vector2(3, -10.5) * m, c + Vector2(10, -7.5) * m], Color(SKIN_LINE, 0.55), 1.0, 4)
+		_line([c + Vector2(-3, 9) * m, c + Vector2(4, 9.2) * m, c + Vector2(9, 6) * m], Color(LASH, 0.35), 1.0, 3)
 
 
 func _draw_front_hair() -> void:
-	# 얼굴에 붙어 흐르는 옆머리 (턱선 아래까지, 끝이 가늘다)
+	# 얼굴 옆을 감싸는 옆머리 (턱 아래까지, 끝이 가늘다)
 	for side: float in [-1.0, 1.0]:
-		_strand(Vector2(100 + 46 * side, 66), Vector2(100 + 42 * side, 112), Vector2(100 + 33 * side, 158), 8.0, HAIR, HAIR_LINE)
-		_strand(Vector2(100 + 36 * side, 80), Vector2(100 + 34 * side, 116), Vector2(100 + 27 * side, 146), 4.5, HAIR.lerp(HAIR_SH, 0.5), HAIR_LINE)
-	# 정수리와 앞머리 한 덩어리: 아래 끝이 들쭉날쭉한 가닥 끝 (화면 왼쪽으로 쓸려 흐른다)
-	var bang := [Vector2(52, 74), Vector2(58, 42), Vector2(78, 24), Vector2(100, 19), Vector2(124, 23), Vector2(143, 40), Vector2(150, 74),
-		Vector2(146, 98), Vector2(139, 80), Vector2(131, 102), Vector2(122, 84), Vector2(113, 100), Vector2(103, 83),
-		Vector2(92, 99), Vector2(83, 84), Vector2(72, 101), Vector2(64, 85), Vector2(56, 96)]
-	_grad(bang, HAIR, HAIR.lerp(HAIR_SH, 0.6), 3)
-	_fill(bang, Color(0, 0, 0, 0), HAIR_LINE, 1.2, 3)
-	# 가닥 결: 정수리에서 각 끝으로 흐르는 선
-	var crown := Vector2(112, 22)
-	for tip: Vector2 in [Vector2(146, 98), Vector2(131, 102), Vector2(113, 100), Vector2(92, 99), Vector2(72, 101), Vector2(56, 96)]:
-		var mid := crown.lerp(tip, 0.55) + Vector2(-8, 0)
-		_line([crown.lerp(tip, 0.25), mid, tip.lerp(mid, 0.12)], Color(HAIR_DEEP, 0.55), 1.1, 4)
-	# 앞머리 사이 그림자 (끝 사이 홈)
-	for notch: Vector2 in [Vector2(139, 80), Vector2(122, 84), Vector2(103, 83), Vector2(83, 84), Vector2(64, 85)]:
-		_line([notch + Vector2(4, -14), notch], Color(HAIR_DEEP, 0.6), 1.4, 1)
-	# 천사의 고리 같은 윤기
-	_line([Vector2(66, 40), Vector2(84, 31), Vector2(104, 29), Vector2(124, 32), Vector2(138, 42)], Color(1, 1, 1, 0.9), 4.0, 5)
-	_line([Vector2(72, 46), Vector2(86, 40)], Color(1, 1, 1, 0.7), 2.0, 1)
+		var x := func(dx: float) -> float: return 100.0 + dx * side
+		var lock := [Vector2(x.call(42), 62), Vector2(x.call(28), 72), Vector2(x.call(25), 104), Vector2(x.call(28), 134), Vector2(x.call(35), 162),
+			Vector2(x.call(42), 150), Vector2(x.call(47), 118), Vector2(x.call(47), 84)]
+		_grad(lock, HAIR, HAIR_SH, 6)
+		_line([Vector2(x.call(32), 92), Vector2(x.call(32), 122), Vector2(x.call(36), 150)], Color(HAIR_DEEP, 0.4), 1.0, 4)
+	# 앞머리: 정수리 덩어리 + 끝이 뾰족한 가닥 묶음 (길이 제각각, 살짝 왼쪽으로 쓸림)
+	_grad([Vector2(50, 88), Vector2(55, 54), Vector2(74, 34), Vector2(100, 28), Vector2(126, 33), Vector2(146, 52), Vector2(151, 88),
+		Vector2(138, 78), Vector2(118, 72), Vector2(100, 70), Vector2(82, 72), Vector2(62, 78)], HAIR, HAIR.lerp(HAIR_SH, 0.3), 6)
+	for cl: Array in [[Vector2(140, 56), Vector2(148, 100), 6.0], [Vector2(60, 56), Vector2(52, 102), 6.0],
+			[Vector2(131, 44), Vector2(128, 98), 10.0], [Vector2(70, 44), Vector2(61, 97), 10.0],
+			[Vector2(116, 40), Vector2(111, 94), 10.0], [Vector2(86, 40), Vector2(77, 100), 10.0], [Vector2(101, 38), Vector2(93, 104), 10.0]]:
+		_clump(cl[0], cl[1], cl[2])
+	# 천사의 고리: 끊긴 윤기 띠
+	for seg: Array in [[Vector2(64, 50), Vector2(73, 44), Vector2(81, 41)], [Vector2(89, 39), Vector2(100, 37), Vector2(111, 38)], [Vector2(119, 40), Vector2(128, 44), Vector2(136, 50)]]:
+		_line(seg, Color(1, 1, 1, 0.85), 2.6, 4)
+
+
+## 끝이 뾰족한 머리카락 묶음 하나
+func _clump(root: Vector2, tip: Vector2, w: float) -> void:
+	var d := tip - root
+	var n := d.normalized().orthogonal()
+	var pts := [root - n * w, root + d * 0.55 - n * w * 0.8, root + d * 0.88 - n * w * 0.3, tip, root + d * 0.88 + n * w * 0.3, root + d * 0.55 + n * w * 0.8, root + n * w]
+	_grad(pts, HAIR.lerp(HAIR_SH, 0.12), HAIR.lerp(HAIR_SH, 0.75), 4)
+	_line([root + d * 0.5 - n * w * 0.82, root + d * 0.55 - n * w * 0.8, root + d * 0.88 - n * w * 0.3, tip, root + d * 0.88 + n * w * 0.3, root + d * 0.55 + n * w * 0.8, root + d * 0.5 + n * w * 0.82], Color(HAIR_LINE, 0.55), 1.0, 4)
+	_line([root + d * 0.55 + n * w * 0.2, root + d * 0.85 + n * w * 0.05], Color(HAIR_DEEP, 0.3), 1.0, 1)
