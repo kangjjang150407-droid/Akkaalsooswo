@@ -177,6 +177,8 @@ func _physics_process(delta: float) -> void:
 		try_dodge()
 	if InputMap.has_action("ego_1") and Input.is_action_just_pressed("ego_1"):
 		try_ego(0)
+	if InputMap.has_action("ego_2") and Input.is_action_just_pressed("ego_2"):
+		try_ego(1)
 	for ci in Cards.HAND:
 		var act := "card_%d" % (ci + 1)
 		if InputMap.has_action(act) and Input.is_action_just_pressed(act):
@@ -560,6 +562,32 @@ func try_ego(slot: int) -> int:
 				n += 1
 		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "E.G.O 오감도", Color("#d8d8e0"))
 		shake_requested.emit(2.0)
+	elif id == "representation_emitter":
+		# 표상 방출기: 둘레로 퍼지는 궤도 고리 + 반경 안의 적 전체에 피해 (가까울수록 강함)
+		var r: float = d["radius"]
+		var fx := get_parent()
+		EmitterVfx.spawn(fx, global_position + Vector2(0, -8), r)
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		GameAudio.play("swing_heavy")
+		Gfx.flash(fx, global_position + Vector2(0, -8), Color("#ffd890"), 1.6, r / 40.0, 0.6)
+		for e: Node in get_tree().get_nodes_in_group("enemies"):
+			if not (e is Enemy) or not (e as Enemy).is_alive():
+				continue
+			var en := e as Enemy
+			var to := en.global_position - global_position
+			if to.length() > r + en.radius:
+				continue
+			var near := 1.0 - clampf(to.length() / r, 0.0, 1.0)
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var dmg := maxi(1, int(round(base * float(d["mult"]) * (1.0 + float(d["close_bonus"]) * near) * attack_mult())))
+			en.take_hit(dmg, to.normalized() if to.length() > 0.01 else facing)
+			Gfx.burst(fx, en.global_position + Vector2(0, -8), Color("#ffe0a0"), 10, 70.0, 0.4, 1.6)
+			n += 1
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 표상 방출기", Color("#ffe0a0"))
+		shake_requested.emit(4.0)
+		if n > 0:
+			Gfx.hit_stop(get_tree(), 0.08)
 	return n
 
 

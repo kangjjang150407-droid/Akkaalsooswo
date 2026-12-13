@@ -138,6 +138,17 @@ func _run() -> void:
 			break
 		for i in 36:
 			await physics_frame
+	if mode == "emitter":  # E.G.O 표상 방출기 사용 직후
+		main.start_stage(0)
+		for i in 3:
+			await physics_frame
+		var k := 0
+		for e: Node in get_nodes_in_group("enemies"):
+			(e as Node2D).global_position = player.global_position + Vector2(70, 0).rotated(k * 0.9)
+			k += 1
+		player.try_ego(1)
+		for i in 12:
+			await physics_frame
 	if mode == "ego":  # E.G.O 오감도 사용 직후
 		main.start_dungeon(11)
 		main.dungeon.choices = ["combat"]

@@ -349,7 +349,7 @@ func _layout() -> void:
 		{"id": "attack", "center": br - Vector2(56, 58), "r": 26.0, "label": "공격", "enabled": true},
 		{"id": "dodge", "center": br - Vector2(112, 26), "r": 16.0, "label": "회피", "enabled": true},
 		{"id": "ego1", "center": br - Vector2(116, 80), "r": 15.0, "label": "오감도", "enabled": true},
-		{"id": "ego2", "center": br - Vector2(96, 118), "r": 15.0, "label": "E.G.O", "enabled": false},
+		{"id": "ego2", "center": br - Vector2(96, 118), "r": 15.0, "label": "표상 방출기", "enabled": true},
 		{"id": "ego3", "center": br - Vector2(56, 128), "r": 15.0, "label": "E.G.O", "enabled": false},
 		{"id": "rewind", "center": br - Vector2(18, 108), "r": 17.0, "label": "되감기", "enabled": false},
 	]
@@ -454,7 +454,10 @@ func _on_press(target: String, pos: Vector2, index: int) -> void:
 		"ego1":
 			if player.try_ego(0) < 0 and player.ego_cooldown_ratio(0) > 0.0:
 				show_toast("오감도 대기 중")
-		"ego2", "ego3":
+		"ego2":
+			if player.try_ego(1) < 0 and player.ego_cooldown_ratio(1) > 0.0:
+				show_toast("표상 방출기 대기 중")
+		"ego3":
 			show_toast("E.G.O 추가 예정")
 		"rewind":
 			show_toast("시계 되감기 추가 예정")
@@ -938,6 +941,8 @@ func _draw_buttons() -> void:
 			ratio = player.dodge_cooldown_ratio()
 		elif b["id"] == "ego1":
 			ratio = player.ego_cooldown_ratio(0)
+		elif b["id"] == "ego2":
+			ratio = player.ego_cooldown_ratio(1)
 		if ratio > 0.0:
 			draw_arc(c, r - 3, -PI / 2, -PI / 2 + TAU * ratio, 24, Color(0, 0, 0, 0.6), 4.0)
 		var col := UiTheme.COL_TEXT if enabled else Color(1, 1, 1, 0.3)
@@ -950,11 +955,27 @@ func _draw_buttons() -> void:
 		if b["id"] == "ego1":  # 오감도: 버튼 안은 철조망 원 아이콘, 이름은 버튼 아래
 			_draw_crow_icon(c, r - 5, enabled and ratio == 0.0)
 			_text(c + Vector2(-r - 12, r + 10), label, col, HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 24)
+		elif b["id"] == "ego2":  # 표상 방출기: 궤도 고리 아이콘, 이름은 버튼 왼쪽 (아래는 오감도 버튼과 겹침)
+			_draw_emitter_icon(c, r - 5, enabled and ratio == 0.0)
+			_text(c + Vector2(-r - 74, 4), label, col, HORIZONTAL_ALIGNMENT_RIGHT, 70)
 		else:
 			_text(c + Vector2(-r, 4), label, col, HORIZONTAL_ALIGNMENT_CENTER, r * 2)
 		if not enabled:
 			# 잠금 표시
 			draw_rect(Rect2(c + Vector2(-3, -r + 3), Vector2(6, 4)), Color(1, 1, 1, 0.3))
+
+
+## 표상 방출기 버튼 아이콘: 기울어진 궤도 고리 두 겹과 가운데 금빛 점 (그림 속 도식 모양).
+func _draw_emitter_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.9 if ready else 0.45
+	for i in 2:
+		var pts := PackedVector2Array()
+		for s in 25:
+			var t := TAU * s / 24.0
+			pts.append(c + Vector2(cos(t) * r * (1.0 - i * 0.3), sin(t) * r * 0.38 * (1.0 - i * 0.3)).rotated(-0.35))
+		draw_polyline(pts, Color(0.95, 0.9, 0.8, a), 1.0)
+	draw_circle(c, 2.2, Color(1.0, 0.8, 0.35, a))
+	draw_line(c + Vector2(-r * 0.2, -r * 0.9), c + Vector2(-r * 0.2, -r * 0.2), Color(0.95, 0.9, 0.8, 0.6 * a), 1.0)
 
 
 ## 오감도 버튼 아이콘: 잿빛 원 + 기울어진 철조망 고리 두 개 + 까마귀 날개 그림자.

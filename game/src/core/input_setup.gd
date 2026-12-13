@@ -10,6 +10,7 @@ const BINDINGS := {
 	"attack": [KEY_J, KEY_SPACE],
 	"dodge": [KEY_K, KEY_SHIFT],
 	"ego_1": [KEY_E, KEY_L],
+	"ego_2": [KEY_R, KEY_U],
 	"card_1": [KEY_Z],
 	"card_2": [KEY_X],
 	"card_3": [KEY_C],
