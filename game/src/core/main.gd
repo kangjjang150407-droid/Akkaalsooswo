@@ -202,6 +202,7 @@ func start_stage(index: int) -> void:
 	stage_index = clampi(index, 0, STAGES.size() - 1)
 	var st: Dictionary = STAGES[stage_index]
 	_spawn_fight(st, st["theme"] != map.theme)
+	player.reset_rewind(1)  # 시계 되감기: 스테이지마다 1번
 	Codes.fill_items(player.inventory)
 	# 체크포인트: 스테이지 시작 시점(가방 포함)을 저장
 	Checkpoint.save(stage_index, player.inventory)
@@ -441,6 +442,7 @@ func start_dungeon(seed_value: int = 0) -> void:
 	in_dungeon = true
 	hud.dungeon_mode = true
 	player.gifts.clear()
+	player.reset_rewind(2)  # 시계 되감기: 던전 한 번에 2번 (방이 바뀌어도 다시 차지 않음)
 	if player.hp < player.max_hp:
 		player.heal(player.max_hp - player.hp)
 	show_dungeon_map()

@@ -351,7 +351,7 @@ func _layout() -> void:
 		{"id": "ego1", "center": br - Vector2(116, 80), "r": 15.0, "label": "오감도", "enabled": true},
 		{"id": "ego2", "center": br - Vector2(96, 118), "r": 15.0, "label": "표상 방출기", "enabled": true},
 		{"id": "ego3", "center": br - Vector2(56, 128), "r": 15.0, "label": "라 샹그레 데 산초", "enabled": true},
-		{"id": "rewind", "center": br - Vector2(18, 108), "r": 17.0, "label": "되감기", "enabled": false},
+		{"id": "rewind", "center": br - Vector2(18, 108), "r": 17.0, "label": "되감기", "enabled": true},
 	]
 	_qs_rects.clear()
 	var total := QUICKSLOTS * SLOT + (QUICKSLOTS - 1) * SLOT_GAP
@@ -461,7 +461,8 @@ func _on_press(target: String, pos: Vector2, index: int) -> void:
 			if player.try_ego(2) < 0 and player.ego_cooldown_ratio(2) > 0.0:
 				show_toast("라 샹그레 데 산초 대기 중")
 		"rewind":
-			show_toast("시계 되감기 추가 예정")
+			if player.try_rewind() < 0:
+				show_toast("시계 되감기를 모두 썼습니다" if player.rewind_charges <= 0 else "지금은 되감을 수 없습니다")
 		_:
 			if target.begins_with("card"):
 				var ci := int(target.substr(4))
@@ -961,6 +962,20 @@ func _draw_buttons() -> void:
 		elif b["id"] == "ego2":  # 표상 방출기: 궤도 고리 아이콘, 이름은 버튼 왼쪽 (아래는 오감도 버튼과 겹침)
 			_draw_emitter_icon(c, r - 5, enabled and ratio == 0.0)
 			_text(c + Vector2(-r - 74, 4), label, col, HORIZONTAL_ALIGNMENT_RIGHT, 70)
+		elif b["id"] == "rewind":  # 시계 되감기: 시계 아이콘 + 남은 횟수
+			var ok := enabled and player.rewind_charges > 0
+			draw_circle(c, r - 5, Color("#a8231f") if ok else Color(0.4, 0.2, 0.2, 0.5))
+			draw_circle(c, r - 7, Color("#2a1414"))
+			var hc := Color("#f2c230") if ok else Color(0.6, 0.5, 0.3, 0.6)
+			var spin := -Time.get_ticks_msec() / 400.0 if ok else -PI / 2
+			draw_line(c, c + Vector2.RIGHT.rotated(spin) * (r - 9), hc, 1.2)
+			draw_line(c, c + Vector2(0, -(r - 11)), hc, 1.5)
+			draw_arc(c, r - 3, PI * 0.15, PI * 1.6, 16, hc, 1.0)  # 거꾸로 감는 화살표 고리
+			draw_line(c + Vector2.RIGHT.rotated(PI * 0.15) * (r - 3), c + Vector2.RIGHT.rotated(PI * 0.15) * (r - 3) + Vector2(4, -1), hc, 1.0)
+			# 남은 횟수 배지 (버튼 아래·옆은 공격·E.G.O 버튼과 겹쳐 글자 대신 숫자 배지)
+			var bp := c + Vector2(-r + 2, -r + 2)
+			draw_circle(bp, 6.0, Color("#f2c230") if ok else Color(0.3, 0.3, 0.32, 0.9))
+			_text(bp + Vector2(-6, 4), str(player.rewind_charges), Color(0.1, 0.08, 0.06) if ok else UiTheme.COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER, 12)
 		elif b["id"] == "ego3":  # 라 샹그레 데 산초: 붉은 랜스 아이콘, 이름은 버튼 위
 			_draw_lance_icon(c, r - 5, enabled and ratio == 0.0)
 			_text(c + Vector2(-60, -r - 4), label, col, HORIZONTAL_ALIGNMENT_CENTER, 120)

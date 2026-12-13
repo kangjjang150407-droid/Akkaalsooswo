@@ -697,6 +697,29 @@ def sfx_guard():
     return ring + thud + clank
 
 
+def sfx_rewind():
+    """시계 되감기: 빠르게 거꾸로 감기는 태엽 째깍거림 + 내려갔다 올라오는 울림 + 종소리."""
+    dur = 1.1
+    n = int(dur * SR)
+    tt = t_axis(dur)
+    out = np.zeros(n)
+    # 점점 느려지는 째깍 (태엽이 풀리는 느낌)
+    t = 0.0
+    gap = 0.035
+    while t < 0.85:
+        i = int(t * SR)
+        m = min(n - i, int(0.02 * SR))
+        click = fft_filter(noise(m), lo=2500) * env_exp(m, 0.004) * 0.5
+        out[i:i + m] += click
+        t += gap
+        gap *= 1.09
+    f = 300 + 500 * np.abs(np.sin(np.pi * tt / dur))
+    sweep = np.sin(2 * np.pi * np.cumsum(f[::-1]) / SR) * env_adsr(n, a=0.05, d=0.2, s=0.5, r=0.3) * 0.25
+    bell_t = tt - 0.8
+    ding = np.where(bell_t > 0, np.sin(2 * np.pi * 1568 * bell_t) * np.exp(-np.clip(bell_t, 0, None) / 0.25), 0) * 0.35
+    return reverb(out + sweep + ding, wet=0.25)
+
+
 def edge_fade(x, fin=0.001, fout=0.012):
     """효과음 앞뒤 끝을 아주 짧게 줄여 '딱' 하는 잡음을 없앤다."""
     x = x.copy()
@@ -749,7 +772,7 @@ def main():
         "heal": sfx_heal(), "click": sfx_click(), "dialog": sfx_dialog(), "warn": sfx_warn(),
         "bus_engine": sfx_bus_engine(), "stage_clear": sfx_stage_clear(), "game_over": sfx_game_over(),
         "transform": sfx_transform(), "maracas": sfx_maracas(), "freeze": sfx_freeze(),
-        "card": sfx_card(), "ego": sfx_ego(), "guard": sfx_guard(),
+        "card": sfx_card(), "ego": sfx_ego(), "guard": sfx_guard(), "rewind": sfx_rewind(),
     }
     if not only or "sfx" in only or any(k in effects for k in only):
         for name, x in effects.items():

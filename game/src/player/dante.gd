@@ -48,7 +48,16 @@ var cards := CardHand.new()  ## 도상구축 손패 (덱은 inventory.deck)
 var guard_t := 0.0           ## 이스마엘 방패 막기 남은 시간
 var guard_amount := 0.0
 var _guard_drawn := false
-var last_lifesteal := 0  ## 라 샹그레 데 산초로 마지막에 회복한 양 (테스트·표시용)
+var last_lifesteal := 0
+## 시계 되감기 (게임 오리지널 규칙): 5초 전의 체력·정신력·상태로 되돌리고 E.G.O 대기 시간을 초기화.
+## 스테이지마다 1번, 거울 던전은 던전 한 번에 2번.
+const REWIND_SECONDS := 5.0
+const SNAP_EVERY := 0.25
+const REWIND_INVULN := 1.0
+var rewind_charges := 1
+var rewind_max := 1
+var _snaps: Array = []   ## [{hp, sp, status, damage_down, freeze_hits}] 0.25초마다, 최근 5초
+var _snap_t := 0.0  ## 라 샹그레 데 산초로 마지막에 회복한 양 (테스트·표시용)
 var _dodge_t := 0.0
 var _dodge_dir := Vector2.RIGHT
 var _invuln_t := 0.0
@@ -143,6 +152,12 @@ func _physics_process(delta: float) -> void:
 	for k: String in ego_cd:
 		ego_cd[k] = maxf(0.0, float(ego_cd[k]) - delta)
 	cards.tick(delta)
+	_snap_t -= delta
+	if _snap_t <= 0.0:
+		_snap_t = SNAP_EVERY
+		_snaps.append({"hp": hp, "sp": sp, "status": status.duplicate(true), "damage_down": damage_down, "freeze_hits": freeze_hits})
+		while _snaps.size() > int(REWIND_SECONDS / SNAP_EVERY) + 1:
+			_snaps.pop_front()
 	if guard_t > 0.0 or _guard_drawn:
 		queue_redraw()
 	guard_t = maxf(0.0, guard_t - delta)
@@ -182,6 +197,8 @@ func _physics_process(delta: float) -> void:
 		try_ego(1)
 	if InputMap.has_action("ego_3") and Input.is_action_just_pressed("ego_3"):
 		try_ego(2)
+	if InputMap.has_action("rewind") and Input.is_action_just_pressed("rewind"):
+		try_rewind()
 	for ci in Cards.HAND:
 		var act := "card_%d" % (ci + 1)
 		if InputMap.has_action(act) and Input.is_action_just_pressed(act):
@@ -541,6 +558,38 @@ func _card_hits(d: Dictionary, origin: Vector2, en: Enemy) -> bool:
 			var c := origin + facing * float(d["range"])
 			return en.global_position.distance_to(c) <= float(d["radius"]) + en.radius
 	return false
+
+
+## 시계 되감기: 5초 전 상태로 (체력·정신력은 더 좋은 쪽만). 되돌린 체력을 돌려준다, 못 쓰면 -1.
+func try_rewind() -> int:
+	if not alive or rewind_charges <= 0:
+		return -1
+	rewind_charges -= 1
+	var snap: Dictionary = _snaps[0] if not _snaps.is_empty() else {"hp": hp, "sp": sp, "status": {}, "damage_down": 0.0, "freeze_hits": 0}
+	var gain := maxi(0, int(snap["hp"]) - hp)
+	hp = maxi(hp, int(snap["hp"]))
+	hp_changed.emit(hp, max_hp)
+	if int(snap["sp"]) > sp:
+		set_sp(int(snap["sp"]))
+	status = (snap["status"] as Dictionary).duplicate(true)
+	damage_down = float(snap["damage_down"])
+	freeze_hits = int(snap["freeze_hits"])
+	frozen_t = 0.0
+	ego_cd.clear()
+	_invuln_t = maxf(_invuln_t, REWIND_INVULN)
+	_snaps.clear()
+	RewindVfx.spawn(self)
+	GameAudio.play("rewind")
+	Gfx.flash(get_parent(), global_position + Vector2(0, -20), Color("#ffd070"), 1.3, 1.2, 0.8)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "시계 되감기" + (" +%d" % gain if gain > 0 else ""), Color("#f2c230"))
+	shake_requested.emit(1.5)
+	return gain
+
+
+func reset_rewind(charges: int) -> void:
+	rewind_max = charges
+	rewind_charges = charges
+	_snaps.clear()
 
 
 ## E.G.O 사용. 맞힌(디버프를 건) 적 수를 돌려준다. 못 쓰면 -1.

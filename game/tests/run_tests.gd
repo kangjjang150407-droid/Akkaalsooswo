@@ -636,11 +636,14 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	hp_near = near_e.hp
 	hp_boss = boss.hp
 	player.hp = 40
+	var keep_gifts := player.gifts.duplicate()
+	player.gifts.clear()  # 피의 맛(처치 시 회복) 기프트가 섞이지 않게
 	player.ego_cd.clear()
 	var sh := player.try_ego(2)
 	var dealt := hp_near - near_e.hp if near_e.is_alive() else hp_near
 	_ok(sh == 1 and near_e.hp < hp_near and boss.hp == hp_boss, "라 샹그레 데 산초: 가장 가까운 적 하나만 피해")
-	_ok(player.last_lifesteal == int(round(dealt * 0.5)) and player.hp == mini(player.max_hp, 40 + player.last_lifesteal), "라 샹그레 데 산초: 준 피해 %d의 50%% 회복 (+%d)" % [dealt, player.last_lifesteal])
+	_ok(player.last_lifesteal == int(round(dealt * 0.5)) and player.hp == mini(player.max_hp, 40 + player.last_lifesteal), "라 샹그레 데 산초: 준 피해 %d의 50%% 회복 (+%d, 체력 %d)" % [dealt, player.last_lifesteal, player.hp])
+	player.gifts = keep_gifts
 	_ok(player.try_ego(2) == -1 and player.ego_cooldown_ratio(2) > 0.9, "라 샹그레 데 산초: 대기 시간 20초")
 	for n: Node in get_nodes_in_group("enemies"):
 		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
@@ -769,7 +772,54 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _frames(3)
 	_ok(h.hand[0] != "" and h.draw_pile.size() == disc - 1, "덱이 비면 버린 카드를 섞어 다시 씀")
 	player.hp = player.max_hp
+	await _rewind_tests(main, player, hud)
 	await _gfx_tests(main, player, hud)
+
+
+func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 시계 되감기")
+	main.start_stage(0)
+	await _frames(3)
+	_ok(player.rewind_charges == 1 and player.rewind_max == 1, "스테이지 시작: 되감기 1번")
+	var rb: Array = hud._buttons.filter(func(b: Dictionary) -> bool: return b["id"] == "rewind")
+	_ok(rb.size() == 1 and rb[0]["enabled"], "되감기 버튼 켜짐")
+	# 5초 전 기록을 흉내 낸다: 그때는 체력 90, 정신력 10, 상태 효과 없음
+	player._snaps = [{"hp": 90, "sp": 10, "status": {}, "damage_down": 0.0, "freeze_hits": 0}]
+	player.hp = 30
+	player.set_sp(-5)
+	player.apply_status("burn", 3, 3)
+	player.ego_cd = {"crow_eye_view": 10.0, "representation_emitter": 5.0}
+	GameAudio.instance().played.clear()
+	var gain := player.try_rewind()
+	_ok(gain == 60 and player.hp == 90, "되감기: 5초 전 체력으로 (30 → 90)")
+	_ok(player.sp == 10 and not player.status.has("burn"), "되감기: 정신력·상태 효과도 5초 전으로")
+	_ok(player.ego_cooldown_ratio(0) == 0.0 and player.ego_cooldown_ratio(1) == 0.0, "되감기: E.G.O 대기 시간 초기화")
+	_ok(player._invuln_t > 0.5 and GameAudio.instance().played.has("rewind"), "되감기: 잠깐 무적 + 효과음")
+	var vfx := 0
+	for c: Node in player.get_children():
+		if c is RewindVfx:
+			vfx += 1
+	_ok(vfx == 1, "되감기: 단테 얼굴 시계 연출")
+	_ok(player.try_rewind() == -1 and player.rewind_charges == 0, "되감기: 다 쓰면 못 씀")
+	# 지금이 5초 전보다 나으면 체력은 그대로 (나빠지지 않는다)
+	player.reset_rewind(1)
+	player._snaps = [{"hp": 20, "sp": -20, "status": {}, "damage_down": 0.0, "freeze_hits": 0}]
+	player.hp = 80
+	player.set_sp(5)
+	player.try_rewind()
+	_ok(player.hp == 80 and player.sp == 5, "되감기: 지금이 더 좋으면 체력·정신력 유지")
+	# 기록은 0.25초마다 최근 5초만
+	player.reset_rewind(1)
+	await create_timer(0.6).timeout
+	_ok(player._snaps.size() >= 2 and player._snaps.size() <= 21, "되감기 기록: 0.25초마다 (%d개)" % player._snaps.size())
+	main.start_dungeon(5)
+	_ok(player.rewind_charges == 2, "거울 던전: 되감기 2번")
+	hud.close_menu()
+	main.end_dungeon(false)
+	await _frames(2)
+	main.start_stage(0)
+	await _frames(3)
+	player.hp = player.max_hp
 
 
 func _gfx_tests(main: Node, player: Dante, hud: Hud) -> void:

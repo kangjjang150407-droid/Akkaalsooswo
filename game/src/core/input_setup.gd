@@ -12,6 +12,7 @@ const BINDINGS := {
 	"ego_1": [KEY_E, KEY_L],
 	"ego_2": [KEY_R, KEY_U],
 	"ego_3": [KEY_T, KEY_O],
+	"rewind": [KEY_Q, KEY_P],
 	"card_1": [KEY_Z],
 	"card_2": [KEY_X],
 	"card_3": [KEY_C],

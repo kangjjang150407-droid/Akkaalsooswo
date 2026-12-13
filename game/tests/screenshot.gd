@@ -161,6 +161,17 @@ func _run() -> void:
 		player.try_ego(2)
 		for i in 15:
 			await physics_frame
+	if mode.begins_with("rewind"):  # 시계 되감기: rewind8 처럼 주면 8프레임 뒤 장면
+		main.start_stage(0)
+		for i in 3:
+			await physics_frame
+		for e: Node in get_nodes_in_group("enemies"):
+			(e as Node2D).global_position = player.global_position + Vector2(500, 300)
+		player._snaps = [{"hp": 100, "sp": 0, "status": {}, "damage_down": 0.0, "freeze_hits": 0}]
+		player.hp = 35
+		player.try_rewind()
+		for i in int(mode.substr(6)):
+			await process_frame
 	if mode == "ego":  # E.G.O 오감도 사용 직후
 		main.start_dungeon(11)
 		main.dungeon.choices = ["combat"]
