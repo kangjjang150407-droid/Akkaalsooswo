@@ -4,7 +4,7 @@ Project Moon 세계관 기반 **비공식·비상업 팬게임**의 Godot 프로
 
 - 엔진: Godot 4.8 (GDScript, Compatibility 렌더러)
 - 화면: 가로 전용 (Android `userLandscape`), 내부 해상도 640×360, 화면비에 따라 시야 확장
-- 현재 단계: **6단계 그래픽 개선 (1차)** — 4단계 게임 시스템(제작·거울 던전·흐트러짐·도상구축 카드·E.G.O) 완료, 5단계 멀티플레이는 솔로 결정으로 건너뜀
+- 현재 단계: **7단계 최적화 및 APK** — 6단계 그래픽 개선(조명·파티클·셰이더·수감자별 카드 연출·UI) 완료, 5단계 멀티플레이는 솔로 결정으로 건너뜀. 성능 측정: `xvfb-run -a godot --rendering-driver opengl3 --script res://tests/perf.gd [-- 스테이지번호]`
 
 ## 폴더
 

@@ -597,5 +597,10 @@ func _die(silent: bool = false) -> void:
 	tw.tween_property(_sprite, "rotation", deg_to_rad(fall), 0.22).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(_sprite, "position", Vector2(-6.0 if not _sprite.flip_h else 6.0, 4.0), 0.22)
 	tw.tween_interval(0.15)
-	tw.tween_property(_sprite, "modulate", Color(1, 1, 1, 0), 0.3)
+	if Gfx.high:  # 6단계 셰이더: 픽셀이 잿불처럼 흩어지며 사라진다
+		var mat := Gfx.dissolve_material()
+		_sprite.material = mat
+		tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("dissolve", v), 0.0, 1.0, 0.45)
+	else:
+		tw.tween_property(_sprite, "modulate", Color(1, 1, 1, 0), 0.3)
 	tw.tween_callback(queue_free)

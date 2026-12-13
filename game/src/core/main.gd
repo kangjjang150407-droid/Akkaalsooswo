@@ -91,6 +91,7 @@ func _ready() -> void:
 	camera.set_bounds(map.pixel_size())
 	camera.make_current()
 	player.shake_requested.connect(camera.shake)
+	Gfx.prewarm(player)
 
 	var layer := CanvasLayer.new()
 	layer.layer = 10

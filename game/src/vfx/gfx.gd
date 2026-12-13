@@ -51,7 +51,7 @@ static func make_light(col: Color, energy: float, scale_v: float) -> PointLight2
 static func flash(parent: Node, pos: Vector2, col: Color, energy: float = 1.2, scale_v: float = 1.4, time: float = 0.25) -> void:
 	if not high or parent == null:
 		return
-	var l := make_light(col, energy, scale_v)
+	var l := make_light(col, energy, scale_v * 0.6)  # 조명 범위가 넓을수록 비싸다 (7단계 성능 측정 반영)
 	l.global_position = pos
 	parent.add_child(l)
 	var tw := l.create_tween()
@@ -95,3 +95,55 @@ static func hit_stop(tree: SceneTree, time: float = 0.06, scale_v: float = 0.05)
 		return
 	Engine.time_scale = scale_v
 	tree.create_timer(time, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
+
+
+static var _dissolve_shader: Shader
+
+
+## 픽셀 단위로 흩어지며 사라지는 셰이더 (적 처치). dissolve 0 → 1, 경계는 붉은 잿불색.
+static func dissolve_material() -> ShaderMaterial:
+	if _dissolve_shader == null:
+		_dissolve_shader = Shader.new()
+		_dissolve_shader.code = """
+shader_type canvas_item;
+uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 edge_color : source_color = vec4(1.0, 0.35, 0.15, 1.0);
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void fragment() {
+	vec4 c = texture(TEXTURE, UV) * COLOR;
+	vec2 px = floor(UV / TEXTURE_PIXEL_SIZE);
+	// 위쪽부터 먼저 흩어지도록 높이를 조금 섞는다
+	float n = hash(px) * 0.75 + (1.0 - UV.y) * 0.25;
+	if (n < dissolve) { discard; }
+	if (n < dissolve + 0.08 && dissolve > 0.0) { c.rgb = edge_color.rgb; }
+	COLOR = c;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = _dissolve_shader
+	return m
+
+
+## 첫 처치·첫 파티클 때 셰이더 컴파일로 멈칫하지 않도록 시작할 때 한 번 그려 둔다 (7단계 성능).
+static func prewarm(parent: Node) -> void:
+	var s := Sprite2D.new()
+	s.texture = light_texture()
+	s.material = dissolve_material()
+	s.modulate.a = 0.01
+	s.scale = Vector2(0.01, 0.01)
+	parent.add_child(s)
+	var p := CPUParticles2D.new()
+	p.amount = 1
+	p.lifetime = 0.05
+	p.one_shot = true
+	p.modulate.a = 0.01
+	parent.add_child(p)
+	p.emitting = true
+	var l := make_light(Color.BLACK, 0.01, 0.01)
+	parent.add_child(l)
+	var tw := parent.create_tween()
+	tw.tween_interval(0.2)
+	tw.tween_callback(func() -> void:
+		s.queue_free()
+		p.queue_free()
+		l.queue_free())

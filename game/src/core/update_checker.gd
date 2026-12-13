@@ -7,8 +7,8 @@ extends Node
 
 signal update_available(version_name: String, url: String)
 
-const VERSION := 9
-const VERSION_NAME := "0.8.0-prototype"
+const VERSION := 10
+const VERSION_NAME := "0.9.0-prototype"
 const VERSION_URL := "https://raw.githubusercontent.com/kangjjang150407-droid/Akkaalsooswo/claude/peaceful-hypatia-610f4i/apk/version.json"
 
 var _http: HTTPRequest
@@ -34,7 +34,11 @@ func _on_completed(result: int, code: int, _headers: PackedStringArray, body: Pa
 
 ## version.json 내용을 받아 새 버전이면 update_available 을 보낸다. 보냈으면 true.
 func handle_response(text: String, platform := "") -> bool:
-	var data: Variant = JSON.parse_string(text)
+	# 와이파이 로그인 화면 같은 잘못된 응답도 오류 로그 없이 넘긴다
+	var j := JSON.new()
+	if j.parse(text) != OK:
+		return false
+	var data: Variant = j.data
 	if not data is Dictionary:
 		return false
 	if int(data.get("version", 0)) <= VERSION:
@@ -44,6 +48,12 @@ func handle_response(text: String, platform := "") -> bool:
 		return false
 	update_available.emit(str(data.get("name", "")), url)
 	return true
+
+
+## 오류 로그 없이 JSON 을 읽는다 (깨진 저장 파일·잘못된 응답이면 null).
+static func parse_json(text: String) -> Variant:
+	var j := JSON.new()
+	return j.data if j.parse(text) == OK else null
 
 
 static func pick_url(data: Dictionary, key: String) -> String:

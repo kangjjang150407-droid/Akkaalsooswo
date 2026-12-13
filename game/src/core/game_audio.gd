@@ -64,6 +64,12 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if _inst == self:
 		_inst = null
+	# 종료할 때 재생 중인 소리를 멈추고 캐시를 비워 리소스가 남지 않게 한다 (7단계 오류 수정)
+	for p: AudioStreamPlayer in _pool + [_a, _b]:
+		if p:
+			p.stop()
+			p.stream = null
+	_cache.clear()
 
 
 func _make_player(bus: String) -> AudioStreamPlayer:
@@ -220,7 +226,7 @@ static func load_settings() -> void:
 	if not FileAccess.file_exists(SETTINGS_PATH):
 		return
 	var f := FileAccess.open(SETTINGS_PATH, FileAccess.READ)
-	var d: Variant = JSON.parse_string(f.get_as_text()) if f else null
+	var d: Variant = UpdateChecker.parse_json(f.get_as_text()) if f else null
 	if d is Dictionary:
 		music_on = bool(d.get("music_on", true))
 		sfx_on = bool(d.get("sfx_on", true))

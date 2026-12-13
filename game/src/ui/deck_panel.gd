@@ -68,6 +68,12 @@ func _make_row(id: String) -> Control:
 	sw.color = Cards.color_of(id)
 	sw.custom_minimum_size = Vector2(8, 30)
 	row.add_child(sw)
+	var face := TextureRect.new()  # 6단계 UI: 수감자 그림 (임시 픽셀 아트)
+	face.texture = _portrait(str(d["sinner"]))
+	face.custom_minimum_size = Vector2(26, 30)
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(face)
 	var info := VBoxContainer.new()
 	info.add_theme_constant_override("separation", 0)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -89,6 +95,15 @@ func _make_row(id: String) -> Control:
 	row.add_child(plus)
 	_row_labels[id] = [count, minus, plus]
 	return row
+
+
+## 수감자 서 있는 그림을 빈 여백 없이 잘라 작은 초상으로 쓴다 (무기 포함 전신).
+static func _portrait(key: String) -> Texture2D:
+	var tex := SinnerArt.pose_texture(key, "idle")
+	var at := AtlasTexture.new()
+	at.atlas = tex
+	at.region = Rect2(tex.get_image().get_used_rect())
+	return at
 
 
 func bind(p: Dante) -> void:

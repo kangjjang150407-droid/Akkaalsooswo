@@ -119,6 +119,25 @@ func _run() -> void:
 		for i in 3:
 			await physics_frame
 		player.cards.light = 3.4
+	if mode == "fx":  # 방패 고리 + 처치 셰이더(흩어짐) + 카드 연출
+		main.start_stage(0)
+		for i in 3:
+			await physics_frame
+		var k := 0
+		for e: Node in get_nodes_in_group("enemies"):
+			(e as Node2D).global_position = player.global_position + Vector2(36 + k * 14, (k % 2) * 10 - 5)
+			k += 1
+		player.facing = Vector2.RIGHT
+		player.cards.light = 5.0
+		player.cards.hand[0] = "is_guard"
+		player.cards.hand[1] = "ry_slash"
+		player.try_card(0)
+		player.try_card(1)
+		for e: Node in get_nodes_in_group("enemies"):
+			(e as Enemy).take_hit(9999, Vector2.RIGHT)
+			break
+		for i in 36:
+			await physics_frame
 	if mode == "ego":  # E.G.O 오감도 사용 직후
 		main.start_dungeon(11)
 		main.dungeon.choices = ["combat"]

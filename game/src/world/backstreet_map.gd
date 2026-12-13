@@ -370,7 +370,7 @@ func _build_ground_decor() -> void:
 			g.modulate = Color(0.9, 0.85, 0.6, 0.22)
 			_shadow_layer.add_child(g)
 			# 6단계 조명: 가로등마다 실제 2D 빛 (저사양 옵션이면 꺼짐)
-			var l := Gfx.make_light(Color("#ffe2a0"), 0.7, 1.3)
+			var l := Gfx.make_light(Color("#ffe2a0"), 0.75, 0.9)
 			l.position = cell_to_world(p["cell"]) + Vector2(10, 0)
 			_shadow_layer.add_child(l)
 	# 버스: 창으로 들어온 햇빛이 바닥에 비스듬히 떨어진다

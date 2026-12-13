@@ -236,6 +236,10 @@ func _run() -> void:
 	Checkpoint.clear()
 	_ok(not Checkpoint.has() and not FileAccess.file_exists(Checkpoint.PATH), "처음부터 다시: 체크포인트 삭제")
 	print("== 결과: %d 통과, %d 실패" % [_pass, _fail])
+	# 종료 전에 게임을 먼저 내리고 오디오 재생이 끝나기를 기다린다 (종료 시 리소스 남김 방지)
+	main.queue_free()
+	await _frames(3)
+	await create_timer(0.3, true, false, true).timeout
 	quit(1 if _fail > 0 else 0)
 
 
@@ -387,7 +391,7 @@ func _update_tests(main: Node, hud: Hud) -> void:
 	var vj: Variant = JSON.parse_string(FileAccess.get_file_as_string(root_dir.path_join("../apk/version.json")))
 	var presets := FileAccess.get_file_as_string(root_dir.path_join("export_presets.cfg"))
 	var codes := presets.count("version/code=%d" % UpdateChecker.VERSION)
-	_ok(vj is Dictionary and int(vj["version"]) == UpdateChecker.VERSION and codes == 2 and vj["windows"].ends_with("windows.zip") and vj["android"].ends_with("debug.apk"), "버전 번호 일치: 코드 %d · version.json · 빌드 설정" % UpdateChecker.VERSION)
+	_ok(vj is Dictionary and int(vj["version"]) == UpdateChecker.VERSION and codes == 2 and vj["windows"].ends_with("windows.zip") and vj["android"].ends_with("release.apk") and vj["android_x86_64"].ends_with("x86_64-debug.apk"), "버전 번호 일치: 코드 %d · version.json · 빌드 설정" % UpdateChecker.VERSION)
 
 
 ## 상태 효과 (사용자 지정): 흑단여왕의 사과 파열, 종말 달력(종말 토우) 화상, 황금빛의 사과·거짓 사과 출혈.

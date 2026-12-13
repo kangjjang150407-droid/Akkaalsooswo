@@ -47,6 +47,7 @@ var ego_cd := {}  ## E.G.O id → 남은 대기 시간
 var cards := CardHand.new()  ## 도상구축 손패 (덱은 inventory.deck)
 var guard_t := 0.0           ## 이스마엘 방패 막기 남은 시간
 var guard_amount := 0.0
+var _guard_drawn := false
 var _dodge_t := 0.0
 var _dodge_dir := Vector2.RIGHT
 var _invuln_t := 0.0
@@ -88,7 +89,7 @@ var _burn_t := BURN_TICK
 func _ready() -> void:
 	add_to_group("player")
 	cards.setup(inventory.deck)
-	var lamp := Gfx.make_light(Color("#ffd8b0"), 0.5, 1.1)  # 단테 주변 은은한 빛 (6단계 조명)
+	var lamp := Gfx.make_light(Color("#ffd8b0"), 0.55, 0.6)  # 단테 주변 은은한 빛 (6단계 조명)
 	lamp.position = Vector2(0, -10)
 	add_child(lamp)
 	collision_layer = 2
@@ -141,6 +142,8 @@ func _physics_process(delta: float) -> void:
 	for k: String in ego_cd:
 		ego_cd[k] = maxf(0.0, float(ego_cd[k]) - delta)
 	cards.tick(delta)
+	if guard_t > 0.0 or _guard_drawn:
+		queue_redraw()
 	guard_t = maxf(0.0, guard_t - delta)
 	_invuln_t = maxf(0.0, _invuln_t - delta)
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
@@ -446,6 +449,7 @@ func try_card(i: int) -> int:
 				SlashVfx.spawn(fx, origin + Vector2(0, -12) + Vector2.RIGHT.rotated(a * PI / 2) * 10.0, Vector2.RIGHT.rotated(a * PI / 2), tint, 30.0)
 		"spot":
 			SlashVfx.spawn_impact(fx, origin + Vector2(0, -6) + facing * float(d["range"]), facing, tint)
+	_card_flourish(key, origin, fx)
 	var hits := 0
 	for e: Node in get_tree().get_nodes_in_group("enemies"):
 		if not (e is Enemy) or not (e as Enemy).is_alive():
@@ -469,6 +473,49 @@ func try_card(i: int) -> int:
 		if Crafting.wear(inventory, "weapon"):
 			DamageNumber.spawn(fx, global_position + Vector2(0, -52), "무기 부서짐!", Color("#e8a040"))
 	return hits
+
+
+## 방패 막기 중: 단테 둘레에 금빛 방패 고리 (6단계 VFX).
+func _draw() -> void:
+	_guard_drawn = guard_t > 0.0
+	if not _guard_drawn:
+		return
+	var a := clampf(guard_t, 0.0, 1.0)
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 90.0)
+	draw_arc(Vector2(0, -12), 15.0, 0, TAU, 28, Color(0.95, 0.8, 0.4, (0.45 + 0.3 * pulse) * a), 1.5)
+	draw_arc(Vector2(0, -12), 18.0, -PI * 0.25, PI * 0.25, 10, Color(1, 0.9, 0.6, 0.6 * a), 2.5)
+
+
+## 수감자별 카드 전용 연출 (6단계 VFX, 게임 오리지널). 무기·모습은 사용자 제공 설정을 따른다.
+func _card_flourish(key: String, origin: Vector2, fx: Node) -> void:
+	var front := origin + Vector2(0, -12) + facing * 22.0
+	match key:
+		"yi_sang":  # 사인검의 28수 별자리: 작은 별빛이 흩어진다
+			Gfx.burst(fx, front, Color("#cfe0ff"), 16, 50.0, 0.6, 1.4)
+		"faust":  # 몸만 한 대검: 바닥이 갈라지는 충격
+			SlashVfx.spawn_impact(fx, origin + facing * 30.0, facing, Color("#d8d0f0"), 18.0)
+		"don_quixote":  # 돌진 뒤로 흙먼지
+			Gfx.burst(fx, origin + Vector2(0, -2) - facing * 10.0, Color(0.7, 0.65, 0.55, 0.8), 12, 40.0, 0.5, 2.2)
+		"ryoshu":  # 붉은 참격 두 겹
+			SlashVfx.spawn(fx, front, facing, Color("#ff4a3a"), 40.0)
+			SlashVfx.spawn(fx, front + Vector2(0, 5), facing, Color("#ffb0a0"), 30.0)
+		"meursault":  # 건틀릿 충격파
+			SlashVfx.spawn_impact(fx, front, facing, Color("#e8e0c0"), 20.0)
+		"hong_lu":  # 자루의 붉은 천이 원을 그린다
+			for a in 6:
+				var dv := Vector2.RIGHT.rotated(a * TAU / 6.0)
+				SlashVfx.spawn(fx, origin + Vector2(0, -12) + dv * 20.0, dv.rotated(PI / 2), Color("#d03030"), 16.0)
+		"heathcliff":  # 방망이가 맞은 자리에 검은 파편
+			Gfx.burst(fx, front, Color("#2a2a3a"), 12, 80.0, 0.4, 2.0)
+		"rodya":  # 도끼가 박힌 자리 파편
+			Gfx.burst(fx, origin + facing * 28.0 + Vector2(0, -4), Color("#8a6a4a"), 14, 70.0, 0.5, 2.0)
+		"sinclair":  # 할버드 끝자락 충격
+			SlashVfx.spawn_impact(fx, origin + facing * 44.0 + Vector2(0, -10), facing, Color("#c8e0a0"), 14.0)
+		"outis":  # 빠른 두 번째 베기
+			SlashVfx.spawn(fx, front + Vector2(0, -4), facing.rotated(0.4), Color("#b0c0b0"), 24.0)
+		"gregor":  # 벌레 팔 할퀸 자국 세 줄
+			for k in 3:
+				SlashVfx.spawn(fx, front + facing.orthogonal() * (k - 1) * 5.0, facing, Color("#c89070"), 18.0)
 
 
 ## 카드 범위 판정 (게임 오리지널 모양).

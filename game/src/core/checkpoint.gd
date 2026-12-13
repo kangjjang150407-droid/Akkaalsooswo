@@ -28,7 +28,7 @@ static func load_file() -> bool:
 	inventory_data = {}
 	if not FileAccess.file_exists(PATH):
 		return false
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	var data: Variant = UpdateChecker.parse_json(FileAccess.get_file_as_string(PATH))
 	if typeof(data) != TYPE_DICTIONARY or not (data as Dictionary).has("stage_index"):
 		return false
 	stage_index = int(data["stage_index"])
