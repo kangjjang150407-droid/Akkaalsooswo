@@ -707,7 +707,7 @@ func try_ego_id(id: String) -> int:
 		CrowViewVfx.spawn(get_parent(), global_position + Vector2(0, -8), r)
 		_play_ego_sinner(str(d["sinner"]))
 		GameAudio.play("ego")
-		Gfx.flash(get_parent(), global_position + Vector2(0, -8), Color("#d8dce8"), 1.3, r / 40.0, 0.7)
+		Gfx.flash(get_parent(), global_position + Vector2(0, -8), Color("#a8acb8"), 0.8, r / 40.0, 0.7)
 		for e: Node in get_tree().get_nodes_in_group("enemies"):
 			if e is Enemy and (e as Enemy).is_alive() and (e as Node2D).global_position.distance_to(global_position) <= r:
 				(e as Enemy).apply_crow_view(d)

@@ -1103,14 +1103,16 @@ func _draw_sack_icon(c: Vector2, r: float, ready: bool) -> void:
 	draw_circle(c + Vector2(r * 0.35, r * 0.45), 2.0, Color(0.75, 0.1, 0.1, a))
 
 
-## 허환경 버튼 아이콘: 휘어진 검은 칼날과 아래 금화 셋.
+## 허환경 버튼 아이콘: 기울어진 푸른 물빛 고리 + 붉은 천 자락 + 흰 종잇조각.
 func _draw_blade_icon(c: Vector2, r: float, ready: bool) -> void:
 	var a := 0.95 if ready else 0.45
-	draw_arc(c + Vector2(2, 2), r, PI * 1.05, PI * 1.75, 12, Color(0.12, 0.1, 0.12, a), 4.0)
-	draw_arc(c + Vector2(2, 2), r + 1.5, PI * 1.05, PI * 1.75, 12, Color(0.75, 0.75, 0.8, a), 1.0)
-	draw_line(c + Vector2(2, 2) + Vector2.from_angle(PI * 1.4) * r, c + Vector2(4, r), Color(0.4, 0.2, 0.15, a), 1.5)
-	for i in 3:
-		draw_circle(c + Vector2(-r * 0.6 + i * 4.0, r * 0.55 - (i % 2) * 2.0), 1.8, Color(0.95, 0.78, 0.3, a))
+	draw_set_transform(c, -0.25, Vector2(1.0, 0.5))
+	draw_arc(Vector2.ZERO, r, -PI * 0.9, PI * 0.95, 20, Color(0.3, 0.6, 1.0, a), 3.0)
+	draw_arc(Vector2.ZERO, r + 1.5, -PI * 0.9, PI * 0.95, 20, Color(0.9, 0.97, 1.0, a), 1.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_polyline(PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.1), c + Vector2(-r * 0.1, r * 0.15), c + Vector2(r * 0.3, -r * 0.05), c + Vector2(r * 0.6, r * 0.2)]), Color(0.75, 0.1, 0.1, a), 1.5)
+	draw_rect(Rect2(c + Vector2(r * 0.2, -r * 0.75), Vector2(3, 3)), Color(0.97, 0.98, 1.0, a))
+	draw_rect(Rect2(c + Vector2(-r * 0.6, -r * 0.55), Vector2(2.5, 2.5)), Color(0.97, 0.98, 1.0, a))
 
 
 ## 타인의 사슬 버튼 아이콘: 엇갈린 녹슨 사슬 두 줄 + 가운데 눈.

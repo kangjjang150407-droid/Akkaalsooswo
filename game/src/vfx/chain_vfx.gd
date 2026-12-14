@@ -1,8 +1,9 @@
 class_name ChainVfx
 extends FxNode
-## 타인의 사슬 연출 (고퀄리티, 게임 오리지널): 단테에게서 녹슨 사슬이 여러 갈래로 뻗어 적을 묶는다.
-## 사슬 고리는 부드러운 금속 고리(어두운 테 + 밝은 반사), 사슬을 따라 붉은 녹빛 기운이 흐르고,
-## 끝에서 감기는 고리가 조여지며 섬광이 터진다. 참고 일러스트(뫼르소를 묶은 녹슨 사슬)의 분위기를 따른다.
+## 타인의 사슬 연출 (고퀄리티, 게임 오리지널, 사용자 제공 영상은 참고만):
+##  0.00  단테에게서 금빛 가로 속도선이 적들 쪽으로 휩쓸며 사슬이 뻗는다 (녹슨 금속 고리)
+##  0.15  사슬 끝이 적을 감으며 금빛 소용돌이 고리가 조여지고, 흰 칼날 같은 섬광이 부채꼴로 튄다
+##  0.30  적 발밑에서 흙먼지가 피어오르고, 사슬은 팽팽하게 당겨졌다가 흐려진다
 
 var ends: Array = []  ## 지역 좌표의 사슬 끝들
 
@@ -47,11 +48,48 @@ func _draw_base() -> void:
 			draw_arc(Vector2.ZERO, 9.0 * sq, 0, TAU, 32, Color(0.4, 0.22, 0.12, a), 2.4, true)
 			draw_arc(Vector2(0, 8), 8.0 * sq, 0, TAU, 32, Color(0.35, 0.2, 0.1, a), 2.0, true)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_dust()
+
+
+func _dust() -> void:
+	var k := t - 0.28
+	if k <= 0.0 or k >= 0.7:
+		return
+	var p := k / 0.7
+	for e: Vector2 in ends:
+		for i in 5:
+			var off := Vector2((i - 2) * 5.0 * (0.6 + p), 6.0 - p * 8.0 - (i % 2) * 3.0)
+			draw_circle(e + off, (4.0 + i % 3) * (0.6 + 0.8 * p), Color(0.4, 0.33, 0.24, 0.45 * (1.0 - p)))
 
 
 func draw_glow(ci: CanvasItem) -> void:
 	var reach := _reach()
 	var a := _alpha()
+	# 금빛 가로 속도선 (사슬을 따라 휩쓴다)
+	var sf := 1.0 - clampf((t - 0.12) / 0.25, 0.0, 1.0)
+	if sf > 0.0:
+		for e: Vector2 in ends:
+			var d := e.normalized() if e.length() > 0.01 else Vector2.RIGHT
+			var sd := d.orthogonal()
+			for i in 4:
+				var off := sd * (float(i) - 1.5) * 4.0
+				var q := clampf(reach - i * 0.08, 0.0, 1.0)
+				Fx.streak(ci, e * q * 0.3 + off, e * q + off, 2.0, Color(1.0, 0.82, 0.4, 0.75 * sf))
+	for e: Vector2 in ends:
+		if reach >= 1.0:
+			var k := t - 0.15
+			# 금빛 소용돌이 고리 (조여짐)
+			var rf := 1.0 - clampf(k / 0.45, 0.0, 1.0)
+			if rf > 0.0:
+				for j in 2:
+					Fx.ring(ci, e, (14.0 - j * 4.0) * (0.6 + 0.6 * rf), 1.6, Color(1.0, 0.85, 0.4, rf), 0.35, PI * 0.5 + j * 0.3, 32)
+			# 흰 칼날 섬광 (부채꼴)
+			var gf := 1.0 - clampf((k - 0.04) / 0.25, 0.0, 1.0)
+			if k > 0.04 and gf > 0.0:
+				var d := e.normalized() if e.length() > 0.01 else Vector2.RIGHT
+				for i in 6:
+					var g := d.rotated((float(i) - 2.5) * 0.35)
+					Fx.streak(ci, e + g * 8.0, e + g * (18.0 + 6.0 * (i % 2)), 2.0, Color(1, 1, 1, 0.9 * gf))
 	for e: Vector2 in ends:
 		var tip := e * reach
 		Fx.streak(ci, Vector2.ZERO, tip, 8.0, Color(0.9, 0.35, 0.15, 0.35 * a))
