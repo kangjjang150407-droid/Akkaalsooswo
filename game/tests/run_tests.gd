@@ -98,7 +98,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 30, "적 30종(스테이지 1: 10, 스테이지 2: 20) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 33, "적 33종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3 미리보기: 3) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1159,6 +1159,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _gfx_tests(main, player, hud)
 	await _tutorial_tests(hud)
 	await _identity_tests(main, player, hud)
+	await _stage3_preview_tests(main, player)
 
 
 func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
@@ -1204,6 +1205,47 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _frames(2)
 	main.start_stage(0)
 	await _frames(3)
+	player.hp = player.max_hp
+
+
+## 스테이지 3 미리 만든 배경·적 (아직 스테이지에 넣지 않음)
+func _stage3_preview_tests(main: Node, player: Dante) -> void:
+	print("== 스테이지 3 미리보기: 배경 6종 · K사 적출직")
+	_ok(Stage3Art.THEMES.all(func(t: String) -> bool: return Stage2Art.has(t) and StageArt.tileset(t) != null and StageArt.prop_kinds(t).size() > 0), "스테이지 3 배경 6종 그림")
+	_ok(main.STAGES.all(func(st: Dictionary) -> bool: return not Stage3Art.has(st["theme"]) and not str(st["enemies"]).contains("k_extract") and not str(st["enemies"]).contains("n_small")), "스테이지 3 배경·적은 아직 어느 스테이지에도 없음")
+	_ok(EnemyArt.frames("k_extract1") != null and EnemyArt.frames("k_extract2") != null, "K사 1·2등급 적출직 그림")
+	var en: Enemy = await _one_enemy(main, player)
+	var e2 := Enemy.create("k_extract2", 7)
+	en.get_parent().add_child(e2)
+	e2.global_position = en.global_position
+	player.clear_status()
+	player._invuln_t = 0.0
+	e2.deal_damage(player, 5)
+	_ok(player.status_potency("tremor") == 4 and not player.status.has("rupture"), "2등급: 첫 공격 방패 → 진동 4")
+	player._invuln_t = 0.0
+	var st0 := player.stagger
+	e2.deal_damage(player, 5)
+	_ok(player.status_potency("rupture") == 3, "2등급: 다음 공격 진압봉 → 파열 3")
+	_ok(player.stagger >= st0 + 5 + 4 * Dante.TREMOR_STAGGER - 0.5 and player.status_count("tremor") == 1, "단테 진동: 맞을 때 흐트러짐 추가, 횟수 -1")
+	var e1 := Enemy.create("k_extract1", 8)
+	en.get_parent().add_child(e1)
+	e1.global_position = en.global_position
+	player.clear_status()
+	for k in 2:
+		player._invuln_t = 0.0
+		e1.deal_damage(player, 1)
+	_ok(not player.status.has("tremor") and player.status_potency("rupture") == 6, "1등급: 진압봉만 → 파열 3씩")
+	var nh := Enemy.create("n_small_hammer", 9)
+	en.get_parent().add_child(nh)
+	nh.global_position = en.global_position
+	player.clear_status()
+	player._invuln_t = 0.0
+	nh.deal_damage(player, 1)
+	_ok(EnemyArt.frames("n_small_hammer") != null and player.status_potency("bleed") == 3, "N사 작은망치: 적중 시 출혈")
+	nh.queue_free()
+	e1.queue_free()
+	e2.queue_free()
+	player.clear_status()
 	player.hp = player.max_hp
 
 

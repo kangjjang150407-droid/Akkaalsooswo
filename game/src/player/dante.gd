@@ -79,9 +79,11 @@ var _summon_tween: Tween
 ##   출혈: 단테가 공격(수감자 소환)할 때마다 위력만큼 피해, 횟수 -1
 ##   파열: 적의 공격에 맞을 때마다 위력만큼 추가 피해, 횟수 -1
 ## 부여할 때마다 위력·횟수가 더해진다(각각 STATUS_CAP 까지). 횟수가 0이 되면 사라진다.
-const STATUS_KINDS := ["burn", "bleed", "rupture"]
-const STATUS_NAMES := {"burn": "화상", "bleed": "출혈", "rupture": "파열"}
-const STATUS_COLORS := {"burn": Color("#ff8a3a"), "bleed": Color("#e0404a"), "rupture": Color("#4ad8c0")}
+const STATUS_KINDS := ["burn", "bleed", "rupture", "tremor"]
+const STATUS_NAMES := {"burn": "화상", "bleed": "출혈", "rupture": "파열", "tremor": "진동"}
+const STATUS_COLORS := {"burn": Color("#ff8a3a"), "bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "tremor": Color("#e8c84a")}
+## 진동(단테가 받을 때, 게임 오리지널 효과): 맞을 때마다 횟수 -1, 위력 × 이만큼 흐트러짐이 더 쌓인다
+const TREMOR_STAGGER := 3.0
 const STATUS_CAP := 20
 const BURN_TICK := 2.0
 var status := {}  ## kind → {"potency": int, "count": int}
@@ -1239,7 +1241,19 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	_add_stagger(amount)
 	if status.has("rupture"):  # 파열: 맞을 때마다 추가 피해
 		_trigger_status("rupture")
+	if status.has("tremor") and alive:  # 진동: 맞을 때마다 흐트러짐 추가 (피해는 없음)
+		_trigger_tremor()
 	return true
+
+
+func _trigger_tremor() -> void:
+	var st: Dictionary = status["tremor"]
+	st["count"] = int(st["count"]) - 1
+	var pot := int(st["potency"])
+	if int(st["count"]) <= 0:
+		status.erase("tremor")
+	_add_stagger(pot * TREMOR_STAGGER)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -30), "진동", STATUS_COLORS["tremor"])
 
 
 func stagger_max() -> float:

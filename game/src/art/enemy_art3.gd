@@ -1,0 +1,296 @@
+class_name EnemyArt3
+extends RefCounted
+## 스테이지 3 적 픽셀 아트 (코드로 그림, 원작 이미지 추출 아님). 사용자 제공 일러스트를 참고만 했다.
+## 아직 어느 스테이지에도 넣지 않은 미리보기 단계.
+##  k_extract1: K사 1등급 적출직 — 검은 남색 방호복, 형광 연두 줄, 투명 안면 가리개를 올린 헬멧, KEEP OUT 진압봉
+##  k_extract2: K사 2등급 적출직 — 같은 방호복 + 파란 눈 가리개 헬멧, 큰 투명 방패, 진압봉
+##  n_small_hammer: N사 작은망치 — 흰 판금 갑옷, 틈이 난 통 투구, 붉은 밀랍 봉인과 끈, 가슴의 엇갈린 망치 표식,
+##                  글씨가 빼곡한 천, 등에 꽂은 큰 못, 한 손엔 검붉은 망치, 다른 손엔 못
+
+const W := 48
+const H := 50
+
+const NAVY := Color("#1c2434")
+const NAVY_LT := Color("#2a3650")
+const NAVY_DK := Color("#10141e")
+const LIME := Color("#b8f03a")
+const LIME_DK := Color("#6a9a1e")
+const VISOR_BLUE := Color("#5aa8f0")
+
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer"]
+
+
+static func has(key: String) -> bool:
+	return key in KEYS
+
+
+static func frames_for(key: String) -> SpriteFrames:
+	if not has(key):
+		return null
+	var anims := {"idle": ["rest0", "rest1"], "walk": ["rest0", "walk1"], "windup": ["raised"], "attack": ["swing", "swung"], "hurt": ["hurt"]}
+	return EnemyArt._custom(W, H, painter(key), anims)
+
+
+static func painter(key: String) -> Callable:
+	if key == "n_small_hammer":
+		return _small_hammer
+	return _soldier.bind(key == "k_extract2")
+
+
+static func _r(img: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
+	EnemyArt._r(img, x, y, w, h, c)
+
+
+static func _p(img: Image, x: int, y: int, c: Color) -> void:
+	EnemyArt._p(img, x, y, c)
+
+
+## 반투명 사각형 (아래 픽셀과 섞는다)
+static func _blend(img: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
+	for yy in range(maxi(0, y), mini(img.get_height(), y + h)):
+		for xx in range(maxi(0, x), mini(img.get_width(), x + w)):
+			img.set_pixel(xx, yy, img.get_pixel(xx, yy).blend(c))
+
+
+## 진압봉: 검은 막대 + 연두 띠 (KEEP OUT 글씨는 작은 연두 점선으로만)
+static func _baton(img: Image, hand: Vector2, dir: Vector2, length: int) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	for t in range(-2, length):
+		var q := hand + dir * t
+		var band := t > 2 and (t % 7 == 0 or t % 7 == 1 or t == length - 2)
+		for s in [-1, 0, 1]:
+			var pp: Vector2 = q + perp * s
+			var c := NAVY_DK if absi(s) == 1 else Color("#22262e")
+			if band:
+				c = LIME if s != 1 else LIME_DK
+			elif t > 4 and t < length - 4 and s == 0 and t % 2 == 0:
+				c = LIME_DK  # 글씨 자리
+			_p(img, int(round(pp.x)), int(round(pp.y)), c)
+
+
+static func _soldier(img: Image, pose: String, shielded: bool) -> void:
+	var ox := 14
+	var gy := H - 2  # 발바닥
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var lean := -1 if pose == "hurt" else 0
+	# 진압봉을 든 손 위치 (2등급은 방패 뒤에서 위로 내려친다)
+	var tab := {
+		"raised": [Vector2(ox + 2, 10), Vector2(0.5, -1)],
+		"swing": [Vector2(ox + 22, 22), Vector2(1, 0.15)],
+		"swung": [Vector2(ox + 18, 34), Vector2(0.6, 1)],
+	}
+	var hp: Array = tab.get(pose, [Vector2(ox + 4, 34), Vector2(-0.45, 1)])
+	var hand: Vector2 = hp[0]
+	var dir: Vector2 = (hp[1] as Vector2).normalized()
+	var top := 9 + bob
+	# ── 다리 ──
+	for lx in [ox + 4, ox + 11]:
+		var l := lift if lx == ox + 4 else 0
+		_r(img, lx, top + 25, 6, gy - top - 25 - l, NAVY)
+		_r(img, lx, top + 25, 1, gy - top - 25 - l, NAVY_LT)
+		_r(img, lx, top + 30, 6, 3, NAVY_LT)  # 무릎 보호대
+		_r(img, lx + 2, top + 31, 2, 1, LIME)
+		_r(img, lx + 1, gy - 6 - l, 4, 1, LIME_DK)  # 정강이 줄
+		_r(img, lx - 1, gy - 2 - l, 8, 3, NAVY_DK)  # 군화
+	# ── 뒤쪽 팔 (봉을 든 손, 1등급) ──
+	if not shielded:
+		var sh := Vector2(ox + 3, top + 13)
+		EnemyArt._ln(img, sh, hand, NAVY_DK, 2)
+		EnemyArt._ln(img, sh + Vector2(0, 2), hand + Vector2(0, 1), NAVY, 2)
+	# ── 몸통 방호복 ──
+	var tx := ox + 2 + lean
+	_r(img, tx, top + 11, 17, 15, NAVY)
+	_r(img, tx, top + 11, 17, 1, NAVY_LT)
+	_r(img, tx + 3, top + 13, 11, 6, NAVY_LT)  # 가슴판
+	_r(img, tx + 3, top + 13, 11, 1, LIME)
+	_r(img, tx + 3, top + 13, 1, 6, LIME)
+	_r(img, tx + 13, top + 13, 1, 6, LIME)
+	for k in 4:  # 탄입대 줄
+		_r(img, tx + 3 + k * 3, top + 19, 2, 2, NAVY_DK)
+		_p(img, tx + 3 + k * 3, top + 19, LIME_DK)
+	_r(img, tx + 5, top + 15, 1, 2, LIME)  # 가슴의 K 표식
+	_p(img, tx + 6, top + 15, LIME)
+	_p(img, tx + 7, top + 14, LIME)
+	_p(img, tx + 6, top + 16, LIME)
+	_p(img, tx + 7, top + 17, LIME)
+	_r(img, tx + 11, top + 15, 2, 2, Color("#c080ff"))  # 보라 신분증
+	_r(img, tx + 2, top + 22, 13, 1, LIME)  # 허리 연두 띠 (가운데가 내려간 모양)
+	_p(img, tx + 8, top + 23, LIME)
+	_r(img, tx + 1, top + 24, 15, 2, NAVY_DK)  # 허리띠
+	# 어깨 보호대
+	_r(img, tx - 2, top + 10, 5, 5, NAVY_LT)
+	_r(img, tx + 14, top + 10, 5, 5, NAVY_LT)
+	_r(img, tx + 15, top + 11, 1, 3, LIME)
+	_r(img, tx + 17, top + 11, 1, 3, LIME)
+	# ── 헬멧 ──
+	var hx := tx + 3
+	var hy := top
+	EnemyArt._ellipse(img, hx + 6, hy + 5, 7.0, 6.0, NAVY_DK)
+	EnemyArt._ellipse(img, hx + 6, hy + 4.5, 6.0, 5.0, Color("#202838"))
+	_r(img, hx + 4, hy - 1, 1, 5, LIME)  # 정수리 연두 두 줄
+	_r(img, hx + 7, hy - 1, 1, 5, LIME)
+	_r(img, hx + 13, hy + 4, 2, 4, NAVY)  # 귀 덮개
+	if shielded:  # 2등급: 얼굴을 가린 파란 눈 가리개
+		_r(img, hx + 5, hy + 5, 9, 3, NAVY_DK)
+		_r(img, hx + 6, hy + 6, 7, 1, VISOR_BLUE)
+		_p(img, hx + 9, hy + 6, Color("#c8e8ff"))
+		_r(img, hx + 5, hy + 8, 9, 1, LIME)
+	else:  # 1등급: 투명 안면 가리개를 이마까지 올림, 아래 파란 눈 장치
+		_blend(img, hx + 3, hy + 1, 12, 4, Color(0.85, 0.9, 0.95, 0.45))
+		_r(img, hx + 3, hy + 4, 12, 1, LIME)
+		_r(img, hx + 6, hy + 6, 7, 2, VISOR_BLUE)
+		_r(img, hx + 6, hy + 8, 7, 1, LIME_DK)
+		_r(img, hx + 8, hy + 9, 4, 2, NAVY_DK)  # 턱 보호대
+	# ── 앞쪽 팔 ──
+	if shielded:
+		# 진압봉 (방패 뒤에서)
+		_baton(img, hand, dir, 17)
+		var sh2 := Vector2(tx + 13, top + 13)
+		EnemyArt._ln(img, sh2, hand, NAVY_DK, 2)
+		_r(img, int(hand.x) - 1, int(hand.y) - 1, 3, 3, NAVY_DK)
+		# 큰 투명 방패: 흰 테두리, 반투명 유리, 아래 연두 띠
+		var sx := ox + 15 + (2 if pose == "swing" or pose == "swung" else 0)
+		var sy := top + 6
+		var sw := 11
+		var shh := gy - sy - 2
+		_blend(img, sx, sy, sw, shh, Color(0.82, 0.86, 0.9, 0.42))
+		_r(img, sx, sy, sw, 1, Color("#e8eef4"))
+		_r(img, sx, sy, 1, shh, Color("#c8d0d8"))
+		_r(img, sx + sw - 1, sy, 1, shh, Color("#8a929a"))
+		_r(img, sx, sy + shh - 1, sw, 1, Color("#c8d0d8"))
+		_r(img, sx + 1, sy + 3, sw - 2, 1, LIME)
+		_r(img, sx + 1, sy + shh - 6, sw - 2, 2, LIME)
+		_r(img, sx + 1, sy + shh - 3, sw - 2, 1, LIME_DK)
+		_blend(img, sx + 3, sy + 10, 5, 7, Color(0.55, 0.58, 0.62, 0.6))  # K사 표지 판
+		_r(img, sx + 4, sy + 11, 1, 5, NAVY_DK)
+		_p(img, sx + 5, sy + 13, NAVY_DK)
+		_p(img, sx + 6, sy + 12, LIME_DK)
+		_p(img, sx + 6, sy + 14, LIME_DK)
+		_p(img, sx + 2, sy + 1, Color(1, 1, 1, 0.9))  # 유리 반짝임
+		_p(img, sx + 3, sy + 2, Color(1, 1, 1, 0.7))
+	else:
+		_baton(img, hand, dir, 18)
+		var sh3 := Vector2(tx + 15, top + 13)
+		var rest := Vector2(tx + 18, top + 24)
+		EnemyArt._ln(img, sh3, rest, NAVY, 2)
+		_r(img, int(rest.x) - 1, int(rest.y) - 1, 3, 3, NAVY_DK)
+		_r(img, tx + 16, top + 19, 3, 1, LIME)  # 팔뚝 줄
+		_r(img, int(hand.x) - 1, int(hand.y) - 1, 3, 3, NAVY_DK)
+
+
+const PLATE := Color("#d8d4c6")
+const PLATE_LT := Color("#f0ece2")
+const PLATE_DK := Color("#9a968a")
+const PLATE_LN := Color("#5a564e")
+const CLOTH := Color("#c4c2bc")
+const SEAL := Color("#b8222a")
+const STEEL := Color("#3a3436")
+
+
+## 글씨가 빼곡한 천: 밝은 회색 바탕에 짧은 가로 획
+static func _script_cloth(img: Image, x: int, y: int, w: int, h: int) -> void:
+	_r(img, x, y, w, h, CLOTH)
+	for yy in range(y + 1, y + h, 2):
+		for xx in range(x + (yy % 3), x + w - 1, 3):
+			_p(img, xx, yy, Color("#7a7872"))
+
+
+## 붉은 밀랍 봉인 + 늘어진 끈
+static func _seal(img: Image, x: int, y: int, ribbon: int) -> void:
+	_r(img, x, y + 2, 1, ribbon, Color("#d8c8b8"))
+	_r(img, x + 1, y + 2, 1, ribbon, SEAL.darkened(0.2))
+	_r(img, x - 1, y, 3, 3, SEAL)
+	_p(img, x, y, SEAL.lightened(0.3))
+
+
+static func _small_hammer(img: Image, pose: String) -> void:
+	var ox := 14
+	var gy := H - 2
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var top := 7 + bob
+	var tx := ox + 1 + (-1 if pose == "hurt" else 0)
+	# 망치 든 손 위치 (내리치기: 머리 위 → 앞 → 바닥)
+	var tab := {
+		"raised": [Vector2(ox + 4, top + 9), Vector2(-0.75, -1)],
+		"swing": [Vector2(ox + 24, top + 12), Vector2(1, 0.2)],
+		"swung": [Vector2(ox + 24, top + 26), Vector2(0.5, 1)],
+	}
+	var hp: Array = tab.get(pose, [Vector2(ox + 3, top + 28), Vector2(-0.2, 1)])
+	var hand: Vector2 = hp[0]
+	var dir: Vector2 = (hp[1] as Vector2).normalized()
+	# 등에 꽂은 큰 못 (어깨 위로 솟음)
+	for nx in [tx + 1, tx + 17]:
+		_r(img, nx, top + 1, 1, 12, Color("#2a2628"))
+		_r(img, nx - 1, top + 1, 3, 1, Color("#2a2628"))
+	# 다리: 글씨 천 + 판금 무릎·정강이
+	for lx in [tx + 3, tx + 11]:
+		var l := lift if lx == tx + 3 else 0
+		_script_cloth(img, lx, top + 26, 6, gy - top - 26 - l)
+		_r(img, lx, top + 28, 6, 5, PLATE)  # 무릎 덮개
+		_r(img, lx, top + 28, 6, 1, PLATE_LT)
+		_r(img, lx, top + 32, 6, 1, PLATE_DK)
+		_r(img, lx, gy - 7 - l, 6, 5, PLATE_DK)  # 정강이·발
+		_r(img, lx - 1, gy - 2 - l, 8, 3, PLATE)
+		_r(img, lx - 1, gy - l, 8, 1, PLATE_LN)
+		_p(img, lx + 2, gy - 4 - l, Color("#7a2a26"))  # 핏자국
+	# 몸통 판금
+	_script_cloth(img, tx + 1, top + 12, 18, 15)
+	_r(img, tx + 2, top + 11, 16, 11, PLATE)
+	_r(img, tx + 2, top + 11, 16, 1, PLATE_LT)
+	_r(img, tx + 2, top + 21, 16, 1, PLATE_DK)
+	_r(img, tx + 9, top + 12, 1, 9, PLATE_DK)
+	_r(img, tx + 3, top + 23, 14, 3, PLATE)  # 허리 판
+	_r(img, tx + 3, top + 25, 14, 1, PLATE_LN)
+	# 가슴의 엇갈린 망치 표식
+	for k in 5:
+		_p(img, tx + 7 + k, top + 13 + k, Color("#141214"))
+		_p(img, tx + 11 - k, top + 13 + k, Color("#141214"))
+	_r(img, tx + 6, top + 12, 3, 2, Color("#141214"))
+	_r(img, tx + 10, top + 12, 3, 2, Color("#141214"))
+	# 봉인들
+	_seal(img, tx + 4, top + 12, 7)
+	_seal(img, tx + 15, top + 12, 8)
+	_seal(img, tx + 9, top + 22, 5)
+	# 어깨 판금
+	_r(img, tx - 1, top + 9, 6, 6, PLATE)
+	_r(img, tx - 1, top + 9, 6, 1, PLATE_LT)
+	_r(img, tx + 15, top + 9, 6, 6, PLATE)
+	_r(img, tx + 15, top + 9, 6, 1, PLATE_LT)
+	_r(img, tx - 1, top + 14, 6, 1, PLATE_LN)
+	_r(img, tx + 15, top + 14, 6, 1, PLATE_LN)
+	# 통 투구 + 가로 틈
+	_r(img, tx + 5, top, 10, 10, PLATE)
+	_r(img, tx + 5, top, 10, 1, PLATE_LT)
+	_r(img, tx + 5, top, 1, 10, PLATE_LT)
+	_r(img, tx + 14, top, 1, 10, PLATE_DK)
+	_r(img, tx + 7, top + 4, 7, 1, Color("#141214"))
+	_r(img, tx + 7, top + 6, 7, 1, PLATE_LN)
+	_r(img, tx + 4, top + 9, 12, 2, PLATE_DK)  # 목 받침
+	# 뒤쪽 팔: 못을 쥔 손 (앞으로 내민다)
+	var nail_hand := Vector2(tx + 20, top + 22) if pose != "swung" else Vector2(tx + 22, top + 24)
+	EnemyArt._ln(img, Vector2(tx + 18, top + 13), nail_hand, CLOTH, 2)
+	_r(img, int(nail_hand.x) - 1, int(nail_hand.y) - 1, 3, 3, PLATE)
+	EnemyArt._ln(img, nail_hand + Vector2(-2, 0), nail_hand + Vector2(6, -2), Color("#2a2628"))
+	# 앞쪽 팔 + 망치
+	var sh := Vector2(tx + 2, top + 13)
+	EnemyArt._ln(img, sh, hand, CLOTH, 2)
+	EnemyArt._ln(img, sh + Vector2(0, 2), hand + Vector2(0, 1), PLATE_DK)
+	var perp := Vector2(-dir.y, dir.x)
+	for t in range(-3, 9):  # 자루
+		var q: Vector2 = hand + dir * t
+		_p(img, int(round(q.x)), int(round(q.y)), Color("#2a2426"))
+	var head: Vector2 = hand + dir * 9
+	for t in range(-1, 5):  # 망치 머리 (자루와 수직으로 긴 통)
+		for s2 in range(-5, 6):
+			var q: Vector2 = head + dir * t + perp * s2
+			var c := STEEL
+			if t == -1 or absi(s2) == 5:
+				c = Color("#1a1618")
+			elif (s2 * 3 + t * 5) % 7 == 0:
+				c = Color("#6a2426")  # 검붉은 얼룩
+			elif t == 0:
+				c = Color("#5a5456")
+			_p(img, int(round(q.x)), int(round(q.y)), c)
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 3, 3, PLATE)

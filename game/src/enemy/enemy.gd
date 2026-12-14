@@ -23,6 +23,7 @@ const STAGGER_RATIO := 0.35   ## 보스: 최대 체력의 35% 만큼 피해가 �
 const STAGGER_TIME := 3.0     ## 흐트러진 동안 행동 불가
 const STAGGER_TAKEN := 1.5    ## 흐트러진 동안 받는 피해 +50%
 
+var weapon_turn := 0  ## inflict_cycle: 다음 공격에 쓸 무기 차례
 var key := "backstreet_rat"
 var def: Dictionary = {}
 var display_name := ""
@@ -336,6 +337,11 @@ func deal_damage(target: Node, base: int) -> bool:
 	if not is_alive() or target == null:
 		return false
 	var dmg := int(round(base * damage_mult()))
+	var cyc_inf: Array = []
+	if def.has("inflict_cycle"):  # K사 적출직: 방패·진압봉을 번갈아 휘두른다 (맞든 안 맞든 다음 무기로)
+		var cyc: Array = def["inflict_cycle"]
+		cyc_inf = cyc[weapon_turn % cyc.size()]
+		weapon_turn += 1
 	var extra := rng.randf() < float(def.get("extra_chance", 0.0))
 	if extra:  # G사 패잔병: 일정 확률로 추가 피해
 		dmg = int(round(dmg * EXTRA_DAMAGE_MULT))
@@ -349,6 +355,8 @@ func deal_damage(target: Node, base: int) -> bool:
 	if def.has("inflict") and target.has_method("apply_status"):  # 적중 시 상태 효과 부여 (사용자 지정)
 		var inf: Array = def["inflict"]
 		target.apply_status(inf[0], int(inf[1]), int(inf[2]))
+	if not cyc_inf.is_empty() and target.has_method("apply_status"):
+		target.apply_status(cyc_inf[1], int(cyc_inf[2]), int(cyc_inf[3]))
 	if def.get("lifesteal", false):  # 황금빛의 사과/거짓 사과: 적중마다 체력 회복
 		heal_self(dmg)
 	_on_hit_effects(target)

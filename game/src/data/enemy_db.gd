@@ -185,6 +185,29 @@ const DEFS := {
 		"attack": "melee", "range": 20.0, "hit_range": 28.0, "windup": 0.6, "recover": 0.7,
 		"radius": 7.0, "faction": "frozen", "freeze_hit": true, "knock_resist": 0.3,
 	},
+	# ── 스테이지 3 (미리 만든 적, 아직 어느 스테이지에도 넣지 않음) ──
+	# 사용자 지정: 방패나 진압봉을 휘둘러 제압. 방패 적중 시 진동 4, 진압봉 적중 시 파열 3.
+	# inflict_cycle: 공격마다 차례로 바뀌는 [무기 이름, 상태 효과, 위력, 횟수]. 횟수·체력 등 수치는 게임 오리지널.
+	# 1등급은 참고 그림에 방패가 없어 진압봉만 쓴다 (해석, 사용자 확인 필요).
+	"k_extract1": {
+		"name": "K사 1등급 적출직", "art": "k_extract1", "hp": 190, "speed": 58.0, "damage": 16,
+		"attack": "melee", "range": 22.0, "hit_range": 30.0, "windup": 0.5, "recover": 0.6,
+		"radius": 7.0, "faction": "k_corp", "knock_resist": 0.3,
+		"inflict_cycle": [["진압봉", "rupture", 3, 2]],
+	},
+	"k_extract2": {
+		"name": "K사 2등급 적출직", "art": "k_extract2", "hp": 230, "speed": 50.0, "damage": 15,
+		"attack": "melee", "range": 22.0, "hit_range": 30.0, "windup": 0.6, "recover": 0.7,
+		"radius": 8.0, "faction": "k_corp", "defense": 0.2, "knock_resist": 0.5,
+		"inflict_cycle": [["방패", "tremor", 4, 2], ["진압봉", "rupture", 3, 2]],
+	},
+	# 사용자 지정: 망치를 내리치고 못으로 고정하며 공격, 적중 시 출혈. 출혈 위력·횟수와 수치는 게임 오리지널.
+	"n_small_hammer": {
+		"name": "N사 작은망치", "art": "n_small_hammer", "hp": 210, "speed": 46.0, "damage": 18,
+		"attack": "melee", "range": 22.0, "hit_range": 30.0, "windup": 0.7, "recover": 0.75,
+		"radius": 8.0, "faction": "n_corp", "defense": 0.15, "knock_resist": 0.5,
+		"inflict": ["bleed", 3, 2],
+	},
 }
 
 
