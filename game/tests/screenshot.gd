@@ -191,6 +191,19 @@ func _run() -> void:
 		player.try_ego(1)
 		for i in 12:
 			await physics_frame
+	if mode == "samra":  # E.G.O 삼라염상 사용 직후 (불꽃 베기 + 화상)
+		main.start_stage(0)
+		for i in 3:
+			await physics_frame
+		var k := 0
+		for e: Node in get_nodes_in_group("enemies"):
+			(e as Node2D).global_position = player.global_position + Vector2(60 + k * 30, -20 + (k % 3) * 20)
+			(e as Enemy).max_hp = 999
+			(e as Enemy).hp = 999
+			k += 1
+		player.try_ego(3)
+		for i in 9:
+			await physics_frame
 	if mode == "sancho":  # E.G.O 라 샹그레 데 산초 사용 직후
 		main.start_stage(0)
 		for i in 3:

@@ -401,7 +401,7 @@ func _status_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(EnemyDB.DEFS["ebony_apple"]["inflict"][0] == "rupture" and EnemyDB.DEFS["doom_clay"]["inflict"][0] == "burn" and EnemyDB.DEFS["golden_apple"]["inflict"][0] == "bleed" and EnemyDB.DEFS["false_apple"]["inflict"][0] == "bleed", "부여 설정: 흑단 파열 / 종말 토우 화상 / 황금·거짓 사과 출혈")
 	_ok(EnemyDB.DEFS["backstreet_rat"]["hp"] == 46 and EnemyDB.DEFS["ebony_apple"]["hp"] == 640 and EnemyDB.DEFS["false_apple"]["damage"] == 18, "스테이지 1 적 강화 (쥐 체력 46, 흑단 640, 거짓 사과 피해 18)")
 	var hud_btns: Array = hud._buttons.filter(func(b: Dictionary) -> bool: return str(b["id"]).begins_with("ego"))
-	_ok(hud_btns.size() == 3 and hud_btns[0]["label"] == "오감도" and hud_btns[0]["enabled"] and hud_btns[1]["label"] == "표상 방출기" and hud_btns[1]["enabled"] and hud_btns[2]["label"] == "라 샹그레 데 산초" and hud_btns[2]["enabled"], "E.G.O 3칸: 오감도, 표상 방출기, 라 샹그레 데 산초")
+	_ok(hud_btns.size() == 4 and hud_btns[0]["label"] == "오감도" and hud_btns[0]["enabled"] and hud_btns[1]["label"] == "표상 방출기" and hud_btns[1]["enabled"] and hud_btns[2]["label"] == "라 샹그레 데 산초" and hud_btns[2]["enabled"] and hud_btns[3]["label"] == "삼라염상" and hud_btns[3]["enabled"], "E.G.O 4칸: 오감도, 표상 방출기, 라 샹그레 데 산초, 삼라염상")
 	# 기존 적은 잠시 멈춰 둔다
 	for e: Node in get_nodes_in_group("enemies"):
 		e.process_mode = Node.PROCESS_MODE_DISABLED
@@ -650,6 +650,29 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
 	player.ego_cd.clear()
 	_ok(player.try_ego(2) == 0 and player.ego_cooldown_ratio(2) == 0.0, "라 샹그레 데 산초: 사거리 안에 적이 없으면 대기 시간 안 씀")
+	# E.G.O 삼라염상 (료슈): 가장 가까운 적 하나에 피해 + 화상
+	var alive_e: Array = get_nodes_in_group("enemies").filter(func(x: Node) -> bool: return (x as Enemy).is_alive())
+	near_e = alive_e[0]
+	boss = alive_e[1]
+	for n: Node in alive_e:
+		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+	near_e.global_position = player.global_position + Vector2(30, 0)
+	boss.global_position = player.global_position + Vector2(70, 0)
+	near_e.hp = near_e.max_hp
+	hp_near = near_e.hp
+	hp_boss = boss.hp
+	player.ego_cd.clear()
+	_ok(player.try_ego(3) == 1 and near_e.hp < hp_near and boss.hp == hp_boss, "삼라염상: 가장 가까운 적 하나만 피해")
+	_ok(not near_e.is_alive() or (near_e.status_potency("burn") == 5 and int(near_e.status["burn"]["count"]) == 3), "삼라염상: 화상 5 (3회) 부여")
+	_ok(player.try_ego(3) == -1 and player.ego_cooldown_ratio(3) > 0.9, "삼라염상: 대기 시간 20초")
+	if near_e.is_alive():
+		var hb := near_e.hp
+		await create_timer(1.15).timeout
+		_ok(near_e.hp <= hb - 5 and int(near_e.status.get("burn", {"count": 0})["count"]) == 2, "적 화상: 1초마다 위력만큼 피해, 횟수 -1")
+	for n: Node in get_nodes_in_group("enemies"):
+		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego(3) == 0 and player.ego_cooldown_ratio(3) == 0.0, "삼라염상: 사거리 안에 적이 없으면 대기 시간 안 씀")
 	player.hp = player.max_hp
 	player.ego_cd.clear()
 	player.try_ego(1)

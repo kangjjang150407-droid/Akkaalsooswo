@@ -50,8 +50,10 @@ var status := {}       ## 인격 카드가 남긴 출혈·파열 {kind: {potency
 var weaken := 0.0      ## 오티스 '기합': 주는 피해 감소 (누적, 최대 50%)
 const SP_HIT_LOSS := 2  ## 맞을 때마다 정신력 -2 (단테와 같은 규칙, 게임 오리지널 — 사용자 선택)
 const WEAKEN_CAP := 0.5
-const STATUS_COLORS := {"bleed": Color("#e0404a"), "rupture": Color("#4ad8c0")}
-const STATUS_NAMES := {"bleed": "출혈", "rupture": "파열"}
+const STATUS_COLORS := {"bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "burn": Color("#ff8a3a")}
+const STATUS_NAMES := {"bleed": "출혈", "rupture": "파열", "burn": "화상"}
+const BURN_TICK := 1.0  ## 적 화상: 1초마다 위력만큼 피해, 횟수 -1 (게임 오리지널)
+var _burn_t := BURN_TICK
 
 var _t := 0.0
 var _knock := Vector2.ZERO
@@ -164,6 +166,13 @@ func _physics_process(delta: float) -> void:
 		return
 	_flash = maxf(0.0, _flash - delta)
 	crow_t = maxf(0.0, crow_t - delta)
+	if status.has("burn"):  # 화상: 일정 시간마다 위력만큼 피해
+		_burn_t -= delta
+		if _burn_t <= 0.0:
+			_burn_t = BURN_TICK
+			_trigger_status("burn")
+			if not is_alive():
+				return
 	_spawn_cd = maxf(0.0, _spawn_cd - delta)
 	if def.has("smoke_support"):
 		_smoke_t -= delta
@@ -525,13 +534,15 @@ func take_hit(amount: int, dir: Vector2) -> void:
 
 # ───────────────── 인격 카드 상태 효과 (출혈·파열) ─────────────────
 
-## 위력 +potency. 횟수가 없으면 1회로 시작하고, 있으면 그대로 둔다 (원작식 해석).
-func apply_status(kind: String, potency: int) -> void:
+## 위력 +potency. count 를 주면 횟수 +count, 안 주면 횟수가 없을 때만 1회로 시작 (원작식 해석).
+func apply_status(kind: String, potency: int, count: int = 0) -> void:
 	if not is_alive() or potency <= 0 or not STATUS_NAMES.has(kind):
 		return
+	if kind == "burn" and not status.has("burn"):
+		_burn_t = BURN_TICK
 	var st: Dictionary = status.get(kind, {"potency": 0, "count": 0})
 	st["potency"] = mini(99, int(st["potency"]) + potency)
-	st["count"] = maxi(1, int(st["count"]))
+	st["count"] = mini(99, int(st["count"]) + count) if count > 0 else maxi(1, int(st["count"]))
 	status[kind] = st
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -30), "%s %d" % [STATUS_NAMES[kind], int(st["potency"])], STATUS_COLORS[kind])
 	queue_redraw()
@@ -572,7 +583,7 @@ func _draw() -> void:
 		return
 	var x := -float(status.size()) * 7.0 + 1.0
 	var font := ThemeDB.fallback_font
-	for k: String in ["bleed", "rupture"]:
+	for k: String in ["bleed", "rupture", "burn"]:
 		if not status.has(k):
 			continue
 		var pos := Vector2(x, -radius * 2.0 - 26.0)

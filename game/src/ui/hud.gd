@@ -357,6 +357,7 @@ func _layout() -> void:
 		{"id": "ego2", "center": br - Vector2(96, 118), "r": 15.0, "label": "표상 방출기", "enabled": true},
 		{"id": "ego3", "center": br - Vector2(56, 128), "r": 15.0, "label": "라 샹그레 데 산초", "enabled": true},
 		{"id": "rewind", "center": br - Vector2(18, 108), "r": 17.0, "label": "되감기", "enabled": true},
+		{"id": "ego4", "center": br - Vector2(156, 60), "r": 15.0, "label": "삼라염상", "enabled": true},
 	]
 	_qs_rects.clear()
 	var total := QUICKSLOTS * SLOT + (QUICKSLOTS - 1) * SLOT_GAP
@@ -465,6 +466,9 @@ func _on_press(target: String, pos: Vector2, index: int) -> void:
 		"ego3":
 			if player.try_ego(2) < 0 and player.ego_cooldown_ratio(2) > 0.0:
 				show_toast("라 샹그레 데 산초 대기 중")
+		"ego4":
+			if player.try_ego(3) < 0 and player.ego_cooldown_ratio(3) > 0.0:
+				show_toast("삼라염상 대기 중")
 		"rewind":
 			if player.try_rewind() < 0:
 				show_toast("시계 되감기를 모두 썼습니다" if player.rewind_charges <= 0 else "지금은 되감을 수 없습니다")
@@ -981,6 +985,8 @@ func _draw_buttons() -> void:
 			ratio = player.ego_cooldown_ratio(1)
 		elif b["id"] == "ego3":
 			ratio = player.ego_cooldown_ratio(2)
+		elif b["id"] == "ego4":
+			ratio = player.ego_cooldown_ratio(3)
 		if ratio > 0.0:
 			draw_arc(c, r - 3, -PI / 2, -PI / 2 + TAU * ratio, 24, Color(0, 0, 0, 0.6), 4.0)
 		var col := UiTheme.COL_TEXT if enabled else Color(1, 1, 1, 0.3)
@@ -1013,11 +1019,22 @@ func _draw_buttons() -> void:
 		elif b["id"] == "ego3":  # 라 샹그레 데 산초: 붉은 랜스 아이콘, 이름은 버튼 위
 			_draw_lance_icon(c, r - 5, enabled and ratio == 0.0)
 			_text(c + Vector2(-60, -r - 4), label, col, HORIZONTAL_ALIGNMENT_CENTER, 120)
+		elif b["id"] == "ego4":  # 삼라염상: 불꽃 아이콘, 이름은 버튼 왼쪽 (아래는 카드 칸)
+			_draw_flame_icon(c, r - 5, enabled and ratio == 0.0)
+			_text(c + Vector2(-r - 64, 4), label, col, HORIZONTAL_ALIGNMENT_RIGHT, 60)
 		else:
 			_text(c + Vector2(-r, 4), label, col, HORIZONTAL_ALIGNMENT_CENTER, r * 2)
 		if not enabled:
 			# 잠금 표시
 			draw_rect(Rect2(c + Vector2(-3, -r + 3), Vector2(6, 4)), Color(1, 1, 1, 0.3))
+
+
+## 삼라염상 버튼 아이콘: 촛불 같은 주황 불꽃 + 노란 속불.
+func _draw_flame_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	var flick := sin(Time.get_ticks_msec() / 120.0) * 0.8 if ready else 0.0
+	draw_colored_polygon(PackedVector2Array([c + Vector2(flick, -r), c + Vector2(r * 0.7, r * 0.1), c + Vector2(r * 0.45, r * 0.8), c + Vector2(-r * 0.45, r * 0.8), c + Vector2(-r * 0.7, r * 0.1)]), Color(1.0, 0.45, 0.12, a))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(flick * 0.5, -r * 0.35), c + Vector2(r * 0.35, r * 0.35), c + Vector2(0, r * 0.75), c + Vector2(-r * 0.35, r * 0.35)]), Color(1.0, 0.88, 0.35, a))
 
 
 ## 라 샹그레 데 산초 버튼 아이콘: 비스듬한 랜스와 붉은 핏방울.

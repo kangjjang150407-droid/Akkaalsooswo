@@ -213,6 +213,8 @@ func _physics_process(delta: float) -> void:
 		try_ego(1)
 	if InputMap.has_action("ego_3") and Input.is_action_just_pressed("ego_3"):
 		try_ego(2)
+	if InputMap.has_action("ego_4") and Input.is_action_just_pressed("ego_4"):
+		try_ego(3)
 	if InputMap.has_action("rewind") and Input.is_action_just_pressed("rewind"):
 		try_rewind()
 	for ci in Cards.HAND:
@@ -763,7 +765,47 @@ func try_ego(slot: int) -> int:
 		shake_requested.emit(3.5)
 		Gfx.hit_stop(get_tree(), 0.1)
 		n = 1
+	elif id == "samra_yeomsang":
+		# 삼라염상: 사거리 안 가장 가까운 적 하나를 불꽃으로 베고 화상을 남긴다
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:  # 대상 쪽을 보고 료슈를 부른다
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		var to := target.global_position - global_position
+		facing = to.normalized() if to.length() > 0.01 else facing
+		SamraVfx.spawn(fx, target.global_position + Vector2(0, -8))
+		GameAudio.play("swing_heavy")
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 1.5)
+		if target.is_alive():
+			var bn: Array = d["burn"]
+			target.apply_status("burn", int(bn[0]), int(bn[1]))
+		Gfx.flash(fx, target.global_position + Vector2(0, -10), Color("#ff7a2a"), 1.5, 1.8, 0.5)
+		Gfx.burst(fx, target.global_position + Vector2(0, -8), Color("#ffb040"), 16, 80.0, 0.6, 2.0)
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 삼라염상", Color("#ff9a4a"))
+		shake_requested.emit(3.5)
+		Gfx.hit_stop(get_tree(), 0.08)
+		n = 1
 	return n
+
+
+func _nearest_enemy(max_range: float) -> Enemy:
+	var target: Enemy = null
+	var best := max_range
+	for e: Node in get_tree().get_nodes_in_group("enemies"):
+		if e is Enemy and (e as Enemy).is_alive():
+			var dist := (e as Enemy).global_position.distance_to(global_position) - (e as Enemy).radius
+			if dist <= best:
+				best = dist
+				target = e
+	return target
 
 
 func ego_cooldown_ratio(slot: int) -> float:
