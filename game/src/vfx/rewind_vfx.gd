@@ -1,5 +1,5 @@
 class_name RewindVfx
-extends Node2D
+extends FxNode
 ## 시계 되감기 연출 (절차적 그림, 게임 오리지널).
 ## - 단테 얼굴(시계) 위에 커진 시계판이 겹쳐지고 바늘이 거꾸로 빠르게 돌다가 멈춘다.
 ## - 단테 둘레에 큰 시계 눈금 고리가 거꾸로 돌며 퍼졌다 사라진다.
@@ -7,40 +7,33 @@ extends Node2D
 
 const HEAD := Vector2(0, -23)
 const LIFE := 1.1
-var _t := 0.0
 
 
 static func spawn(dante: Node2D) -> RewindVfx:
 	var v := RewindVfx.new()
+	v.life = LIFE
 	v.z_index = 25
 	dante.add_child(v)
 	return v
 
 
-func _process(delta: float) -> void:
-	_t += delta
-	if _t >= LIFE:
-		queue_free()
-		return
-	queue_redraw()
-
 
 ## 바늘 각도: 처음엔 빠르게, 끝으로 갈수록 느려지며 거꾸로(반시계) 돈다.
-func hand_angle(speed_turns: float) -> float:
-	var p := clampf(_t / LIFE, 0.0, 1.0)
+func hand_angle(speedturns: float) -> float:
+	var p := clampf(t / LIFE, 0.0, 1.0)
 	var eased := 1.0 - pow(1.0 - p, 3.0)
-	return -PI / 2 - TAU * speed_turns * eased
+	return -PI / 2 - TAU * speedturns * eased
 
 
-func _draw() -> void:
-	var p := clampf(_t / LIFE, 0.0, 1.0)
+func _draw_base() -> void:
+	var p := clampf(t / LIFE, 0.0, 1.0)
 	var fade := 1.0 - clampf((p - 0.7) / 0.3, 0.0, 1.0)
 	var grow := clampf(p / 0.15, 0.0, 1.0)
 	# 1) 바깥 큰 시계 고리: 눈금 12개가 거꾸로 돌며 퍼진다
 	var ring := 26.0 + 24.0 * p
 	var rot := -TAU * 0.6 * (1.0 - pow(1.0 - p, 2.0))
 	var gold := Color(0.95, 0.76, 0.2, 0.7 * fade)
-	draw_arc(HEAD + Vector2(0, 12), ring, 0, TAU, 64, Color(0.95, 0.76, 0.2, 0.35 * fade), 1.5)
+	draw_arc(HEAD + Vector2(0, 12), ring, 0, TAU, 64, Color(0.95, 0.76, 0.2, 0.35 * fade), 1.5, true)
 	for i in 12:
 		var a := rot + TAU * i / 12.0
 		var d := Vector2.RIGHT.rotated(a)
@@ -63,3 +56,21 @@ func _draw() -> void:
 		var back := hand_angle(6.0) + 0.35 * (k + 1)
 		var pt := HEAD + Vector2.RIGHT.rotated(back) * (r + 3.0 + k * 1.5)
 		draw_circle(pt, 1.2, Color(1.0, 0.85, 0.35, (0.6 - k * 0.09) * fade))
+
+
+## 발광: 시계 고리의 금빛 테와 눈금 빛, 바늘 끝 잔광, 얼굴 시계의 붉은 빛.
+func draw_glow(ci: CanvasItem) -> void:
+	var p := clampf(t / LIFE, 0.0, 1.0)
+	var fade := 1.0 - clampf((p - 0.7) / 0.3, 0.0, 1.0)
+	var c := HEAD + Vector2(0, 12)
+	var ring := 26.0 + 24.0 * p
+	Fx.ring(ci, c, ring, 5.0, Color(1.0, 0.78, 0.25, 0.5 * fade))
+	var rot := -TAU * 0.6 * (1.0 - pow(1.0 - p, 2.0))
+	for i in 12:
+		if i % 3 == 0:
+			Fx.glow(ci, c + Vector2.from_angle(rot + TAU * i / 12.0) * ring, 5.0, Color(1.0, 0.85, 0.35, 0.8 * fade))
+	Fx.glow(ci, HEAD, 14.0, Color(1.0, 0.35, 0.2, 0.55 * fade))
+	var r := 7.0
+	for k in 8:
+		var a0 := hand_angle(6.0) + 0.25 * k
+		Fx.glow(ci, HEAD + Vector2.RIGHT.rotated(a0) * (r + 3.0 + k * 1.4), 3.5, Color(1.0, 0.85, 0.35, (0.8 - k * 0.09) * fade))

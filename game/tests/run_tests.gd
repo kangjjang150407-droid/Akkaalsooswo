@@ -753,6 +753,133 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
 	player.ego_cd.clear()
 	_ok(player.try_ego_id(Ego.SLOTS[4]) == 0 and player.ego_cd_ratio_id(Ego.SLOTS[4]) == 0.0, "타인의 사슬: 사거리 안에 적이 없으면 대기 시간 안 씀")
+	# E.G.O 시체자루 (히스클리프): 가장 가까운 적 1명, 맞은 적 이동·공격 속도 -20%, 단테 피해량 +20%
+	_ok(Ego.SLOTS[6] == "bodysack" and Ego.name_of("bodysack") == "시체자루" and str(Ego.get_def("bodysack")["sinner"]) == "heathcliff", "시체자루: 히스클리프의 E.G.O")
+	var se2 := live[0] as Enemy
+	se2.max_hp = 9999
+	se2.hp = 9999
+	se2.global_position = player.global_position + Vector2(30, 0)
+	player.ego_cd.clear()
+	player.chain_t = 0.0
+	player.sack_t = 0.0
+	var am1 := player.attack_mult()
+	var hp_s := se2.hp
+	_ok(player.try_ego_id("bodysack") == 1 and se2.hp < hp_s and se2.has_sack(), "시체자루: 가장 가까운 적을 때리고 감속을 건다")
+	_ok(is_equal_approx(player.attack_mult(), am1 * 1.2) and hud.status_text().contains("시체자루"), "시체자루: 단테가 주는 피해 +20% (상태 줄 표시)")
+	var sp_def := float(se2.def["speed"])
+	se2.state = Enemy.State.RECOVER
+	se2._t = 1.0
+	se2.crow_t = 0.0
+	se2._physics_process(0.1)
+	_ok(is_equal_approx(se2._t, 1.0 - 0.08), "시체자루: 맞은 적 공격 속도 -20% (회복이 0.8배로 흐름)")
+	_ok(sp_def > 0.0 and se2.sack_slow == 0.2, "시체자루: 맞은 적 이동 속도 -20%")
+	_ok(player.try_ego_id("bodysack") == -1 and player.ego_cd_ratio_id("bodysack") > 0.9, "시체자루: 대기 시간 20초")
+	player.sack_t = 0.01
+	se2.sack_t = 0.01
+	await _frames(3)
+	_ok(is_equal_approx(player.attack_mult(), am1) and not se2.has_sack(), "시체자루: 8초 뒤 풀림")
+	for n: Node in get_nodes_in_group("enemies"):
+		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("bodysack") == 0 and player.ego_cd_ratio_id("bodysack") == 0.0, "시체자루: 대상 없으면 대기 시간 안 씀")
+	# E.G.O 작살박이 (이스마엘): 가장 가까운 적 1명, 맞은 적 이동·공격 속도 -60%
+	_ok(Ego.SLOTS[7] == "snagharpoon" and Ego.name_of("snagharpoon") == "작살박이" and str(Ego.get_def("snagharpoon")["sinner"]) == "ishmael", "작살박이: 이스마엘의 E.G.O")
+	se2.global_position = player.global_position + Vector2(60, 0)
+	se2.sack_t = 0.0
+	player.ego_cd.clear()
+	hp_s = se2.hp
+	_ok(player.try_ego_id("snagharpoon") == 1 and se2.hp < hp_s and se2.has_harpoon(), "작살박이: 가장 가까운 적을 꿰뚫고 감속을 건다")
+	_ok(is_equal_approx(se2.action_rate(), 0.4), "작살박이: 맞은 적 이동 속도·공격 속도 -60%")
+	se2.apply_sack(0.2, 1.0)
+	_ok(is_equal_approx(se2.action_rate(), 0.4 * 0.8), "작살박이 + 시체자루 감속은 곱해진다")
+	se2.sack_t = 0.0
+	_ok(player.try_ego_id("snagharpoon") == -1 and player.ego_cd_ratio_id("snagharpoon") > 0.9, "작살박이: 대기 시간 22초")
+	se2.harpoon_t = 0.01
+	await _frames(3)
+	_ok(not se2.has_harpoon() and is_equal_approx(se2.action_rate(), 1.0), "작살박이: 5초 뒤 풀림")
+	for n: Node in get_nodes_in_group("enemies"):
+		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("snagharpoon") == 0 and player.ego_cd_ratio_id("snagharpoon") == 0.0, "작살박이: 대상 없으면 대기 시간 안 씀")
+	# E.G.O 던져지는 것 (로쟈): 직선 위 적 전부, 출혈 +4
+	_ok(Ego.SLOTS[8] == "what_is_cast" and Ego.name_of("what_is_cast") == "던져지는 것" and str(Ego.get_def("what_is_cast")["sinner"]) == "rodya", "던져지는 것: 로쟈의 E.G.O")
+	var line_a := live[0] as Enemy
+	var line_b := live[1] as Enemy if live.size() > 1 else null
+	for le: Enemy in [line_a, line_b]:
+		if le != null:
+			le.status.erase("bleed")
+			le.max_hp = 9999
+			le.hp = 9999
+	line_a.global_position = player.global_position + Vector2(40, 0)
+	if line_b != null:
+		line_b.global_position = player.global_position + Vector2(120, 4)
+	player.ego_cd.clear()
+	var cast_n := player.try_ego_id("what_is_cast")
+	_ok(cast_n == (2 if line_b != null else 1) and line_a.status_potency("bleed") == 4, "던져지는 것: 도끼가 지나는 길의 적 전부 (%d명) + 출혈 4" % cast_n)
+	_ok(line_b == null or line_b.status_potency("bleed") == 4, "던져지는 것: 멀리 있는 적에게도 출혈 4")
+	_ok(player.try_ego_id("what_is_cast") == -1 and player.ego_cd_ratio_id("what_is_cast") > 0.9, "던져지는 것: 대기 시간 18초")
+	for n: Node in get_nodes_in_group("enemies"):
+		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("what_is_cast") == 0 and player.ego_cd_ratio_id("what_is_cast") == 0.0, "던져지는 것: 대상 없으면 대기 시간 안 씀")
+	# E.G.O 지식나무의 가지 (싱클레어): 맞기 전 대상 정신력이 0 미만이면 피해량 +100%
+	_ok(Ego.SLOTS[9] == "branch_of_knowledge" and Ego.name_of("branch_of_knowledge") == "지식나무의 가지" and str(Ego.get_def("branch_of_knowledge")["sinner"]) == "sinclair", "지식나무의 가지: 싱클레어의 E.G.O")
+	var bd := Ego.get_def("branch_of_knowledge")
+	_ok(Ego.branch_bonus(-1, bd) == 1.0 and Ego.branch_bonus(0, bd) == 0.0 and Ego.branch_bonus(10, bd) == 0.0, "지식나무의 가지: 정신력 0 미만일 때만 피해량 +100%")
+	line_a.global_position = player.global_position + Vector2(30, 0)
+	line_a.sp = -10
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("branch_of_knowledge") == 1 and player.last_branch_bonus == 1.0, "지식나무의 가지: 정신력 -10 인 적에게 피해량 +100%")
+	line_a.sp = 5
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("branch_of_knowledge") == 1 and player.last_branch_bonus == 0.0, "지식나무의 가지: 정신력 5 인 적에게는 추가 없음")
+	_ok(player.try_ego_id("branch_of_knowledge") == -1 and player.ego_cd_ratio_id("branch_of_knowledge") > 0.9, "지식나무의 가지: 대기 시간 18초")
+	for n: Node in get_nodes_in_group("enemies"):
+		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("branch_of_knowledge") == 0 and player.ego_cd_ratio_id("branch_of_knowledge") == 0.0, "지식나무의 가지: 대상 없으면 대기 시간 안 씀")
+	# E.G.O 토 파토스 마토스 (오티스): 직선 위 적 전부, 파열 4
+	_ok(Ego.SLOTS[10] == "to_pathos_mathos" and Ego.name_of("to_pathos_mathos") == "토 파토스 마토스" and str(Ego.get_def("to_pathos_mathos")["sinner"]) == "outis", "토 파토스 마토스: 오티스의 E.G.O")
+	for le: Enemy in [line_a, line_b]:
+		if le != null:
+			le.status.erase("rupture")
+			le.hp = 9999
+	line_a.global_position = player.global_position + Vector2(40, 0)
+	if line_b != null:
+		line_b.global_position = player.global_position + Vector2(150, 3)
+	player.ego_cd.clear()
+	var pm_n := player.try_ego_id("to_pathos_mathos")
+	_ok(pm_n == (2 if line_b != null else 1) and line_a.status_potency("rupture") == 4 and (line_b == null or line_b.status_potency("rupture") == 4), "토 파토스 마토스: 직선 위 적 전부 (%d명) + 파열 4" % pm_n)
+	_ok(player.try_ego_id("to_pathos_mathos") == -1 and player.ego_cd_ratio_id("to_pathos_mathos") > 0.9, "토 파토스 마토스: 대기 시간 20초")
+	for n: Node in get_nodes_in_group("enemies"):
+		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("to_pathos_mathos") == 0 and player.ego_cd_ratio_id("to_pathos_mathos") == 0.0, "토 파토스 마토스: 대상 없으면 대기 시간 안 씀")
+	# E.G.O 어느날 갑자기 (그레고르): 무작위 디버프 하나 (화상·출혈·진동·파열·침잠)
+	_ok(Ego.SLOTS[11] == "suddenly_one_day" and str(Ego.get_def("suddenly_one_day")["sinner"]) == "gregor", "어느날 갑자기: 그레고르의 E.G.O")
+	var seen_kinds := {}
+	line_a.global_position = player.global_position + Vector2(30, 0)
+	for i in 40:
+		line_a.status.clear()
+		line_a.hp = 9999
+		player.ego_cd.clear()
+		var sn := player.try_ego_id("suddenly_one_day")
+		var kd := player.last_sudden_debuff
+		if sn == 1 and line_a.status_potency(kd) == 4:
+			seen_kinds[kd] = true
+	_ok(seen_kinds.size() >= 4 and Ego.get_def("suddenly_one_day")["debuffs"].all(func(k: String) -> bool: return Enemy.STATUS_NAMES.has(k)), "어느날 갑자기: 무작위 디버프 4 (40번 중 %d종류: %s)" % [seen_kinds.size(), str(seen_kinds.keys())])
+	line_a.status.clear()
+	line_a.apply_status("tremor", 4, 2)
+	line_a.state = Enemy.State.RECOVER
+	line_a._t = 0.5
+	line_a.take_hit(1, Vector2.ZERO)
+	_ok(is_equal_approx(line_a._t, 0.5 + 4 * Enemy.TREMOR_DELAY) and int(line_a.status["tremor"]["count"]) == 1, "진동: 맞으면 다음 공격이 늦어지고 횟수 -1")
+	line_a.status.clear()
+	_ok(player.try_ego_id("suddenly_one_day") == -1 and player.ego_cd_ratio_id("suddenly_one_day") > 0.9, "어느날 갑자기: 대기 시간 18초")
+	for n: Node in get_nodes_in_group("enemies"):
+		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("suddenly_one_day") == 0 and player.ego_cd_ratio_id("suddenly_one_day") == 0.0, "어느날 갑자기: 대상 없으면 대기 시간 안 씀")
 	player.hp = player.max_hp
 	player.ego_cd.clear()
 	player.try_ego_id(Ego.SLOTS[1])
@@ -1107,7 +1234,7 @@ func _gfx_tests(main: Node, player: Dante, hud: Hud) -> void:
 	e.take_hit(99999, Vector2.RIGHT)
 	await _frames(1)
 	for c: Node in parent.get_children():
-		if c is CPUParticles2D:
+		if c is Sparks:
 			parts += 1
 	_ok(parts >= 1, "적 처치: 파편 파티클 (%d)" % parts)
 	hud._toggle_pause()
@@ -1115,12 +1242,12 @@ func _gfx_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(not Gfx.high and hud.graphics_button_text().begins_with("그래픽: 낮음") and get_nodes_in_group("gfx_light").all(func(l: Node) -> bool: return not (l as Light2D).enabled), "그래픽 낮음: 조명 모두 끔")
 	var before := 0
 	for c: Node in parent.get_children():
-		if c is CPUParticles2D:
+		if c is Sparks:
 			before += 1
 	Gfx.burst(parent, Vector2.ZERO, Color.WHITE)
 	var after := 0
 	for c: Node in parent.get_children():
-		if c is CPUParticles2D:
+		if c is Sparks:
 			after += 1
 	_ok(after == before, "그래픽 낮음: 파티클 안 만듦")
 	hud.toggle_graphics()

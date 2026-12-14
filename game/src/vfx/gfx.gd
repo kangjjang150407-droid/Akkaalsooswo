@@ -1,6 +1,6 @@
 class_name Gfx
 extends RefCounted
-## 6단계 그래픽 옵션과 공용 연출 도우미: 2D 조명, 파티클, 히트스톱.
+## 6단계 그래픽 옵션과 공용 연출 도우미: 2D 조명, 발광 섬광, 불꽃 입자(Sparks), 히트스톱.
 ## high=false(저사양)면 조명·파티클·히트스톱을 끈다. 설정은 GameAudio 의 settings.json 에 함께 저장.
 
 static var high := true
@@ -57,36 +57,26 @@ static func flash(parent: Node, pos: Vector2, col: Color, energy: float = 1.2, s
 	var tw := l.create_tween()
 	tw.tween_property(l, "energy", 0.0, time)
 	tw.tween_callback(l.queue_free)
+	# 가산 발광 섬광 (부드러운 빛 덩어리가 커지며 사라진다)
+	var g := Sprite2D.new()
+	g.texture = Fx.glow_tex()
+	Fx.setup(g)
+	g.modulate = Color(col, minf(1.0, 0.55 * energy))
+	g.scale = Vector2.ONE * scale_v * 0.9
+	g.z_index = 19
+	g.global_position = pos
+	parent.add_child(g)
+	var gt := g.create_tween().set_parallel(true)
+	gt.tween_property(g, "modulate:a", 0.0, time * 1.3)
+	gt.tween_property(g, "scale", Vector2.ONE * scale_v * 1.5, time * 1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	gt.chain().tween_callback(g.queue_free)
 
 
-## 한 번 터지는 파편 파티클.
+## 한 번 터지는 파편 (고퀄리티 발광 불꽃 입자, Sparks).
 static func burst(parent: Node, pos: Vector2, col: Color, amount: int = 14, speed: float = 70.0, life: float = 0.45, size: float = 2.0) -> void:
 	if not high or parent == null:
 		return
-	var p := CPUParticles2D.new()
-	p.one_shot = true
-	p.emitting = false
-	p.amount = amount
-	p.lifetime = life
-	p.explosiveness = 1.0
-	p.direction = Vector2.UP
-	p.spread = 180.0
-	p.initial_velocity_min = speed * 0.4
-	p.initial_velocity_max = speed
-	p.gravity = Vector2(0, 160)
-	p.damping_min = 40.0
-	p.damping_max = 80.0
-	p.scale_amount_min = size * 0.6
-	p.scale_amount_max = size
-	var ramp := Gradient.new()
-	ramp.set_color(0, col)
-	ramp.set_color(1, Color(col, 0.0))
-	p.color_ramp = ramp
-	p.z_index = 20
-	p.global_position = pos
-	parent.add_child(p)
-	p.emitting = true
-	p.finished.connect(p.queue_free)
+	Sparks.burst(parent, pos, col, amount, speed * 0.5, speed * 1.4, life * 1.2, Vector2.ZERO, PI, size * 0.8, Vector2(0, 160), 3.0)
 
 
 ## 히트스톱: 아주 잠깐 시간을 늦춰 묵직한 타격감을 준다.
@@ -132,18 +122,23 @@ static func prewarm(parent: Node) -> void:
 	s.modulate.a = 0.01
 	s.scale = Vector2(0.01, 0.01)
 	parent.add_child(s)
-	var p := CPUParticles2D.new()
-	p.amount = 1
-	p.lifetime = 0.05
-	p.one_shot = true
-	p.modulate.a = 0.01
-	parent.add_child(p)
-	p.emitting = true
+	Sparks.burst(parent, Vector2(-9999, -9999), Color.BLACK, 1, 1.0, 1.0, 0.05)  # 스스로 사라진다
+	var sw := Sprite2D.new()  # 잔상·가산 재질 셰이더도 미리 컴파일
+	sw.texture = Fx.glow_tex()
+	sw.material = Fx.ghost_material()
+	sw.scale = Vector2(0.01, 0.01)
+	parent.add_child(sw)
+	var ad := Sprite2D.new()
+	ad.texture = Fx.glow_tex()
+	Fx.setup(ad)
+	ad.modulate.a = 0.01
+	parent.add_child(ad)
 	var l := make_light(Color.BLACK, 0.01, 0.01)
 	parent.add_child(l)
 	var tw := parent.create_tween()
 	tw.tween_interval(0.2)
 	tw.tween_callback(func() -> void:
 		s.queue_free()
-		p.queue_free()
+		sw.queue_free()
+		ad.queue_free()
 		l.queue_free())

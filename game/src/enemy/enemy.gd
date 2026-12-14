@@ -50,10 +50,14 @@ var status := {}       ## 인격 카드가 남긴 출혈·파열 {kind: {potency
 var weaken := 0.0      ## 오티스 '기합': 주는 피해 감소 (누적, 최대 50%)
 var chain_t := 0.0     ## 타인의 사슬: 주는 피해 감소 남은 시간
 var chain_down := 0.0
+var sack_t := 0.0      ## 시체자루: 이동 속도·공격 속도 감소 남은 시간
+var sack_slow := 0.0
+var harpoon_t := 0.0   ## 작살박이: 이동 속도·공격 속도 감소 남은 시간
+var harpoon_slow := 0.0
 const SP_HIT_LOSS := 2  ## 맞을 때마다 정신력 -2 (단테와 같은 규칙, 게임 오리지널 — 사용자 선택)
 const WEAKEN_CAP := 0.5
-const STATUS_COLORS := {"bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "burn": Color("#ff8a3a"), "sinking": Color("#5a7ae8")}
-const STATUS_NAMES := {"bleed": "출혈", "rupture": "파열", "burn": "화상", "sinking": "침잠"}
+const STATUS_COLORS := {"bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "burn": Color("#ff8a3a"), "sinking": Color("#5a7ae8"), "tremor": Color("#e8c84a")}
+const STATUS_NAMES := {"bleed": "출혈", "rupture": "파열", "burn": "화상", "sinking": "침잠", "tremor": "진동"}
 const BURN_TICK := 1.0  ## 적 화상: 1초마다 위력만큼 피해, 횟수 -1 (게임 오리지널)
 var _burn_t := BURN_TICK
 
@@ -168,6 +172,14 @@ func _physics_process(delta: float) -> void:
 		return
 	_flash = maxf(0.0, _flash - delta)
 	crow_t = maxf(0.0, crow_t - delta)
+	if sack_t > 0.0:
+		sack_t = maxf(0.0, sack_t - delta)
+		if sack_t == 0.0:
+			queue_redraw()
+	if harpoon_t > 0.0:
+		harpoon_t = maxf(0.0, harpoon_t - delta)
+		if harpoon_t == 0.0:
+			queue_redraw()
 	if chain_t > 0.0:
 		chain_t = maxf(0.0, chain_t - delta)
 		if chain_t == 0.0:
@@ -190,7 +202,8 @@ func _physics_process(delta: float) -> void:
 	var target_alive: bool = target != null and target.get("alive") == true
 	var to := (target.global_position - global_position) if target else Vector2.ZERO
 	var dist := to.length()
-	var speed: float = float(def["speed"]) * (1.0 - crow_slow if crow_t > 0.0 else 1.0)
+	var speed: float = float(def["speed"]) * (1.0 - crow_slow if crow_t > 0.0 else 1.0) * action_rate()
+	var act := delta * action_rate()  # 시체자루·작살박이: 공격 속도 감소 (예비 동작·회복이 느려진다)
 	var attack: String = def["attack"]
 
 	match state:
@@ -210,7 +223,7 @@ func _physics_process(delta: float) -> void:
 			velocity = (to.normalized() * speed if dist > 1.0 else Vector2.ZERO) + _knock
 		State.WINDUP:
 			velocity = _knock
-			_t -= delta
+			_t -= act
 			if _t <= 0.0:
 				_alert.visible = false
 				_release_attack(target, target_alive, to, dist)
@@ -225,7 +238,7 @@ func _physics_process(delta: float) -> void:
 				_t = def["recover"]
 		State.RECOVER:
 			velocity = _knock
-			_t -= delta
+			_t -= act
 			if _t <= 0.0:
 				state = State.CHASE
 		State.STAGGER:
@@ -540,6 +553,8 @@ func take_hit(amount: int, dir: Vector2) -> void:
 		_trigger_status("rupture")
 	if status.has("sinking") and is_alive():
 		_trigger_sinking()
+	if status.has("tremor") and is_alive():
+		_trigger_tremor()
 
 
 # ───────────────── 인격 카드 상태 효과 (출혈·파열) ─────────────────
@@ -560,6 +575,38 @@ func apply_status(kind: String, potency: int, count: int = 0) -> void:
 
 func status_potency(kind: String) -> int:
 	return int(status[kind]["potency"]) if status.has(kind) else 0
+
+
+## 시체자루: 이동 속도·공격 속도 감소 (다시 맞으면 갱신)
+func apply_sack(v: float, duration: float) -> void:
+	sack_slow = v
+	sack_t = duration
+	queue_redraw()
+
+
+func has_sack() -> bool:
+	return sack_t > 0.0
+
+
+## 작살박이: 이동 속도·공격 속도 감소 (다시 맞으면 갱신)
+func apply_harpoon(v: float, duration: float) -> void:
+	harpoon_slow = v
+	harpoon_t = duration
+	queue_redraw()
+
+
+func has_harpoon() -> bool:
+	return harpoon_t > 0.0
+
+
+## 시체자루·작살박이 감속이 겹치면 곱해진다 (이동 속도·공격 속도 공통 배율)
+func action_rate() -> float:
+	var r := 1.0
+	if sack_t > 0.0:
+		r *= 1.0 - sack_slow
+	if harpoon_t > 0.0:
+		r *= 1.0 - harpoon_slow
+	return r
 
 
 ## 타인의 사슬: duration 초 동안 주는 피해 -v (다시 걸면 시간만 새로).
@@ -601,6 +648,30 @@ func _trigger_status_dmg(dmg: int, col: Color) -> void:
 
 ## 침잠: 맞을 때마다 위력만큼 정신력을 깎고 횟수 -1. 정신력이 이미 바닥이면 대신 위력만큼 피해
 ## (원작의 침잠 = 정신력 피해 개념을 실시간으로 옮긴 게임 오리지널 해석).
+## 진동 (게임 오리지널 실시간 처리): 맞을 때마다 몸이 흔들려 다음 공격이 늦어진다
+## (예비 동작·회복 남은 시간 +위력×TREMOR_DELAY초, 보스는 흐트러짐 피해 +위력×2), 횟수 -1.
+const TREMOR_DELAY := 0.05
+
+
+func _trigger_tremor() -> void:
+	var st: Dictionary = status["tremor"]
+	var pot := int(st["potency"])
+	st["count"] = int(st["count"]) - 1
+	if int(st["count"]) <= 0:
+		status.erase("tremor")
+	queue_redraw()
+	if state == State.WINDUP or state == State.RECOVER:
+		_t += pot * TREMOR_DELAY
+	if is_boss() and state != State.STAGGER:
+		stagger += pot * 2.0
+		if stagger >= max_hp * STAGGER_RATIO:
+			_begin_stagger()
+	if Gfx.high:
+		_sprite.position.x += 2.0
+		create_tween().tween_property(_sprite, "position:x", _sprite.position.x - 2.0, 0.12).set_trans(Tween.TRANS_ELASTIC)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-5, 5), -24), "진동", STATUS_COLORS["tremor"])
+
+
 func _trigger_sinking() -> void:
 	var st: Dictionary = status["sinking"]
 	var pot := int(st["potency"])
@@ -625,11 +696,16 @@ func _draw() -> void:
 			for i in 4:
 				var x := -6.0 + i * 4.0
 				draw_arc(Vector2(x, y + (i % 2)), 1.8, 0, TAU, 8, Color("#8a5a3a"), 1.0)
+	if sack_t > 0.0:  # 시체자루에 짓눌림: 발밑에 검붉은 얼룩
+		draw_arc(Vector2(0, 2), radius + 2.0, 0, TAU, 16, Color(0.55, 0.08, 0.08, 0.7), 1.2)
+	if harpoon_t > 0.0:  # 작살이 꽂힘: 몸에 비스듬한 작살대 + 청록 물빛
+		draw_line(Vector2(-radius - 6.0, -radius - 2.0), Vector2(radius * 0.4, -radius * 0.2), Color(0.25, 0.2, 0.15), 1.5)
+		draw_arc(Vector2(0, 2), radius + 3.0, 0, TAU, 16, Color(0.3, 0.85, 0.8, 0.6), 1.0)
 	if status.is_empty():
 		return
 	var x := -float(status.size()) * 7.0 + 1.0
 	var font := ThemeDB.fallback_font
-	for k: String in ["bleed", "rupture", "burn", "sinking"]:
+	for k: String in ["bleed", "rupture", "burn", "sinking", "tremor"]:
 		if not status.has(k):
 			continue
 		var pos := Vector2(x, -radius * 2.0 - 26.0)

@@ -31,6 +31,11 @@ func _run() -> void:
 			await physics_frame
 	if mode == "busview":  # 버스 안: 단테를 베르길리우스 옆에 세운다
 		player.position = main.map.cell_to_world(BackstreetMap.BUS_VERGILIUS) + Vector2(-26, 0)
+	# "vfx:이름" — HUD 없이 그 연출을 단테 앞에 띄우고 여러 순간을 out_0.png, out_1.png ... 로 저장 (VFX 확인용)
+	if mode.begins_with("vfx:"):
+		await _vfx_frames(main, player, mode.substr(4), out)
+		quit()
+		return
 	# "stage3" 처럼 주면 그 스테이지(0부터)로 바꾸고 적을 주위에 모아 찍는다
 	if mode.begins_with("stage"):
 		main.start_stage(int(mode.substr(5)))
@@ -298,3 +303,68 @@ func _run() -> void:
 	img.save_png(out)
 	print("saved ", out, " ", img.get_size(), " viewport=", root.get_visible_rect().size)
 	quit()
+
+
+func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
+	main.start_stage(0)
+	for i in 3:
+		await physics_frame
+	main.hud.visible = false
+	var k := 0
+	for e: Node in get_nodes_in_group("enemies"):
+		(e as Enemy).max_hp = 99999
+		(e as Enemy).hp = 99999
+		(e as Node2D).global_position = player.global_position + (Vector2(34, 2) if k == 0 else Vector2(55, 0).rotated(k * 1.1) if k < 5 else Vector2(900, 900))
+		(e as Enemy).set_physics_process(false)
+		k += 1
+	player.facing = Vector2.RIGHT
+	var fx: Node = player.get_parent()
+	var at := player.global_position + Vector2(24, -10)
+	match name:
+		"slash": SlashVfx.spawn(fx, at, Vector2.RIGHT, Color(1, 0.85, 0.7), 26.0)
+		"thrust": SlashVfx.spawn_thrust(fx, player.global_position + Vector2(6, -10), Vector2.RIGHT, Color(0.7, 0.85, 1.0), 40.0)
+		"impact": SlashVfx.spawn_impact(fx, at, Vector2.RIGHT, Color(1, 0.8, 0.5), 18.0)
+		"hit": HitSpark.spawn(fx, at, Color(1, 0.85, 0.5))
+		"frenzy": FrenzyVfx.spawn(fx, at, Vector2.RIGHT)
+		"mariachi": MariachiVfx.spawn(fx, at, Vector2.RIGHT)
+		"outis": OutisRoarVfx.spawn(fx, player.global_position + Vector2(0, -6), 46.0, Vector2.RIGHT)
+		"gregor": GregorRipVfx.spawn(fx, at, Vector2.RIGHT)
+		"faust": FaustChanceVfx.spawn(fx, at, Vector2.RIGHT)
+		"crow": player.try_ego_id("crow_eye_view")
+		"emitter": player.try_ego_id("representation_emitter")
+		"sancho": player.try_ego_id("la_sangre_de_sancho")
+		"samra": player.try_ego_id("samra_yeomsang")
+		"chains": player.try_ego_id("chains_of_others")
+		"heohwan": player.try_ego_id("heohwangyeong")
+		"bodysack": player.try_ego_id("bodysack")
+		"harpoon": player.try_ego_id("snagharpoon")
+		"cast": player.try_ego_id("what_is_cast")
+		"branch":
+			for e: Node in get_nodes_in_group("enemies"):
+				(e as Enemy).sp = -10  # 정신력 0 미만: 추가 피해 연출
+			player.try_ego_id("branch_of_knowledge")
+		"pathos": player.try_ego_id("to_pathos_mathos")
+		"sudden": player.try_ego_id("suddenly_one_day")
+		"rewind":
+			player.reset_rewind(1)
+			player.try_rewind()
+	# 느린 화면(시간 0.12배)으로 정해진 게임 시각마다 찍는다 (렌더가 느려도 순간이 고르게 잡히게)
+	var marks := [0.03, 0.09, 0.16, 0.26, 0.4, 0.55, 0.75, 0.95]
+	Engine.time_scale = 0.12
+	var t0 := Time.get_ticks_usec()
+	for i in marks.size():
+		while (Time.get_ticks_usec() - t0) / 1000000.0 * Engine.time_scale < float(marks[i]):
+			await process_frame
+		for n: Node in _all(root):
+			if n is DamageNumber:
+				(n as CanvasItem).visible = false
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(out.get_basename() + "_%d.png" % i)
+	Engine.time_scale = 1.0
+
+
+func _all(n: Node) -> Array:
+	var out: Array = [n]
+	for c in n.get_children():
+		out.append_array(_all(c))
+	return out

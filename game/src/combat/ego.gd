@@ -10,6 +10,18 @@ extends RefCounted
 ##   반경·피해 배율·침잠 횟수 3·대기 시간은 게임 오리지널.
 ## 타인의 사슬: 뫼르소의 E.G.O (사용자 제공 이름·일러스트). "적중 시 대상의 피해량 -20%, 자신의 피해량 -20%" 는 사용자 지정,
 ##   사슬 4갈래(가까운 적 4명까지)·사거리·피해 배율·지속 8초·대기 시간은 게임 오리지널.
+## 시체자루: 히스클리프의 E.G.O (사용자 제공 이름·일러스트·영상). "적중 시 대상의 이동 속도·공격 속도 -20%, 자신의 피해량 +20%" 는 사용자 지정,
+##   사거리·피해 배율·지속 8초·대기 시간은 게임 오리지널.
+## 작살박이: 이스마엘의 E.G.O (사용자 제공 이름·일러스트·영상). "적중 시 대상의 이동 속도 -60%, 공격 속도 -60%" 는 사용자 지정,
+##   사거리·피해 배율·지속 5초·대기 시간은 게임 오리지널.
+## 던져지는 것: 로쟈의 E.G.O (사용자 제공 이름·일러스트·영상). "적중 시 대상의 출혈 +4" 는 사용자 지정,
+##   던진 도끼가 지나는 길의 적 전부 적중·사거리·피해 배율·출혈 횟수 3·대기 시간은 게임 오리지널.
+## 지식나무의 가지: 싱클레어의 E.G.O (사용자 제공 이름·일러스트·영상). "적중 시 대상의 정신력이 0 미만이라면 피해량 +100%" 는 사용자 지정,
+##   사거리·피해 배율·대기 시간은 게임 오리지널. 정신력은 맞기 전 값으로 판정.
+## 토 파토스 마토스: 오티스의 E.G.O (사용자 제공 이름·일러스트·영상). "적중 시 파열 4 부여" 는 사용자 지정,
+##   일직선 관통(사거리 안 직선 위 적 전부)·사거리·피해 배율·파열 횟수 3·대기 시간은 게임 오리지널.
+## 어느날 갑자기: 그레고르의 E.G.O (사용자 제공 이름·일러스트·영상). "적중 시 화상·출혈·진동·파열·침잠 중 무작위 디버프 하나 부여" 는 사용자 지정,
+##   사거리·피해 배율·디버프 위력 4·횟수 3·대기 시간은 게임 오리지널.
 ## 표상 방출기: 파우스트의 E.G.O (사용자 제공 이름). "광역 딜링기" 는 사용자 지정, 세부 수치는 게임 오리지널.
 
 const DEFS := {
@@ -45,12 +57,43 @@ const DEFS := {
 		"desc": "둘레의 적 전체를 크게 베어 피해 (기본 공격의 250%), 맞은 적에게 침잠 5 (맞을 때마다 정신력 -5, 정신력이 바닥이면 피해 5, 3회)",
 		"cooldown": 22.0, "radius": 95.0, "mult": 2.5, "sinking": [5, 3],
 	},
+	"bodysack": {
+		"name": "시체자루", "sinner": "heathcliff",
+		"desc": "가장 가까운 적 하나를 자루로 크게 내리쳐 피해 (기본 공격의 350%), 맞은 적의 이동 속도·공격 속도 -20%, 단테가 주는 피해 +20% (8초)",
+		"cooldown": 20.0, "range": 90.0, "mult": 3.5, "duration": 8.0,
+		"target_slow": 0.2, "self_up": 0.2,
+	},
+	"snagharpoon": {
+		"name": "작살박이", "sinner": "ishmael",
+		"desc": "가장 가까운 적 하나에게 작살을 던져 꿰뚫어 피해 (기본 공격의 300%), 맞은 적의 이동 속도·공격 속도 -60% (5초)",
+		"cooldown": 22.0, "range": 140.0, "mult": 3.0, "duration": 5.0, "target_slow": 0.6,
+	},
+	"what_is_cast": {
+		"name": "던져지는 것", "sinner": "rodya",
+		"desc": "가장 가까운 적 쪽으로 얼음빛 도끼를 던져 지나는 길의 적 전부에 피해 (기본 공격의 300%), 맞은 적에게 출혈 +4 (3회)",
+		"cooldown": 18.0, "range": 150.0, "width": 18.0, "mult": 3.0, "bleed": [4, 3],
+	},
+	"branch_of_knowledge": {
+		"name": "지식나무의 가지", "sinner": "sinclair",
+		"desc": "가장 가까운 적 하나를 가지 도끼로 크게 베어 피해 (기본 공격의 350%), 대상의 정신력이 0 미만이면 피해량 +100%",
+		"cooldown": 18.0, "range": 80.0, "mult": 3.5, "low_sp_bonus": 1.0,
+	},
+	"to_pathos_mathos": {
+		"name": "토 파토스 마토스", "sinner": "outis",
+		"desc": "가장 가까운 적 쪽으로 칼끝에서 불꽃 일격을 쏘아 직선 위 적 전부에 피해 (기본 공격의 300%), 맞은 적에게 파열 4 (3회)",
+		"cooldown": 20.0, "range": 170.0, "width": 14.0, "mult": 3.0, "rupture": [4, 3],
+	},
+	"suddenly_one_day": {
+		"name": "어느날 갑자기", "sinner": "gregor",
+		"desc": "변해 버린 팔을 길게 뻗어 가장 가까운 적 하나를 후려쳐 피해 (기본 공격의 300%), 화상·출혈·진동·파열·침잠 중 무작위 하나 4 (3회)",
+		"cooldown": 18.0, "range": 120.0, "mult": 3.0, "debuffs": ["burn", "bleed", "tremor", "rupture", "sinking"], "potency": 4, "count": 3,
+	},
 }
 ## 가진 E.G.O 전체 (가방의 E.G.O 목록 순서). 장착은 최대 EQUIP_MAX 개 (사용자 지정),
 ## 장착한 것만 화면 오른쪽 E.G.O 버튼 3칸·키(E/R/T)에 나온다.
 const EQUIP_MAX := 3
-const SINNER_NAMES := {"yi_sang": "이상", "faust": "파우스트", "don_quixote": "돈키호테", "ryoshu": "료슈", "meursault": "뫼르소", "hong_lu": "홍루"}
-const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho", "samra_yeomsang", "chains_of_others", "heohwangyeong"]
+const SINNER_NAMES := {"yi_sang": "이상", "faust": "파우스트", "don_quixote": "돈키호테", "ryoshu": "료슈", "meursault": "뫼르소", "hong_lu": "홍루", "heathcliff": "히스클리프", "ishmael": "이스마엘", "rodya": "로쟈", "sinclair": "싱클레어", "outis": "오티스", "gregor": "그레고르"}
+const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho", "samra_yeomsang", "chains_of_others", "heohwangyeong", "bodysack", "snagharpoon", "what_is_cast", "branch_of_knowledge", "to_pathos_mathos", "suddenly_one_day"]
 
 
 ## 처음 장착: 앞의 3개 (예전 저장의 E.G.O 칸 그대로)
@@ -64,3 +107,8 @@ static func get_def(id: String) -> Dictionary:
 
 static func name_of(id: String) -> String:
 	return str(DEFS.get(id, {}).get("name", ""))
+
+
+## 지식나무의 가지: 맞기 전 대상 정신력이 0 미만이면 추가 피해량 (그 외 0)
+static func branch_bonus(target_sp: int, d: Dictionary) -> float:
+	return float(d.get("low_sp_bonus", 0.0)) if target_sp < 0 else 0.0

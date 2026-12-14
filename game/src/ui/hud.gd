@@ -901,6 +901,8 @@ func status_entries() -> Array:
 		out.append(["피해량 -%d%%" % int(round(player.damage_down * 100.0)), Color("#e8a040")])
 	if player.chain_t > 0.0:
 		out.append(["사슬 피해량 -%d%% %.0f초" % [int(round(player.chain_down * 100.0)), ceilf(player.chain_t)], Color("#c8a080")])
+	if player.sack_t > 0.0:
+		out.append(["시체자루 피해량 +%d%% %.0f초" % [int(round(player.sack_up * 100.0)), ceilf(player.sack_t)], Color("#ffb080")])
 	if player.is_staggered():
 		out.append(["흐트러짐 %.1f초" % player.stagger_t, Color("#f0d060")])
 	if player.frozen_t > 0.0:
@@ -1028,6 +1030,77 @@ func _draw_ego_icon(id: String, c: Vector2, r: float, ready: bool) -> void:
 		"samra_yeomsang": _draw_flame_icon(c, r, ready)
 		"chains_of_others": _draw_chain_icon(c, r, ready)
 		"heohwangyeong": _draw_blade_icon(c, r, ready)
+		"bodysack": _draw_sack_icon(c, r, ready)
+		"snagharpoon": _draw_harpoon_icon(c, r, ready)
+		"what_is_cast": _draw_axe_icon(c, r, ready)
+		"branch_of_knowledge": _draw_branch_icon(c, r, ready)
+		"to_pathos_mathos": _draw_pathos_icon(c, r, ready)
+		"suddenly_one_day": _draw_arm_icon(c, r, ready)
+
+
+## 어느날 갑자기 버튼 아이콘: 마디진 갈색 벌레 팔 + 붉은·녹색 얼룩.
+func _draw_arm_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	var pts := [c + Vector2(-r * 0.8, r * 0.7), c + Vector2(-r * 0.3, r * 0.2), c + Vector2(r * 0.1, -r * 0.1), c + Vector2(r * 0.55, -r * 0.6)]
+	for i in 3:
+		draw_line(pts[i], pts[i + 1], Color(0.45, 0.3, 0.2, a), 3.5 - i * 0.6)
+		draw_circle(pts[i + 1], 1.6, Color(0.3, 0.2, 0.14, a))
+	draw_line(pts[3], pts[3] + Vector2(r * 0.35, -r * 0.05), Color(0.45, 0.3, 0.2, a), 1.2)
+	draw_line(pts[3], pts[3] + Vector2(r * 0.1, -r * 0.35), Color(0.45, 0.3, 0.2, a), 1.2)
+	draw_circle(c + Vector2(r * 0.45, r * 0.3), 2.0, Color(0.9, 0.2, 0.15, a))
+	draw_circle(c + Vector2(r * 0.7, -r * 0.1), 1.5, Color(0.4, 0.85, 0.35, a))
+
+
+## 토 파토스 마토스 버튼 아이콘: 수평으로 겨눈 검 + 칼끝의 금빛 세로 고리 + 주황 줄기.
+func _draw_pathos_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_line(c + Vector2(-r, r * 0.15), c + Vector2(r * 0.2, r * 0.15), Color(0.55, 0.52, 0.55, a), 2.0)
+	draw_line(c + Vector2(-r * 0.7, -r * 0.15), c + Vector2(-r * 0.7, r * 0.45), Color(0.35, 0.3, 0.3, a), 1.5)
+	draw_line(c + Vector2(r * 0.2, r * 0.15), c + Vector2(r, r * 0.15), Color(1.0, 0.6, 0.15, a), 2.0)
+	draw_arc(c + Vector2(r * 0.25, r * 0.15), r * 0.55, 0, TAU, 16, Color(1.0, 0.8, 0.2, a), 1.2)
+
+
+## 지식나무의 가지 버튼 아이콘: 뒤틀린 나뭇가지 자루 + 검은 도끼날 + 녹색 잎.
+func _draw_branch_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, r * 0.85), c + Vector2(-r * 0.3, r * 0.3), c + Vector2(-r * 0.35, -r * 0.1), c + Vector2(r * 0.1, -r * 0.6)]), Color(0.42, 0.3, 0.2, a), 2.0)
+	draw_line(c + Vector2(-r * 0.7, r * 0.85), c + Vector2(-r * 0.95, r * 0.95), Color(0.42, 0.3, 0.2, a), 1.0)
+	draw_line(c + Vector2(-r * 0.7, r * 0.85), c + Vector2(-r * 0.5, r), Color(0.42, 0.3, 0.2, a), 1.0)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.05, -r * 0.55), c + Vector2(r * 0.85, -r * 0.9), c + Vector2(r * 0.7, -r * 0.1), c + Vector2(r * 0.15, -r * 0.3)]), Color(0.12, 0.1, 0.1, a))
+	draw_circle(c + Vector2(r * 0.45, r * 0.3), 2.0, Color(0.45, 0.7, 0.35, a))
+	draw_circle(c + Vector2(-r * 0.6, -r * 0.2), 1.6, Color(0.45, 0.7, 0.35, a))
+
+
+## 던져지는 것 버튼 아이콘: 기울어진 얼음빛 도끼 + 도는 흰 고리.
+func _draw_axe_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_arc(c, r * 0.9, -0.4, PI * 1.2, 14, Color(0.85, 0.95, 1.0, a * 0.8), 1.2)
+	draw_line(c + Vector2(-r * 0.6, r * 0.7), c + Vector2(r * 0.4, -r * 0.5), Color(0.35, 0.3, 0.4, a), 2.0)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.15, -r * 0.75), c + Vector2(r * 0.75, -r * 0.45), c + Vector2(r * 0.5, r * 0.05), c + Vector2(r * 0.2, -r * 0.2)]), Color(0.45, 0.65, 1.0, a))
+	draw_circle(c + Vector2(r * 0.5, -r * 0.4), 1.5, Color(0.9, 0.97, 1.0, a))
+
+
+## 작살박이 버튼 아이콘: 비스듬한 작살 + 갈고리 날 + 청록 물결.
+func _draw_harpoon_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	var tip := c + Vector2(r * 0.85, -r * 0.85)
+	draw_line(c + Vector2(-r * 0.9, r * 0.7), tip, Color(0.5, 0.4, 0.3, a), 2.0)
+	draw_colored_polygon(PackedVector2Array([tip + Vector2(2, -2), tip + Vector2(-5, 1), tip + Vector2(-1, 5)]), Color(0.8, 0.85, 0.88, a))
+	draw_line(tip + Vector2(-4, 3), tip + Vector2(-6, 7), Color(0.8, 0.85, 0.88, a), 1.2)
+	for i in 3:
+		var x := -r + i * r * 0.7
+		draw_arc(c + Vector2(x + r * 0.35, r * 0.75), r * 0.35, PI, TAU, 6, Color(0.3, 0.85, 0.8, a), 1.2)
+
+
+## 시체자루 버튼 아이콘: 철조망이 감긴 누런 자루 + 붉은 얼룩.
+func _draw_sack_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_circle(c + Vector2(0, r * 0.2), r * 0.75, Color(0.45, 0.38, 0.2, a))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.25, -r * 0.45), c + Vector2(r * 0.25, -r * 0.45), c + Vector2(r * 0.12, -r), c + Vector2(-r * 0.12, -r)]), Color(0.38, 0.3, 0.16, a))
+	for k in 3:
+		var y := -r * 0.2 + k * r * 0.4
+		draw_line(c + Vector2(-r * 0.75, y - 2), c + Vector2(r * 0.75, y + 2), Color(0.1, 0.08, 0.08, a), 1.0)
+	draw_circle(c + Vector2(r * 0.35, r * 0.45), 2.0, Color(0.75, 0.1, 0.1, a))
 
 
 ## 허환경 버튼 아이콘: 휘어진 검은 칼날과 아래 금화 셋.

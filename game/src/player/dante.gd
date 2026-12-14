@@ -105,6 +105,10 @@ var stagger_t := 0.0    ## 흐트러진 남은 시간
 var unhurt := true      ## 이번 전투(스테이지·던전 방)에서 아직 피해를 받지 않았다
 var chain_t := 0.0      ## 타인의 사슬: 단테가 주는 피해 감소 남은 시간
 var chain_down := 0.0
+var sack_t := 0.0       ## 시체자루: 단테가 주는 피해 증가 남은 시간
+var sack_up := 0.0
+var last_sudden_debuff := ""  ## 어느날 갑자기: 마지막에 건 무작위 디버프 (테스트·표시용)
+var last_branch_bonus := 0.0  ## 지식나무의 가지: 마지막 사용 때 붙은 추가 피해량 (테스트·표시용)
 
 
 func _ready() -> void:
@@ -164,6 +168,7 @@ func _physics_process(delta: float) -> void:
 		ego_cd[k] = maxf(0.0, float(ego_cd[k]) - delta)
 	cards.tick(delta)
 	chain_t = maxf(0.0, chain_t - delta)
+	sack_t = maxf(0.0, sack_t - delta)
 	_snap_t -= delta
 	if _snap_t <= 0.0:
 		_snap_t = SNAP_EVERY
@@ -580,21 +585,17 @@ func _draw() -> void:
 func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 	var front := origin + Vector2(0, -12) + facing * 22.0
 	match id:
-		"id_hl_kkk":  # 단검 난도질: 붉은 잔칼질 + 흩날리는 카드 조각
-			for a in 3:
-				SlashVfx.spawn(fx, front + Vector2(0, a * 4 - 4), facing.rotated(0.4 - a * 0.4), Color("#ff4a5a"), 18.0)
-			Gfx.burst(fx, front, Color("#f4f0ea"), 10, 70.0, 0.6, 2.0)
-		"id_si_mariachi":  # 피냐타: 알록달록한 색종이
-			for col: Color in [Color("#f0c040"), Color("#e04a3a"), Color("#4ab0e0"), Color("#7ad060")]:
-				Gfx.burst(fx, front, col, 5, 70.0, 0.7, 1.6)
-		"id_gr_gcorp":  # 벌레 팔: 붉은 초승달 베기 두 겹
-			SlashVfx.spawn(fx, front, facing, Color("#c0402a"), 36.0)
-			SlashVfx.spawn(fx, front + Vector2(0, 4), facing, Color("#6a1a14"), 28.0)
-		"id_ou_gcorp":  # 기합: 퍼지는 충격 고리
-			SlashVfx.spawn_impact(fx, origin + Vector2(0, -6), facing, Color("#c8b0e0"), 26.0)
-		"id_fa_lobotomy":  # 붉게 빛나는 칼: 붉은 섬광
+		"id_hl_kkk":  # 난도질: 엇갈리는 잔칼질 여러 줄 + 마지막 큰 X 베기 + 카드 조각 (FrenzyVfx)
+			FrenzyVfx.spawn(fx, front, facing, Color("#ff4a5a"))
+		"id_si_mariachi":  # 피냐타: 푸른 잔상 → 주황 별 섬광 → 청록 순간이동 → 청록 이중 고리 (MariachiVfx)
+			MariachiVfx.spawn(fx, front, facing)
+		"id_gr_gcorp":  # 내장 피기: 붉은 속도선 → 먹색 초승달 → 수직 붉은 가시 내리꽂기 (GregorRipVfx)
+			GregorRipVfx.spawn(fx, front, facing)
+		"id_ou_gcorp":  # 기합: 금빛 기운 → 금빛 소용돌이 폭발 → 어두운 연기 소용돌이 (OutisRoarVfx)
+			OutisRoarVfx.spawn(fx, origin + Vector2(0, -6), float(Cards.get_def(id)["range"]), facing)
+		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
 			Gfx.flash(fx, front, Color("#ff3a4a"), 1.0, 1.0, 0.3)
-			Gfx.burst(fx, front, Color("#ff6a78"), 10, 60.0, 0.4, 1.4)
+			FaustChanceVfx.spawn(fx, front, facing)
 
 
 ## 수감자별 카드 전용 연출 (6단계 VFX, 게임 오리지널). 무기·모습은 사용자 제공 설정을 따른다.
@@ -837,6 +838,147 @@ func try_ego_id(id: String) -> int:
 		DamageNumber.spawn(fx, global_position + Vector2(0, -52), "피해량 -%d%%" % int(round(chain_down * 100.0)), Color("#a8a0a0"))
 		shake_requested.emit(3.0)
 		Gfx.hit_stop(get_tree(), 0.06)
+	elif id == "bodysack":
+		# 시체자루: 사거리 안 가장 가까운 적 하나를 자루로 내리친다. 맞은 적은 느려지고, 단테의 피해량이 오른다.
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		BodysackVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -8))
+		GameAudio.play("swing_heavy")
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.2)
+		if target.is_alive():
+			target.apply_sack(float(d["target_slow"]), float(d["duration"]))
+		sack_t = float(d["duration"])  # 피해량 증가는 때린 뒤부터
+		sack_up = float(d["self_up"])
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 시체자루", Color("#d86040"))
+		DamageNumber.spawn(fx, global_position + Vector2(0, -52), "피해량 +%d%%" % int(round(sack_up * 100.0)), Color("#ffb080"))
+		shake_requested.emit(4.5)
+		Gfx.hit_stop(get_tree(), 0.1)
+		n = 1
+	elif id == "snagharpoon":
+		# 작살박이: 사거리 안 가장 가까운 적 하나에 작살을 던져 꿰뚫는다. 맞은 적은 크게 느려진다.
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		HarpoonVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -8))
+		GameAudio.play("swing_heavy")
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), -facing * 0.8)  # 줄을 당겨 단테 쪽으로 끌린다
+		if target.is_alive():
+			target.apply_harpoon(float(d["target_slow"]), float(d["duration"]))
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 작살박이", Color("#60e0d0"))
+		shake_requested.emit(3.5)
+		Gfx.hit_stop(get_tree(), 0.09)
+		n = 1
+	elif id == "what_is_cast" or id == "to_pathos_mathos":
+		# 던져지는 것 (도끼 투척, 출혈) / 토 파토스 마토스 (불꽃 일격, 파열):
+		# 가장 가까운 적 쪽 직선(사거리 끝까지) 위의 적 전부에 피해 + 상태.
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		var reach := float(d["range"])
+		var start := global_position + Vector2(0, -10)
+		var st_kind := "bleed" if id == "what_is_cast" else "rupture"
+		var st: Array = d[st_kind]
+		if id == "what_is_cast":
+			CastVfx.spawn(fx, start, start + facing * reach)
+		else:
+			PathosVfx.spawn(fx, start, start + facing * reach)
+		GameAudio.play("swing_heavy")
+		for e: Node in get_tree().get_nodes_in_group("enemies"):
+			if not (e is Enemy) or not (e as Enemy).is_alive():
+				continue
+			var en := e as Enemy
+			var rel := en.global_position - global_position
+			var along := rel.dot(facing)
+			if along < -en.radius or along > reach + en.radius:
+				continue
+			if absf(rel.dot(facing.orthogonal())) > float(d["width"]) + en.radius:
+				continue
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 1.5)
+			if en.is_alive():
+				en.apply_status(st_kind, int(st[0]), int(st[1]))
+			n += 1
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O " + str(d["name"]), Color("#90d8ff") if id == "what_is_cast" else Color("#ffb050"))
+		shake_requested.emit(3.5 if id == "what_is_cast" else 4.5)
+		Gfx.hit_stop(get_tree(), 0.08)
+	elif id == "branch_of_knowledge":
+		# 지식나무의 가지: 가장 가까운 적 하나를 크게 벤다. 맞기 전 대상의 정신력이 0 미만이면 피해량 +100%.
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		var bonus := Ego.branch_bonus(target.sp, d)
+		BranchVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -8), bonus > 0.0)
+		GameAudio.play("swing_heavy")
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * (1.0 + bonus) * attack_mult()))), facing * 2.0)
+		last_branch_bonus = bonus
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 지식나무의 가지", Color("#c8c070"))
+		if bonus > 0.0:
+			DamageNumber.spawn(fx, target.global_position + Vector2(0, -44), "정신력 0 미만: 피해량 +%d%%" % int(round(bonus * 100.0)), Color("#ff6050"))
+		shake_requested.emit(4.0 if bonus > 0.0 else 3.0)
+		Gfx.hit_stop(get_tree(), 0.1)
+		n = 1
+	elif id == "suddenly_one_day":
+		# 어느날 갑자기: 변한 팔을 뻗어 가장 가까운 적 하나를 후려치고 무작위 디버프 하나를 건다.
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		var pool: Array = d["debuffs"]
+		var kind := str(pool[_rng.randi_range(0, pool.size() - 1)])
+		SuddenlyVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -8), Enemy.STATUS_COLORS[kind])
+		GameAudio.play("swing_heavy")
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
+		if target.is_alive():
+			target.apply_status(kind, int(d["potency"]), int(d["count"]))
+		last_sudden_debuff = kind
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 어느날 갑자기", Color("#c8905a"))
+		shake_requested.emit(4.0)
+		Gfx.hit_stop(get_tree(), 0.09)
+		n = 1
 	elif id == "samra_yeomsang":
 		# 삼라염상: 사거리 안 가장 가까운 적 하나를 불꽃으로 베고 화상을 남긴다
 		var fx := get_parent()
@@ -980,6 +1122,7 @@ func recover_stagger(v: float) -> void:
 ## 전투(스테이지·던전 방)를 새로 시작할 때: 흐트러짐 초기화, '피해 안 받음' 다시 켬.
 func begin_fight() -> void:
 	chain_t = 0.0
+	sack_t = 0.0
 	stagger = 0.0
 	stagger_t = 0.0
 	unhurt = true
@@ -1019,7 +1162,8 @@ func clear_status() -> void:
 ## 주는 피해 배율: 마리아치 피해량 감소 × 정신력.
 func attack_mult() -> float:
 	var chain := 1.0 - chain_down if chain_t > 0.0 else 1.0  # 타인의 사슬: 자신의 피해량 -20%
-	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * chain
+	var sack := 1.0 + sack_up if sack_t > 0.0 else 1.0  # 시체자루: 자신의 피해량 +20%
+	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * chain * sack
 
 
 func add_damage_down(v: float) -> void:
