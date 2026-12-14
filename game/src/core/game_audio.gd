@@ -19,11 +19,12 @@ const THEME_TRACK := {
 	# 스테이지 2: 신나는 곡 (사용자 요청), 2-12 얼어붙은 곳만 긴박한 곡
 	"alley10": "stage2", "casino": "stage2", "casino2": "stage2", "casino3": "stage2", "casino_top": "stage2",
 	"tunnel": "stage2", "tunnel_lab": "stage2", "toyroom": "stage2", "frozen": "frozen",
-	# 스테이지 3 (게임 오리지널 배정): 검문소·마을은 뒷골목 곡, 지하는 환상체 곡, 3-15 최후의 전투는 성스러운 곡 (사용자 요청)
+	# 스테이지 3 (게임 오리지널 배정): 검문소·마을은 뒷골목 곡, 지하는 환상체 곡, 3-15 최후의 전투는 성스러운 곡 (사용자 요청).
+	# 크로머가 변신하면 enemy_db 의 phase_music("holy_corrupt": 약간 타락한 성스러운 곡)으로 바뀐다
 	"kcorp_gate": "backstreet", "kalf_road": "backstreet", "kalf_village": "backstreet", "kalf_manor": "backstreet",
 	"underground": "abnormality", "last_battle": "holy",
 }
-const TRACKS := ["bus", "backstreet", "facility", "abnormality", "boss", "stage2", "frozen", "holy"]
+const TRACKS := ["bus", "backstreet", "facility", "abnormality", "boss", "stage2", "frozen", "holy", "holy_corrupt"]
 ## 효과음별 음량(dB)
 const SFX := {
 	"summon": -8.0, "swing": -6.0, "swing_heavy": -5.0, "hit": -5.0, "enemy_die": -6.0,

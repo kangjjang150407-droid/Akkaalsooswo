@@ -1316,6 +1316,7 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	_ok(kr.is_alive() and kr.hp == 1 and kr.state == Enemy.State.TRANSFORM, "크로머: 쓰러질 피해 → 체력 1에서 버팀 + 변신 시작")
 	kr._finish_transform()
 	_ok(kr.key == "kromer2" and kr.display_name == "온전한 인간을 꿈꾸는 크로머" and kr.hp == kr.max_hp, "크로머 → 온전한 인간을 꿈꾸는 크로머")
+	_ok(GameAudio.instance().current_track == "holy_corrupt", "크로머 페이즈 전환 → 배경음악이 타락한 성스러운 곡으로 (%s)" % GameAudio.instance().current_track)
 	player.clear_status()
 	kr.take_hit(1, Vector2.RIGHT)
 	kr.take_hit(1, Vector2.RIGHT)

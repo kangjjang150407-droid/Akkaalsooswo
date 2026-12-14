@@ -241,6 +241,7 @@ const DEFS := {
 		"radius": 14.0, "faction": "n_corp", "boss": true, "knock_resist": 1.0, "defense": 0.2,
 		"inflict": ["bleed", 3, 3], "bleed_scale": [5, 0.1], "hurt_inflict": ["bleed", 5, 3, 0.5],
 		"pattern": [["lunge", 70.0], ["devour", 80.0], ["strike", 34.0]],  # 사용자 지정: 돌진 / 배의 손으로 끌어당겨 섭취 / 타격
+		"phase_music": "holy_corrupt",  # 사용자 요청: 페이즈 전환 시 약간 타락한 성스러운 노래로
 	},
 	# 사용자 지정: 적중 시 출혈을 부여하고 갈기갈기 찢음.
 	# rend: 첫 적중 뒤 추가로 할퀴는 횟수·출혈 위력·횟수·간격 [n, 위력, 횟수, 초]. 피해는 한 번만 (단테 피격 무적 0.45초 때문).

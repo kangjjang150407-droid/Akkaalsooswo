@@ -925,6 +925,8 @@ func _finish_transform() -> void:
 		add_to_group("bosses")
 	_apply_visual()
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -30), display_name + "!", Color("#e8d060"))
+	if def.has("phase_music"):  # 2페이즈 배경음악으로 바꾼다 (크로머: 타락한 성스러운 곡)
+		GameAudio.music(str(def["phase_music"]))
 	# 쓰러뜨렸다고 생각할 즈음 기습: 예고를 짧게 하고 바로 돌진
 	var target := _target()
 	var to := (target.global_position - global_position) if target else Vector2.RIGHT

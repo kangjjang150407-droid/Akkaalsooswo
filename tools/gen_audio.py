@@ -747,15 +747,16 @@ def write_ogg(path, x, quality=4):
     os.remove(tmp)
 
 
-def choir(ms, dur, vel=1.0, vowel="a"):
+def choir(ms, dur, vel=1.0, vowel="a", spread=0.08, sag=0.0, vib_depth=0.004):
     """합창 '아/오': 여러 목소리(살짝 다른 음높이·비브라토)의 톱니파를 모음 포먼트로 거른다."""
     n = int(dur * SR)
     tt = np.arange(n) / SR
     s = np.zeros(n)
     for m in ms:
         for v in range(4):
-            vib = 1 + 0.004 * np.sin(2 * np.pi * rng.uniform(4.6, 5.6) * tt + rng.uniform(0, 6.28))
-            f = mtof(m + rng.uniform(-0.08, 0.08)) * vib
+            vib = 1 + vib_depth * np.sin(2 * np.pi * rng.uniform(4.6, 5.6) * tt + rng.uniform(0, 6.28))
+            bend = 2 ** (-sag * (tt / max(dur, 0.01)) ** 2 / 12)  # 끝으로 갈수록 음이 처진다 (타락한 합창)
+            f = mtof(m + rng.uniform(-spread, spread)) * vib * bend
             s += osc("saw", f, n, phase=rng.uniform(0, 6.28), harmonics=40)
     spec = np.fft.rfft(s)
     fr = np.fft.rfftfreq(n, 1 / SR)
@@ -769,17 +770,17 @@ def choir(ms, dur, vel=1.0, vowel="a"):
     return s * e * vel / max(1, len(ms))
 
 
-def organ(ms, dur, vel=1.0):
+def organ(ms, dur, vel=1.0, detune=0.0, trem=0.04):
     """파이프 오르간: 8'·4'·2⅔'·2'·16' 스톱(사인 합)에 느린 트레몰로."""
     n = int(dur * SR)
     tt = np.arange(n) / SR
     s = np.zeros(n)
     for m in ms:
-        f = mtof(m)
+        f = mtof(m + detune)
         for mult, a in ((0.5, 0.35), (1, 1.0), (2, 0.6), (3, 0.3), (4, 0.25), (6, 0.1), (8, 0.08)):
             if f * mult < SR * 0.45:
                 s += a * np.sin(2 * np.pi * f * mult * tt + rng.uniform(0, 6.28))
-    s *= 1 + 0.04 * np.sin(2 * np.pi * 5.2 * tt)
+    s *= 1 + trem * np.sin(2 * np.pi * 5.2 * tt)
     e = env_adsr(n, a=0.08, d=0.1, s=0.95, r=min(0.5, dur * 0.25))
     return s * e * vel / max(1, len(ms))
 
@@ -852,6 +853,54 @@ def song_holy():
     return soft_limit(normalize(y, 1.0), 1.15), L
 
 
+def song_holy_corrupt():
+    """3-15 2페이즈 (온전한 인간을 꿈꾸는 크로머): 성스러운 곡이 타락한 판. D 단조·프리지안 (60 BPM).
+    같은 선율을 단조로 비틀고, 음이 처지며 어긋나는 합창, 반음 부딪힘이 섞인 오르간, 거꾸로 부풀어 오는 종,
+    낮게 깔린 드론과 심장 박동 같은 팀파니 (게임 오리지널 작곡)."""
+    bpm = 60
+    beat = 60 / bpm
+    bars = 16
+    L = bars * 4 * beat
+    buf = np.zeros(int((L + 7) * SR))
+    prog = [  # Dm – B♭ – E♭(나폴리) – A, Dm – Gm – E♭ – C#dim
+        (38, [62, 65, 69]), (34, [62, 65, 70]), (39, [63, 67, 70]), (33, [61, 64, 69]),
+        (38, [62, 65, 69]), (31, [62, 67, 70]), (39, [63, 67, 70]), (37, [61, 64, 67]),
+    ]
+    for b in range(bars):
+        t0 = b * 4 * beat
+        r, ch = prog[b % 8]
+        rot = 0.12 + 0.02 * b  # 점점 더 어긋난다
+        # 낮은 드론 (베이스 아래에서 계속 웅웅거림)
+        place(buf, organ([26], 4 * beat + 0.4, vel=0.35, detune=-rot, trem=0.12), t0)
+        place(buf, organ([r, r + 12], 4 * beat + 0.3, vel=0.45, detune=-rot * 0.5, trem=0.08), t0)
+        # 오르간 화음 + 반음 부딪힘 (화음 맨 위 음 반음 위)
+        place(buf, organ(ch + [ch[0] + 1], 4 * beat + 0.3, vel=0.4, detune=-rot * 0.3, trem=0.1), t0)
+        # 처지며 어긋나는 합창
+        place(buf, choir([m + 12 if k == 2 else m for k, m in enumerate(ch)], 4 * beat + 0.8, vel=0.5 if b >= 8 else 0.38,
+                         vowel="o", spread=0.3, sag=0.6 + 0.05 * b, vib_depth=0.012), t0)
+        # 심장 박동 팀파니 (쿵-쿵)
+        for q in (0, 0.45, 2, 2.45):
+            place(buf, timpani(26 if q in (0, 2) else 27, vel=0.4 if q in (0, 2) else 0.25), t0 + q * beat)
+        # 거꾸로 부풀어 오르는 종 (다음 마디 첫 박에 맞춰 끝난다)
+        if b % 2 == 1:
+            rb = church_bell(63 if b % 4 == 1 else 62, 3.0, vel=0.32)[::-1]
+            place(buf, rb, t0 + 4 * beat - 3.0)
+        if b % 4 == 0:
+            place(buf, church_bell(50, 6.0, vel=0.3), t0)
+        # 흐트러진 높은 종 (반음 어긋나게)
+        if b >= 4:
+            for q, m in enumerate(ch + [ch[0] + 13]):
+                place(buf, bell(m + 12, beat * 1.5, ratio=2.41, index=1.2, tau=0.6, vel=0.05), t0 + q * beat + rng.uniform(0, 0.08))
+    # 1페이즈 선율을 단조로 비틀어 (가운데 음을 반음 내린다)
+    mel = [(0, 74, 4), (4, 72, 4), (8, 70, 3), (11, 73, 1), (12, 69, 4), (16, 70, 2), (18, 74, 2), (20, 77, 4),
+           (24, 75, 3), (27, 74, 1), (28, 73, 2), (30, 74, 2)]
+    for rep, vel in ((0, 0.26), (1, 0.36)):
+        for st, m, d in mel:
+            place(buf, choir([m + 12 * rep], d * beat + 0.4, vel=vel, vowel="a", spread=0.2, sag=0.9, vib_depth=0.015), (rep * 32 + st) * beat)
+    y = finish_loop(buf, L, tail_wet=0.5, decay=3.8, bright=5000)
+    return soft_limit(normalize(y, 1.0), 1.3), L
+
+
 def main():
     bgm_dir = os.path.join(ROOT, "bgm")
     sfx_dir = os.path.join(ROOT, "sfx")
@@ -860,7 +909,7 @@ def main():
     songs = {
         "bus": song_bus, "backstreet": song_backstreet, "facility": song_facility,
         "abnormality": song_abnormality, "boss": song_boss,
-        "stage2": song_stage2, "frozen": song_frozen, "holy": song_holy,
+        "stage2": song_stage2, "frozen": song_frozen, "holy": song_holy, "holy_corrupt": song_holy_corrupt,
     }
     only = sys.argv[1:]
     for name, fn in songs.items():
