@@ -127,6 +127,7 @@ func _ready() -> void:
 
 	if Checkpoint.has() and not Checkpoint.inventory_data.is_empty():
 		player.inventory.load_dict(Checkpoint.inventory_data)
+	player.set_cleared_stages(Checkpoint.cleared.size())  # 깬 큰 스테이지마다 최대 체력 +50
 	# 이전 버전 저장: 이미 스테이지 1을 지났으면 그 인격 카드를 준다 (대화창 없이)
 	for ch_i in range(1, int(chapter_of(first))):
 		for id: String in Cards.identities_for_chapter(str(ch_i)):
@@ -340,6 +341,9 @@ func _on_enemy_died(_e: Enemy) -> void:
 			_dungeon_room_cleared()
 			return
 		var extra := grant_challenges()
+		var last_of_chapter := stage_index + 1 >= STAGES.size() or chapter_of(stage_index + 1) != chapter_of(stage_index)
+		if last_of_chapter and Checkpoint.mark_cleared(chapter_of(stage_index)):  # 큰 스테이지 클리어: 최대 체력 +50 (사용자 지정)
+			player.add_stage_clear_hp()
 		if stage_index + 1 < STAGES.size():
 			_spawn_bus_on_field(extra)
 		else:
@@ -357,7 +361,7 @@ func _spawn_bus_on_field(extra: Array = []) -> void:
 	GameAudio.play("stage_clear", 0.0)
 	if chapter_of(stage_index + 1) != chapter_of(stage_index):  # 큰 스테이지의 마지막 (예: 1-5 → 스테이지 2)
 		grant_identities(chapter_of(stage_index), extra)
-		hud.show_toast("스테이지 %s 클리어! 메피스토펠레스를 타고 스테이지 %s로" % [chapter_of(stage_index), chapter_of(stage_index + 1)])
+		hud.show_toast("스테이지 %s 클리어! 최대 체력 +50 · 메피스토펠레스를 타고 스테이지 %s로" % [chapter_of(stage_index), chapter_of(stage_index + 1)])
 	else:
 		hud.show_toast("스테이지 %s 클리어 — 메피스토펠레스가 도착했다" % stage_id())
 		if not extra.is_empty():

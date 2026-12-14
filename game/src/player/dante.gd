@@ -34,6 +34,8 @@ const SUMMON_TINT := Color("#9fb4d8")  ## 소환 잔상 색 (단테의 빨간 �
 ## 휘두르는 소리가 무거운 수감자 (벌레 팔·방망이·메이스·도끼·할버드·건틀릿·랜스)
 const HEAVY_SWING := ["gregor", "heathcliff", "ishmael", "rodya", "sinclair", "meursault", "don_quixote"]
 
+const BASE_HP := 100
+const STAGE_CLEAR_HP := 50  ## 큰 스테이지(스테이지 1, 2, …)를 깰 때마다 최대 체력 + (사용자 지정)
 var max_hp := 100
 var hp := 100
 var sp := 0
@@ -1463,6 +1465,21 @@ func pick_up(id: String, count: int) -> int:
 
 
 ## 거울 던전에서 쓰러지면 게임 오버 대신 버스로 돌아온다: 다시 일으킨다.
+## 깬 큰 스테이지 수에 맞춰 최대 체력을 정하고 가득 채운다 (게임 시작·체크포인트에서 이어 하기).
+func set_cleared_stages(n: int) -> void:
+	max_hp = BASE_HP + STAGE_CLEAR_HP * maxi(0, n)
+	hp = max_hp
+	hp_changed.emit(hp, max_hp)
+
+
+## 큰 스테이지 클리어 보상: 최대 체력 +50, 늘어난 만큼 회복.
+func add_stage_clear_hp() -> void:
+	max_hp += STAGE_CLEAR_HP
+	hp = mini(max_hp, hp + STAGE_CLEAR_HP) if alive else hp
+	hp_changed.emit(hp, max_hp)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -48), "최대 체력 +%d" % STAGE_CLEAR_HP, Color("#ff7a6a"))
+
+
 func revive() -> void:
 	alive = true
 	hp = max_hp

@@ -1844,9 +1844,35 @@ func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 
 	# 2-12 처치 → 스테이지 2 클리어 화면
 	player._invuln_t = 9999.0
+	Checkpoint.cleared = ["1"]
+	player.set_cleared_stages(1)
+	var mhp0 := player.max_hp
 	_kill_all()
 	await _frames(2)
 	_ok(not hud.is_clear_shown() and main.stage_cleared, "2-12 처치 → 클리어 화면 대신 메피스토펠레스 도착 (스테이지 3으로)")
+	_ok(mhp0 == 150 and player.max_hp == 200 and Checkpoint.cleared == ["1", "2"], "스테이지 2 클리어 → 단테 최대 체력 +50 (150 → %d)" % player.max_hp)
+	hud.close_dialog()
+	main.start_stage(16)
+	await _frames(2)
+	_kill_all()
+	await _frames(2)
+	_ok(player.max_hp == 200, "이미 깬 스테이지 2를 다시 깨면 최대 체력 그대로")
+	main.start_stage(15)
+	await _frames(2)
+	_kill_all()
+	await _frames(2)
+	_ok(player.max_hp == 200, "큰 스테이지 중간(2-11) 클리어는 최대 체력 그대로")
+	Checkpoint.cleared = ["1", "2"]
+	Checkpoint.stage_index = 17
+	Checkpoint._write()
+	Checkpoint.cleared = []
+	Checkpoint.load_file()
+	_ok(Checkpoint.cleared == ["1", "2"], "체크포인트 저장·불러오기: 깬 큰 스테이지 기록")
+	var fa := FileAccess.open(Checkpoint.PATH, FileAccess.WRITE)
+	fa.store_string(JSON.stringify({"version": 1, "stage_index": 17, "inventory": {}}))
+	fa.close()
+	Checkpoint.load_file()
+	_ok(Checkpoint.cleared == ["1", "2"], "이전 버전 저장(3-1 체크포인트) → 스테이지 1·2 깬 것으로 (최대 체력 200)")
 	hud.close_dialog()
 	# 마지막 스테이지 3-15 처치 → 스테이지 3 클리어 화면
 	main.start_stage(main.STAGES.size() - 1)
@@ -1854,6 +1880,10 @@ func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_kill_all()
 	await _frames(2)
 	_ok(hud.is_clear_shown() and _clear_title(hud) == "스테이지 3 클리어" and hud._clear_stats.text == "3-1 ~ 3-15 돌파", "3-15 처치 → 스테이지 3 클리어 화면 (%s / %s)" % [_clear_title(hud), hud._clear_stats.text])
+	_ok(player.max_hp == 250 and Checkpoint.cleared.has("3"), "스테이지 3 클리어 → 최대 체력 +50 (%d)" % player.max_hp)
+	Checkpoint.clear()
+	player.set_cleared_stages(0)
+	_ok(player.max_hp == 100 and player.hp == 100, "처음부터 다시: 최대 체력 100으로")
 
 
 func _clear_title(hud: Hud) -> String:
