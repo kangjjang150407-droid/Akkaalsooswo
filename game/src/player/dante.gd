@@ -1381,6 +1381,21 @@ func _trigger_status(kind: String) -> void:
 		_die()
 
 
+## 고정 피해: 방어구·회피 무적·배율과 상관없이 그대로 깎인다 (예: 귀도의 못 박기).
+func take_fixed_damage(amount: int, col: Color = Color("#ff6b6b")) -> void:
+	if not alive or amount <= 0:
+		return
+	hp = maxi(0, hp - amount)
+	unhurt = false
+	_hurt_flash = 0.12
+	hp_changed.emit(hp, max_hp)
+	shake_requested.emit(4.0)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -32), str(amount), col)
+	GameAudio.play("player_hurt", 0.1)
+	if hp == 0:
+		_die()
+
+
 func heal(amount: int) -> void:
 	if not alive:
 		return

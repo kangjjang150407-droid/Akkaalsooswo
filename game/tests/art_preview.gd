@@ -10,13 +10,21 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0]
 	var keys := args.slice(1)
-	var w := EnemyArt3.W
-	var h := EnemyArt3.H
+	var w := 0
+	var h := 0
+	for k: String in keys:
+		w = maxi(w, EnemyArt3.size_of(k).x)
+		h = maxi(h, EnemyArt3.size_of(k).y)
 	var sheet := Image.create(w * POSES.size() * SCALE, h * keys.size() * SCALE, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color("#5a5e66"))
 	for r in keys.size():
 		for c in POSES.size():
-			var img := EnemyArt._paint(w, h, EnemyArt3.painter(keys[r]), POSES[c])
+			var sz := EnemyArt3.size_of(keys[r])
+			var img := EnemyArt._paint(sz.x, sz.y, EnemyArt3.painter(keys[r]), POSES[c])
+			if sz != Vector2i(w, h):
+				var big := Image.create(w, h, false, Image.FORMAT_RGBA8)
+				big.blit_rect(img, Rect2i(Vector2i.ZERO, sz), Vector2i((w - sz.x) / 2, h - sz.y))
+				img = big
 			if POSES[c] == "hurt":
 				CharFrames._lean(img, [[0, h / 2, -2]], w)
 			img.resize(w * SCALE, h * SCALE, Image.INTERPOLATE_NEAREST)

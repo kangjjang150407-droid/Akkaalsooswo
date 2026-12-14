@@ -12,6 +12,7 @@ var telegraph := 0.8
 var damage := 10
 var color := Color("#ff4a3a")
 var owner_ref: WeakRef
+var fx_kind := ""  ## 발동 연출 (비우면 kind 로 정함: ring→ring, line→line, circle→erupt)
 
 var _t := 0.0
 var _fired := false
@@ -64,6 +65,8 @@ func _fire() -> void:
 	if not _owner_alive():  # 주인이 먼저 죽으면 불발
 		queue_free()
 		return
+	var fk: String = fx_kind if fx_kind != "" else str({"ring": "ring", "line": "line"}.get(kind, "erupt"))
+	EnemyAttackVfx.hazard(get_parent(), fk, global_position, color, radius, dir, length)
 	var target := get_tree().get_first_node_in_group("player") as Node2D
 	if target and target.get("alive") == true and covers(target.global_position):
 		var o: Object = owner_ref.get_ref()

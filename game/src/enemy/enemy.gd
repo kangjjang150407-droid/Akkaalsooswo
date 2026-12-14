@@ -233,6 +233,7 @@ func _physics_process(delta: float) -> void:
 			velocity = _lunge_dir * LUNGE_SPEED
 			if not _lunge_hit and target_alive and dist <= float(def["hit_range"]):
 				_lunge_hit = true
+				EnemyAttackVfx.swing(get_parent(), key, global_position, _lunge_dir, float(def["hit_range"]) + 6.0, is_boss())
 				deal_damage(target, def["damage"])
 			if _t <= 0.0:
 				state = State.RECOVER
@@ -280,6 +281,9 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 		GameAudio.play("warn", 0.0)
 	if def.get("maraca", false):  # 마리아치: 찰칵찰칵
 		GameAudio.play("maracas", 0.08)
+	if def["attack"] != "none":  # 예고: 무기 끝에 빛이 모인다
+		var cd := to.normalized() if to.length() > 1.0 else Vector2.RIGHT
+		EnemyAttackVfx.charge(self, key, cd * radius * 1.6, _t, is_boss() or def["attack"] in ["shockwave", "ebony", "smash"])
 	match def["attack"]:
 		"shockwave":  # 소리를 지르며 퍼지는 충격파: 예고 동안 바닥에 범위 표시
 			var h := EnemyHazard.spawn(_hazard_parent(), self, "ring", global_position, def["damage"], _t)
@@ -308,6 +312,7 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 			var h := EnemyHazard.spawn(_hazard_parent(), self, "circle", global_position + d * 18.0, def["damage"], _t)
 			h.radius = def["hit_range"]
 			h.color = Color("#e0a060")
+			h.fx_kind = "smash"
 
 
 func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: float) -> void:
@@ -318,6 +323,7 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 			return
 	match def["attack"]:
 		"melee":
+			EnemyAttackVfx.swing(get_parent(), key, global_position, to.normalized() if to.length() > 1.0 else (Vector2.LEFT if _sprite.flip_h else Vector2.RIGHT), float(def["hit_range"]), is_boss())
 			if target_alive and dist <= float(def["hit_range"]):
 				deal_damage(target, def["damage"])
 		"lunge":
@@ -325,6 +331,8 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 			_t = LUNGE_TIME
 			_lunge_hit = false
 			_attack_anim_t = LUNGE_TIME
+			if Gfx.high:  # 돌진 잔상
+				Fx.ghosts(get_parent(), _sprite.sprite_frames.get_frame_texture("attack", 0), global_position + _lunge_dir * 16.0, _lunge_dir, Color(EnemyAttackVfx.style_of(key)[1]), 3, 10.0)
 			return
 		_:
 			pass  # 범위 공격은 EnemyHazard 가 판정한다
@@ -352,6 +360,12 @@ func deal_damage(target: Node, base: int) -> bool:
 		target.emit_signal("challenge_event", "hit_by_" + key)
 	if extra:
 		DamageNumber.spawn(get_parent(), (target as Node2D).global_position + Vector2(0, -34), "추가 피해", Color("#ff8a5a"))
+	var st_col := Color(0, 0, 0, 0)
+	var st_kind: String = def["inflict"][0] if def.has("inflict") else (cyc_inf[1] if not cyc_inf.is_empty() else "")
+	if st_kind != "":
+		st_col = STATUS_COLORS.get(st_kind, st_col)
+	var tp := (target as Node2D).global_position
+	EnemyAttackVfx.hit_player(get_parent(), key, tp + Vector2(0, -10), (tp - global_position).normalized(), is_boss(), st_col)
 	if def.has("inflict") and target.has_method("apply_status"):  # 적중 시 상태 효과 부여 (사용자 지정)
 		var inf: Array = def["inflict"]
 		target.apply_status(inf[0], int(inf[1]), int(inf[2]))
@@ -408,6 +422,14 @@ func _on_hit_effects(target: Node) -> void:
 	if def.has("target_sp_down") and target.has_method("set_sp"):  # 철공회 조직원: 대상 정신력 감소
 		target.set_sp(int(target.get("sp")) - int(def["target_sp_down"]))
 		DamageNumber.spawn(p, tpos + Vector2(10, -40), "정신력 -%d" % int(def["target_sp_down"]), Color("#8ab0e8"))
+	if def.has("bleed_execute") and target.has_method("take_fixed_damage"):  # 귀도: 출혈이 쌓이면 못을 박아 고정 피해
+		var be: Array = def["bleed_execute"]
+		var pot := int(target.status_potency("bleed"))
+		if pot >= int(be[0]):
+			var fd := int(round(pot * float(be[1])))
+			target.take_fixed_damage(fd, Enemy.STATUS_COLORS["bleed"])
+			DamageNumber.spawn(p, tpos + Vector2(0, -46), "못 박기!", Color("#ff4a4a"))
+			EnemyAttackVfx.hazard(p, "line", tpos + Vector2(0, -34), Color("#ff3a3a"), 8.0, Vector2.DOWN, 30.0)
 	if def.get("freeze_hit", false) and target.has_method("add_freeze_hit"):  # 얼어버린 노예·깨어난 이웃
 		target.add_freeze_hit()
 
@@ -529,7 +551,7 @@ func take_hit(amount: int, dir: Vector2) -> void:
 	_hurt_t = 0.15 * (1.0 - float(def.get("knock_resist", 0.0)) * 0.7)
 	var fx := get_parent()
 	DamageNumber.spawn(fx, global_position + Vector2(0, -16), str(dmg), Color("#ffe08a") if dmg >= amount else Color("#b8c0c8"))
-	HitSpark.spawn(fx, global_position + Vector2(0, -10))
+	HitSpark.spawn(fx, global_position + Vector2(0, -10), Color(1, 0.85, 0.5), dir, clampf(0.9 + dmg / 40.0, 0.9, 1.8))
 	if Gfx.high:  # 6단계 애니메이션: 맞으면 찌그러졌다가 돌아온다
 		_sprite.scale = Vector2(1.18, 0.84)
 		create_tween().tween_property(_sprite, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -802,6 +824,7 @@ func _die(silent: bool = false) -> void:
 		# 6단계 VFX: 쓰러질 때 검붉은 파편, 보스는 더 크게 + 번쩍임 + 히트스톱
 		Gfx.burst(parent, global_position + Vector2(0, -8), Color("#8a1a1a"), 30 if is_boss() else 14, 110.0 if is_boss() else 70.0, 0.6, 2.4 if is_boss() else 1.8)
 		Gfx.burst(parent, global_position + Vector2(0, -6), Color(0.6, 0.6, 0.62, 0.7), 8, 30.0, 0.8, 3.0)
+		EnemyAttackVfx.hazard(parent, "ring", global_position + Vector2(0, -4), Color(EnemyAttackVfx.style_of(key)[1]), 26.0 if is_boss() else 14.0)
 		if is_boss():
 			Gfx.flash(parent, global_position + Vector2(0, -10), Color("#ffd0a0"), 1.6, 2.0, 0.6)
 			Gfx.hit_stop(get_tree(), 0.12)

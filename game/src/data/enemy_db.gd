@@ -208,6 +208,21 @@ const DEFS := {
 		"radius": 8.0, "faction": "n_corp", "defense": 0.15, "knock_resist": 0.5,
 		"inflict": ["bleed", 3, 2],
 	},
+	# 사용자 지정: 망치를 내리쳐 못을 박아 고정, 적중 시 출혈 3. 횟수·체력 등 수치는 게임 오리지널.
+	"n_mid_hammer": {
+		"name": "N사 중간망치", "art": "n_mid_hammer", "hp": 320, "speed": 40.0, "damage": 24,
+		"attack": "melee", "range": 26.0, "hit_range": 34.0, "windup": 0.85, "recover": 0.9,
+		"radius": 9.0, "faction": "n_corp", "defense": 0.2, "knock_resist": 0.7,
+		"inflict": ["bleed", 3, 2],
+	},
+	# 사용자 지정: 공격 적중 시 못을 박음, 출혈 5 부여, 대상의 출혈이 10 이상이면 출혈×2 만큼 고정 피해.
+	# 보스 취급·체력 등 수치, 출혈 횟수 3, "출혈 10 이상"을 이번 출혈을 더한 뒤에 확인하는 것은 게임 오리지널(해석).
+	"guido": {
+		"name": "귀도", "art": "guido", "hp": 900, "speed": 44.0, "damage": 22,
+		"attack": "melee", "range": 28.0, "hit_range": 38.0, "windup": 0.75, "recover": 0.8,
+		"radius": 10.0, "faction": "n_corp", "defense": 0.3, "boss": true, "knock_resist": 0.9,
+		"inflict": ["bleed", 5, 3], "bleed_execute": [10, 2.0],
+	},
 }
 
 

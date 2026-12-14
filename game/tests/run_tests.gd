@@ -98,7 +98,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 33, "적 33종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3 미리보기: 3) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 35, "적 35종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3 미리보기: 5) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1212,9 +1212,20 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	print("== 스테이지 3 미리보기: 배경 6종 · K사 적출직")
 	_ok(Stage3Art.THEMES.all(func(t: String) -> bool: return Stage2Art.has(t) and StageArt.tileset(t) != null and StageArt.prop_kinds(t).size() > 0), "스테이지 3 배경 6종 그림")
-	_ok(main.STAGES.all(func(st: Dictionary) -> bool: return not Stage3Art.has(st["theme"]) and not str(st["enemies"]).contains("k_extract") and not str(st["enemies"]).contains("n_small")), "스테이지 3 배경·적은 아직 어느 스테이지에도 없음")
+	_ok(main.STAGES.all(func(st: Dictionary) -> bool: return not Stage3Art.has(st["theme"]) and not str(st["enemies"]).contains("k_extract") and not str(st["enemies"]).contains("n_small") and not str(st["enemies"]).contains("n_mid") and not str(st["enemies"]).contains("guido")), "스테이지 3 배경·적은 아직 어느 스테이지에도 없음")
 	_ok(EnemyArt.frames("k_extract1") != null and EnemyArt.frames("k_extract2") != null, "K사 1·2등급 적출직 그림")
 	var en: Enemy = await _one_enemy(main, player)
+	var fx_before := 0
+	for c: Node in en.get_parent().get_children():
+		if c is EnemyAttackVfx:
+			fx_before += 1
+	for k: String in EnemyDB.DEFS:
+		EnemyAttackVfx.swing(en.get_parent(), k, en.global_position, Vector2.LEFT, 28.0, false)
+	var fx_after := 0
+	for c: Node in en.get_parent().get_children():
+		if c is EnemyAttackVfx:
+			fx_after += 1
+	_ok(fx_after - fx_before == EnemyDB.DEFS.size() and EnemyDB.DEFS.keys().all(func(k: String) -> bool: return EnemyAttackVfx.STYLE.has(k) or EnemyDB.DEFS[k]["attack"] == "none"), "적 공격 연출: 모든 적이 무기 모양·색 지정 + 휘두르기 연출")
 	var e2 := Enemy.create("k_extract2", 7)
 	en.get_parent().add_child(e2)
 	e2.global_position = en.global_position
@@ -1243,6 +1254,27 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	nh.deal_damage(player, 1)
 	_ok(EnemyArt.frames("n_small_hammer") != null and player.status_potency("bleed") == 3, "N사 작은망치: 적중 시 출혈")
 	nh.queue_free()
+	var mh := Enemy.create("n_mid_hammer", 10)
+	en.get_parent().add_child(mh)
+	mh.global_position = en.global_position
+	player.clear_status()
+	player._invuln_t = 0.0
+	mh.deal_damage(player, 1)
+	_ok(EnemyArt.frames("n_mid_hammer") != null and player.status_potency("bleed") == 3, "N사 중간망치: 적중 시 출혈 3")
+	mh.queue_free()
+	var gd := Enemy.create("guido", 11)
+	en.get_parent().add_child(gd)
+	gd.global_position = en.global_position
+	player.clear_status()
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	gd.deal_damage(player, 1)
+	var hp1 := player.hp
+	_ok(player.status_potency("bleed") == 5 and hp1 >= player.max_hp - 2, "귀도: 첫 적중 출혈 5, 출혈 10 미만이면 고정 피해 없음")
+	player._invuln_t = 0.0
+	gd.deal_damage(player, 1)
+	_ok(player.status_potency("bleed") == 10 and hp1 - player.hp >= 20, "귀도: 출혈 10 이상 → 출혈×2(20) 고정 피해 (%d)" % (hp1 - player.hp))
+	gd.queue_free()
 	e1.queue_free()
 	e2.queue_free()
 	player.clear_status()

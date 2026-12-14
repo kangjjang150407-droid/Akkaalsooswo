@@ -348,6 +348,14 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 				cid = c
 		player._show_strike(sk, "", true)
 		SinnerSkillVfx.spawn(fx, sk, player.global_position, Vector2.RIGHT, float(Cards.DEFS[cid].get("range", 24.0)))
+	if name.begins_with("en_"):  # 적 공격 연출: en_적키 — 오른쪽 적이 단테를 향해 휘두르고 맞힌다
+		var ek := name.substr(3)
+		var src := player.global_position + Vector2(34, 2)
+		EnemyAttackVfx.charge(fx, ek, src + Vector2(-8, 0), 0.12, false)
+		EnemyAttackVfx.swing(fx, ek, src, Vector2.LEFT, 28.0, ek.contains("mid") or ek.contains("boss"))
+		EnemyAttackVfx.hit_player(fx, ek, player.global_position + Vector2(0, -10), Vector2.LEFT, false, Enemy.STATUS_COLORS["bleed"])
+	if name.begins_with("hz_"):  # 범위 공격 발동: hz_ring / hz_erupt / hz_smash / hz_line
+		EnemyAttackVfx.hazard(fx, name.substr(3), player.global_position + Vector2(40, 0), Color("#d8d0ff") if name == "hz_ring" else Color("#e0a060"), 30.0, Vector2.RIGHT, 90.0)
 	match name:
 		"slash": SlashVfx.spawn(fx, at, Vector2.RIGHT, Color(1, 0.85, 0.7), 26.0)
 		"thrust": SlashVfx.spawn_thrust(fx, player.global_position + Vector2(6, -10), Vector2.RIGHT, Color(0.7, 0.85, 1.0), 40.0)
