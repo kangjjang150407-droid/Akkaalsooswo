@@ -844,7 +844,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 5 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.LOOKS.has(id)), "인격 카드 5종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 5 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 5종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2, "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

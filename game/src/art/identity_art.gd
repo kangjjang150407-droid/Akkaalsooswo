@@ -1,22 +1,42 @@
 class_name IdentityArt
 extends RefCounted
-## 인격 카드용 수감자 그림: 기본 수감자 픽셀 그림(SinnerArt)의 옷 색을 바꾸고 작은 장신구를 덧그린다.
-## 옷 색·장신구는 사용자가 준 인격 일러스트를 참고해 코드로 그린 것 (원본 이미지는 쓰지 않음, 임시 픽셀 아트).
-##   콩콩이파 두목 홍루: 하늘색 꽃무늬 셔츠, 검은 바지, 긴 뒷머리
-##   마리아치 보스 싱클레어: 검은 셔츠, 붉은 스카프, 밀짚 솜브레로, 마라카스
-##   G사 일등대리 그레고르: 청회색 G사 제복, 가죽 끈, 등의 날개
-##   G사 부장 오티스: 보랏빛 장교 코트, 굵은 벨트와 은색 버클, 뿔
-##   살아남은 로보토미 직원 파우스트: 남색 재킷에 붉은 테두리, 밝은 안감, 붉게 빛나는 칼날
+## 인격 카드용 수감자 픽셀 그림 (임시 픽셀 아트, 절차적으로 새로 그림).
+## 사용자가 준 인격 일러스트를 참고해 옷차림·무기를 맞췄다. 원본 이미지는 게임에 넣지 않는다.
+##   콩콩이파 두목 홍루: 높게 묶은 긴 검보라 머리, 눈웃음, 뺨의 핏자국, 하늘색 하와이안 셔츠(흰 백합·붉은 꽃·잎·물결 원),
+##     반소매 아래 가시 문신 팔, 검은 바지 / 무기: 거꾸로 쥔 단검, 흩날리는 트럼프 카드
+##   마리아치 보스 싱클레어: 붉은 끈 무늬의 큰 밀짚 솜브레로, 짧은 금발, 검은 긴소매 셔츠(주름), 브로치 달린 붉은 스카프,
+##     짙은 녹색 바지 / 무기: 붉은 바탕에 노란 지그재그 마라카스 두 개
+##   G사 일등대리 그레고르: 헝클어진 갈색 머리, 얼굴의 붕대·피, 짙은 남색 G사 제복과 가죽 끈, 끈 묶은 장화,
+##     등의 반투명 날개 두 장(붉은 시맥) / 무기: 오른팔 자리의 거대한 낫 모양 벌레 팔(피에 젖은 적갈색)
+##   G사 부장 오티스: 짙은 갈색 단발, 머리 위 나뭇가지 뿔, 가슴 주머니 달린 보랏빛 회색 군복, 사각 은색 버클 벨트,
+##     어깨에 걸친 긴 코트, 붕대 감은 팔 / 무기 없음: 손을 들어 호령한다
+##   살아남은 로보토미 직원 파우스트: 어깨 길이 은발, 뺨의 반창고, 붉은 테두리 남색 재킷(높은 깃·밝은 회색 앞판),
+##     하늘색 벨트, 붉은 신발, 한 손은 주머니 / 무기: 붉게 빛나는 가는 칼
 
-const LOOKS := {
-	"id_hl_kkk": {"main": "#4f9fd6", "inner": "#7cc0ea", "accent": "#e8506a", "legs": "#1a1a20"},
-	"id_si_mariachi": {"main": "#26262c", "inner": "#303038", "accent": "#d83030", "legs": "#3c4a42"},
-	"id_gr_gcorp": {"main": "#3c4454", "inner": "#50586a", "accent": "#2a2e36", "legs": "#2c303a"},
-	"id_ou_gcorp": {"main": "#5a4b68", "inner": "#6a5a7a", "accent": "#4a3c58", "legs": "#3a3246"},
-	"id_fa_lobotomy": {"main": "#1e2846", "inner": "#c8ccd6", "accent": "#e04070", "legs": "#1a2034"},
-}
+const POSES := ["ready", "strike", "follow", "idle"]
 
 static var _cache := {}
+
+
+static func _px(img: Image, x: int, y: int, c: Color) -> void:
+	if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
+		if c.a >= 1.0:
+			img.set_pixel(x, y, c)
+		else:
+			img.set_pixel(x, y, img.get_pixel(x, y).blend(c))
+
+
+static func _r(img: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
+	for j in h:
+		for i in w:
+			_px(img, x + i, y + j, c)
+
+
+static func _ln(img: Image, a: Vector2, b: Vector2, c: Color) -> void:
+	var n := int(maxf(absf(b.x - a.x), absf(b.y - a.y)))
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / maxf(1.0, n))
+		_px(img, int(round(p.x)), int(round(p.y)), c)
 
 
 static func pose_texture(id: String, pose: String) -> ImageTexture:
@@ -24,13 +44,40 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 	if _cache.has(ck):
 		return _cache[ck]
 	var key := str(Cards.get_def(id).get("sinner", "yi_sang"))
-	var img := SinnerArt.pose_texture(key, pose).get_image().duplicate() as Image
-	img.convert(Image.FORMAT_RGBA8)
-	if LOOKS.has(id):
-		dress(img, id)
+	var cs := SinnerArt.canvas_size(key)
+	var img := Image.create(cs.x, cs.y, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var ox := _ox(key)
+	var oy := cs.y - 34  # 발이 캔버스 맨 아래
+	match id:
+		"id_hl_kkk":
+			_hong_lu(img, ox, oy, pose)
+		"id_si_mariachi":
+			_sinclair(img, ox, oy, pose)
+		"id_gr_gcorp":
+			_gregor(img, ox, oy, pose)
+		"id_ou_gcorp":
+			_outis(img, ox, oy, pose)
+		"id_fa_lobotomy":
+			_faust(img, ox, oy, pose)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[ck] = tex
 	return tex
+
+
+static func _ox(key: String) -> int:
+	match key:
+		"hong_lu":
+			return SinnerArt.HL_OX
+		"sinclair":
+			return SinnerArt.SC_OX
+		"gregor":
+			return SinnerArt.GR_OX
+		"outis":
+			return SinnerArt.OU_OX
+		"faust":
+			return SinnerArt.FA_OX
+	return 10
 
 
 static func strike_frames(id: String) -> SpriteFrames:
@@ -42,182 +89,544 @@ static func strike_frames(id: String) -> SpriteFrames:
 	sf.add_animation("strike")
 	sf.set_animation_loop("strike", false)
 	sf.set_animation_speed("strike", 16.0)
-	for pose: String in SinnerArt.STRIKE_POSES:
+	for pose: String in POSES:
 		sf.add_frame("strike", pose_texture(id, pose))
 	_cache[ck] = sf
 	return sf
 
 
-## 몸통이 있는 상자: 불투명 픽셀이 많은 세로줄(무기는 가늘어서 빠진다)의 범위.
-static func body_box(img: Image) -> Rect2i:
-	var w := img.get_width()
-	var h := img.get_height()
-	var counts: Array[int] = []
-	var best := 0
-	for x in w:
-		var n := 0
-		for y in h:
-			if img.get_pixel(x, y).a > 0.5:
-				n += 1
-		counts.append(n)
-		best = maxi(best, n)
-	var x0 := -1
-	var x1 := -1
-	for x in w:
-		if counts[x] >= best * 0.55:
-			if x0 < 0:
-				x0 = x
-			x1 = x
-	var top := h
-	var bottom := 0
-	for x in range(x0, x1 + 1):
-		for y in h:
-			if img.get_pixel(x, y).a > 0.5:
-				top = mini(top, y)
-				bottom = maxi(bottom, y)
-	return Rect2i(x0, top, x1 - x0 + 1, bottom - top + 1)
+## 오른손 위치와 무기 방향: [hand, dir]
+static func _hand(pose: String, cx: int, oy: int, table: Dictionary) -> Array:
+	var t: Array = table.get(pose, table["idle"])
+	return [Vector2(cx + t[0], oy + t[1]), Vector2(t[2], t[3]).normalized()]
 
 
-static func _shade(target: Color, v: float) -> Color:
-	# 원래 밝기(어두운 정장 0.07~0.3)를 새 색의 밝기 변화로 옮긴다
-	var k := clampf(0.7 + (v - 0.17) * 2.2, 0.45, 1.35)
-	return Color(minf(1.0, target.r * k), minf(1.0, target.g * k), minf(1.0, target.b * k), 1.0)
+## 어깨에서 손까지 팔 (윗팔 색, 아랫팔 색)
+static func _arm(img: Image, shoulder: Vector2, hand: Vector2, upper: Color, lower: Color, lower_dk: Color) -> void:
+	var elbow := shoulder.lerp(hand, 0.45) + Vector2(0, 1)
+	_ln(img, shoulder, elbow, upper)
+	_ln(img, shoulder + Vector2(0, 1), elbow + Vector2(0, 1), upper.darkened(0.2))
+	_ln(img, elbow, hand, lower)
+	_ln(img, elbow + Vector2(0, 1), hand + Vector2(0, 1), lower_dk)
 
 
-static func dress(img: Image, id: String) -> void:
-	var look: Dictionary = LOOKS[id]
-	var box := body_box(img)
-	if box.size.x <= 0:
-		return
-	var head_end := box.position.y + int(box.size.y * 0.32)
-	var waist := box.position.y + int(box.size.y * 0.66)
-	var main := Color(str(look["main"]))
-	var inner := Color(str(look["inner"]))
-	var accent := Color(str(look["accent"]))
-	var legs := Color(str(look["legs"]))
-	var src := img.duplicate() as Image
-	for y in img.get_height():
-		for x in img.get_width():
-			var c := src.get_pixel(x, y)
-			if c.a < 0.5:
+# ───────────────── 콩콩이파 두목 홍루 ─────────────────
+
+const HL_HAIR := Color("#241a2c")
+const HL_HAIR_HI := Color("#4a3858")
+const HL_SKIN := Color("#f4e4da")
+const HL_SKIN_DK := Color("#dcc4b8")
+const HL_BLUE := Color("#58a6dc")
+const HL_BLUE_DK := Color("#3a7eb6")
+const HL_BLUE_HI := Color("#94d0f2")
+const TATTOO := Color("#18141a")
+
+
+static func _hong_lu(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	# 높게 묶은 긴 머리: 정수리 뒤에서 등 뒤로 길게 흘러내린다
+	var tail := [Vector2(ox + 7, oy + 0), Vector2(ox + 5, oy + 2), Vector2(ox + 3, oy + 5), Vector2(ox + 2, oy + 9), Vector2(ox + 2, oy + 14), Vector2(ox + 3, oy + 19), Vector2(ox + 5, oy + 22)]
+	for i in tail.size() - 1:
+		_ln(img, tail[i], tail[i + 1], HL_HAIR)
+		_ln(img, tail[i] + Vector2(1, 0), tail[i + 1] + Vector2(1, 0), HL_HAIR)
+		_ln(img, tail[i] + Vector2(-1, 1), tail[i + 1] + Vector2(-1, 1), HL_HAIR.darkened(0.3))
+	_px(img, ox + 3, oy + 8, HL_HAIR_HI)
+	_px(img, ox + 3, oy + 13, HL_HAIR_HI)
+	_r(img, ox + 7, oy + 0, 2, 1, Color("#c8c8d0"))  # 머리끈
+	# 신발·바지
+	_r(img, ox + 6, oy + 31, 4, 3, Color("#101012"))
+	_r(img, ox + 12, oy + 31, 4, 3, Color("#101012"))
+	_r(img, ox + 7, oy + 21, 8, 10, Color("#18181c"))
+	_r(img, ox + 10, oy + 24, 2, 7, Color(0, 0, 0, 0))
+	img.set_pixel(ox + 10, oy + 24, Color(0, 0, 0, 0))
+	for y in range(oy + 24, oy + 31):
+		img.set_pixel(ox + 10, y, Color(0, 0, 0, 0))
+		img.set_pixel(ox + 11, y, Color(0, 0, 0, 0))
+	_r(img, ox + 8, oy + 22, 1, 8, Color("#2a2a32"))
+	# 헐렁한 하와이안 셔츠 (바지 위로 내어 입음), 반소매
+	_r(img, ox + 5, oy + 10, 12, 12, HL_BLUE)
+	_r(img, ox + 5, oy + 10, 1, 12, HL_BLUE_DK)
+	_r(img, ox + 16, oy + 10, 1, 12, HL_BLUE_DK)
+	_r(img, ox + 5, oy + 21, 12, 1, HL_BLUE_DK)
+	_r(img, ox + 3, oy + 10, 2, 5, HL_BLUE)  # 왼쪽 반소매
+	_px(img, ox + 3, oy + 14, HL_BLUE_DK)
+	_px(img, ox + 4, oy + 14, HL_BLUE_DK)
+	# 물결 원 무늬
+	for p: Vector2i in [Vector2i(6, 13), Vector2i(7, 12), Vector2i(14, 16), Vector2i(15, 17), Vector2i(8, 20), Vector2i(12, 11), Vector2i(13, 20)]:
+		_px(img, ox + p.x, oy + p.y, HL_BLUE_HI)
+	# 흰 백합과 붉은 꽃 + 잎
+	for f: Array in [[8, 13, true], [13, 14, false], [10, 18, true], [6, 18, false], [15, 19, true], [4, 12, true]]:
+		var fx := ox + int(f[0])
+		var fy := oy + int(f[1])
+		var petal := Color("#f6f2ea") if f[2] else Color("#e04a5a")
+		_px(img, fx, fy, Color("#e8c040") if f[2] else Color("#f6f2ea"))
+		_px(img, fx - 1, fy, petal)
+		_px(img, fx + 1, fy, petal)
+		_px(img, fx, fy - 1, petal)
+		_px(img, fx, fy + 1, petal)
+		_px(img, fx + 1, fy + 1, Color("#3c8a4c"))
+	# 열린 깃 (V)
+	_r(img, ox + 10, oy + 10, 2, 2, HL_SKIN)
+	_px(img, ox + 9, oy + 10, HL_BLUE_HI)
+	_px(img, ox + 12, oy + 10, HL_BLUE_HI)
+	# 왼팔: 문신 아랫팔
+	_r(img, ox + 3, oy + 15, 2, 5, HL_SKIN)
+	_px(img, ox + 3, oy + 16, TATTOO)
+	_px(img, ox + 4, oy + 17, TATTOO)
+	_px(img, ox + 3, oy + 18, TATTOO)
+	_r(img, ox + 3, oy + 20, 2, 1, HL_SKIN_DK)
+	# 목·얼굴: 눈웃음, 뺨의 핏자국
+	_r(img, ox + 10, oy + 9, 2, 1, HL_SKIN_DK)
+	_r(img, ox + 8, oy + 3, 6, 6, HL_SKIN)
+	_r(img, ox + 8, oy + 8, 6, 1, HL_SKIN_DK)
+	# 감은 눈웃음 (∩ 모양), 작은 미소, 뺨의 핏자국 한 줄
+	for ex: int in [9, 12]:
+		_px(img, ox + ex - 1, oy + 6, Color("#3a2a3a"))
+		_px(img, ox + ex, oy + 5, Color("#3a2a3a"))
+		_px(img, ox + ex + 1, oy + 6, Color("#3a2a3a"))
+	_px(img, ox + 10, oy + 7, Color("#b86a6a"))
+	_px(img, ox + 11, oy + 7, Color("#b86a6a"))
+	_px(img, ox + 13, oy + 7, Color("#b02a2a"))
+	_px(img, ox + 13, oy + 8, Color("#8a1e1e"))
+	# 앞머리·옆머리
+	_r(img, ox + 7, oy + 0, 8, 3, HL_HAIR)
+	_r(img, ox + 7, oy + 3, 1, 6, HL_HAIR)
+	_r(img, ox + 14, oy + 3, 1, 4, HL_HAIR)
+	_px(img, ox + 9, oy + 3, HL_HAIR)
+	_px(img, ox + 12, oy + 3, HL_HAIR)
+	_px(img, ox + 13, oy + 3, HL_HAIR)
+	_px(img, ox + 10, oy + 1, HL_HAIR_HI)
+	_px(img, ox + 12, oy + 0, HL_HAIR_HI)
+	# 오른팔 + 거꾸로 쥔 단검
+	var hd := _hand(pose, cx, oy, {"idle": [6, 19, 0.2, 1.0], "ready": [5, 2, -0.3, -1.0], "strike": [10, 11, 1.0, 0.25], "follow": [8, 17, 0.9, 0.9]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	var shoulder := Vector2(cx + 5, oy + 11)
+	var elbow := shoulder.lerp(hand, 0.4)
+	_ln(img, shoulder, elbow, HL_BLUE)
+	_ln(img, shoulder + Vector2(0, 1), elbow + Vector2(0, 1), HL_BLUE_DK)
+	_ln(img, elbow, hand, HL_SKIN)
+	_ln(img, elbow + Vector2(0, 1), hand + Vector2(0, 1), HL_SKIN_DK)
+	var mid := elbow.lerp(hand, 0.5)
+	_px(img, int(mid.x), int(mid.y), TATTOO)
+	_dagger(img, hand, dir)
+	if pose == "strike":  # 흩날리는 트럼프 카드
+		for c: Vector2i in [Vector2i(cx + 16, oy + 4), Vector2i(cx + 19, oy + 14), Vector2i(cx + 3, oy - 3)]:
+			_r(img, c.x, c.y, 3, 4, Color("#f4f0ea"))
+			_px(img, c.x + 1, c.y + 1, Color("#d02a3a"))
+			_px(img, c.x + 1, c.y + 2, Color("#d02a3a"))
+			_r(img, c.x, c.y + 4, 3, 1, Color("#b8b4ae"))
+
+
+static func _dagger(img: Image, hand: Vector2, dir: Vector2) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	_ln(img, hand - dir * 2.0, hand, Color("#3a2420"))  # 자루
+	_px(img, int(round(hand.x + perp.x)), int(round(hand.y + perp.y)), Color("#8a8e96"))  # 코등이
+	_px(img, int(round(hand.x - perp.x)), int(round(hand.y - perp.y)), Color("#8a8e96"))
+	for i in range(1, 7):
+		var p := hand + dir * i
+		_px(img, int(round(p.x)), int(round(p.y)), Color("#e4e8ee") if i < 6 else Color("#ffffff"))
+		var q := p + perp * 0.8
+		if i < 5:
+			_px(img, int(round(q.x)), int(round(q.y)), Color("#8a8e98"))
+
+
+# ───────────────── 마리아치 보스 싱클레어 ─────────────────
+
+const SI_HAIR := Color("#d8b048")
+const SI_HAIR_DK := Color("#a88030")
+const SI_SKIN := Color("#f0dcc8")
+const SI_SKIN_DK := Color("#d8bea8")
+const SI_SHIRT := Color("#1c1a1e")
+const SI_SHIRT_HI := Color("#36323c")
+const STRAW := Color("#d8a038")
+const STRAW_HI := Color("#f0c460")
+const STRAW_DK := Color("#a87420")
+
+
+static func _sinclair(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	# 신발·짙은 녹색 바지
+	_r(img, ox + 6, oy + 31, 4, 3, Color("#16120e"))
+	_r(img, ox + 12, oy + 31, 4, 3, Color("#16120e"))
+	_r(img, ox + 7, oy + 19, 8, 12, Color("#2c3a32"))
+	for y in range(oy + 22, oy + 31):
+		img.set_pixel(ox + 10, y, Color(0, 0, 0, 0))
+		img.set_pixel(ox + 11, y, Color(0, 0, 0, 0))
+	_r(img, ox + 8, oy + 21, 1, 9, Color("#44564a"))
+	_r(img, ox + 13, oy + 21, 1, 9, Color("#44564a"))
+	# 검은 긴소매 셔츠 (앞 주름선)
+	_r(img, ox + 6, oy + 10, 10, 9, SI_SHIRT)
+	_r(img, ox + 6, oy + 10, 1, 9, SI_SHIRT_HI)
+	for x: int in [8, 13]:
+		_r(img, ox + x, oy + 13, 1, 5, Color("#2c2a32"))
+	_r(img, ox + 6, oy + 18, 10, 1, Color("#0e0e10"))  # 벨트
+	_px(img, ox + 11, oy + 18, Color("#b8bcc2"))
+	# 붉은 스카프 (넓게 시작해 가운데로 모이는 삼각형) + 브로치
+	_r(img, ox + 8, oy + 10, 6, 1, Color("#c8302a"))
+	_r(img, ox + 9, oy + 11, 4, 1, Color("#c8302a"))
+	_r(img, ox + 10, oy + 12, 3, 1, Color("#a82420"))
+	_r(img, ox + 10, oy + 13, 2, 1, Color("#a82420"))
+	_px(img, ox + 11, oy + 14, Color("#8a1c18"))
+	_px(img, ox + 10, oy + 10, Color("#e0b040"))
+	_px(img, ox + 11, oy + 10, Color("#c02028"))
+	# 왼팔: 검은 소매 + 손에 마라카스 하나
+	_r(img, ox + 4, oy + 11, 2, 8, SI_SHIRT)
+	_r(img, ox + 4, oy + 11, 1, 8, SI_SHIRT_HI)
+	_r(img, ox + 4, oy + 19, 2, 1, SI_SKIN)
+	_maraca(img, Vector2(ox + 4, oy + 20), Vector2(-0.2, 1))
+	# 얼굴: 반쯤 감은 노란 눈
+	_r(img, ox + 10, oy + 9, 2, 1, SI_SKIN_DK)
+	_r(img, ox + 8, oy + 3, 6, 6, SI_SKIN)
+	_r(img, ox + 8, oy + 8, 6, 1, SI_SKIN_DK)
+	_px(img, ox + 9, oy + 5, Color("#4a3a20"))
+	_px(img, ox + 12, oy + 5, Color("#4a3a20"))
+	_px(img, ox + 9, oy + 6, Color("#c8a028"))
+	_px(img, ox + 12, oy + 6, Color("#c8a028"))
+	_r(img, ox + 10, oy + 7, 2, 1, SI_SKIN_DK)
+	# 짧은 금발 (모자 아래로 옆머리)
+	_r(img, ox + 7, oy + 2, 8, 2, SI_HAIR)
+	_r(img, ox + 7, oy + 4, 1, 4, SI_HAIR)
+	_r(img, ox + 14, oy + 4, 1, 4, SI_HAIR_DK)
+	_px(img, ox + 8, oy + 4, SI_HAIR)
+	_px(img, ox + 13, oy + 4, SI_HAIR_DK)
+	# 큰 밀짚 솜브레로: 높은 머리 + 넓게 처진 챙, 검은 띠와 붉은 끈 무늬
+	_r(img, ox + 7, oy - 4, 8, 5, STRAW)
+	_r(img, ox + 8, oy - 5, 6, 1, STRAW)
+	_r(img, ox + 7, oy - 4, 1, 5, STRAW_DK)
+	_r(img, ox + 9, oy - 4, 3, 1, STRAW_HI)
+	_r(img, ox + 7, oy - 1, 8, 2, Color("#2a2018"))
+	_px(img, ox + 9, oy - 1, Color("#d8a040"))
+	_px(img, ox + 12, oy, Color("#d8a040"))
+	for x in range(ox - 4, ox + 26):
+		var edge := x == ox - 4 or x == ox + 25
+		_px(img, x, oy + 1 + (1 if edge else 0), STRAW if (x % 3) else STRAW_HI)
+		_px(img, x, oy + 2 + (1 if edge else 0), STRAW_DK)
+	for x in range(ox - 3, ox + 25, 2):
+		_px(img, x, oy + 2, Color("#c8482a"))  # 붉은 끈 무늬
+	# 오른팔 + 마라카스
+	var hd := _hand(pose, cx, oy, {"idle": [6, 18, 0.25, -1.0], "ready": [5, 2, -0.2, -1.0], "strike": [10, 11, 1.0, -0.3], "follow": [9, 15, 1.0, 0.5]})
+	var hand: Vector2 = hd[0]
+	_arm(img, Vector2(cx + 5, oy + 11), hand, SI_SHIRT, SI_SHIRT, SI_SHIRT_HI)
+	_px(img, int(hand.x), int(hand.y), SI_SKIN)
+	_maraca(img, hand, hd[1])
+
+
+## 마라카스: 짙은 자루 + 붉은 둥근 머리, 노란 지그재그 띠
+static func _maraca(img: Image, hand: Vector2, dir: Vector2) -> void:
+	_ln(img, hand, hand + dir * 2.0, Color("#4a2a18"))
+	var c := hand + dir * 4.5
+	for y in range(-2, 3):
+		for x in range(-2, 3):
+			if x * x + y * y > 5:
 				continue
-			var inside := x >= box.position.x - 1 and x <= box.end.x and y >= head_end and y <= box.end.y
-			if not inside:
-				if id == "id_fa_lobotomy" and y >= head_end - 2 and c.s < 0.18 and c.v > 0.42:  # 칼날이 붉게 빛난다
-					img.set_pixel(x, y, Color("#ff4a5a").lerp(Color("#ffb0b8"), clampf((c.v - 0.7) * 2.5, 0.0, 1.0)))
-				continue
-			var dark := c.v < 0.36 and c.s < 0.4
-			var light := c.v > 0.75 and c.s < 0.15
-			var red := c.s > 0.5 and (c.h < 0.05 or c.h > 0.95) and c.v > 0.3
-			if y > waist:
-				if dark:
-					img.set_pixel(x, y, _shade(legs, c.v))
-				continue
-			if dark:
-				img.set_pixel(x, y, _shade(main, c.v))
-			elif light:
-				img.set_pixel(x, y, inner)
-			elif red:
-				img.set_pixel(x, y, accent)
-	var cx := box.position.x + box.size.x / 2
-	match id:
-		"id_hl_kkk":
-			# 꽃무늬: 몸통 위 흩어진 흰 꽃잎·분홍 꽃·초록 잎
-			for y in range(head_end, waist + 1):
-				for x in range(box.position.x, box.end.x):
-					if src.get_pixel(x, y).a < 0.5 or src.get_pixel(x, y).v > 0.6:
-						continue
-					var hsh := (x * 7 + y * 13) % 11
-					if hsh == 0:
-						img.set_pixel(x, y, Color("#f4f0e8"))
-					elif hsh == 5:
-						img.set_pixel(x, y, Color("#e8506a"))
-					elif (x * 3 + y * 5) % 17 == 0:
-						img.set_pixel(x, y, Color("#4a9a5a"))
-			# 긴 뒷머리 (포니테일)
-			for i in 9:
-				_px(img, box.position.x - 1 - i / 4, box.position.y + 3 + i, Color("#1d1b28"))
-				_px(img, box.position.x - i / 4, box.position.y + 3 + i, Color("#2d2a3a"))
-		"id_si_mariachi":
-			# 솜브레로: 넓은 밀짚 챙 + 높은 머리 + 검은 띠
-			var brim_y := box.position.y + 2
-			for x in range(box.position.x - 5, box.end.x + 5):
-				_px(img, x, brim_y, Color("#d8a848"))
-				_px(img, x, brim_y + 1, Color("#a87a28") if (x % 3 == 0) else Color("#c8963a"))
-			for y in range(brim_y - 4, brim_y):
-				for x in range(cx - 3, cx + 4):
-					_px(img, x, y, Color("#d8a848") if y > brim_y - 2 or (x + y) % 2 == 0 else Color("#e8bc58"))
-			for x in range(cx - 3, cx + 4):
-				_px(img, x, brim_y - 1, Color("#3a2414"))
-			# 마라카스 두 개 (허리 양옆)
-			for side: int in [-1, 1]:
-				var mx := (box.position.x - 2) if side < 0 else (box.end.x + 1)
-				for dy in 3:
-					for dx in 3:
-						_px(img, mx + dx - 1, waist - 4 + dy, Color("#c8382a") if dy != 1 else Color("#f0c040"))
-		"id_gr_gcorp":
-			# 등의 반투명 날개 (뒤쪽 빈 칸에만): 위가 넓고 아래로 가늘어지는 잠자리 날개, 붉은 시맥
-			var wx := box.position.x
-			var wy := box.position.y + int(box.size.y * 0.28)
-			for i in 15:
-				var span := int(round(11.0 * sin(PI * (i + 1) / 16.0) * (1.0 - i / 30.0)))
-				for j in span:
-					var p := Vector2i(wx - 1 - j - i / 4, wy + i)
-					if _empty(img, p):
-						var vein := j == span - 1 or (j + i / 3) % 5 == 0
-						img.set_pixel(p.x, p.y, Color(0.8, 0.42, 0.5, 0.95) if vein else Color(0.96, 0.88, 0.9, 0.7))
-			# 가죽 끈 (사선)
-			for i in range(0, waist - head_end):
-				_px_if_body(img, src, box.position.x + 1 + i * box.size.x / maxi(1, waist - head_end), head_end + i, Color("#6a4a30"))
-			# 핏자국
-			for p: Vector2i in [Vector2i(cx + 2, head_end + 2), Vector2i(cx - 3, head_end + 5), Vector2i(cx + 1, waist - 2)]:
-				_px_if_body(img, src, p.x, p.y, Color("#8a1a1a"))
-		"id_ou_gcorp":
-			# 굵은 벨트 + 은색 버클
-			for x in range(box.position.x, box.end.x):
-				_px_if_body(img, src, x, waist - 1, Color("#18161c"))
-			_px(img, cx, waist - 1, Color("#d0d4dc"))
-			_px(img, cx - 1, waist - 1, Color("#d0d4dc"))
-			# 머리 위 뿔 (갈래진 나뭇가지 모양)
-			for side: int in [-1, 1]:
-				var bx := cx + side * 3
-				for i in 6:
-					_px(img, bx + side * (i / 2), box.position.y - 1 - i, Color("#5a3a28"))
-				_px(img, bx + side * 3, box.position.y - 6, Color("#6a4632"))
-				_px(img, bx + side * 4, box.position.y - 7, Color("#6a4632"))
-				_px(img, bx, box.position.y - 4, Color("#6a4632"))
-				_px(img, bx - side, box.position.y - 5, Color("#6a4632"))
-			# 등 뒤로 늘어진 망토
-			for y in range(head_end, waist + 4):
-				var p := Vector2i(box.position.x - 1 - (y - head_end) / 5, y)
-				if _empty(img, p):
-					img.set_pixel(p.x, p.y, Color("#3a3044"))
-		"id_fa_lobotomy":
-			# 재킷 가장자리 붉은 테두리 + 허리 하늘색 벨트
-			for y in range(head_end, waist + 1):
-				var first := -1
-				var last := -1
-				for x in range(box.position.x - 1, box.end.x + 1):
-					if src.get_pixel(x, y).a > 0.5:
-						if first < 0:
-							first = x
-						last = x
-				if first >= 0:
-					img.set_pixel(first, y, Color("#c0305a"))
-					img.set_pixel(last, y, Color("#c0305a"))
-			for x in range(box.position.x, box.end.x):
-				_px_if_body(img, src, x, waist + 1, Color("#6a90c8"))
+			var col := Color("#c83a2a")
+			if y == 0:
+				col = Color("#f0c040") if (x + 2) % 2 == 0 else Color("#e07a2a")
+			elif y > 0:
+				col = Color("#8a2018")
+			_px(img, int(round(c.x)) + x, int(round(c.y)) + y, col)
+	_px(img, int(round(c.x)) - 1, int(round(c.y)) - 1, Color("#f08070"))
 
 
-static func _empty(img: Image, p: Vector2i) -> bool:
-	return p.x >= 0 and p.y >= 0 and p.x < img.get_width() and p.y < img.get_height() and img.get_pixel(p.x, p.y).a < 0.5
+# ───────────────── G사 일등대리 그레고르 ─────────────────
+
+const GR_HAIR := Color("#5a3826")
+const GR_HAIR_HI := Color("#7a5236")
+const GR_SKIN := Color("#e2c0a4")
+const GR_UNI := Color("#262c3a")
+const GR_UNI_HI := Color("#3a4256")
+const GR_STRAP := Color("#5a4030")
+const CLAW := Color("#5a1c14")
+const CLAW_HI := Color("#9a3424")
+const CLAW_EDGE := Color("#d0583e")
 
 
-static func _px(img: Image, x: int, y: int, c: Color) -> void:
-	if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
-		img.set_pixel(x, y, c)
+static func _gregor(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	# 등의 반투명 날개 두 장 (위로 긴 것, 아래로 짧은 것), 붉은 시맥과 핏자국
+	_wing(img, Vector2(ox + 5, oy + 12), Vector2(-1.0, -0.7), 15.0, 4.5)
+	_wing(img, Vector2(ox + 5, oy + 15), Vector2(-1.0, 0.45), 12.0, 3.5)
+	# 끈 묶은 장화 + 바지
+	_r(img, ox + 6, oy + 26, 4, 8, Color("#18181c"))
+	_r(img, ox + 12, oy + 26, 4, 8, Color("#18181c"))
+	for y in range(oy + 27, oy + 32, 2):
+		_px(img, ox + 7, y, Color("#d8d4cc"))
+		_px(img, ox + 8, y + 1, Color("#d8d4cc"))
+		_px(img, ox + 13, y, Color("#d8d4cc"))
+		_px(img, ox + 14, y + 1, Color("#d8d4cc"))
+	_r(img, ox + 7, oy + 19, 8, 7, Color("#22262e"))
+	for y in range(oy + 21, oy + 26):
+		img.set_pixel(ox + 10, y, Color(0, 0, 0, 0))
+		img.set_pixel(ox + 11, y, Color(0, 0, 0, 0))
+	# 남색 제복: 높은 깃, 단추, 엇갈린 가죽 끈과 허리띠
+	_r(img, ox + 5, oy + 10, 12, 10, GR_UNI)
+	_r(img, ox + 5, oy + 10, 1, 10, GR_UNI_HI)
+	_r(img, ox + 9, oy + 9, 4, 2, GR_UNI_HI)
+	for y: int in [12, 15]:
+		_px(img, ox + 11, oy + y, Color("#8a8e96"))
+	_ln(img, Vector2(ox + 6, oy + 10), Vector2(ox + 15, oy + 18), GR_STRAP)
+	_r(img, ox + 5, oy + 18, 12, 1, GR_STRAP)
+	_px(img, ox + 10, oy + 18, Color("#a8acb2"))
+	for p: Vector2i in [Vector2i(8, 13), Vector2i(13, 11), Vector2i(7, 17), Vector2i(14, 15)]:
+		_px(img, ox + p.x, oy + p.y, Color("#6a1418"))  # 핏자국
+	# 왼팔
+	_r(img, ox + 3, oy + 11, 2, 8, GR_UNI)
+	_r(img, ox + 3, oy + 19, 2, 1, GR_SKIN)
+	# 얼굴: 붕대(이마·한쪽 눈), 피, 수염 자국
+	_r(img, ox + 10, oy + 8, 2, 1, Color("#c8a488"))
+	_r(img, ox + 8, oy + 3, 6, 6, GR_SKIN)
+	_r(img, ox + 8, oy + 7, 6, 2, Color("#c8a488"))
+	_px(img, ox + 9, oy + 5, Color("#3a2a20"))
+	_r(img, ox + 11, oy + 3, 3, 3, Color("#e8e4dc"))  # 붕대
+	_px(img, ox + 12, oy + 4, Color("#a82020"))
+	_px(img, ox + 13, oy + 5, Color("#8a1818"))
+	_px(img, ox + 9, oy + 7, Color("#8a1818"))
+	_px(img, ox + 9, oy + 8, Color("#6a1418"))
+	# 헝클어진 갈색 머리
+	_r(img, ox + 7, oy + 0, 8, 3, GR_HAIR)
+	_r(img, ox + 7, oy + 3, 1, 4, GR_HAIR)
+	_px(img, ox + 6, oy + 1, GR_HAIR)
+	_px(img, ox + 15, oy + 2, GR_HAIR)
+	_px(img, ox + 8, oy + 3, GR_HAIR)
+	_px(img, ox + 10, oy + 3, GR_HAIR)
+	_px(img, ox + 9, oy + 0, GR_HAIR_HI)
+	_px(img, ox + 12, oy + 1, GR_HAIR_HI)
+	_px(img, ox + 14, oy + 0, GR_HAIR)
+	# 오른팔 = 거대한 낫 모양 벌레 팔
+	var hd := _hand(pose, cx, oy, {"idle": [6, 16, 0.35, 1.0], "ready": [5, 4, 0.1, -1.0], "strike": [9, 11, 1.0, 0.35], "follow": [8, 15, 0.7, 1.0]})
+	var hand: Vector2 = hd[0]
+	var shoulder := Vector2(cx + 5, oy + 11)
+	_ln(img, shoulder, hand, CLAW)
+	_ln(img, shoulder + Vector2(0, 1), hand + Vector2(0, 1), CLAW_HI)
+	_px(img, int(shoulder.lerp(hand, 0.5).x), int(shoulder.lerp(hand, 0.5).y) - 1, Color("#2a0c08"))  # 마디
+	_sickle(img, hand, hd[1], 17.0)
 
 
-static func _px_if_body(img: Image, src: Image, x: int, y: int, c: Color) -> void:
-	if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height() and src.get_pixel(x, y).a > 0.5:
-		img.set_pixel(x, y, c)
+static func _wing(img: Image, root: Vector2, dir: Vector2, length: float, width: float) -> void:
+	dir = dir.normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	var t := 0.0
+	while t <= length:
+		var k := t / length
+		var half := width * sin(PI * clampf(k * 0.95 + 0.05, 0.0, 1.0)) * (1.0 - k * 0.3)
+		var s := -half
+		while s <= half:
+			var p := root + dir * t + perp * s
+			var edge := absf(s) > half - 0.6
+			var vein := edge or absf(s) < 0.3 or (int(round(t * 2.0)) % 9 == 0 and absf(s) < half * 0.7)
+			var col := Color(0.38, 0.12, 0.14, 0.95) if edge else (Color(0.62, 0.22, 0.26, 0.7) if vein else Color(0.97, 0.9, 0.92, 0.55))
+			_px(img, int(round(p.x)), int(round(p.y)), col)
+			s += 0.5
+		t += 0.5
+	for f: float in [0.35, 0.7]:  # 핏자국
+		var q := root + dir * length * f + perp * 1.5
+		_px(img, int(round(q.x)), int(round(q.y)), Color("#a82424"))
+
+
+## 낫 모양 벌레 팔: 손목에서 dir 쪽으로 뻗으며 바깥으로 휘는 초승달 날
+static func _sickle(img: Image, hand: Vector2, dir: Vector2, length: float) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	var t := 0.0
+	while t <= length:
+		var k := t / length
+		var bend := perp * (5.0 * sin(PI * k * 0.9))  # 바깥으로 휨
+		var c := hand + dir * t + bend
+		var thick := 2.6 * (1.0 - k) + 0.4
+		var s := -thick
+		while s <= thick:
+			var p := c + perp * s
+			var col := CLAW
+			if s > thick - 0.8:
+				col = CLAW_EDGE  # 날
+			elif s > 0.0:
+				col = CLAW_HI
+			_px(img, int(round(p.x)), int(round(p.y)), col)
+			s += 0.5
+		t += 0.4
+	# 끝 갈고리
+	var tip := hand + dir * length + perp * (5.0 * sin(PI * 0.9))
+	_px(img, int(round(tip.x - perp.x)), int(round(tip.y - perp.y)), CLAW_EDGE)
+	_px(img, int(round(tip.x - perp.x * 2.0)), int(round(tip.y - perp.y * 2.0)), CLAW_HI)
+
+
+# ───────────────── G사 부장 오티스 ─────────────────
+
+const OU_SKIN := Color("#9a6646")
+const OU_SKIN_DK := Color("#7a4e34")
+const OU_HAIR := Color("#3a2418")
+const OU_HAIR_HI := Color("#5a3a26")
+const OU_UNI := Color("#4c4458")
+const OU_UNI_HI := Color("#645c74")
+const OU_UNI_DK := Color("#383244")
+const ANTLER := Color("#6a4630")
+const ANTLER_HI := Color("#8a6040")
+
+
+static func _outis(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	# 어깨에 걸친 긴 코트 (등 뒤로 무릎까지, 끝이 해짐)
+	for y in range(oy + 10, oy + 28):
+		var w := 3 + (y - oy - 10) / 4
+		_r(img, ox + 5 - w, y, w, 1, Color("#2e2a38"))
+		if y > oy + 25 and y % 2 == 0:
+			_px(img, ox + 5 - w, y, Color(0, 0, 0, 0))
+	_r(img, ox + 17, oy + 10, 2, 16, Color("#2e2a38"))
+	# 군화·바지
+	_r(img, ox + 6, oy + 28, 4, 6, Color("#18161c"))
+	_r(img, ox + 12, oy + 28, 4, 6, Color("#18161c"))
+	_r(img, ox + 7, oy + 19, 8, 9, Color("#2e2a36"))
+	for y in range(oy + 22, oy + 28):
+		img.set_pixel(ox + 10, y, Color(0, 0, 0, 0))
+		img.set_pixel(ox + 11, y, Color(0, 0, 0, 0))
+	# 보랏빛 회색 군복: 깃, 가슴 주머니 둘(덮개·단추), 가운데 단추, 견장
+	_r(img, ox + 5, oy + 10, 12, 9, OU_UNI)
+	_r(img, ox + 5, oy + 10, 1, 9, OU_UNI_HI)
+	_r(img, ox + 16, oy + 10, 1, 9, OU_UNI_DK)
+	_r(img, ox + 9, oy + 9, 4, 2, OU_UNI_HI)
+	_px(img, ox + 10, oy + 10, OU_UNI_DK)
+	_px(img, ox + 11, oy + 11, OU_UNI_DK)
+	for px0: int in [6, 12]:
+		_r(img, ox + px0, oy + 12, 3, 1, OU_UNI_DK)
+		_r(img, ox + px0, oy + 13, 3, 2, OU_UNI_HI)
+		_px(img, ox + px0 + 1, oy + 12, Color("#a8a4b0"))
+	for y: int in [13, 16]:
+		_px(img, ox + 10, oy + y, Color("#a8a4b0"))
+	_r(img, ox + 5, oy + 10, 2, 1, OU_UNI_HI)
+	# 벨트 + 큰 사각 은색 버클
+	_r(img, ox + 5, oy + 18, 12, 2, Color("#121014"))
+	_r(img, ox + 9, oy + 17, 4, 4, Color("#c8ccd4"))
+	_r(img, ox + 10, oy + 18, 2, 2, Color("#121014"))
+	# 왼팔
+	_r(img, ox + 3, oy + 11, 2, 8, OU_UNI)
+	_r(img, ox + 3, oy + 19, 2, 1, OU_SKIN)
+	# 얼굴: 호박색 눈, 차분한 입
+	_r(img, ox + 10, oy + 9, 2, 1, OU_SKIN_DK)
+	_r(img, ox + 8, oy + 3, 6, 6, OU_SKIN)
+	_r(img, ox + 8, oy + 8, 6, 1, OU_SKIN_DK)
+	_px(img, ox + 9, oy + 5, Color("#e0a040"))
+	_px(img, ox + 12, oy + 5, Color("#e0a040"))
+	_px(img, ox + 9, oy + 4, Color("#2a1a10"))
+	_px(img, ox + 12, oy + 4, Color("#2a1a10"))
+	_r(img, ox + 10, oy + 7, 2, 1, Color("#5a3424"))
+	# 짙은 갈색 단발 (턱선)
+	_r(img, ox + 7, oy + 1, 8, 2, OU_HAIR)
+	_r(img, ox + 7, oy + 3, 1, 6, OU_HAIR)
+	_r(img, ox + 14, oy + 3, 1, 6, OU_HAIR)
+	_px(img, ox + 8, oy + 3, OU_HAIR)
+	_px(img, ox + 13, oy + 3, OU_HAIR)
+	_px(img, ox + 9, oy + 1, OU_HAIR_HI)
+	_px(img, ox + 12, oy + 2, OU_HAIR_HI)
+	# 머리 위 나뭇가지 뿔 (양쪽으로 갈라진다)
+	for side: int in [-1, 1]:
+		var base := Vector2(cx + side * 3, oy + 1)
+		var top := base + Vector2(side * 5, -9)
+		_ln(img, base, top, ANTLER)
+		_ln(img, base + Vector2(side, 0), top + Vector2(side, 1), ANTLER.darkened(0.25))
+		var b1 := base.lerp(top, 0.4)
+		_ln(img, b1, b1 + Vector2(side * 4, -1), ANTLER_HI)
+		var b2 := base.lerp(top, 0.75)
+		_ln(img, b2, b2 + Vector2(-side * 2, -3), ANTLER_HI)
+		_ln(img, top, top + Vector2(side * 2, -1), ANTLER_HI)
+	# 오른팔: 붕대 감은 팔, 손을 펼쳐 들어 호령한다 (무기 없음)
+	var hd := _hand(pose, cx, oy, {"idle": [7, 18, 0, 1], "ready": [8, 7, 0, 1], "strike": [10, -2, 0, 1], "follow": [11, 8, 0, 1]})
+	var hand: Vector2 = hd[0]
+	var shoulder := Vector2(cx + 5, oy + 11)
+	var elbow := shoulder.lerp(hand, 0.5)
+	_ln(img, shoulder, elbow, OU_UNI)
+	_ln(img, shoulder + Vector2(0, 1), elbow + Vector2(0, 1), OU_UNI_DK)
+	_ln(img, elbow, hand, Color("#d8d0c0"))  # 붕대
+	_ln(img, elbow + Vector2(0, 1), hand + Vector2(0, 1), Color("#b8b0a0"))
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, OU_SKIN)  # 펼친 손바닥
+	_px(img, int(hand.x) - 1, int(hand.y) - 2, OU_SKIN)
+	_px(img, int(hand.x) + 1, int(hand.y) - 2, OU_SKIN_DK)
+
+
+# ───────────────── 살아남은 로보토미 직원 파우스트 ─────────────────
+
+const FA_HAIR := Color("#eceef2")
+const FA_HAIR_SH := Color("#c4c8d0")
+const FA_SKIN := Color("#f4e8e0")
+const FA_SKIN_DK := Color("#dccac0")
+const FA_JACKET := Color("#1c2440")
+const FA_JACKET_HI := Color("#2e3c64")
+const FA_TRIM := Color("#d0406a")
+const FA_INNER := Color("#c8ccd6")
+
+
+static func _faust(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	# 붉은 신발 + 남색 바지
+	_r(img, ox + 6, oy + 31, 4, 3, Color("#b02030"))
+	_r(img, ox + 12, oy + 31, 4, 3, Color("#b02030"))
+	_px(img, ox + 6, oy + 33, Color("#6a1018"))
+	_px(img, ox + 12, oy + 33, Color("#6a1018"))
+	_r(img, ox + 7, oy + 20, 8, 11, Color("#18203a"))
+	for y in range(oy + 23, oy + 31):
+		img.set_pixel(ox + 10, y, Color(0, 0, 0, 0))
+		img.set_pixel(ox + 11, y, Color(0, 0, 0, 0))
+	_r(img, ox + 8, oy + 22, 1, 8, Color("#283458"))
+	# 재킷: 높은 깃, 붉은 테두리, 밝은 회색 앞판, 허리 아래까지
+	_r(img, ox + 5, oy + 10, 12, 11, FA_JACKET)
+	_r(img, ox + 5, oy + 10, 1, 11, FA_JACKET_HI)
+	_r(img, ox + 7, oy + 15, 3, 5, FA_INNER)  # 앞판
+	_r(img, ox + 12, oy + 15, 3, 5, FA_INNER)
+	_r(img, ox + 7, oy + 19, 3, 1, Color("#a8acb8"))
+	_r(img, ox + 12, oy + 19, 3, 1, Color("#a8acb8"))
+	_r(img, ox + 10, oy + 10, 2, 10, FA_JACKET_HI)  # 지퍼 선
+	_r(img, ox + 8, oy + 8, 6, 2, FA_JACKET)  # 높은 깃
+	_r(img, ox + 8, oy + 8, 1, 3, FA_TRIM)
+	_r(img, ox + 13, oy + 8, 1, 3, FA_TRIM)
+	_ln(img, Vector2(ox + 9, oy + 11), Vector2(ox + 9, oy + 20), FA_TRIM)
+	_ln(img, Vector2(ox + 12, oy + 11), Vector2(ox + 12, oy + 20), FA_TRIM)
+	_r(img, ox + 5, oy + 20, 12, 1, FA_TRIM)
+	_r(img, ox + 7, oy + 19, 8, 1, Color("#5a8ac8"))  # 하늘색 벨트
+	_px(img, ox + 11, oy + 19, Color("#d8e0ec"))
+	# 왼팔: 주머니에 손을 넣는다
+	_r(img, ox + 3, oy + 11, 2, 6, FA_JACKET)
+	_r(img, ox + 3, oy + 11, 1, 6, FA_JACKET_HI)
+	_r(img, ox + 4, oy + 17, 3, 1, FA_JACKET)
+	_px(img, ox + 6, oy + 16, FA_TRIM)
+	# 얼굴: 반쯤 감은 회청색 눈, 뺨의 반창고
+	_r(img, ox + 8, oy + 3, 6, 5, FA_SKIN)
+	_r(img, ox + 8, oy + 7, 6, 1, FA_SKIN_DK)
+	_px(img, ox + 9, oy + 5, Color("#5a6a7a"))
+	_px(img, ox + 12, oy + 5, Color("#5a6a7a"))
+	_px(img, ox + 9, oy + 4, Color("#9a9ea8"))
+	_px(img, ox + 12, oy + 4, Color("#9a9ea8"))
+	_r(img, ox + 12, oy + 6, 2, 1, Color("#e8dcd0"))  # 반창고
+	_px(img, ox + 13, oy + 6, Color("#c04050"))
+	_px(img, ox + 10, oy + 7, Color("#c8a49c"))
+	# 어깨 길이 은발
+	_r(img, ox + 7, oy + 0, 8, 3, FA_HAIR)
+	_r(img, ox + 6, oy + 2, 2, 9, FA_HAIR)
+	_r(img, ox + 14, oy + 2, 2, 9, FA_HAIR)
+	_r(img, ox + 6, oy + 9, 1, 2, FA_HAIR_SH)
+	_r(img, ox + 15, oy + 9, 1, 2, FA_HAIR_SH)
+	_px(img, ox + 8, oy + 3, FA_HAIR)
+	_px(img, ox + 9, oy + 3, FA_HAIR)
+	_px(img, ox + 12, oy + 3, FA_HAIR_SH)
+	_px(img, ox + 10, oy + 1, Color("#ffffff"))
+	# 오른팔 + 붉게 빛나는 가는 칼
+	var hd := _hand(pose, cx, oy, {"idle": [6, 18, 0.6, 1.0], "ready": [4, 5, -0.5, -1.0], "strike": [10, 12, 1.0, 0.0], "follow": [9, 16, 1.0, 0.5]})
+	var hand: Vector2 = hd[0]
+	_arm(img, Vector2(cx + 5, oy + 11), hand, FA_JACKET, FA_JACKET, FA_JACKET_HI)
+	_px(img, int(hand.x), int(hand.y), FA_SKIN)
+	_red_blade(img, hand, hd[1], 20.0)
+
+
+static func _red_blade(img: Image, hand: Vector2, dir: Vector2, length: float) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	_ln(img, hand - dir * 2.0, hand, Color("#2a2028"))  # 자루
+	_px(img, int(round(hand.x + perp.x)), int(round(hand.y + perp.y)), Color("#4a3a44"))
+	_px(img, int(round(hand.x - perp.x)), int(round(hand.y - perp.y)), Color("#4a3a44"))
+	var t := 1.0
+	while t <= length:
+		var p := hand + dir * t
+		for s: float in [-1.5, 1.5]:  # 빛 번짐
+			var g := p + perp * s
+			_px(img, int(round(g.x)), int(round(g.y)), Color(1.0, 0.25, 0.32, 0.4))
+		var e := p + perp * 0.7
+		_px(img, int(round(e.x)), int(round(e.y)), Color("#ff3a4a"))
+		_px(img, int(round(p.x)), int(round(p.y)), Color("#ffc8cc") if t < length - 1.0 else Color("#ff6a78"))
+		t += 0.5

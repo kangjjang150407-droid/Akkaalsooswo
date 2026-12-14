@@ -491,7 +491,10 @@ func try_card(i: int) -> int:
 				SlashVfx.spawn(fx, origin + Vector2(0, -12) + Vector2.RIGHT.rotated(a * PI / 2) * 10.0, Vector2.RIGHT.rotated(a * PI / 2), tint, 30.0)
 		"spot":
 			SlashVfx.spawn_impact(fx, origin + Vector2(0, -6) + facing * float(d["range"]), facing, tint)
-	_card_flourish(key, origin, fx)
+	if Cards.is_identity(id):
+		_identity_flourish(id, origin, fx)
+	else:
+		_card_flourish(key, origin, fx)
 	var hits := 0
 	for e: Node in get_tree().get_nodes_in_group("enemies"):
 		if not (e is Enemy) or not (e as Enemy).is_alive():
@@ -568,6 +571,27 @@ func _draw() -> void:
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 90.0)
 	draw_arc(Vector2(0, -12), 15.0, 0, TAU, 28, Color(0.95, 0.8, 0.4, (0.45 + 0.3 * pulse) * a), 1.5)
 	draw_arc(Vector2(0, -12), 18.0, -PI * 0.25, PI * 0.25, 10, Color(1, 0.9, 0.6, 0.6 * a), 2.5)
+
+
+## 인격 카드 전용 연출 (게임 오리지널): 무기에 맞춘 빛·파편
+func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
+	var front := origin + Vector2(0, -12) + facing * 22.0
+	match id:
+		"id_hl_kkk":  # 단검 난도질: 붉은 잔칼질 + 흩날리는 카드 조각
+			for a in 3:
+				SlashVfx.spawn(fx, front + Vector2(0, a * 4 - 4), facing.rotated(0.4 - a * 0.4), Color("#ff4a5a"), 18.0)
+			Gfx.burst(fx, front, Color("#f4f0ea"), 10, 70.0, 0.6, 2.0)
+		"id_si_mariachi":  # 피냐타: 알록달록한 색종이
+			for col: Color in [Color("#f0c040"), Color("#e04a3a"), Color("#4ab0e0"), Color("#7ad060")]:
+				Gfx.burst(fx, front, col, 5, 70.0, 0.7, 1.6)
+		"id_gr_gcorp":  # 벌레 팔: 붉은 초승달 베기 두 겹
+			SlashVfx.spawn(fx, front, facing, Color("#c0402a"), 36.0)
+			SlashVfx.spawn(fx, front + Vector2(0, 4), facing, Color("#6a1a14"), 28.0)
+		"id_ou_gcorp":  # 기합: 퍼지는 충격 고리
+			SlashVfx.spawn_impact(fx, origin + Vector2(0, -6), facing, Color("#c8b0e0"), 26.0)
+		"id_fa_lobotomy":  # 붉게 빛나는 칼: 붉은 섬광
+			Gfx.flash(fx, front, Color("#ff3a4a"), 1.0, 1.0, 0.3)
+			Gfx.burst(fx, front, Color("#ff6a78"), 10, 60.0, 0.4, 1.4)
 
 
 ## 수감자별 카드 전용 연출 (6단계 VFX, 게임 오리지널). 무기·모습은 사용자 제공 설정을 따른다.
