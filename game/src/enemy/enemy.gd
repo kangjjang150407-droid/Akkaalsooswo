@@ -23,6 +23,7 @@ const STAGGER_RATIO := 0.35   ## 보스: 최대 체력의 35% 만큼 피해가 �
 const STAGGER_TIME := 3.0     ## 흐트러진 동안 행동 불가
 const STAGGER_TAKEN := 1.5    ## 흐트러진 동안 받는 피해 +50%
 
+var _hurt_inflict_cd := 0.0  ## hurt_inflict 재발동 대기
 var weapon_turn := 0  ## inflict_cycle: 다음 공격에 쓸 무기 차례
 var key := "backstreet_rat"
 var def: Dictionary = {}
@@ -173,6 +174,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_flash = maxf(0.0, _flash - delta)
 	crow_t = maxf(0.0, crow_t - delta)
+	_hurt_inflict_cd = maxf(0.0, _hurt_inflict_cd - delta)
 	if sack_t > 0.0:
 		sack_t = maxf(0.0, sack_t - delta)
 		if sack_t == 0.0:
@@ -344,7 +346,11 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 func deal_damage(target: Node, base: int) -> bool:
 	if not is_alive() or target == null:
 		return false
-	var dmg := int(round(base * damage_mult()))
+	var mult := damage_mult()
+	if def.has("bleed_scale") and target.has_method("status_potency"):  # 크로머: 대상 출혈 N 당 피해량 증가
+		var bs: Array = def["bleed_scale"]
+		mult *= 1.0 + floori(int(target.status_potency("bleed")) / int(bs[0])) * float(bs[1])
+	var dmg := int(round(base * mult))
 	var cyc_inf: Array = []
 	if def.has("inflict_cycle"):  # K사 적출직: 방패·진압봉을 번갈아 휘두른다 (맞든 안 맞든 다음 무기로)
 		var cyc: Array = def["inflict_cycle"]
@@ -559,6 +565,12 @@ func take_hit(amount: int, dir: Vector2) -> void:
 	sp = maxi(-SP_MAX, sp - SP_HIT_LOSS)
 	if state == State.IDLE and def["attack"] != "none":
 		state = State.CHASE
+	if def.has("hurt_inflict") and hp > 0 and _hurt_inflict_cd <= 0.0:  # 온전한 인간을 꿈꾸는 크로머: 맞으면 때린 쪽에 출혈
+		var hi: Array = def["hurt_inflict"]
+		var pl := _target()
+		if pl and pl.has_method("apply_status"):
+			pl.apply_status(hi[0], int(hi[1]), int(hi[2]))
+			_hurt_inflict_cd = float(hi[3])
 	if is_boss() and state != State.STAGGER and hp > 0:
 		stagger += dmg
 		if stagger >= max_hp * STAGGER_RATIO:

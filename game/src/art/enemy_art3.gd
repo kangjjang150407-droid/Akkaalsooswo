@@ -8,6 +8,10 @@ extends RefCounted
 ##                  글씨가 빼곡한 천, 등에 꽂은 큰 못, 한 손엔 검붉은 망치, 다른 손엔 못
 ##  guido:          N사 큰 망치 귀도 — 금속 가면 머리, 무늬를 새긴 은빛 판금, 땅까지 끌리는 넓은 붉은 망토, 붉은 봉인,
 ##                  손잡이를 붉은 천으로 감은 길고 검은 못(칼처럼 든다)
+##  kromer:         N사 쥐는 자 크로머 — 은발에 노란 앞머리, 크림색 제복·별 장식·노란 띠, 봉인 붙은 은빛 다리 판금,
+##                  땅에 끌리는 회색 망토, 허리춤의 검은 못
+##  kromer2:        온전한 인간을 꿈꾸는 크로머 — 곤두선 머리, 활짝 벌린 거대한 살빛 팔, 붉은 손들이 뻗어 나오고
+##                  가시 박힌 검은 판이 둘러싼 몸, 뒤로 길게 이어진 여러 다리의 몸통 (그림은 덩어리 형태로 단순화)
 ##  n_mid_hammer:   N사 중간망치 — 같은 판금 + 붉은 망토, 세로 창살 투구, 봉인이 붙은 긴 자루의 큰 망치, 큰 못
 
 const W := 48
@@ -20,9 +24,9 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2"]
 ## 캔버스 크기 (보스는 더 크게)
-const SIZES := {"guido": Vector2i(60, 62)}
+const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70)}
 
 
 static func has(key: String) -> bool:
@@ -46,6 +50,10 @@ static func painter(key: String) -> Callable:
 		return _small_hammer.bind(false)
 	if key == "guido":
 		return _guido
+	if key == "kromer":
+		return _kromer
+	if key == "kromer2":
+		return _kromer2
 	if key == "n_mid_hammer":
 		return _small_hammer.bind(true)
 	return _soldier.bind(key == "k_extract2")
@@ -434,3 +442,156 @@ static func _guido(img: Image, pose: String) -> void:
 	EnemyArt._ln(img, sh + Vector2(0, 2), hand + Vector2(0, 1), PLATE_DK)
 	_r(img, int(hand.x) - 2, int(hand.y) - 2, 4, 4, Color("#b8b4aa"))
 	_r(img, int(hand.x) - 2, int(hand.y) + 1, 4, 1, PLATE_LN)
+
+
+const CREAM := Color("#ece4d2")
+const CREAM_DK := Color("#c8bca4")
+const GOLD := Color("#e8c050")
+const FLESH := Color("#c86a5a")
+const FLESH_LT := Color("#e8987a")
+const FLESH_DK := Color("#7a2a26")
+const BLOODRED := Color("#a8141c")
+
+
+static func _kromer(img: Image, pose: String) -> void:
+	var gy := H - 2
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var top := 6 + bob
+	var cx := 22 + (-1 if pose == "hurt" else 0)
+	var tab := {  # 검은 못을 쥔 손
+		"raised": [Vector2(cx - 6, top + 6), Vector2(0.6, -1)],
+		"swing": [Vector2(cx + 13, top + 15), Vector2(1, 0.1)],
+		"swung": [Vector2(cx + 11, top + 22), Vector2(0.6, 1)],
+	}
+	var hp: Array = tab.get(pose, [Vector2(cx - 5, top + 19), Vector2(0.2, 1)])
+	var hand: Vector2 = hp[0]
+	var dir: Vector2 = (hp[1] as Vector2).normalized()
+	# 회색 망토 (오른쪽 어깨에서 땅으로 넓게 끌림)
+	for y in range(top + 9, gy + 1):
+		var f := float(y - top - 9) / float(gy - top - 9)
+		_r(img, cx + 2, y, int(6 + f * 14), 1, Color("#3e3a38"))
+		_p(img, cx + 2 + int(6 + f * 14), y, Color("#e8e0d0"))  # 흰 안감 테두리
+	_r(img, cx - 9, top + 12, 2, gy - top - 16, Color("#e8d8a0"))  # 왼쪽 늘어진 크림색 천
+	# 다리 판금 + 봉인
+	for lx in [cx - 6, cx + 1]:
+		var l := lift if lx == cx - 6 else 0
+		_ornate(img, lx, top + 24, 6, gy - top - 26 - l)
+		_r(img, lx - 1, top + 30, 8, 4, Color("#b8b4aa"))  # 무릎
+		_r(img, lx + 2, top + 31, 2, 2, Color("#2a2628"))
+		_r(img, lx - 1, gy - 2 - l, 7, 3, Color("#5a3a2a"))  # 갈색 구두
+	_seal(img, cx - 4, top + 25, 5)
+	_seal(img, cx + 3, top + 27, 6)
+	# 크림색 제복 + 허리의 노란 띠
+	_r(img, cx - 7, top + 10, 14, 12, CREAM)
+	_r(img, cx - 7, top + 10, 14, 1, Color("#fff8e8"))
+	_r(img, cx + 6, top + 10, 1, 12, CREAM_DK)
+	_r(img, cx - 7, top + 20, 14, 2, GOLD)
+	_r(img, cx - 7, top + 20, 14, 1, Color("#2a2420"))
+	_r(img, cx - 6, top + 22, 12, 3, CREAM)
+	for q: Vector2i in [Vector2i(-4, 13), Vector2i(-2, 16), Vector2i(-5, 18)]:  # 별 장식
+		_p(img, cx + q.x, top + q.y, GOLD)
+		_p(img, cx + q.x + 1, top + q.y, GOLD.darkened(0.2))
+	_r(img, cx - 1, top + 10, 2, 5, Color("#f8f0c8"))  # 목 리본
+	_seal(img, cx, top + 13, 5)
+	# 오른쪽 어깨 판금 + 망치 표식 띠
+	_ornate(img, cx + 4, top + 9, 6, 9)
+	_r(img, cx + 5, top + 11, 3, 6, Color("#f0e8d8"))
+	_p(img, cx + 6, top + 13, Color("#141214"))
+	_p(img, cx + 6, top + 14, Color("#141214"))
+	_seal(img, cx + 9, top + 10, 6)
+	# 머리: 은발 + 노란 앞머리, 웃는 얼굴
+	_r(img, cx - 4, top + 1, 8, 8, Color("#e8c8b0"))
+	_r(img, cx - 5, top - 1, 10, 4, Color("#b8b4b0"))
+	_r(img, cx - 5, top + 2, 2, 6, Color("#a8a4a0"))
+	_r(img, cx + 3, top + 2, 2, 5, Color("#a8a4a0"))
+	_r(img, cx - 1, top - 1, 2, 5, Color("#f0d060"))  # 노란 줄
+	_p(img, cx + 1, top + 4, Color("#2a1a14"))
+	_r(img, cx - 1, top + 6, 3, 1, Color("#8a3a30"))  # 웃는 입
+	# 허리에 얹은 왼팔 + 검은 못
+	EnemyArt._ln(img, Vector2(cx - 6, top + 11), hand, CREAM, 2)
+	for t in range(-3, 13):
+		var q: Vector2 = hand + dir * t
+		_p(img, int(round(q.x)), int(round(q.y)), Color("#141214") if t > 0 else Color("#3a3436"))
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 3, 3, Color("#e8c8b0"))
+	# 오른팔 판금 (몸 옆)
+	_ornate(img, cx + 7, top + 14, 4, 8)
+
+
+static func _kromer2(img: Image, pose: String) -> void:
+	var w := 88
+	var gy := 68
+	var bob := 1 if pose == "rest1" else 0
+	var top := 10 + bob
+	var cx := 30 + (-1 if pose == "hurt" else 0)
+	var step := 1 if pose == "walk1" else 0
+	# 뒤로 길게 이어진 몸통 + 여러 다리
+	for k in 4:
+		var bx := cx + 14 + k * 11
+		var by := top + 30 + k
+		EnemyArt._ellipse(img, bx, by, 8.0, 7.0, FLESH if k % 2 == 0 else FLESH.darkened(0.1))
+		_r(img, bx - 7, by - 6, 14, 2, Color("#d8b088"))  # 덮은 천
+		for j in [-4, 3]:
+			var lx: int = bx + j + (step if (k + j) % 2 == 0 else -step)
+			_r(img, lx, by + 4, 3, gy - by - 4, FLESH_DK if j < 0 else FLESH)
+			_r(img, lx - 1, gy - 1, 5, 2, FLESH_DK)
+		_r(img, bx - 1, by - 4, 1, 5, GOLD)  # 늘어진 금술
+	# 가시 박힌 검은 판 (몸 양옆)
+	for sx in [cx - 14, cx + 8]:
+		_r(img, sx, top + 18, 7, 34, Color("#2a2426"))
+		for y in range(top + 20, top + 50, 4):
+			_p(img, sx + (1 if sx < cx else 5), y, Color("#c8a888"))
+			_p(img, sx - 1 if sx < cx else sx + 7, y + 1, Color("#2a2426"))
+	# 다리 (사람 몸 아래)
+	_r(img, cx - 6, top + 44, 5, gy - top - 44, Color("#2a1a18"))
+	_r(img, cx + 1, top + 44, 5, gy - top - 44, Color("#2a1a18"))
+	# 몸: 핏줄 선 살빛 제복
+	_r(img, cx - 8, top + 12, 16, 22, FLESH_LT)
+	BackstreetArt._speckle(img, Rect2i(cx - 8, top + 12, 16, 22), RandomNumberGenerator.new(), 30, [FLESH, Color("#5a6ac8"), FLESH_DK])
+	_r(img, cx - 8, top + 28, 16, 2, GOLD)
+	_r(img, cx + 3, top + 13, 4, 7, Color("#f0e8d8"))  # 망치 표식 띠
+	_p(img, cx + 4, top + 15, Color("#141214"))
+	_p(img, cx + 5, top + 16, Color("#141214"))
+	# 몸 앞에서 뻗어 나오는 붉은 손들
+	var reach := {"raised": 0, "swing": 6, "swung": 8}.get(pose, 2) as int
+	for k in 3:
+		var ay := top + 30 + k * 8
+		var tip := Vector2(cx + 16 + reach + (k % 2) * 3, ay + 2 - k)
+		EnemyArt._ln(img, Vector2(cx - 2, ay), tip, BLOODRED, 2)
+		for f in 4:  # 손가락
+			EnemyArt._ln(img, tip, tip + Vector2(3, -3 + f * 2), BLOODRED.lightened(0.15))
+	for k in 2:  # 왼쪽으로 뻗는 손
+		var ay := top + 34 + k * 10
+		var tip := Vector2(cx - 18 - reach / 2, ay)
+		EnemyArt._ln(img, Vector2(cx - 4, ay - 2), tip, BLOODRED, 2)
+		for f in 4:
+			EnemyArt._ln(img, tip, tip + Vector2(-3, -3 + f * 2), BLOODRED.lightened(0.15))
+	# 거대한 두 팔 (평소엔 벌리고, 예고 땐 높이 들고, 공격 땐 앞으로 내리 덮친다)
+	var arms := {
+		"raised": [Vector2(-20, -4), Vector2(22, -4)],
+		"swing": [Vector2(-8, 4), Vector2(34, 6)],
+		"swung": [Vector2(4, 16), Vector2(36, 20)],
+	}
+	var ap: Array = arms.get(pose, [Vector2(-22, -4), Vector2(24, -6)])
+	for side in 2:
+		var sh := Vector2(cx + (-7 if side == 0 else 7), top + 13)
+		var hnd: Vector2 = Vector2(cx, top) + (ap[side] as Vector2)
+		for k in range(-3, 4):  # 굵은 팔
+			EnemyArt._ln(img, sh + Vector2(0, k), hnd + Vector2(0, k), FLESH if absi(k) < 3 else FLESH_DK)
+			EnemyArt._ln(img, sh + Vector2(1, k), hnd + Vector2(1, k), FLESH if absi(k) < 3 else FLESH_DK)
+		EnemyArt._ln(img, sh + Vector2(0, -1), hnd + Vector2(0, -1), Color("#5a6ac8"))  # 핏줄
+		EnemyArt._ellipse(img, hnd.x, hnd.y, 6.0, 5.5, FLESH)  # 큰 손
+		var out := (hnd - sh).normalized()
+		for f in 5:
+			var fd := out.rotated(-0.8 + f * 0.4)
+			EnemyArt._ln(img, hnd + fd * 4.0, hnd + fd * 11.0, FLESH_LT)
+			EnemyArt._ln(img, hnd + fd * 4.0 + Vector2(1, 0), hnd + fd * 10.0 + Vector2(1, 0), FLESH)
+	# 머리: 곤두선 은발 + 붉은 눈, 크게 벌린 입
+	_r(img, cx - 4, top + 3, 8, 8, Color("#d8b8a8"))
+	for k in 7:
+		var hx := cx - 5 + k * 2
+		EnemyArt._ln(img, Vector2(hx, top + 3), Vector2(hx + (k % 3) - 1, top - 5 - (k % 2) * 3), Color("#f0d060") if k == 4 else Color("#b8b4b0"))
+	_p(img, cx - 2, top + 5, Color("#ff2a2a"))
+	_p(img, cx + 2, top + 5, Color("#ff2a2a"))
+	_r(img, cx - 2, top + 7, 5, 2, Color("#3a0a0c"))
+	_r(img, cx - 2, top + 7, 5, 1, Color("#f0e8e0"))

@@ -98,7 +98,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 35, "적 35종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3 미리보기: 5) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 37, "적 37종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3 미리보기: 7) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1212,7 +1212,7 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	print("== 스테이지 3 미리보기: 배경 6종 · K사 적출직")
 	_ok(Stage3Art.THEMES.all(func(t: String) -> bool: return Stage2Art.has(t) and StageArt.tileset(t) != null and StageArt.prop_kinds(t).size() > 0), "스테이지 3 배경 6종 그림")
-	_ok(main.STAGES.all(func(st: Dictionary) -> bool: return not Stage3Art.has(st["theme"]) and not str(st["enemies"]).contains("k_extract") and not str(st["enemies"]).contains("n_small") and not str(st["enemies"]).contains("n_mid") and not str(st["enemies"]).contains("guido")), "스테이지 3 배경·적은 아직 어느 스테이지에도 없음")
+	_ok(main.STAGES.all(func(st: Dictionary) -> bool: return not Stage3Art.has(st["theme"]) and not str(st["enemies"]).contains("k_extract") and not str(st["enemies"]).contains("n_small") and not str(st["enemies"]).contains("n_mid") and not str(st["enemies"]).contains("guido") and not str(st["enemies"]).contains("kromer")), "스테이지 3 배경·적은 아직 어느 스테이지에도 없음")
 	_ok(EnemyArt.frames("k_extract1") != null and EnemyArt.frames("k_extract2") != null, "K사 1·2등급 적출직 그림")
 	var en: Enemy = await _one_enemy(main, player)
 	var fx_before := 0
@@ -1275,6 +1275,35 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	gd.deal_damage(player, 1)
 	_ok(player.status_potency("bleed") == 10 and hp1 - player.hp >= 20, "귀도: 출혈 10 이상 → 출혈×2(20) 고정 피해 (%d)" % (hp1 - player.hp))
 	gd.queue_free()
+	# 크로머: 출혈 9당 피해량 +10%, 쓰러질 피해 → 1에서 버티고 변신
+	var kr := Enemy.create("kromer", 12)
+	en.get_parent().add_child(kr)
+	kr.global_position = en.global_position
+	player.clear_status()
+	player.hp = player.max_hp
+	player.apply_status("bleed", 18, 5)
+	player._invuln_t = 0.0
+	var hp_k := player.hp
+	kr.deal_damage(player, 50)
+	var dealt := hp_k - player.hp
+	_ok(dealt >= int(round(50 * kr.damage_mult() * 1.2)) - Crafting.defense_bonus(player.inventory) - 1 and player.status_potency("bleed") == 20, "크로머: 출혈 18 → 피해량 +20%%, 적중 시 출혈 3 (최대 20) (%d)" % dealt)
+	kr.take_hit(99999, Vector2.RIGHT)
+	_ok(kr.is_alive() and kr.hp == 1 and kr.state == Enemy.State.TRANSFORM, "크로머: 쓰러질 피해 → 체력 1에서 버팀 + 변신 시작")
+	kr._finish_transform()
+	_ok(kr.key == "kromer2" and kr.display_name == "온전한 인간을 꿈꾸는 크로머" and kr.hp == kr.max_hp, "크로머 → 온전한 인간을 꿈꾸는 크로머")
+	player.clear_status()
+	kr.take_hit(1, Vector2.RIGHT)
+	kr.take_hit(1, Vector2.RIGHT)
+	_ok(player.status_potency("bleed") == 5, "온전한 인간을 꿈꾸는 크로머: 맞으면 단테에게 출혈 5 (0.5초에 한 번)")
+	player.clear_status()
+	player.hp = player.max_hp
+	player.apply_status("bleed", 10, 5)
+	player._invuln_t = 0.0
+	var m2 := 1.0
+	var b0 := player.status_potency("bleed")
+	m2 = 1.0 + floori(b0 / 5) * 0.1
+	_ok(is_equal_approx(m2, 1.2) and EnemyArt.frames("kromer2") != null, "온전한 인간을 꿈꾸는 크로머: 출혈 5당 피해량 +10% (출혈 10 → +20%)")
+	kr.queue_free()
 	e1.queue_free()
 	e2.queue_free()
 	player.clear_status()

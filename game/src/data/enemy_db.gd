@@ -223,6 +223,23 @@ const DEFS := {
 		"radius": 10.0, "faction": "n_corp", "defense": 0.3, "boss": true, "knock_resist": 0.9,
 		"inflict": ["bleed", 5, 3], "bleed_execute": [10, 2.0],
 	},
+	# 사용자 지정: 적중 시 출혈 3, 대상의 출혈 9당 피해량 +10%,
+	# 체력이 1 미만으로 내려가는 피해를 받으면 1에서 버티고 '온전한 인간을 꿈꾸는 크로머'가 된다.
+	# bleed_scale: [출혈 몇 당, 피해량 증가]. 보스 취급·수치·출혈 횟수는 게임 오리지널.
+	"kromer": {
+		"name": "N사 쥐는 자 크로머", "art": "kromer", "hp": 700, "speed": 56.0, "damage": 18,
+		"attack": "melee", "range": 22.0, "hit_range": 30.0, "windup": 0.55, "recover": 0.65,
+		"radius": 8.0, "faction": "n_corp", "boss": true, "knock_resist": 0.7,
+		"inflict": ["bleed", 3, 3], "bleed_scale": [9, 0.1], "transform_into": "kromer2",
+	},
+	# 사용자 지정: 적중 시 출혈 3, 피격 시 출혈 5 부여, 대상의 출혈 5당 피해량 +10%.
+	# hurt_inflict: 맞을 때 때린 단테에게 부여 [상태, 위력, 횟수, 재발동 대기(초)] — 대상·대기 시간은 게임 오리지널(해석).
+	"kromer2": {
+		"name": "온전한 인간을 꿈꾸는 크로머", "art": "kromer2", "hp": 1100, "speed": 40.0, "damage": 24,
+		"attack": "melee", "range": 34.0, "hit_range": 44.0, "windup": 0.7, "recover": 0.75,
+		"radius": 14.0, "faction": "n_corp", "boss": true, "knock_resist": 1.0, "defense": 0.2,
+		"inflict": ["bleed", 3, 3], "bleed_scale": [5, 0.1], "hurt_inflict": ["bleed", 5, 3, 0.5],
+	},
 }
 
 
