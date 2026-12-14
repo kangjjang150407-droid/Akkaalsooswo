@@ -492,7 +492,7 @@ static func golden_landmark() -> ImageTexture:
 # ───────────────────────── 소품 ─────────────────────────
 
 static func prop_kinds(theme: String) -> Array:
-	return Stage2Art.PROP_KINDS[theme] if Stage2Art.has(theme) else PROP_KINDS[theme]
+	return Stage2Art.prop_kinds(theme) if Stage2Art.has(theme) else PROP_KINDS[theme]
 
 
 static func prop(theme: String, kind: String, variant: int = 0) -> ImageTexture:

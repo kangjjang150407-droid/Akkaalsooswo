@@ -176,7 +176,10 @@ func _generate(rng: RandomNumberGenerator) -> void:
 	for c: Vector2i in _floor_cells:
 		var t: int = [BackstreetArt.Tile.ASPHALT, BackstreetArt.Tile.ASPHALT_B, BackstreetArt.Tile.ASPHALT_C][rng.randi() % 3]
 		var roll := rng.randf()
-		if theme == "backstreet" and c.y == TOP_ROW + 2 and c.x % 4 < 2:
+		var ov := Stage3Art.floor_override(theme, c, W, H, TOP_ROW) if Stage3Art.has(theme) else -1
+		if ov >= 0:
+			t = ov
+		elif theme == "backstreet" and c.y == TOP_ROW + 2 and c.x % 4 < 2:
 			t = BackstreetArt.Tile.ROAD_LINE
 		elif roll < 0.05:
 			t = BackstreetArt.Tile.CRACK

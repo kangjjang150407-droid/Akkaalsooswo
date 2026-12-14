@@ -34,8 +34,12 @@ const PROP_KINDS := {
 static var _glows: Dictionary = {}
 
 
+static func prop_kinds(theme: String) -> Array:
+	return Stage3Art.PROP_KINDS[theme] if Stage3Art.has(theme) else PROP_KINDS[theme]
+
+
 static func has(theme: String) -> bool:
-	return theme in THEMES
+	return theme in THEMES or Stage3Art.has(theme)  # 스테이지 3 테마는 Stage3Art 가 그린다
 
 
 static func _px(img: Image, x: int, y: int, c: Color) -> void:
@@ -60,6 +64,8 @@ static func _line(img: Image, a: Vector2, b: Vector2, c: Color) -> void:
 
 
 static func glow_color(theme: String) -> Color:
+	if Stage3Art.has(theme):
+		return Stage3Art.glow_color(theme)
 	match theme:
 		"alley10": return Color("#e050c0")
 		"casino": return Color("#ff70c0")
@@ -74,6 +80,8 @@ static func glow_color(theme: String) -> Color:
 
 
 static func tint(theme: String) -> Color:
+	if Stage3Art.has(theme):
+		return Stage3Art.tint(theme)
 	match theme:
 		"alley10": return Color(0.92, 0.74, 0.86)
 		"casino": return Color(1.0, 0.82, 0.86)
@@ -89,6 +97,8 @@ static func tint(theme: String) -> Color:
 
 ## 안개·떠다니는 입자 색
 static func fog_color(theme: String) -> Color:
+	if Stage3Art.has(theme):
+		return Stage3Art.fog_color(theme)
 	match theme:
 		"alley10": return Color(0.8, 0.4, 0.7, 0.07)
 		"casino", "casino2", "casino3": return Color(1.0, 0.5, 0.6, 0.05)
@@ -99,6 +109,8 @@ static func fog_color(theme: String) -> Color:
 
 
 static func mote_color(theme: String, i: int) -> Color:
+	if Stage3Art.has(theme):
+		return Stage3Art.mote_color(theme, i)
 	match theme:
 		"alley10": return Color(1.0, 0.45, 0.8, 0.45) if i % 2 == 0 else Color(0.7, 0.5, 1.0, 0.4)
 		"casino", "casino3": return Color(1.0, 0.8, 0.4, 0.45)
@@ -110,6 +122,8 @@ static func mote_color(theme: String, i: int) -> Color:
 
 
 static func block_limit(theme: String) -> int:
+	if Stage3Art.has(theme):
+		return Stage3Art.block_limit(theme)
 	match theme:
 		"alley10": return 18
 		"casino", "casino2", "casino3": return 16
@@ -181,6 +195,8 @@ static func _floor_base(img: Image, ox: int, theme: String, rng: RandomNumberGen
 
 
 static func tileset(theme: String) -> ImageTexture:
+	if Stage3Art.has(theme):
+		return Stage3Art.tileset(theme)
 	return PlaceholderArt._make("st2_tiles_" + theme, T * BackstreetArt.TILE_COUNT, T, func(img: Image) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 91 + THEMES.find(theme)
@@ -254,10 +270,12 @@ static func tileset(theme: String) -> ImageTexture:
 # ───────────────────────── 블록 (장애물) ─────────────────────────
 
 static func block_glows(key: String) -> Array:
-	return _glows.get(key, [])
+	return _glows.get(key, Stage3Art.block_glows(key))
 
 
 static func block(theme: String, wc: int, hc: int, seed_value: int) -> ImageTexture:
+	if Stage3Art.has(theme):
+		return Stage3Art.block(theme, wc, hc, seed_value)
 	var key := StageArt.block_key(theme, wc, hc, seed_value)
 	var w := wc * T
 	var h := hc * T + RISE
@@ -462,6 +480,8 @@ static func _ice_block(img: Image, w: int, h: int, rng: RandomNumberGenerator, g
 # ───────────────────────── 소품 ─────────────────────────
 
 static func prop(theme: String, kind: String, variant: int = 0) -> ImageTexture:
+	if Stage3Art.has(theme):
+		return Stage3Art.prop(theme, kind, variant)
 	var key := "st2_%s_%s_%d" % [theme, kind, variant]
 	match kind:
 		"tires":

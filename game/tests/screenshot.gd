@@ -31,6 +31,24 @@ func _run() -> void:
 			await physics_frame
 	if mode == "busview":  # 버스 안: 단테를 베르길리우스 옆에 세운다
 		player.position = main.map.cell_to_world(BackstreetMap.BUS_VERGILIUS) + Vector2(-26, 0)
+	# "theme:이름" — 스테이지에 연결하지 않은 배경 테마 미리보기 (적·HUD 없이, 맵 가운데)
+	if mode.begins_with("theme:"):
+		for en: Node in get_nodes_in_group("enemies"):
+			en.queue_free()
+		main._rebuild_map(mode.substr(6))
+		var fx := float(args[2]) if args.size() > 2 else 0.5
+		player.position = main.map.nearest_floor_position(main.map.pixel_size() * Vector2(fx, 0.42))
+		main.camera.reset_smoothing()
+		main.hud.visible = false
+		for n: Node in get_nodes_in_group("npcs"):
+			(n as CanvasItem).visible = false
+		for i in 20:
+			await physics_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(out)
+		print("saved ", out)
+		quit()
+		return
 	# "vfx:이름" — HUD 없이 그 연출을 단테 앞에 띄우고 여러 순간을 out_0.png, out_1.png ... 로 저장 (VFX 확인용)
 	if mode.begins_with("vfx:"):
 		await _vfx_frames(main, player, mode.substr(4), out)
