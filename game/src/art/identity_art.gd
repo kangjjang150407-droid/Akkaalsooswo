@@ -95,6 +95,12 @@ static func strike_frames(id: String) -> SpriteFrames:
 	return sf
 
 
+## 인격 카드 스킬 동작 SpriteFrames (수감자 몸놀림 종류를 따른다).
+static func skill_frames(id: String) -> SpriteFrames:
+	var sinner := str(Cards.get_def(id).get("sinner", ""))
+	return CharFrames.skill_frames("skill_" + id, str(CharFrames.SKILL_MOTION.get(sinner, "thrust")), func(pose: String) -> Texture2D: return pose_texture(id, pose))
+
+
 ## 오른손 위치와 무기 방향: [hand, dir]
 static func _hand(pose: String, cx: int, oy: int, table: Dictionary) -> Array:
 	var t: Array = table.get(pose, table["idle"])

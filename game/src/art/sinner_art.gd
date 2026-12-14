@@ -2097,6 +2097,11 @@ static func strike_frames(key: String) -> SpriteFrames:
 	return sf
 
 
+## 카드 스킬 동작 SpriteFrames (CharFrames.SKILL_SEQ: 낮게 파고드는 찌르기 / 크게 휘두르기 / 연타).
+static func skill_frames(key: String) -> SpriteFrames:
+	return CharFrames.skill_frames("skill_" + key, str(CharFrames.SKILL_MOTION.get(key, "thrust")), func(pose: String) -> Texture2D: return pose_texture(key, pose))
+
+
 ## 캔버스 크기 (발이 원점에 오도록 offset 을 맞출 때 쓴다).
 static func canvas_size(key: String) -> Vector2i:
 	match key:

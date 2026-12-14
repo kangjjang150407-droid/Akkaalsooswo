@@ -434,12 +434,14 @@ func _play_summon_strike() -> void:
 
 
 ## 수감자 key 가 단테 앞에 나타나 한 번 치고 사라지는 연출 (기본 공격·카드 공용).
-func _show_strike(key: String, identity := "") -> void:
+func _show_strike(key: String, identity := "", skill := false) -> void:
 	_command_t = 0.22
 	_sprite.play("command")
 	_set_summon_frames(key)
 	if identity != "":  # 인격 카드: 인격 옷차림으로 나온다
-		_summon.sprite_frames = IdentityArt.strike_frames(identity)
+		_summon.sprite_frames = IdentityArt.skill_frames(identity)
+	elif skill:  # 카드 스킬: 기본 공격보다 크게 움직이는 스킬 동작 (8프레임)
+		_summon.sprite_frames = SinnerArt.skill_frames(key)
 	# 돈키호테는 랜스를 내지르며 앞으로 크게 돌진한다
 	var start := 8.0 if key == "don_quixote" else 13.0
 	var reach := 26.0 if key == "don_quixote" else 20.0
@@ -454,7 +456,7 @@ func _show_strike(key: String, identity := "") -> void:
 	var tw := create_tween()
 	_summon_tween = tw
 	tw.tween_property(_summon, "position", facing * reach, 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tw.tween_interval(0.16)
+	tw.tween_interval(0.3 if skill or identity != "" else 0.16)  # 스킬 동작은 8프레임이라 더 오래 보인다
 	tw.tween_property(_summon, "modulate:a", 0.0, 0.14)
 
 
@@ -477,32 +479,24 @@ func try_card(i: int) -> int:
 	DamageNumber.spawn(fx, global_position + Vector2(0, -40), Cards.name_of(id), tint)
 	if d["kind"] == "guard":
 		_play_ego_sinner(key)
+		SinnerSkillVfx.spawn(fx, key, global_position, facing, 24.0)
 		guard_t = float(d["time"])
 		guard_amount = float(d["guard"])
 		GameAudio.play("guard")
 		Gfx.flash(fx, global_position + Vector2(0, -10), Color("#e8c070"), 0.9, 0.8, 0.4)
 		return 0
-	_show_strike(key, id if Cards.is_identity(id) else "")
+	_show_strike(key, id if Cards.is_identity(id) else "", true)
 	GameAudio.play("swing_heavy" if key in HEAVY_SWING else "swing")
 	var rng_: float = d["range"]
 	var origin := global_position
-	match str(d["kind"]):
-		"arc":
-			SlashVfx.spawn(fx, origin + Vector2(0, -12) + facing * 10.0, facing, tint, minf(40.0, rng_ * 0.8))
-		"line":
-			var dash: float = d.get("dash", 0.0)
-			if dash > 0.0:
-				move_and_collide(facing * dash)
-			SlashVfx.spawn_thrust(fx, origin + Vector2(0, -17) + facing * 10.0, facing, tint)
-		"ring":
-			for a in 4:
-				SlashVfx.spawn(fx, origin + Vector2(0, -12) + Vector2.RIGHT.rotated(a * PI / 2) * 10.0, Vector2.RIGHT.rotated(a * PI / 2), tint, 30.0)
-		"spot":
-			SlashVfx.spawn_impact(fx, origin + Vector2(0, -6) + facing * float(d["range"]), facing, tint)
+	if not Cards.is_identity(id):  # 기본 수감자 카드: 수감자 전용 스킬 연출 (영상 흐름 참고)
+		if str(d["kind"]) == "line" and float(d.get("dash", 0.0)) > 0.0:
+			move_and_collide(facing * float(d["dash"]))
+		SinnerSkillVfx.spawn(fx, key, origin, facing, rng_)
+	else:
+		_identity_card_vfx(d, fx, origin, tint, rng_)
 	if Cards.is_identity(id):
 		_identity_flourish(id, origin, fx)
-	else:
-		_card_flourish(key, origin, fx)
 	var hits := 0
 	for e: Node in get_tree().get_nodes_in_group("enemies"):
 		if not (e is Enemy) or not (e as Enemy).is_alive():
@@ -581,6 +575,23 @@ func _draw() -> void:
 	draw_arc(Vector2(0, -12), 18.0, -PI * 0.25, PI * 0.25, 10, Color(1, 0.9, 0.6, 0.6 * a), 2.5)
 
 
+## 인격 카드의 기본 궤적 (모양별 공용 베기·찌르기·충격).
+func _identity_card_vfx(d: Dictionary, fx: Node, origin: Vector2, tint: Color, rng_: float) -> void:
+	match str(d["kind"]):
+		"arc":
+			SlashVfx.spawn(fx, origin + Vector2(0, -12) + facing * 10.0, facing, tint, minf(40.0, rng_ * 0.8))
+		"line":
+			var dash: float = d.get("dash", 0.0)
+			if dash > 0.0:
+				move_and_collide(facing * dash)
+			SlashVfx.spawn_thrust(fx, origin + Vector2(0, -17) + facing * 10.0, facing, tint)
+		"ring":
+			for a in 4:
+				SlashVfx.spawn(fx, origin + Vector2(0, -12) + Vector2.RIGHT.rotated(a * PI / 2) * 10.0, Vector2.RIGHT.rotated(a * PI / 2), tint, 30.0)
+		"spot":
+			SlashVfx.spawn_impact(fx, origin + Vector2(0, -6) + facing * float(d["range"]), facing, tint)
+
+
 ## 인격 카드 전용 연출 (게임 오리지널): 무기에 맞춘 빛·파편
 func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 	var front := origin + Vector2(0, -12) + facing * 22.0
@@ -596,38 +607,6 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
 			Gfx.flash(fx, front, Color("#ff3a4a"), 1.0, 1.0, 0.3)
 			FaustChanceVfx.spawn(fx, front, facing)
-
-
-## 수감자별 카드 전용 연출 (6단계 VFX, 게임 오리지널). 무기·모습은 사용자 제공 설정을 따른다.
-func _card_flourish(key: String, origin: Vector2, fx: Node) -> void:
-	var front := origin + Vector2(0, -12) + facing * 22.0
-	match key:
-		"yi_sang":  # 사인검의 28수 별자리: 작은 별빛이 흩어진다
-			Gfx.burst(fx, front, Color("#cfe0ff"), 16, 50.0, 0.6, 1.4)
-		"faust":  # 몸만 한 대검: 바닥이 갈라지는 충격
-			SlashVfx.spawn_impact(fx, origin + facing * 30.0, facing, Color("#d8d0f0"), 18.0)
-		"don_quixote":  # 돌진 뒤로 흙먼지
-			Gfx.burst(fx, origin + Vector2(0, -2) - facing * 10.0, Color(0.7, 0.65, 0.55, 0.8), 12, 40.0, 0.5, 2.2)
-		"ryoshu":  # 붉은 참격 두 겹
-			SlashVfx.spawn(fx, front, facing, Color("#ff4a3a"), 40.0)
-			SlashVfx.spawn(fx, front + Vector2(0, 5), facing, Color("#ffb0a0"), 30.0)
-		"meursault":  # 건틀릿 충격파
-			SlashVfx.spawn_impact(fx, front, facing, Color("#e8e0c0"), 20.0)
-		"hong_lu":  # 자루의 붉은 천이 원을 그린다
-			for a in 6:
-				var dv := Vector2.RIGHT.rotated(a * TAU / 6.0)
-				SlashVfx.spawn(fx, origin + Vector2(0, -12) + dv * 20.0, dv.rotated(PI / 2), Color("#d03030"), 16.0)
-		"heathcliff":  # 방망이가 맞은 자리에 검은 파편
-			Gfx.burst(fx, front, Color("#2a2a3a"), 12, 80.0, 0.4, 2.0)
-		"rodya":  # 도끼가 박힌 자리 파편
-			Gfx.burst(fx, origin + facing * 28.0 + Vector2(0, -4), Color("#8a6a4a"), 14, 70.0, 0.5, 2.0)
-		"sinclair":  # 할버드 끝자락 충격
-			SlashVfx.spawn_impact(fx, origin + facing * 44.0 + Vector2(0, -10), facing, Color("#c8e0a0"), 14.0)
-		"outis":  # 빠른 두 번째 베기
-			SlashVfx.spawn(fx, front + Vector2(0, -4), facing.rotated(0.4), Color("#b0c0b0"), 24.0)
-		"gregor":  # 벌레 팔 할퀸 자국 세 줄
-			for k in 3:
-				SlashVfx.spawn(fx, front + facing.orthogonal() * (k - 1) * 5.0, facing, Color("#c89070"), 18.0)
 
 
 ## 카드 범위 판정 (게임 오리지널 모양).

@@ -1094,6 +1094,17 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var idi := IdentityArt.pose_texture("id_hl_kkk", "idle").get_image()
 	_ok(SinnerArt.pose_texture("hong_lu", "idle").get_image().get_pixel(base.get_width() / 2, base.get_height() / 2) == b0 and idi.get_data() != base.get_data(), "인격 옷차림 그림 (기본 그림은 안 바뀜)")
 	_ok(IdentityArt.strike_frames("id_si_mariachi").get_frame_count("strike") == 4, "인격 소환 동작 4프레임")
+	# 카드 스킬 동작: 수감자 12명·인격 모두 8프레임, 기울인 프레임은 원본과 다르고 발(맨 아래 줄)은 그대로
+	var skill_ok := true
+	for k: String in Cards.SINNER_NAMES.keys():
+		skill_ok = skill_ok and SinnerArt.skill_frames(k).get_frame_count("strike") == 8
+	for iid: String in Cards.IDENTITY_ORDER:
+		skill_ok = skill_ok and IdentityArt.skill_frames(iid).get_frame_count("strike") == 8
+	var lt := SinnerArt.pose_texture("ryoshu", "ready")
+	var li := CharFrames.leaned(lt, -4).get_image()
+	var oi := lt.get_image()
+	var hh := oi.get_height() - 1
+	_ok(skill_ok and li.get_data() != oi.get_data() and li.get_region(Rect2i(0, hh, oi.get_width(), 1)).get_data() == oi.get_region(Rect2i(0, hh, oi.get_width(), 1)).get_data(), "카드 스킬 동작 8프레임 (수감자·인격), 발은 고정")
 	# 적 정신력
 	var en: Enemy = await _one_enemy(main, player)
 	en.sp = 0

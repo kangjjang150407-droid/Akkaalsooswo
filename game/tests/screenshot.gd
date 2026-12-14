@@ -320,6 +320,14 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 	player.facing = Vector2.RIGHT
 	var fx: Node = player.get_parent()
 	var at := player.global_position + Vector2(24, -10)
+	if name.begins_with("sk_"):  # 기본 수감자 카드 스킬 연출 + 스킬 동작
+		var sk := name.substr(3)
+		var cid := ""
+		for c: String in Cards.DEFS.keys():
+			if str(Cards.DEFS[c]["sinner"]) == sk and not Cards.is_identity(c):
+				cid = c
+		player._show_strike(sk, "", true)
+		SinnerSkillVfx.spawn(fx, sk, player.global_position, Vector2.RIGHT, float(Cards.DEFS[cid].get("range", 24.0)))
 	match name:
 		"slash": SlashVfx.spawn(fx, at, Vector2.RIGHT, Color(1, 0.85, 0.7), 26.0)
 		"thrust": SlashVfx.spawn_thrust(fx, player.global_position + Vector2(6, -10), Vector2.RIGHT, Color(0.7, 0.85, 1.0), 40.0)

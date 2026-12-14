@@ -123,3 +123,53 @@ static func dante() -> SpriteFrames:
 	_add(sf, "hurt", 1.0, false, [_tex(hurt)])
 	_cache["dante"] = sf
 	return sf
+
+
+# ───────────────────────── 카드 스킬 동작 (수감자·인격 공용) ─────────────────────────
+## 기본 공격(준비 → 공격 → 마무리)보다 크게 움직이는 카드 스킬 동작.
+## 사용자 제공 스킬 영상의 몸놀림(낮게 파고드는 찌르기 / 크게 젖혔다 휘두르기 / 연타)을
+## 기존 도트 포즈를 줄 단위로 기울여(발은 고정) 만든다. 게임 오리지널.
+const SKILL_MOTION := {
+	"yi_sang": "thrust", "faust": "thrust", "don_quixote": "thrust", "outis": "thrust", "gregor": "thrust",
+	"ryoshu": "swing", "hong_lu": "swing", "heathcliff": "swing", "rodya": "swing", "sinclair": "swing",
+	"meursault": "rush", "ishmael": "rush",
+}
+## [포즈, 기울기(px, +는 앞으로)] 순서
+const SKILL_SEQ := {
+	"thrust": [["ready", -2], ["ready", 3], ["strike", 4], ["strike", 2], ["strike", 1], ["follow", 1], ["follow", 0], ["idle", 0]],
+	"swing": [["ready", -4], ["ready", -3], ["strike", 3], ["strike", 2], ["follow", 3], ["follow", 1], ["follow", 0], ["idle", 0]],
+	"rush": [["ready", 0], ["strike", 3], ["ready", 1], ["strike", 4], ["ready", 1], ["strike", 3], ["follow", 1], ["idle", 0]],
+}
+
+
+## 위로 갈수록 dx 만큼 기울인 새 텍스처 (맨 아래 줄 = 발은 그대로).
+static func leaned(tex: Texture2D, dx: int) -> Texture2D:
+	if dx == 0 or tex == null:
+		return tex
+	var ck := "lean_%d_%d" % [tex.get_rid().get_id(), dx]
+	if _cache.has(ck):
+		return _cache[ck]
+	var src := tex.get_image()
+	var w := src.get_width()
+	var h := src.get_height()
+	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	out.fill(CLEAR)
+	for y in h:
+		var s := int(round(dx * (1.0 - float(y) / float(h - 1))))
+		out.blend_rect(src, Rect2i(0, y, w, 1), Vector2i(s, y))
+	var t := ImageTexture.create_from_image(out)
+	_cache[ck] = t
+	return t
+
+
+## 스킬 동작 SpriteFrames ("strike" 애니메이션 이름은 기본 공격과 같게). pose_of: Callable(pose) -> Texture2D
+static func skill_frames(ck: String, motion: String, pose_of: Callable) -> SpriteFrames:
+	if _cache.has(ck):
+		return _cache[ck]
+	var sf := _new_frames()
+	var frames: Array = []
+	for st: Array in SKILL_SEQ.get(motion, SKILL_SEQ["thrust"]):
+		frames.append(leaned(pose_of.call(str(st[0])), int(st[1])))
+	_add(sf, "strike", 18.0, false, frames)
+	_cache[ck] = sf
+	return sf
