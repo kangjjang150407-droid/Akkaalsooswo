@@ -342,6 +342,8 @@ func deal_damage(target: Node, base: int) -> bool:
 	var hit: bool = target.take_damage(dmg, ((target as Node2D).global_position - global_position).normalized())
 	if not hit:
 		return false
+	if target.has_signal("challenge_event"):  # 도전 보상 기록 (예: 흑단여왕의 사과에게 맞음)
+		target.emit_signal("challenge_event", "hit_by_" + key)
 	if extra:
 		DamageNumber.spawn(get_parent(), (target as Node2D).global_position + Vector2(0, -34), "추가 피해", Color("#ff8a5a"))
 	if def.has("inflict") and target.has_method("apply_status"):  # 적중 시 상태 효과 부여 (사용자 지정)
@@ -651,6 +653,14 @@ func _trigger_status_dmg(dmg: int, col: Color) -> void:
 ## 진동 (게임 오리지널 실시간 처리): 맞을 때마다 몸이 흔들려 다음 공격이 늦어진다
 ## (예비 동작·회복 남은 시간 +위력×TREMOR_DELAY초, 보스는 흐트러짐 피해 +위력×2), 횟수 -1.
 const TREMOR_DELAY := 0.05
+
+
+## 진동 폭발: 걸린 진동을 그 자리에서 한 번 터뜨린다 (맞은 것과 같은 효과). 진동이 없으면 false.
+func tremor_burst() -> bool:
+	if not status.has("tremor") or not is_alive():
+		return false
+	_trigger_tremor()
+	return true
 
 
 func _trigger_tremor() -> void:

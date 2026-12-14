@@ -901,6 +901,8 @@ func status_entries() -> Array:
 		out.append(["피해량 -%d%%" % int(round(player.damage_down * 100.0)), Color("#e8a040")])
 	if player.chain_t > 0.0:
 		out.append(["사슬 피해량 -%d%% %.0f초" % [int(round(player.chain_down * 100.0)), ceilf(player.chain_t)], Color("#c8a080")])
+	if player.screw_t > 0.0:
+		out.append(["나사빠진 일격 피해량·속도 +30%% 받는 피해 +300%% %.0f초" % ceilf(player.screw_t), Color("#e070e0")])
 	if player.sack_t > 0.0:
 		out.append(["시체자루 피해량 +%d%% %.0f초" % [int(round(player.sack_up * 100.0)), ceilf(player.sack_t)], Color("#ffb080")])
 	if player.is_staggered():
@@ -1037,6 +1039,73 @@ func _draw_ego_icon(id: String, c: Vector2, r: float, ready: bool) -> void:
 		"to_pathos_mathos": _draw_pathos_icon(c, r, ready)
 		"suddenly_one_day": _draw_arm_icon(c, r, ready)
 		"fourth_match_flame": _draw_match_icon(c, r, ready)
+		"fourth_match_flame_ryoshu": _draw_match_blade_icon(c, r, ready)
+		"screwloose_wallop": _draw_screw_icon(c, r, ready)
+		"rime_shank": _draw_rime_icon(c, r, ready)
+		"ebony_stem": _draw_ebony_icon(c, r, ready)
+		"legerdemain": _draw_leger_icon(c, r, ready)
+
+
+## 눈속임 버튼 아이콘: 갈색 나무껍질 팔 끝의 빛나는 노란 열매 + 금빛 호.
+func _draw_leger_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_arc(c, r * 0.8, PI * 0.9, PI * 1.9, 14, Color(1.0, 0.85, 0.2, a), 1.5)
+	draw_line(c + Vector2(-r * 0.8, r * 0.7), c + Vector2(r * 0.05, -r * 0.05), Color(0.4, 0.28, 0.16, a), 3.0)
+	draw_line(c + Vector2(-r * 0.4, r * 0.35), c + Vector2(-r * 0.55, r * 0.1), Color(0.3, 0.2, 0.12, a), 1.0)
+	draw_circle(c + Vector2(r * 0.25, -r * 0.25), r * 0.42, Color(0.95, 0.9, 0.2, a))
+	draw_circle(c + Vector2(r * 0.12, -r * 0.38), r * 0.14, Color(1.0, 1.0, 0.75, a))
+
+
+## 검은줄기 버튼 아이콘: 바닥에서 솟는 날카로운 검은 줄기 셋 (흰 날) + 녹색 잎.
+func _draw_ebony_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	for i in 3:
+		var bx := (i - 1) * r * 0.55
+		var tip := c + Vector2(bx + r * 0.15, -r * (0.95 - 0.2 * absf(i - 1)))
+		var b0 := c + Vector2(bx - r * 0.18, r * 0.8)
+		var b1 := c + Vector2(bx + r * 0.12, r * 0.8)
+		draw_colored_polygon(PackedVector2Array([b0, tip, b1]), Color(0.16, 0.12, 0.16, a))
+		draw_line(b1, tip, Color(0.95, 0.85, 0.95, a), 1.0)
+	draw_line(c + Vector2(-r, r * 0.8), c + Vector2(r, r * 0.8), Color(0.35, 0.3, 0.25, a), 1.5)
+	draw_circle(c + Vector2(-r * 0.6, -r * 0.3), 1.8, Color(0.4, 0.8, 0.3, a))
+	draw_circle(c + Vector2(r * 0.7, -r * 0.1), 1.5, Color(0.4, 0.8, 0.3, a))
+
+
+## 얼음다리 버튼 아이콘: 비스듬한 자루 끝의 푸른 얼음 결정 덩이.
+func _draw_rime_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_line(c + Vector2(-r * 0.75, r * 0.8), c + Vector2(r * 0.15, -r * 0.1), Color(0.45, 0.42, 0.45, a), 2.0)
+	for i in 5:
+		var ang := -PI * 0.25 + (i - 2) * 0.55
+		var tip := c + Vector2(r * 0.25, -r * 0.2) + Vector2.from_angle(ang) * r * (0.55 + 0.15 * (i % 2))
+		var side := Vector2.from_angle(ang + PI * 0.5) * r * 0.12
+		draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.25, -r * 0.2) - side, c + Vector2(r * 0.25, -r * 0.2) + side, tip]), Color(0.45, 0.85, 1.0, a))
+	draw_circle(c + Vector2(r * 0.25, -r * 0.2), r * 0.18, Color(0.85, 0.97, 1.0, a))
+
+
+## 나사빠진 일격 버튼 아이콘: 붉은 큰 주먹(장갑) + 형광 물감 얼룩 + 나사.
+func _draw_screw_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_circle(c + Vector2(-r * 0.5, -r * 0.45), 3.0, Color(0.3, 1.0, 0.3, a * 0.8))
+	draw_circle(c + Vector2(r * 0.55, r * 0.5), 3.0, Color(1.0, 0.3, 0.9, a * 0.8))
+	draw_circle(c + Vector2(r * 0.6, -r * 0.5), 2.2, Color(0.3, 0.95, 1.0, a * 0.8))
+	draw_rect(Rect2(c + Vector2(-r * 0.5, -r * 0.3), Vector2(r * 0.9, r * 0.7)), Color(0.7, 0.12, 0.1, a))
+	draw_rect(Rect2(c + Vector2(-r * 0.75, -r * 0.1), Vector2(r * 0.3, r * 0.35)), Color(0.55, 0.08, 0.08, a))
+	for i in 3:
+		draw_line(c + Vector2(-r * 0.3 + i * r * 0.25, -r * 0.3), c + Vector2(-r * 0.3 + i * r * 0.25, r * 0.05), Color(0.35, 0.05, 0.05, a), 1.0)
+	draw_circle(c + Vector2(r * 0.1, r * 0.75), 2.0, Color(0.75, 0.75, 0.8, a))
+	draw_line(c + Vector2(r * 0.1 - 1.5, r * 0.75), c + Vector2(r * 0.1 + 1.5, r * 0.75), Color(0.2, 0.2, 0.25, a), 1.0)
+
+
+## 4번째 성냥불 (료슈) 버튼 아이콘: 비스듬한 붉은 칼 + 불꽃 고리 + 불티.
+func _draw_match_blade_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_arc(c, r * 0.8, -PI * 0.2, PI * 1.3, 18, Color(1.0, 0.4, 0.1, a), 1.6)
+	draw_line(c + Vector2(-r * 0.75, r * 0.75), c + Vector2(r * 0.7, -r * 0.7), Color(0.95, 0.9, 0.85, a), 2.0)
+	draw_line(c + Vector2(-r * 0.75, r * 0.75), c + Vector2(-r * 0.35, r * 0.35), Color(0.75, 0.1, 0.1, a), 3.0)
+	draw_line(c + Vector2(-r * 0.45, r * 0.2), c + Vector2(-r * 0.2, r * 0.45), Color(0.3, 0.3, 0.3, a), 1.5)
+	draw_circle(c + Vector2(r * 0.55, r * 0.35), 1.6, Color(1.0, 0.6, 0.2, a))
+	draw_circle(c + Vector2(-r * 0.3, -r * 0.55), 1.2, Color(1.0, 0.6, 0.2, a))
 
 
 ## 4번째 성냥불 버튼 아이콘: 성냥개비 + 끝의 큰 불꽃 + 불티.

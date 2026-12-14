@@ -25,6 +25,18 @@ extends RefCounted
 ## 표상 방출기: 파우스트의 E.G.O (사용자 제공 이름). "광역 딜링기" 는 사용자 지정, 세부 수치는 게임 오리지널.
 ## 4번째 성냥불: 이상의 E.G.O (사용자 제공 이름·일러스트·영상). "광역기, 적중 시 화상 3 부여, 스테이지 1 클리어 보상" 은 사용자 지정,
 ##   반경·피해 배율·화상 횟수 3·대기 시간은 게임 오리지널.
+## 4번째 성냥불 (료슈): 료슈의 E.G.O (사용자 제공 이름·일러스트·영상). "적중 시 화상 7 부여, 대상의 화상 수치×2/1.5 만큼 고정 피해,
+##   피해량 +20%, 1-5 를 출혈 피해를 받지 않고 클리어하면 얻음" 은 사용자 지정. 대상 1명·사거리·피해 배율·화상 횟수 3·대기 시간은 게임 오리지널.
+##   "피해량 +20%" 는 이 E.G.O 일격의 피해 배율에 곱하는 것으로 해석했다.
+## 나사빠진 일격: 뫼르소의 E.G.O (사용자 제공 이름·일러스트·영상). "적중 시 자신의 피해량 +30%, 이동·공격 속도 +30%, 받는 피해량 +300%,
+##   스테이지 2 클리어 보상" 은 사용자 지정. 대상 1명·사거리·피해 배율·지속 8초·대기 시간은 게임 오리지널.
+## 얼음다리: 로쟈의 E.G.O (사용자 제공 이름·일러스트·영상). "침잠 5 부여, 진동 폭발 1회, 2-12 를 빙결되지 않고 클리어하면 얻음" 은 사용자 지정.
+##   진동 폭발 = 대상에게 걸린 진동을 그 자리에서 한 번 터뜨림(진동이 없으면 일어나지 않음, 게임 오리지널 해석).
+##   대상 1명·사거리·피해 배율·침잠 횟수 3·대기 시간은 게임 오리지널.
+## 검은줄기: 오티스의 E.G.O (사용자 제공 이름·일러스트·영상). "적중 시 파열·출혈 부여, 1-4 를 흑단여왕의 사과에게 피해를 받지 않고
+##   클리어하면 얻음" 은 사용자 지정. 가장 가까운 적 둘레 범위·피해 배율·파열·출혈 위력 3·횟수 3·대기 시간은 게임 오리지널.
+## 눈속임: 그레고르의 E.G.O (사용자 제공 이름·일러스트·영상). "적중 시 진동 6 부여, 진동 폭발 1회, 스테이지 1 클리어 보상" 은 사용자 지정.
+##   대상 1명·사거리·피해 배율·진동 횟수 3·대기 시간은 게임 오리지널. 진동을 건 뒤에 터뜨린다.
 
 const DEFS := {
 	"crow_eye_view": {
@@ -95,14 +107,48 @@ const DEFS := {
 		"desc": "둘레를 불길로 크게 휩쓸어 반경 안의 적 전체에 피해 (기본 공격의 300%), 맞은 적에게 화상 3 (3회)",
 		"cooldown": 24.0, "radius": 130.0, "mult": 3.0, "burn": [3, 3],
 	},
+	"fourth_match_flame_ryoshu": {
+		"name": "4번째 성냥불", "sinner": "ryoshu",
+		"desc": "가장 가까운 적에게 불꽃을 두르고 달려들어 베어 큰 피해 (기본 공격의 400% ×1.2), 화상 7 (3회) 뒤 대상의 화상 수치×2/1.5 만큼 고정 피해",
+		"cooldown": 24.0, "range": 120.0, "mult": 4.0, "dmg_up": 0.2, "burn": [7, 3], "burn_fixed": 2.0 / 1.5,
+	},
+	"screwloose_wallop": {
+		"name": "나사빠진 일격", "sinner": "meursault",
+		"desc": "가장 가까운 적 하나를 크게 후려쳐 피해 (기본 공격의 450%), 맞히면 8초 동안 단테가 주는 피해 +30%·이동 속도 +30%·공격 속도 +30%, 대신 받는 피해 +300%",
+		"cooldown": 22.0, "range": 80.0, "mult": 4.5, "duration": 8.0,
+		"self_up": 0.3, "speed_up": 0.3, "attack_speed_up": 0.3, "taken_up": 3.0,
+	},
+	"rime_shank": {
+		"name": "얼음다리", "sinner": "rodya",
+		"desc": "뛰어올라 가장 가까운 적 하나를 얼음 도끼로 내리찍어 피해 (기본 공격의 350%), 침잠 5 (3회), 대상의 진동을 한 번 터뜨림",
+		"cooldown": 20.0, "range": 100.0, "mult": 3.5, "sinking": [5, 3], "tremor_burst": 1,
+	},
+	"ebony_stem": {
+		"name": "검은줄기", "sinner": "outis",
+		"desc": "가장 가까운 적 둘레 바닥에서 날카로운 검은 줄기가 솟아 범위 안의 적 전부에 피해 (기본 공격의 250%), 파열 3·출혈 3 (각 3회)",
+		"cooldown": 20.0, "range": 130.0, "area": 55.0, "mult": 2.5, "rupture": [3, 3], "bleed": [3, 3],
+	},
+	"legerdemain": {
+		"name": "눈속임", "sinner": "gregor",
+		"desc": "금빛 열매를 쥔 팔로 가장 가까운 적 하나를 크게 후려쳐 피해 (기본 공격의 300%), 진동 6 (3회)을 걸고 곧바로 진동을 한 번 터뜨림",
+		"cooldown": 18.0, "range": 90.0, "mult": 3.0, "tremor": [6, 3], "tremor_burst": 1,
+	},
 }
 ## 가진 E.G.O 전체 (가방의 E.G.O 목록 순서). 장착은 최대 EQUIP_MAX 개 (사용자 지정),
 ## 장착한 것만 화면 오른쪽 E.G.O 버튼 3칸·키(E/R/T)에 나온다.
 const EQUIP_MAX := 3
 const SINNER_NAMES := {"yi_sang": "이상", "faust": "파우스트", "don_quixote": "돈키호테", "ryoshu": "료슈", "meursault": "뫼르소", "hong_lu": "홍루", "heathcliff": "히스클리프", "ishmael": "이스마엘", "rodya": "로쟈", "sinclair": "싱클레어", "outis": "오티스", "gregor": "그레고르"}
-const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho", "samra_yeomsang", "chains_of_others", "heohwangyeong", "bodysack", "snagharpoon", "what_is_cast", "branch_of_knowledge", "to_pathos_mathos", "suddenly_one_day", "fourth_match_flame"]
+const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho", "samra_yeomsang", "chains_of_others", "heohwangyeong", "bodysack", "snagharpoon", "what_is_cast", "branch_of_knowledge", "to_pathos_mathos", "suddenly_one_day", "fourth_match_flame", "fourth_match_flame_ryoshu", "screwloose_wallop", "rime_shank", "ebony_stem", "legerdemain"]
 ## 큰 스테이지 클리어 보상으로 얻는 E.G.O (사용자 지정): id → 스테이지 번호. 그 외는 처음부터 가진다.
-const REWARD_CHAPTER := {"fourth_match_flame": "1"}
+const REWARD_CHAPTER := {"fourth_match_flame": "1", "screwloose_wallop": "2", "legerdemain": "1"}
+## 도전 보상 E.G.O (사용자 지정): 정해진 스테이지를 조건대로 클리어하면 얻는다.
+## flag: 그 스테이지 중에 이 일이 한 번이라도 일어나면 실패 ("bleed" = 단테가 출혈 피해를 받음, "freeze" = 단테가 빙결됨,
+##   "hit_by_<적 key>" = 그 적의 공격에 맞음)
+const CHALLENGES := {
+	"fourth_match_flame_ryoshu": {"stage": "1-5", "flag": "bleed", "text": "출혈 피해를 받지 않고 클리어"},
+	"rime_shank": {"stage": "2-12", "flag": "freeze", "text": "빙결되지 않고 클리어"},
+	"ebony_stem": {"stage": "1-4", "flag": "hit_by_ebony_apple", "text": "흑단여왕의 사과에게 피해를 받지 않고 클리어"},
+}
 
 
 ## 처음 장착: 앞의 3개 (예전 저장의 E.G.O 칸 그대로)
@@ -112,12 +158,33 @@ static func default_equipped() -> Array:
 
 ## 처음부터 가진 E.G.O (보상 E.G.O 제외, SLOTS 순서)
 static func starter_owned() -> Array:
-	return SLOTS.filter(func(id: String) -> bool: return not REWARD_CHAPTER.has(id))
+	return SLOTS.filter(func(id: String) -> bool: return not REWARD_CHAPTER.has(id) and not CHALLENGES.has(id))
 
 
 ## 큰 스테이지 ch 클리어로 얻는 E.G.O id 목록
 static func rewards_for_chapter(ch: String) -> Array:
 	return SLOTS.filter(func(id: String) -> bool: return str(REWARD_CHAPTER.get(id, "")) == ch)
+
+
+## 스테이지 stage_id 를 클리어했을 때 얻는 도전 보상 E.G.O. flags: 그 스테이지 중에 일어난 일 ("bleed", "freeze" → true)
+static func challenge_rewards(stage_id: String, flags: Dictionary) -> Array:
+	return SLOTS.filter(func(id: String) -> bool:
+		var c: Dictionary = CHALLENGES.get(id, {})
+		return not c.is_empty() and str(c["stage"]) == stage_id and not bool(flags.get(str(c["flag"]), false)))
+
+
+## 가방·안내에 쓰는 이름: 같은 이름의 E.G.O 가 둘 이상이면 수감자 이름을 붙인다 (예: 4번째 성냥불·료슈)
+static func label_of(id: String) -> String:
+	var nm := name_of(id)
+	for other: String in DEFS:
+		if other != id and name_of(other) == nm:
+			return "%s·%s" % [nm, SINNER_NAMES.get(str(DEFS[id]["sinner"]), "")]
+	return nm
+
+
+## 4번째 성냥불 (료슈): 화상을 건 뒤의 화상 수치로 고정 피해
+static func burn_fixed_damage(burn_potency: int, d: Dictionary) -> int:
+	return int(round(burn_potency * float(d.get("burn_fixed", 0.0))))
 
 
 static func get_def(id: String) -> Dictionary:

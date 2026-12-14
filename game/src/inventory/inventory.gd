@@ -190,13 +190,13 @@ func toggle_ego(id: String) -> String:
 	if i >= 0:
 		ego_equipped[i] = ""
 		changed.emit()
-		return "%s 해제" % Ego.name_of(id)
+		return "%s 해제" % Ego.label_of(id)
 	var empty := ego_equipped.find("")
 	if empty < 0:
 		return "E.G.O 는 %d개까지만 장착할 수 있습니다. 먼저 하나를 해제하세요." % Ego.EQUIP_MAX
 	ego_equipped[empty] = id
 	changed.emit()
-	return "%s 장착 (%d번 칸)" % [Ego.name_of(id), empty + 1]
+	return "%s 장착 (%d번 칸)" % [Ego.label_of(id), empty + 1]
 
 
 ## 도상구축 (카드): 가진 카드 수와 덱 구성. id → 장수. 가방과 함께 저장된다.

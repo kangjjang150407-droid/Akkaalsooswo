@@ -916,6 +916,87 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 		(n as Enemy).status.clear()
 	player.ego_cd.clear()
 	_ok(player.try_ego_id("fourth_match_flame") == 0 and player.ego_cd_ratio_id("fourth_match_flame") == 0.0, "4번째 성냥불: 대상 없으면 대기 시간 안 씀")
+	# E.G.O 4번째 성냥불 (료슈): 화상 7 + 화상 수치×2/1.5 고정 피해, 피해량 +20%, 1-5 출혈 피해 없이 클리어 보상
+	var rd := Ego.get_def("fourth_match_flame_ryoshu")
+	_ok(str(rd["sinner"]) == "ryoshu" and str(Ego.CHALLENGES["fourth_match_flame_ryoshu"]["stage"]) == "1-5" and Ego.label_of("fourth_match_flame_ryoshu") == "4번째 성냥불·료슈" and Ego.label_of("bodysack") == "시체자루", "4번째 성냥불 (료슈): 료슈의 E.G.O, 같은 이름은 수감자 붙여 표시")
+	_ok(not Ego.rewards_for_chapter("1").has("fourth_match_flame_ryoshu") and Ego.challenge_rewards("1-5", {}).has("fourth_match_flame_ryoshu") and not Ego.challenge_rewards("1-5", {"bleed": true}).has("fourth_match_flame_ryoshu") and not Ego.challenge_rewards("1-4", {}).has("fourth_match_flame_ryoshu") and Ego.burn_fixed_damage(7, rd) == 9, "4번째 성냥불 (료슈): 1-5 출혈 피해 없을 때만 보상, 화상 7 → 고정 피해 9")
+	var rt: Enemy = mf_in[0]
+	rt.global_position = player.global_position + Vector2(40, 0)
+	rt.hp = 9999
+	rt.status.clear()
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("fourth_match_flame_ryoshu") == 1 and rt.status_potency("burn") == 7 and player.last_match_fixed == 9 and rt.hp < 9999 - 9, "4번째 성냥불 (료슈): 화상 7 + 고정 피해 9")
+	rt.status.clear()
+	_ok(player.try_ego_id("fourth_match_flame_ryoshu") == -1, "4번째 성냥불 (료슈): 대기 시간")
+	rt.global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("fourth_match_flame_ryoshu") == 0 and player.ego_cd_ratio_id("fourth_match_flame_ryoshu") == 0.0, "4번째 성냥불 (료슈): 대상 없으면 대기 시간 안 씀")
+	# E.G.O 나사빠진 일격 (뫼르소): 맞히면 피해량·이동·공격 속도 +30%, 받는 피해 +300%, 스테이지 2 보상
+	_ok(str(Ego.get_def("screwloose_wallop")["sinner"]) == "meursault" and Ego.rewards_for_chapter("2").has("screwloose_wallop") and not Ego.starter_owned().has("screwloose_wallop"), "나사빠진 일격: 뫼르소의 E.G.O, 스테이지 2 보상")
+	rt.global_position = player.global_position + Vector2(30, 0)
+	rt.hp = 9999
+	player.ego_cd.clear()
+	player.screw_t = 0.0
+	var am_s := player.attack_mult()
+	_ok(player.try_ego_id("screwloose_wallop") == 1 and rt.hp < 9999 and player.screw_t > 7.9 and is_equal_approx(player.attack_mult(), am_s * 1.3) and is_equal_approx(player.screw_mult("speed_up"), 1.3) and is_equal_approx(player.screw_mult("attack_speed_up"), 1.3), "나사빠진 일격: 맞히면 피해량·이동·공격 속도 +30% (8초)")
+	var hp_sw := player.hp
+	player._invuln_t = 0.0
+	player.take_damage(5)
+	var lost_sw := hp_sw - player.hp
+	player.hp = hp_sw
+	player.screw_t = 0.0
+	player._invuln_t = 0.0
+	player.take_damage(5)
+	var lost_nw := hp_sw - player.hp
+	player.hp = player.max_hp
+	_ok(lost_sw >= lost_nw * 3, "나사빠진 일격: 받는 피해 +300%% (%d vs %d)" % [lost_sw, lost_nw])
+	rt.global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("screwloose_wallop") == 0 and player.screw_t == 0.0, "나사빠진 일격: 대상 없으면 안 씀")
+	# E.G.O 얼음다리 (로쟈): 침잠 5, 진동 폭발 1회
+	_ok(str(Ego.get_def("rime_shank")["sinner"]) == "rodya" and str(Ego.CHALLENGES["rime_shank"]["stage"]) == "2-12" and not Ego.starter_owned().has("rime_shank"), "얼음다리: 로쟈의 E.G.O, 2-12 도전 보상")
+	rt.global_position = player.global_position + Vector2(30, 0)
+	rt.hp = 9999
+	rt.status.clear()
+	rt.apply_status("tremor", 4, 3)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("rime_shank") == 1 and rt.status_potency("sinking") == 5 and player.last_tremor_burst == 1 and int(rt.status["tremor"]["count"]) == 1, "얼음다리: 침잠 5 + 진동 폭발 1회 (맞을 때 -1, 폭발 -1)")
+	rt.status.clear()
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("rime_shank") == 1 and player.last_tremor_burst == 0, "얼음다리: 진동이 없으면 폭발 없음")
+	rt.status.clear()
+	rt.global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("rime_shank") == 0, "얼음다리: 대상 없으면 안 씀")
+	# E.G.O 검은줄기 (오티스): 범위 안 적 전부 파열·출혈, 1-4 흑단여왕의 사과에게 안 맞고 클리어 보상
+	_ok(str(Ego.get_def("ebony_stem")["sinner"]) == "outis" and str(Ego.CHALLENGES["ebony_stem"]["stage"]) == "1-4" and Ego.challenge_rewards("1-4", {"hit_by_doom_calendar": true}).has("ebony_stem") and not Ego.challenge_rewards("1-4", {"hit_by_ebony_apple": true}).has("ebony_stem"), "검은줄기: 오티스의 E.G.O, 1-4 흑단여왕의 사과에게 맞으면 보상 없음 (다른 적은 상관없음)")
+	var es_list: Array = []
+	for nd: Node in get_nodes_in_group("enemies"):
+		if es_list.size() < 2:
+			es_list.append(nd)
+	(es_list[0] as Enemy).global_position = player.global_position + Vector2(50, 0)
+	(es_list[1] as Enemy).global_position = player.global_position + Vector2(80, 10)
+	for en: Enemy in es_list:
+		en.hp = 9999
+		en.status.clear()
+	player.ego_cd.clear()
+	var esn := player.try_ego_id("ebony_stem")
+	_ok(esn >= 2 and es_list.all(func(en: Enemy) -> bool: return en.status_potency("rupture") == 3 and en.status_potency("bleed") == 3 and en.hp < 9999), "검은줄기: 범위 안 적 전부 피해 + 파열 3·출혈 3 (%d명)" % esn)
+	for en: Enemy in es_list:
+		en.status.clear()
+	# E.G.O 눈속임 (그레고르): 진동 6 + 진동 폭발 1회, 스테이지 1 클리어 보상
+	_ok(str(Ego.get_def("legerdemain")["sinner"]) == "gregor" and Ego.rewards_for_chapter("1").has("legerdemain"), "눈속임: 그레고르의 E.G.O, 스테이지 1 보상")
+	rt.global_position = player.global_position + Vector2(30, 0)
+	rt.hp = 9999
+	rt.status.clear()
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("legerdemain") == 1 and rt.status_potency("tremor") == 6 and int(rt.status["tremor"]["count"]) == 2 and player.last_tremor_burst == 1, "눈속임: 진동 6 걸고 곧바로 진동 폭발 1회 (횟수 3 → 2)")
+	rt.status.clear()
+	rt.global_position = player.global_position + Vector2(600, 600)
+	for en: Enemy in es_list:
+		en.global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("legerdemain") == 0 and player.try_ego_id("ebony_stem") == 0, "눈속임·검은줄기: 대상 없으면 안 씀")
 	player.hp = player.max_hp
 	player.ego_cd.clear()
 	player.try_ego_id(Ego.SLOTS[1])
@@ -1116,11 +1197,54 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	# 획득
 	player.inventory.cards_owned = Cards.starter_owned()
 	player.inventory.deck = Cards.starter_deck()
+	player.inventory.ego_owned = Ego.starter_owned()  # 앞 테스트(1-5 클리어 등)에서 얻은 보상 E.G.O 비움
 	var got: Array = main.grant_identities("1")
 	_ok(got.size() == 3 and int(player.inventory.cards_owned["id_fa_lobotomy"]) == Cards.COPY_MAX and int(player.inventory.deck["id_ou_gcorp"]) == 1 and hud.is_dialog_open(), "스테이지 1 클리어: 3장씩 획득, 덱에 1장, 안내 창")
 	hud.close_dialog()
 	_ok(main.grant_identities("1").is_empty(), "이미 가진 인격 카드는 다시 안 줌")
-	_ok(player.inventory.owns_ego("fourth_match_flame"), "스테이지 1 클리어: E.G.O 4번째 성냥불 획득")
+	_ok(player.inventory.owns_ego("fourth_match_flame") and not player.inventory.owns_ego("fourth_match_flame_ryoshu"), "스테이지 1 클리어: E.G.O 4번째 성냥불(이상) 획득, 료슈 것은 도전 보상이라 따로")
+	# 도전 보상: 1-5 출혈 피해 없이 → 료슈 4번째 성냥불, 2-12 빙결 없이 → 로쟈 얼음다리
+	var si0: int = main.stage_index
+	var in_bus0: bool = main.in_bus
+	var dun0: bool = main.in_dungeon
+	main.in_bus = false
+	main.in_dungeon = false
+	main.stage_index = 4
+	main.stage_flags = {}
+	player.status["bleed"] = {"potency": 1, "count": 1}
+	player._trigger_status("bleed")
+	_ok(main.stage_id() == "1-5" and main.stage_flags.get("bleed", false) == true and main.grant_challenges().is_empty() and not player.inventory.owns_ego("fourth_match_flame_ryoshu"), "1-5 중 출혈 피해 받음 → 료슈 4번째 성냥불 없음")
+	main.stage_flags = {}
+	_ok(main.grant_challenges() == ["fourth_match_flame_ryoshu"] and player.inventory.owns_ego("fourth_match_flame_ryoshu"), "1-5 출혈 피해 없이 클리어 → 료슈 4번째 성냥불 획득")
+	main.stage_index = 3
+	main.stage_flags = {}
+	var eb: Enemy = get_nodes_in_group("enemies")[0] as Enemy
+	eb.hp = maxi(eb.hp, 100)
+	var key0 := eb.key
+	eb.key = "ebony_apple"
+	player._invuln_t = 0.0
+	eb.deal_damage(player, 1)
+	eb.key = key0
+	_ok(main.stage_id() == "1-4" and main.stage_flags.get("hit_by_ebony_apple", false) == true and main.grant_challenges().is_empty(), "1-4 중 흑단여왕의 사과에게 맞음 → 검은줄기 없음")
+	main.stage_flags = {"hit_by_doom_calendar": true}
+	_ok(main.grant_challenges() == ["ebony_stem"], "1-4 흑단여왕의 사과에게 안 맞고 클리어 → 검은줄기 획득")
+	player.hp = player.max_hp
+	main.stage_index = main.STAGES.size() - 1
+	main.stage_flags = {}
+	player.frozen_t = 0.0
+	player.freeze_hits = 0
+	for i in Dante.FREEZE_HITS:
+		player.add_freeze_hit()
+	_ok(main.stage_id() == "2-12" and main.stage_flags.get("freeze", false) == true and main.grant_challenges().is_empty(), "2-12 중 빙결 → 로쟈 얼음다리 없음")
+	player.frozen_t = 0.0
+	main.stage_flags = {}
+	main.grant_identities("", main.grant_challenges())
+	_ok(player.inventory.owns_ego("rime_shank") and hud.is_dialog_open(), "2-12 빙결 없이 클리어 → 로쟈 얼음다리 획득 + 안내 창")
+	hud.close_dialog()
+	main.stage_index = si0
+	main.in_bus = in_bus0
+	main.in_dungeon = dun0
+	player.hp = player.max_hp
 	_ok(Cards.validate(player.inventory.deck, player.inventory.cards_owned) == "" and Cards.deck_size(player.inventory.deck) == 27, "인격 카드가 든 덱도 규칙 통과 (27장)")
 	var inv2 := Inventory.new(40)
 	inv2.load_dict(player.inventory.to_dict())

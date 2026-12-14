@@ -155,7 +155,7 @@ func _refresh() -> void:
 		var eb: Button = _ego_buttons[eid]
 		eb.visible = inv.owns_ego(eid)
 		var slot := inv.ego_equipped.find(eid)
-		eb.text = ("%d %s" % [slot + 1, Ego.name_of(eid)]) if slot >= 0 else Ego.name_of(eid)
+		eb.text = ("%d %s" % [slot + 1, Ego.label_of(eid)]) if slot >= 0 else Ego.label_of(eid)
 		eb.modulate = Color(1.3, 1.2, 0.8) if eid == _ego_sel else (Color(1.15, 1.0, 0.6) if slot >= 0 else Color(0.75, 0.75, 0.78))
 	for i in _slot_buttons.size():
 		var s: Variant = inv.slots[i]
@@ -189,7 +189,7 @@ func _show_detail() -> void:
 		var d := Ego.get_def(_ego_sel)
 		var slot := player.inventory.ego_equipped.find(_ego_sel)
 		_icon.texture = null
-		_name.text = "E.G.O " + Ego.name_of(_ego_sel)
+		_name.text = "E.G.O " + Ego.label_of(_ego_sel)
 		_meta.text = "%s · 대기 %d초 · %s" % [Ego.SINNER_NAMES.get(str(d["sinner"]), ""), int(d["cooldown"]), ("%d번 칸 장착 중" % (slot + 1)) if slot >= 0 else "미장착"]
 		_desc.text = str(d["desc"]) + "\n\n장착은 최대 %d개. 장착한 E.G.O 만 화면 버튼과 키(E·R·T)로 쓸 수 있습니다." % Ego.EQUIP_MAX
 		_use_btn.text = "해제" if slot >= 0 else "장착"

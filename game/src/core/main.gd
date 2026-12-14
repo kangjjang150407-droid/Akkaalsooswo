@@ -101,6 +101,7 @@ func _ready() -> void:
 	layer.add_child(hud)
 	hud.bind(player)
 	player.died.connect(_on_player_died_main)
+	player.challenge_event.connect(_on_challenge_event)
 	hud.restart_requested.connect(_restart)
 	var list: Array = []
 	for st: Dictionary in STAGES:
@@ -207,9 +208,24 @@ func _clear_actors() -> void:
 		h.queue_free()
 
 
+## 도전 보상 기록: 이번 스테이지 중에 일어난 일 ("bleed" 출혈 피해, "freeze" 빙결). 스테이지를 시작할 때 비운다.
+var stage_flags := {}
+
+
+func _on_challenge_event(flag: String) -> void:
+	if not in_bus and not in_dungeon:
+		stage_flags[flag] = true
+
+
+## 이번 스테이지 도전 보상 E.G.O 를 준다 (얻은 id 목록)
+func grant_challenges() -> Array:
+	return Ego.challenge_rewards(stage_id(), stage_flags).filter(func(eid: String) -> bool: return player.inventory.grant_ego(eid))
+
+
 ## 스테이지 시작: 남은 적·예고 표시를 치우고 구성대로 적을 배치한다.
 func start_stage(index: int) -> void:
 	stage_index = clampi(index, 0, STAGES.size() - 1)
+	stage_flags = {}
 	var st: Dictionary = STAGES[stage_index]
 	_spawn_fight(st, st["theme"] != map.theme)
 	player.reset_rewind(1)  # 시계 되감기: 스테이지마다 1번
@@ -307,31 +323,35 @@ func _on_enemy_died(_e: Enemy) -> void:
 		if in_dungeon:
 			_dungeon_room_cleared()
 			return
+		var extra := grant_challenges()
 		if stage_index + 1 < STAGES.size():
-			_spawn_bus_on_field()
+			_spawn_bus_on_field(extra)
 		else:
 			var ch := chapter_of(stage_index)
-			grant_identities(ch)
+			grant_identities(ch, extra)
 			hud.show_stage_clear("스테이지 %s 클리어" % ch, "%s ~ %s 돌파" % [STAGES[first_of_chapter(ch)]["id"], stage_id()])
 
 
 ## 스테이지 클리어: 단테 가까운 곳에 메피스토펠레스가 도착한다. 타면 버스 거점으로.
-func _spawn_bus_on_field() -> void:
+func _spawn_bus_on_field(extra: Array = []) -> void:
 	var bus := Npc.bus()
 	bus.position = _bus_spot()
 	bus.interacted.connect(_on_npc)
 	world.add_child(bus)
 	GameAudio.play("stage_clear", 0.0)
 	if chapter_of(stage_index + 1) != chapter_of(stage_index):  # 큰 스테이지의 마지막 (예: 1-5 → 스테이지 2)
-		grant_identities(chapter_of(stage_index))
+		grant_identities(chapter_of(stage_index), extra)
 		hud.show_toast("스테이지 %s 클리어! 메피스토펠레스를 타고 스테이지 %s로" % [chapter_of(stage_index), chapter_of(stage_index + 1)])
 	else:
 		hud.show_toast("스테이지 %s 클리어 — 메피스토펠레스가 도착했다" % stage_id())
+		if not extra.is_empty():
+			grant_identities("", extra)
 
 
 ## 큰 스테이지 클리어 보상: 인격 카드 (사용자 지정 획득 조건). 3장을 갖고, 덱에 자리가 있으면 1장 넣는다.
 ## 이미 가진 카드는 다시 주지 않는다. 받은 카드 id 목록을 돌려준다.
-func grant_identities(ch: String) -> Array:
+## extra: 이미 준 도전 보상 E.G.O (같은 안내 창에 함께 보여 준다).
+func grant_identities(ch: String, extra: Array = []) -> Array:
 	var got: Array = []
 	var inv := player.inventory
 	for id: String in Cards.identities_for_chapter(ch):
@@ -342,11 +362,11 @@ func grant_identities(ch: String) -> Array:
 			inv.deck[id] = 1
 		got.append(id)
 	# E.G.O 보상 (예: 스테이지 1 → 이상 '4번째 성냥불', 사용자 지정)
-	var egos: Array = Ego.rewards_for_chapter(ch).filter(func(eid: String) -> bool: return inv.grant_ego(eid))
+	var egos: Array = Ego.rewards_for_chapter(ch).filter(func(eid: String) -> bool: return inv.grant_ego(eid)) + extra
 	if not got.is_empty() or not egos.is_empty():
 		var lines: Array = got.map(func(id: String) -> String: return "%s - %s" % [Cards.sinner_of(id), Cards.name_of(id)])
 		for eid: String in egos:
-			lines.append("E.G.O %s - %s" % [Ego.SINNER_NAMES.get(Ego.get_def(eid)["sinner"], ""), Ego.name_of(eid)])
+			lines.append("E.G.O %s - %s%s" % [Ego.SINNER_NAMES.get(Ego.get_def(eid)["sinner"], ""), Ego.name_of(eid), (" (%s!)" % Ego.CHALLENGES[eid]["text"]) if Ego.CHALLENGES.has(eid) else ""])
 		var tail := "\n\n도상구축 책상에서 덱을, 가방에서 E.G.O 장착을 조정할 수 있습니다." if not egos.is_empty() else "\n\n도상구축 책상에서 덱을 조정할 수 있습니다."
 		hud.show_dialog("인격 카드 획득" if egos.is_empty() else "스테이지 클리어 보상", "\n".join(lines) + tail, [["확인", null]])
 		GameAudio.play("card")

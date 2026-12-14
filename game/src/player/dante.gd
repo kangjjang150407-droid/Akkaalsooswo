@@ -8,6 +8,7 @@ extends CharacterBody2D
 signal hp_changed(hp: int, max_hp: int)
 signal sp_changed(sp: int)
 signal died
+signal challenge_event(flag: String)  ## 도전 보상 기록: "bleed"(출혈 피해) / "freeze"(빙결) / "hit_by_<적 key>"
 signal item_picked(id: String, count: int)
 signal shake_requested(amount: float)
 
@@ -102,11 +103,15 @@ const STAGGER_TAKEN := 1.5
 const STAGGER_REGEN := 1.0
 var stagger := 0.0      ## 쌓인 흐트러짐
 var stagger_t := 0.0    ## 흐트러진 남은 시간
+var last_tremor_burst := 0  ## 얼음다리 마지막 진동 폭발 횟수 (테스트용)
+var last_match_fixed := 0  ## 4번째 성냥불 (료슈) 마지막 고정 피해 (테스트용)
 var unhurt := true      ## 이번 전투(스테이지·던전 방)에서 아직 피해를 받지 않았다
 var chain_t := 0.0      ## 타인의 사슬: 단테가 주는 피해 감소 남은 시간
 var chain_down := 0.0
 var sack_t := 0.0       ## 시체자루: 단테가 주는 피해 증가 남은 시간
 var sack_up := 0.0
+var screw_t := 0.0      ## 나사빠진 일격: 남은 시간 (피해량·이동·공격 속도 증가, 받는 피해 증가)
+var screw_def: Dictionary = {}
 var last_sudden_debuff := ""  ## 어느날 갑자기: 마지막에 건 무작위 디버프 (테스트·표시용)
 var last_branch_bonus := 0.0  ## 지식나무의 가지: 마지막 사용 때 붙은 추가 피해량 (테스트·표시용)
 
@@ -169,6 +174,7 @@ func _physics_process(delta: float) -> void:
 	cards.tick(delta)
 	chain_t = maxf(0.0, chain_t - delta)
 	sack_t = maxf(0.0, sack_t - delta)
+	screw_t = maxf(0.0, screw_t - delta)
 	_snap_t -= delta
 	if _snap_t <= 0.0:
 		_snap_t = SNAP_EVERY
@@ -206,7 +212,7 @@ func _physics_process(delta: float) -> void:
 		_dodge_t -= delta
 		velocity = _dodge_dir * DODGE_SPEED
 	else:
-		velocity = input * SPEED * (1.0 + Gifts.total(gifts, "speed_mult"))
+		velocity = input * SPEED * (1.0 + Gifts.total(gifts, "speed_mult")) * screw_mult("speed_up")
 		if input.length() > 0.15:
 			facing = input.normalized()
 	move_and_slide()
@@ -351,7 +357,7 @@ func try_attack() -> int:
 		_attack_cd = ATTACK_COOLDOWN
 		npc.interact()
 		return 0
-	_attack_cd = ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult"))
+	_attack_cd = ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult")) / screw_mult("attack_speed_up")
 	if status.has("bleed"):  # 출혈: 움직여 공격하면 상처가 벌어진다
 		_trigger_status("bleed")
 		if not alive:
@@ -932,6 +938,144 @@ func try_ego_id(id: String) -> int:
 		shake_requested.emit(4.0 if bonus > 0.0 else 3.0)
 		Gfx.hit_stop(get_tree(), 0.1)
 		n = 1
+	elif id == "fourth_match_flame_ryoshu":
+		# 4번째 성냥불 (료슈): 가장 가까운 적에게 달려들어 베고 화상 7, 그 화상 수치로 고정 피해
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		MatchSlashVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -10))
+		GameAudio.play("swing_heavy")
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * (1.0 + float(d["dmg_up"])) * attack_mult()))), facing * 2.0)
+		if target.is_alive():
+			var bu: Array = d["burn"]
+			target.apply_status("burn", int(bu[0]), int(bu[1]))
+			last_match_fixed = Ego.burn_fixed_damage(target.status_potency("burn"), d)
+			target._trigger_status_dmg(last_match_fixed, Enemy.STATUS_COLORS["burn"])
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 4번째 성냥불", Color("#ff6a30"))
+		shake_requested.emit(6.0)
+		Gfx.hit_stop(get_tree(), 0.1)
+		n = 1
+	elif id == "legerdemain":
+		# 눈속임: 가장 가까운 적 하나를 후려치고 진동 6, 곧바로 진동 폭발 1회
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		LegerVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -8))
+		GameAudio.play("swing_heavy")
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
+		last_tremor_burst = 0
+		if target.is_alive():
+			var tr: Array = d["tremor"]
+			target.apply_status("tremor", int(tr[0]), int(tr[1]))
+			for i in int(d["tremor_burst"]):
+				if target.tremor_burst():
+					last_tremor_burst += 1
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 눈속임", Color("#e8d040"))
+		shake_requested.emit(5.0)
+		Gfx.hit_stop(get_tree(), 0.09)
+		n = 1
+	elif id == "ebony_stem":
+		# 검은줄기: 가장 가까운 적 둘레 바닥에서 줄기가 솟아 범위 안의 적 전부에 피해 + 파열·출혈
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		var center := target.global_position
+		EbonyVfx.spawn(fx, center, float(d["area"]))
+		GameAudio.play("swing_heavy")
+		var ru: Array = d["rupture"]
+		var bl: Array = d["bleed"]
+		for e: Node in get_tree().get_nodes_in_group("enemies"):
+			var en := e as Enemy
+			if en == null or not en.is_alive() or en.global_position.distance_to(center) - en.radius > float(d["area"]):
+				continue
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), Vector2(0, -1))
+			if en.is_alive():
+				en.apply_status("rupture", int(ru[0]), int(ru[1]))
+				en.apply_status("bleed", int(bl[0]), int(bl[1]))
+			n += 1
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 검은줄기", Color("#c8a0e8"))
+		shake_requested.emit(5.0)
+		Gfx.hit_stop(get_tree(), 0.08)
+	elif id == "rime_shank":
+		# 얼음다리: 뛰어올라 가장 가까운 적 하나를 내리찍고 침잠 5, 진동 폭발 1회
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		RimeVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -6))
+		GameAudio.play("swing_heavy")
+		GameAudio.play("freeze", 0.0)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
+		last_tremor_burst = 0
+		if target.is_alive():
+			var sk: Array = d["sinking"]
+			target.apply_status("sinking", int(sk[0]), int(sk[1]))
+			for i in int(d["tremor_burst"]):
+				if target.tremor_burst():
+					last_tremor_burst += 1
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 얼음다리", Color("#90e0ff"))
+		shake_requested.emit(5.0)
+		Gfx.hit_stop(get_tree(), 0.1)
+		n = 1
+	elif id == "screwloose_wallop":
+		# 나사빠진 일격: 가장 가까운 적 하나를 후려치고, 맞히면 단테가 강해지는 대신 받는 피해가 크게 는다
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		ScrewVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -10))
+		GameAudio.play("swing_heavy")
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 3.0)
+		screw_t = float(d["duration"])  # 강화는 때린 뒤부터
+		screw_def = d
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 나사빠진 일격", Color("#e060e0"))
+		DamageNumber.spawn(fx, global_position + Vector2(0, -52), "피해량·속도 +30%  받는 피해 +300%", Color("#60e8e0"))
+		shake_requested.emit(6.0)
+		Gfx.hit_stop(get_tree(), 0.1)
+		n = 1
 	elif id == "fourth_match_flame":
 		# 4번째 성냥불: 단테 둘레를 불길로 휩쓸어 반경 안의 적 전체에 피해 + 화상
 		var fx := get_parent()
@@ -1074,7 +1218,7 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	if not alive or _invuln_t > 0.0:
 		return false
 	# 방어구: 받는 피해 감소(최소 1), 기프트 배율
-	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * (1.0 - guard_amount if guard_t > 0.0 else 1.0))))
+	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * (1.0 - guard_amount if guard_t > 0.0 else 1.0)) * screw_mult("taken_up")))
 	if stagger_t > 0.0:
 		amount = int(round(amount * STAGGER_TAKEN))
 	unhurt = false
@@ -1129,6 +1273,7 @@ func recover_stagger(v: float) -> void:
 func begin_fight() -> void:
 	chain_t = 0.0
 	sack_t = 0.0
+	screw_t = 0.0
 	stagger = 0.0
 	stagger_t = 0.0
 	unhurt = true
@@ -1169,7 +1314,12 @@ func clear_status() -> void:
 func attack_mult() -> float:
 	var chain := 1.0 - chain_down if chain_t > 0.0 else 1.0  # 타인의 사슬: 자신의 피해량 -20%
 	var sack := 1.0 + sack_up if sack_t > 0.0 else 1.0  # 시체자루: 자신의 피해량 +20%
-	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * chain * sack
+	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * chain * sack * screw_mult("self_up")
+
+
+## 나사빠진 일격이 걸려 있으면 1 + 그 수치 (key: self_up / speed_up / attack_speed_up / taken_up), 아니면 1
+func screw_mult(key: String) -> float:
+	return 1.0 + float(screw_def.get(key, 0.0)) if screw_t > 0.0 else 1.0
 
 
 func add_damage_down(v: float) -> void:
@@ -1191,6 +1341,7 @@ func add_freeze_hit() -> void:
 	if freeze_hits >= FREEZE_HITS:
 		freeze_hits = 0
 		frozen_t = FREEZE_TIME
+		challenge_event.emit("freeze")
 		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "얼어붙음!", Color("#a8e0ff"))
 		GameAudio.play("freeze", 0.0)
 
@@ -1204,6 +1355,8 @@ func _trigger_status(kind: String) -> void:
 	st["count"] = int(st["count"]) - 1
 	if int(st["count"]) <= 0:
 		status.erase(kind)
+	if kind == "bleed" and dmg > 0:
+		challenge_event.emit("bleed")
 	hp = maxi(0, hp - dmg)
 	unhurt = false
 	_hurt_flash = 0.08
