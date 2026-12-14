@@ -932,6 +932,33 @@ func try_ego_id(id: String) -> int:
 		shake_requested.emit(4.0 if bonus > 0.0 else 3.0)
 		Gfx.hit_stop(get_tree(), 0.1)
 		n = 1
+	elif id == "fourth_match_flame":
+		# 4번째 성냥불: 단테 둘레를 불길로 휩쓸어 반경 안의 적 전체에 피해 + 화상
+		var fx := get_parent()
+		var r: float = d["radius"]
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		var hits: Array = []
+		for e: Node in get_tree().get_nodes_in_group("enemies"):
+			if e is Enemy and (e as Enemy).is_alive() and (e as Enemy).global_position.distance_to(global_position) - (e as Enemy).radius <= r:
+				hits.append(e)
+		if hits.is_empty():  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		MatchFlameVfx.spawn(fx, global_position + Vector2(0, -8), r, facing)
+		GameAudio.play("swing_heavy")
+		var bu: Array = d["burn"]
+		for en: Enemy in hits:
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var to := en.global_position - global_position
+			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), to.normalized() * 1.2 if to.length() > 0.01 else facing)
+			if en.is_alive():
+				en.apply_status("burn", int(bu[0]), int(bu[1]))
+			n += 1
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 4번째 성냥불", Color("#ff9a40"))
+		shake_requested.emit(5.0)
+		Gfx.hit_stop(get_tree(), 0.08)
 	elif id == "suddenly_one_day":
 		# 어느날 갑자기: 변한 팔을 뻗어 가장 가까운 적 하나를 후려치고 무작위 디버프 하나를 건다.
 		var fx := get_parent()

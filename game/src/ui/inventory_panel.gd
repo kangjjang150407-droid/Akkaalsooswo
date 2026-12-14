@@ -153,6 +153,7 @@ func _refresh() -> void:
 	_ego_title.text = "E.G.O 장착 %d/%d" % [inv.ego_equipped_count(), Ego.EQUIP_MAX]
 	for eid: String in _ego_buttons:
 		var eb: Button = _ego_buttons[eid]
+		eb.visible = inv.owns_ego(eid)
 		var slot := inv.ego_equipped.find(eid)
 		eb.text = ("%d %s" % [slot + 1, Ego.name_of(eid)]) if slot >= 0 else Ego.name_of(eid)
 		eb.modulate = Color(1.3, 1.2, 0.8) if eid == _ego_sel else (Color(1.15, 1.0, 0.6) if slot >= 0 else Color(0.75, 0.75, 0.78))

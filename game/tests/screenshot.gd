@@ -353,6 +353,7 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			player.try_ego_id("branch_of_knowledge")
 		"pathos": player.try_ego_id("to_pathos_mathos")
 		"sudden": player.try_ego_id("suddenly_one_day")
+		"match": player.try_ego_id("fourth_match_flame")
 		"rewind":
 			player.reset_rewind(1)
 			player.try_rewind()

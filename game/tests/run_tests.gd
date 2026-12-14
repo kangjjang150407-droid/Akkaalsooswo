@@ -880,6 +880,42 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
 	player.ego_cd.clear()
 	_ok(player.try_ego_id("suddenly_one_day") == 0 and player.ego_cd_ratio_id("suddenly_one_day") == 0.0, "어느날 갑자기: 대상 없으면 대기 시간 안 씀")
+	# E.G.O 4번째 성냥불 (이상): 광역, 화상 3, 스테이지 1 클리어 보상
+	var mf := Ego.get_def("fourth_match_flame")
+	_ok(Ego.SLOTS.has("fourth_match_flame") and str(mf["sinner"]) == "yi_sang" and str(Ego.REWARD_CHAPTER["fourth_match_flame"]) == "1", "4번째 성냥불: 이상의 E.G.O, 스테이지 1 보상")
+	var inv_m := Inventory.new(40)
+	_ok(not inv_m.owns_ego("fourth_match_flame") and inv_m.owns_ego("suddenly_one_day") and inv_m.toggle_ego("fourth_match_flame") == "아직 얻지 못한 E.G.O", "4번째 성냥불: 처음엔 없고 장착 불가")
+	_ok(inv_m.grant_ego("fourth_match_flame") and not inv_m.grant_ego("fourth_match_flame") and inv_m.owns_ego("fourth_match_flame"), "4번째 성냥불: 얻기 (한 번만)")
+	var inv_m2 := Inventory.new(40)
+	inv_m2.load_dict(inv_m.to_dict())
+	var inv_m3 := Inventory.new(40)
+	inv_m3.load_dict({"size": 40})
+	_ok(inv_m2.owns_ego("fourth_match_flame") and not inv_m3.owns_ego("fourth_match_flame") and inv_m3.owns_ego("bodysack"), "가진 E.G.O 저장/불러오기 (예전 저장은 처음 것만)")
+	var mf_in: Array = []
+	var mf_far: Enemy = null
+	var k_i := 0
+	for n: Node in get_nodes_in_group("enemies"):
+		var en := n as Enemy
+		en.status.clear()
+		en.hp = 9999
+		if k_i < 2:
+			en.global_position = player.global_position + Vector2(40 + k_i * 50, 10)
+			mf_in.append(en)
+		else:
+			en.global_position = player.global_position + Vector2(600, 600)
+			if mf_far == null:
+				mf_far = en
+		k_i += 1
+	var far_hp := mf_far.hp if mf_far != null else 0
+	player.ego_cd.clear()
+	var mh := player.try_ego_id("fourth_match_flame")
+	_ok(mh >= 2 and mf_in.all(func(en: Enemy) -> bool: return en.hp < 9999 and en.status_potency("burn") == 3) and (mf_far == null or mf_far.hp == far_hp), "4번째 성냥불: 반경 안 적 전체 피해 + 화상 3 (%d명)" % mh)
+	_ok(player.try_ego_id("fourth_match_flame") == -1 and player.ego_cd_ratio_id("fourth_match_flame") > 0.9, "4번째 성냥불: 대기 시간")
+	for n: Node in get_nodes_in_group("enemies"):
+		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+		(n as Enemy).status.clear()
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("fourth_match_flame") == 0 and player.ego_cd_ratio_id("fourth_match_flame") == 0.0, "4번째 성냥불: 대상 없으면 대기 시간 안 씀")
 	player.hp = player.max_hp
 	player.ego_cd.clear()
 	player.try_ego_id(Ego.SLOTS[1])
@@ -1084,6 +1120,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(got.size() == 3 and int(player.inventory.cards_owned["id_fa_lobotomy"]) == Cards.COPY_MAX and int(player.inventory.deck["id_ou_gcorp"]) == 1 and hud.is_dialog_open(), "스테이지 1 클리어: 3장씩 획득, 덱에 1장, 안내 창")
 	hud.close_dialog()
 	_ok(main.grant_identities("1").is_empty(), "이미 가진 인격 카드는 다시 안 줌")
+	_ok(player.inventory.owns_ego("fourth_match_flame"), "스테이지 1 클리어: E.G.O 4번째 성냥불 획득")
 	_ok(Cards.validate(player.inventory.deck, player.inventory.cards_owned) == "" and Cards.deck_size(player.inventory.deck) == 27, "인격 카드가 든 덱도 규칙 통과 (27장)")
 	var inv2 := Inventory.new(40)
 	inv2.load_dict(player.inventory.to_dict())

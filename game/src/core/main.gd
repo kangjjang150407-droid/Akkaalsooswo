@@ -115,6 +115,8 @@ func _ready() -> void:
 		for id: String in Cards.identities_for_chapter(str(ch_i)):
 			if int(player.inventory.cards_owned.get(id, 0)) == 0:
 				player.inventory.cards_owned[id] = Cards.COPY_MAX
+		for eid: String in Ego.rewards_for_chapter(str(ch_i)):
+			player.inventory.grant_ego(eid)
 	enter_bus(first)
 
 	if Tutorial.auto_open:
@@ -339,9 +341,14 @@ func grant_identities(ch: String) -> Array:
 		if Cards.deck_size(inv.deck) < Cards.DECK_MAX:
 			inv.deck[id] = 1
 		got.append(id)
-	if not got.is_empty():
-		var names: Array = got.map(func(id: String) -> String: return "%s - %s" % [Cards.sinner_of(id), Cards.name_of(id)])
-		hud.show_dialog("인격 카드 획득", "\n".join(names) + "\n\n도상구축 책상에서 덱을 조정할 수 있습니다.", [["확인", null]])
+	# E.G.O 보상 (예: 스테이지 1 → 이상 '4번째 성냥불', 사용자 지정)
+	var egos: Array = Ego.rewards_for_chapter(ch).filter(func(eid: String) -> bool: return inv.grant_ego(eid))
+	if not got.is_empty() or not egos.is_empty():
+		var lines: Array = got.map(func(id: String) -> String: return "%s - %s" % [Cards.sinner_of(id), Cards.name_of(id)])
+		for eid: String in egos:
+			lines.append("E.G.O %s - %s" % [Ego.SINNER_NAMES.get(Ego.get_def(eid)["sinner"], ""), Ego.name_of(eid)])
+		var tail := "\n\n도상구축 책상에서 덱을, 가방에서 E.G.O 장착을 조정할 수 있습니다." if not egos.is_empty() else "\n\n도상구축 책상에서 덱을 조정할 수 있습니다."
+		hud.show_dialog("인격 카드 획득" if egos.is_empty() else "스테이지 클리어 보상", "\n".join(lines) + tail, [["확인", null]])
 		GameAudio.play("card")
 	return got
 

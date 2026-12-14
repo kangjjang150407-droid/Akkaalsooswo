@@ -1036,6 +1036,18 @@ func _draw_ego_icon(id: String, c: Vector2, r: float, ready: bool) -> void:
 		"branch_of_knowledge": _draw_branch_icon(c, r, ready)
 		"to_pathos_mathos": _draw_pathos_icon(c, r, ready)
 		"suddenly_one_day": _draw_arm_icon(c, r, ready)
+		"fourth_match_flame": _draw_match_icon(c, r, ready)
+
+
+## 4번째 성냥불 버튼 아이콘: 성냥개비 + 끝의 큰 불꽃 + 불티.
+func _draw_match_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_line(c + Vector2(-r * 0.6, r * 0.75), c + Vector2(r * 0.05, -r * 0.05), Color(0.85, 0.78, 0.6, a), 2.0)
+	draw_circle(c + Vector2(r * 0.1, -r * 0.1), 2.2, Color(0.35, 0.1, 0.08, a))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.1, -r * 0.05), c + Vector2(-r * 0.25, -r * 0.4), c + Vector2(r * 0.1, -r * 0.95), c + Vector2(r * 0.55, -r * 0.35)]), Color(1.0, 0.45, 0.1, a))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.12, -r * 0.12), c + Vector2(-r * 0.05, -r * 0.35), c + Vector2(r * 0.12, -r * 0.65), c + Vector2(r * 0.32, -r * 0.33)]), Color(1.0, 0.85, 0.35, a))
+	draw_circle(c + Vector2(r * 0.6, r * 0.2), 1.3, Color(1.0, 0.6, 0.2, a))
+	draw_circle(c + Vector2(-r * 0.5, -r * 0.3), 1.0, Color(1.0, 0.6, 0.2, a))
 
 
 ## 어느날 갑자기 버튼 아이콘: 마디진 갈색 벌레 팔 + 붉은·녹색 얼룩.

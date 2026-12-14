@@ -111,7 +111,7 @@ func ids_of_type(type: String) -> Array:
 
 func to_dict() -> Dictionary:
 	return {"size": size, "slots": slots.duplicate(true), "equipment": equipment.duplicate(true),
-		"cards_owned": cards_owned.duplicate(), "deck": deck.duplicate(), "ego_equipped": ego_equipped.duplicate()}
+		"cards_owned": cards_owned.duplicate(), "deck": deck.duplicate(), "ego_equipped": ego_equipped.duplicate(), "ego_owned": ego_owned.duplicate()}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -120,13 +120,20 @@ func load_dict(d: Dictionary) -> void:
 	slots.resize(size)
 	cards_owned = _int_dict(d.get("cards_owned", Cards.starter_owned()))
 	deck = _int_dict(d.get("deck", Cards.starter_deck()))
+	# 가진 E.G.O: 저장에 없으면(예전 저장) 처음 것만. 처음부터 가지는 E.G.O 는 늘 넣는다 (새로 추가된 것 포함).
+	ego_owned = Ego.starter_owned()
+	var eo: Variant = d.get("ego_owned")
+	if eo is Array:
+		for v: Variant in eo:
+			if not Ego.get_def(str(v)).is_empty() and not ego_owned.has(str(v)):
+				ego_owned.append(str(v))
 	ego_equipped = Ego.default_equipped()
 	var ee: Variant = d.get("ego_equipped")
 	if ee is Array:
 		ego_equipped = []
 		for v: Variant in ee:
 			var id := str(v)
-			ego_equipped.append(id if not Ego.get_def(id).is_empty() and not ego_equipped.has(id) else "")
+			ego_equipped.append(id if ego_owned.has(id) and not ego_equipped.has(id) else "")
 		ego_equipped.resize(Ego.EQUIP_MAX)
 		for i in Ego.EQUIP_MAX:
 			if ego_equipped[i] == null:
@@ -148,6 +155,21 @@ var equipment := {"weapon": null, "armor": null}
 
 ## E.G.O 장착 칸 (최대 3, 빈 칸은 ""). 가방에서 장착·해제한다. 가방과 함께 저장된다.
 var ego_equipped: Array = Ego.default_equipped()
+## 가진 E.G.O id 목록 (보상 E.G.O 는 얻은 뒤에 들어온다). 가방과 함께 저장된다.
+var ego_owned: Array = Ego.starter_owned()
+
+
+func owns_ego(id: String) -> bool:
+	return ego_owned.has(id)
+
+
+## E.G.O 를 얻는다. 새로 얻었으면 true.
+func grant_ego(id: String) -> bool:
+	if Ego.get_def(id).is_empty() or ego_owned.has(id):
+		return false
+	ego_owned.append(id)
+	changed.emit()
+	return true
 
 
 func is_ego_equipped(id: String) -> bool:
@@ -162,6 +184,8 @@ func ego_equipped_count() -> int:
 func toggle_ego(id: String) -> String:
 	if Ego.get_def(id).is_empty():
 		return "없는 E.G.O"
+	if not ego_owned.has(id):
+		return "아직 얻지 못한 E.G.O"
 	var i := ego_equipped.find(id)
 	if i >= 0:
 		ego_equipped[i] = ""

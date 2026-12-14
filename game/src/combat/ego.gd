@@ -23,6 +23,8 @@ extends RefCounted
 ## 어느날 갑자기: 그레고르의 E.G.O (사용자 제공 이름·일러스트·영상). "적중 시 화상·출혈·진동·파열·침잠 중 무작위 디버프 하나 부여" 는 사용자 지정,
 ##   사거리·피해 배율·디버프 위력 4·횟수 3·대기 시간은 게임 오리지널.
 ## 표상 방출기: 파우스트의 E.G.O (사용자 제공 이름). "광역 딜링기" 는 사용자 지정, 세부 수치는 게임 오리지널.
+## 4번째 성냥불: 이상의 E.G.O (사용자 제공 이름·일러스트·영상). "광역기, 적중 시 화상 3 부여, 스테이지 1 클리어 보상" 은 사용자 지정,
+##   반경·피해 배율·화상 횟수 3·대기 시간은 게임 오리지널.
 
 const DEFS := {
 	"crow_eye_view": {
@@ -88,17 +90,34 @@ const DEFS := {
 		"desc": "변해 버린 팔을 길게 뻗어 가장 가까운 적 하나를 후려쳐 피해 (기본 공격의 300%), 화상·출혈·진동·파열·침잠 중 무작위 하나 4 (3회)",
 		"cooldown": 18.0, "range": 120.0, "mult": 3.0, "debuffs": ["burn", "bleed", "tremor", "rupture", "sinking"], "potency": 4, "count": 3,
 	},
+	"fourth_match_flame": {
+		"name": "4번째 성냥불", "sinner": "yi_sang",
+		"desc": "둘레를 불길로 크게 휩쓸어 반경 안의 적 전체에 피해 (기본 공격의 300%), 맞은 적에게 화상 3 (3회)",
+		"cooldown": 24.0, "radius": 130.0, "mult": 3.0, "burn": [3, 3],
+	},
 }
 ## 가진 E.G.O 전체 (가방의 E.G.O 목록 순서). 장착은 최대 EQUIP_MAX 개 (사용자 지정),
 ## 장착한 것만 화면 오른쪽 E.G.O 버튼 3칸·키(E/R/T)에 나온다.
 const EQUIP_MAX := 3
 const SINNER_NAMES := {"yi_sang": "이상", "faust": "파우스트", "don_quixote": "돈키호테", "ryoshu": "료슈", "meursault": "뫼르소", "hong_lu": "홍루", "heathcliff": "히스클리프", "ishmael": "이스마엘", "rodya": "로쟈", "sinclair": "싱클레어", "outis": "오티스", "gregor": "그레고르"}
-const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho", "samra_yeomsang", "chains_of_others", "heohwangyeong", "bodysack", "snagharpoon", "what_is_cast", "branch_of_knowledge", "to_pathos_mathos", "suddenly_one_day"]
+const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho", "samra_yeomsang", "chains_of_others", "heohwangyeong", "bodysack", "snagharpoon", "what_is_cast", "branch_of_knowledge", "to_pathos_mathos", "suddenly_one_day", "fourth_match_flame"]
+## 큰 스테이지 클리어 보상으로 얻는 E.G.O (사용자 지정): id → 스테이지 번호. 그 외는 처음부터 가진다.
+const REWARD_CHAPTER := {"fourth_match_flame": "1"}
 
 
 ## 처음 장착: 앞의 3개 (예전 저장의 E.G.O 칸 그대로)
 static func default_equipped() -> Array:
 	return SLOTS.slice(0, EQUIP_MAX)
+
+
+## 처음부터 가진 E.G.O (보상 E.G.O 제외, SLOTS 순서)
+static func starter_owned() -> Array:
+	return SLOTS.filter(func(id: String) -> bool: return not REWARD_CHAPTER.has(id))
+
+
+## 큰 스테이지 ch 클리어로 얻는 E.G.O id 목록
+static func rewards_for_chapter(ch: String) -> Array:
+	return SLOTS.filter(func(id: String) -> bool: return str(REWARD_CHAPTER.get(id, "")) == ch)
 
 
 static func get_def(id: String) -> Dictionary:
