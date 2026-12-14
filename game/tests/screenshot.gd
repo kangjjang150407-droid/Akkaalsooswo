@@ -11,6 +11,8 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := args[0] if args.size() > 0 else "user://shot.png"
 	var mode := args[1] if args.size() > 1 else "field"
+	var clean := mode.ends_with("_clean")  # 홍보 이미지용: HUD·피해 숫자 없이 장면만
+	mode = mode.trim_suffix("_clean")
 	Tutorial.auto_open = false
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -280,6 +282,15 @@ func _run() -> void:
 		player.try_ego_id(Ego.SLOTS[0])
 		for i in 14:
 			await physics_frame
+	if clean:
+		main.hud.visible = false
+		var stack: Array[Node] = [root]
+		while not stack.is_empty():
+			var nd: Node = stack.pop_back()
+			if nd is DamageNumber:
+				nd.queue_free()
+			else:
+				stack.append_array(nd.get_children())
 	for i in 4:
 		await process_frame
 	await RenderingServer.frame_post_draw
