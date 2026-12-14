@@ -39,10 +39,10 @@ static func style_of(key: String) -> Array:
 
 
 ## 근접 공격을 휘두르는 순간 (맞든 안 맞든).
-static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: float, boss: bool) -> EnemyAttackVfx:
+static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: float, boss: bool, style_override: String = "") -> EnemyAttackVfx:
 	var st := style_of(key)
-	var v := _make(parent, st[0], Color(st[1]), pos, d, reach_v, boss)
-	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34}.get(v.style, 0.38)
+	var v := _make(parent, style_override if style_override != "" else str(st[0]), Color(st[1]), pos, d, reach_v, boss)
+	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34, "nail": 0.7}.get(v.style, 0.38)
 	var tip := pos + d * reach_v * 0.9 + Vector2(0, -8)
 	match v.style:
 		"blunt":
@@ -52,7 +52,7 @@ static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: 
 				Shockwave.spawn(parent, tip + Vector2(0, 8), reach_v * (1.2 if boss else 0.8), 0.01, 0.3)
 		"heavy":
 			Sparks.burst(parent, tip, v.color, 16 if boss else 11, 80.0, 200.0, 0.3, d, 0.7, 1.4, Vector2(0, 120))
-		"thrust":
+		"thrust", "nail":
 			Sparks.burst(parent, tip + d * 6.0, v.color, 9, 80.0, 160.0, 0.2, d, 0.35, 1.2, Vector2.ZERO)
 		_:
 			Sparks.burst(parent, tip, v.color, 8, 60.0, 150.0, 0.2, d.rotated(0.9), 0.5, 1.1, Vector2(0, 80))
@@ -69,8 +69,8 @@ static func charge(parent: Node, key: String, pos: Vector2, time: float, boss: b
 ## 범위 공격 발동: ring(충격파) / erupt(솟구치는 덩굴) / smash(내려찍기) / line(꿰뚫기).
 static func hazard(parent: Node, kind: String, pos: Vector2, col: Color, r: float, d: Vector2 = Vector2.RIGHT, length: float = 0.0) -> EnemyAttackVfx:
 	var v := _make(parent, "hz_" + kind, col, pos, d, r, false)
-	v.life = 0.55
-	v.reach = r if kind != "line" else length
+	v.life = 0.55 if kind != "nail" else 0.9
+	v.reach = r if not kind in ["line", "nail", "devour"] else length
 	match kind:
 		"ring":
 			Sparks.burst(parent, pos, col, 16, 80.0, 180.0, 0.35, Vector2.ZERO, PI, 1.4, Vector2.ZERO, 3.0)
@@ -83,7 +83,7 @@ static func hazard(parent: Node, kind: String, pos: Vector2, col: Color, r: floa
 			Sparks.burst(parent, pos, Color(0.7, 0.62, 0.5, 0.7), 10, 20.0, 70.0, 0.5, Vector2.ZERO, PI, 2.4, Vector2(0, -20), 6.0)
 			if Gfx.high:
 				Shockwave.spawn(parent, pos, r * 1.4, 0.014, 0.35)
-		"line":
+		"line", "nail", "devour":
 			Sparks.burst(parent, pos + d * length, col, 8, 60.0, 140.0, 0.3, d, 0.5, 1.3, Vector2.ZERO)
 	return v
 
@@ -122,6 +122,22 @@ func _draw_base() -> void:
 			var arc := _arc_pts(p, k)
 			if arc.size() > 1:
 				draw_polyline(arc, Color(0.05, 0.03, 0.03, 0.35 * a), (6.0 if style == "heavy" else 4.0) * k)
+		"nail", "hz_nail":  # 박힌 검은 못 (천천히 사라진다)
+			var at := dir * reach * (0.9 if style == "nail" else 1.0) + (Vector2(0, -6) if style == "nail" else Vector2.ZERO)
+			var shown := clampf((p - (0.25 if style == "nail" else 0.15)) * 6.0, 0.0, 1.0)
+			if shown > 0.0:
+				var ca := Color(0.06, 0.05, 0.05, minf(1.0, a * 2.0) * shown)
+				draw_line(at - dir * 14.0, at + dir * 2.0, ca, 3.0)
+				draw_line(at - dir * 14.0 + Vector2(-dir.y, dir.x) * 4.0, at - dir * 14.0 - Vector2(-dir.y, dir.x) * 4.0, ca, 3.0)
+		"hz_devour":  # 뻗었다 오므라드는 붉은 손들
+			var perp := Vector2(-dir.y, dir.x)
+			var ext := sin(minf(1.0, p * 1.4) * PI) * reach
+			for i in 3:
+				var off := perp * (i - 1) * 6.0
+				var tip := dir * ext + off * (1.0 + p)
+				draw_line(off * 0.3, tip, Color(0.6, 0.06, 0.1, a), 3.0)
+				for f in 3:
+					draw_line(tip, tip + (dir.rotated(-0.7 + f * 0.7)) * 5.0, Color(0.75, 0.12, 0.14, a), 1.5)
 		"hz_erupt":  # 솟구친 가시 덩굴
 			for i in 6:
 				var ang := TAU * i / 6.0 + _seed
@@ -171,8 +187,8 @@ func draw_glow(ci: CanvasItem) -> void:
 			for i in 4:  # 충격 별
 				var d := Vector2.RIGHT.rotated(_seed + i * PI / 2.0)
 				Fx.streak(ci, tip, tip + d * (10.0 + 22.0 * q) * k, 3.0, Color(1, 1, 1, a * 0.9))
-		"thrust":
-			var q := Fx.ease_out(minf(1.0, p * 2.5))
+		"thrust", "nail":
+			var q := Fx.ease_out(minf(1.0, p * (2.5 if style == "thrust" else 5.0)))
 			var a0 := dir * reach * 0.2 + Vector2(0, -8)
 			var a1 := a0 + dir * reach * 1.5 * q
 			Fx.streak(ci, a0, a1, 7.0 * k * a, Color(color, a))
@@ -206,6 +222,14 @@ func draw_glow(ci: CanvasItem) -> void:
 		"hz_erupt", "hz_smash":
 			Fx.glow(ci, Vector2.ZERO, reach * (1.2 - 0.4 * p), Color(color, a * 0.55))
 			Fx.ring(ci, Vector2.ZERO, reach * (0.6 + 0.6 * Fx.ease_out(p)), 2.0 * a, Color(color, a), 0.6)
+		"hz_nail":  # 날아가는 못: 빛줄기가 끝까지 빠르게 그어진다
+			var q := Fx.ease_out(minf(1.0, p * 5.0))
+			Fx.streak(ci, dir * reach * maxf(0.0, q - 0.45), dir * reach * q, 6.0 * a + 1.0, Color(color, a))
+			Fx.streak(ci, dir * reach * maxf(0.0, q - 0.3), dir * reach * q, 2.0 * a + 0.5, Color(1, 1, 1, a))
+			Fx.glow(ci, dir * reach * q, 12.0, Color(color, a * 0.8))
+			Fx.star(ci, dir * reach * q, 10.0 * a, Color(1, 1, 1, a))
+		"hz_devour":
+			Fx.glow(ci, dir * reach * 0.5, reach * 0.5, Color(color, a * 0.25))
 		"hz_line":
 			var perp := Vector2(-dir.y, dir.x)
 			var w := 6.0 * a + 1.0

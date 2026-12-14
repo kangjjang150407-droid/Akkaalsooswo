@@ -1287,6 +1287,19 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	kr.deal_damage(player, 50)
 	var dealt := hp_k - player.hp
 	_ok(dealt >= int(round(50 * kr.damage_mult() * 1.2)) - Crafting.defense_bonus(player.inventory) - 1 and player.status_potency("bleed") == 20, "크로머: 출혈 18 → 피해량 +20%%, 적중 시 출혈 3 (최대 20) (%d)" % dealt)
+	# 1페이즈 공격: 못 박기 ↔ 못 던지기
+	var moves: Array = []
+	for k in 3:
+		kr._begin_windup(player, player.global_position - kr.global_position)
+		moves.append(kr._move)
+		kr.state = Enemy.State.CHASE
+	_ok(moves == ["nail", "nail_throw", "nail"] and kr._next_range() > 100.0, "크로머 공격: 못 박기 → 못 던지기 차례로 (던지기는 멀리서)")
+	var throws := 0
+	for h: Node in kr._hazard_parent().get_children():
+		if h is EnemyHazard and (h as EnemyHazard).fx_kind == "nail":
+			throws += 1
+			h.queue_free()
+	_ok(throws == 1, "못 던지기: 일직선 예고 후 날아감")
 	kr.take_hit(99999, Vector2.RIGHT)
 	_ok(kr.is_alive() and kr.hp == 1 and kr.state == Enemy.State.TRANSFORM, "크로머: 쓰러질 피해 → 체력 1에서 버팀 + 변신 시작")
 	kr._finish_transform()
@@ -1295,6 +1308,24 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	kr.take_hit(1, Vector2.RIGHT)
 	kr.take_hit(1, Vector2.RIGHT)
 	_ok(player.status_potency("bleed") == 5, "온전한 인간을 꿈꾸는 크로머: 맞으면 단테에게 출혈 5 (0.5초에 한 번)")
+	# 2페이즈 공격: 돌진 → 섭취 → 타격, 섭취는 단테를 바로 앞으로 끌어당긴다
+	kr._pattern_i = 0
+	var moves2: Array = []
+	for k in 3:
+		kr._begin_windup(player, player.global_position - kr.global_position)
+		moves2.append(kr._move)
+		kr.state = Enemy.State.CHASE
+	for h: Node in kr._hazard_parent().get_children():
+		if h is EnemyHazard:
+			h.queue_free()
+	_ok(moves2 == ["lunge", "devour", "strike"], "온전한 인간을 꿈꾸는 크로머 공격: 돌진 → 섭취 → 타격")
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	player.global_position = kr.global_position + Vector2(70, 0)
+	var far0 := player.global_position.distance_to(kr.global_position)
+	kr._devour(player)
+	await create_timer(0.3).timeout
+	_ok(player.global_position.distance_to(kr.global_position) < far0 - 30.0 and player.hp < player.max_hp, "섭취: 맞으면 단테를 끌어당김 + 피해")
 	player.clear_status()
 	player.hp = player.max_hp
 	player.apply_status("bleed", 10, 5)

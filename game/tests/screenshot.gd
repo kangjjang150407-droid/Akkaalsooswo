@@ -354,8 +354,10 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		EnemyAttackVfx.charge(fx, ek, src + Vector2(-8, 0), 0.12, false)
 		EnemyAttackVfx.swing(fx, ek, src, Vector2.LEFT, 28.0, ek.contains("mid") or ek.contains("boss"))
 		EnemyAttackVfx.hit_player(fx, ek, player.global_position + Vector2(0, -10), Vector2.LEFT, false, Enemy.STATUS_COLORS["bleed"])
+	if name == "kr_nail":  # 크로머 못 박기
+		EnemyAttackVfx.swing(fx, "kromer", player.global_position + Vector2(34, 2), Vector2.LEFT, 30.0, true, "nail")
 	if name.begins_with("hz_"):  # 범위 공격 발동: hz_ring / hz_erupt / hz_smash / hz_line
-		EnemyAttackVfx.hazard(fx, name.substr(3), player.global_position + Vector2(40, 0), Color("#d8d0ff") if name == "hz_ring" else Color("#e0a060"), 30.0, Vector2.RIGHT, 90.0)
+		EnemyAttackVfx.hazard(fx, name.substr(3), player.global_position + Vector2(40, 0), {"hz_ring": Color("#d8d0ff"), "hz_nail": Color("#f0d060"), "hz_devour": Color("#ff3a3a")}.get(name, Color("#e0a060")), 30.0, Vector2.RIGHT, 90.0)
 	match name:
 		"slash": SlashVfx.spawn(fx, at, Vector2.RIGHT, Color(1, 0.85, 0.7), 26.0)
 		"thrust": SlashVfx.spawn_thrust(fx, player.global_position + Vector2(6, -10), Vector2.RIGHT, Color(0.7, 0.85, 1.0), 40.0)

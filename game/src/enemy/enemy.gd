@@ -23,6 +23,8 @@ const STAGGER_RATIO := 0.35   ## 보스: 최대 체력의 35% 만큼 피해가 �
 const STAGGER_TIME := 3.0     ## 흐트러진 동안 행동 불가
 const STAGGER_TAKEN := 1.5    ## 흐트러진 동안 받는 피해 +50%
 
+var _pattern_i := 0  ## pattern: 다음에 쓸 공격 차례
+var _move := ""  ## 지금 예고 중인 공격 (pattern 이 없으면 def["attack"])
 var _hurt_inflict_cd := 0.0  ## hurt_inflict 재발동 대기
 var weapon_turn := 0  ## inflict_cycle: 다음 공격에 쓸 무기 차례
 var key := "backstreet_rat"
@@ -221,7 +223,7 @@ func _physics_process(delta: float) -> void:
 		State.CHASE:
 			if not target_alive or (not always_aggro and dist > LOSE_RANGE):
 				state = State.IDLE
-			elif dist <= float(def["range"]):
+			elif dist <= _next_range():
 				_begin_windup(target, to)
 			velocity = (to.normalized() * speed if dist > 1.0 else Vector2.ZERO) + _knock
 		State.WINDUP:
@@ -275,7 +277,22 @@ func _keep_on_floor() -> void:
 	_knock = Vector2.ZERO
 
 
+## pattern: [[공격 이름, 사거리], ...] 을 차례로 쓴다 (크로머). 없으면 def["attack"] / def["range"].
+func _next_move() -> Array:
+	if def.has("pattern"):
+		var pt: Array = def["pattern"]
+		return pt[_pattern_i % pt.size()]
+	return [def["attack"], def["range"]]
+
+
+func _next_range() -> float:
+	return float(_next_move()[1])
+
+
 func _begin_windup(target: Node2D, to: Vector2) -> void:
+	_move = str(_next_move()[0])
+	if def.has("pattern"):
+		_pattern_i += 1
 	state = State.WINDUP
 	_t = def["windup"]
 	_alert.visible = true
@@ -286,7 +303,22 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 	if def["attack"] != "none":  # 예고: 무기 끝에 빛이 모인다
 		var cd := to.normalized() if to.length() > 1.0 else Vector2.RIGHT
 		EnemyAttackVfx.charge(self, key, cd * radius * 1.6, _t, is_boss() or def["attack"] in ["shockwave", "ebony", "smash"])
-	match def["attack"]:
+	match _move:
+		"nail_throw":  # 크로머: 못을 던진다 (예고: 바닥에 일직선 표시)
+			var h := EnemyHazard.spawn(_hazard_parent(), self, "line", global_position + Vector2(0, -6), def["damage"], _t)
+			h.dir = to.normalized() if to.length() > 1.0 else Vector2.RIGHT
+			h.length = 130.0
+			h.width = 8.0
+			h.color = Color("#f0d060")
+			h.fx_kind = "nail"
+		"devour":  # 온전한 인간을 꿈꾸는 크로머: 배의 손을 뻗어 끌어당겨 섭취한다
+			var h := EnemyHazard.spawn(_hazard_parent(), self, "line", global_position + Vector2(0, -6), def["damage"], _t)
+			h.dir = to.normalized() if to.length() > 1.0 else Vector2.RIGHT
+			h.length = 90.0
+			h.width = 16.0
+			h.color = Color("#ff3a3a")
+			h.fx_kind = "devour"
+			h.hit_method = "_devour"
 		"shockwave":  # 소리를 지르며 퍼지는 충격파: 예고 동안 바닥에 범위 표시
 			var h := EnemyHazard.spawn(_hazard_parent(), self, "ring", global_position, def["damage"], _t)
 			h.radius = def["hit_range"]
@@ -323,9 +355,10 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 		_trigger_status("bleed")
 		if not is_alive():
 			return
-	match def["attack"]:
-		"melee":
-			EnemyAttackVfx.swing(get_parent(), key, global_position, to.normalized() if to.length() > 1.0 else (Vector2.LEFT if _sprite.flip_h else Vector2.RIGHT), float(def["hit_range"]), is_boss())
+	match _move:
+		"melee", "nail", "strike":
+			var sty := {"nail": "nail", "strike": "heavy"}.get(_move, "") as String
+			EnemyAttackVfx.swing(get_parent(), key, global_position, to.normalized() if to.length() > 1.0 else (Vector2.LEFT if _sprite.flip_h else Vector2.RIGHT), float(def["hit_range"]), is_boss(), sty)
 			if target_alive and dist <= float(def["hit_range"]):
 				deal_damage(target, def["damage"])
 		"lunge":
@@ -333,6 +366,9 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 			_t = LUNGE_TIME
 			_lunge_hit = false
 			_attack_anim_t = LUNGE_TIME
+			if _move != def["attack"]:  # pattern 의 돌진: 지금 향한 쪽으로
+				_lunge_dir = to.normalized() if to.length() > 1.0 else _lunge_dir
+				GameAudio.play("warn", 0.0)
 			if Gfx.high:  # 돌진 잔상
 				Fx.ghosts(get_parent(), _sprite.sprite_frames.get_frame_texture("attack", 0), global_position + _lunge_dir * 16.0, _lunge_dir, Color(EnemyAttackVfx.style_of(key)[1]), 3, 10.0)
 			return
@@ -340,6 +376,18 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 			pass  # 범위 공격은 EnemyHazard 가 판정한다
 	state = State.RECOVER
 	_t = def["recover"]
+
+
+## 끌어당겨 섭취 (온전한 인간을 꿈꾸는 크로머): 맞으면 단테를 바로 앞까지 끌어당긴다.
+func _devour(target: Node2D) -> void:
+	if not deal_damage(target, def["damage"]):
+		return
+	var to := global_position - target.global_position
+	var dest := global_position - to.normalized() * (radius + 10.0)
+	var tw := target.create_tween()
+	tw.tween_property(target, "global_position", dest, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "섭취!", Color("#ff4a4a"))
+	GameAudio.play("hit", 0.0)
 
 
 ## 단테에게 피해를 준다. 회피 무적이면 아무 효과도 없다.

@@ -231,6 +231,7 @@ const DEFS := {
 		"attack": "melee", "range": 22.0, "hit_range": 30.0, "windup": 0.55, "recover": 0.65,
 		"radius": 8.0, "faction": "n_corp", "boss": true, "knock_resist": 0.7,
 		"inflict": ["bleed", 3, 3], "bleed_scale": [9, 0.1], "transform_into": "kromer2",
+		"pattern": [["nail", 22.0], ["nail_throw", 110.0]],  # 사용자 지정: 못을 박음 / 못 던지기 (번갈아)
 	},
 	# 사용자 지정: 적중 시 출혈 3, 피격 시 출혈 5 부여, 대상의 출혈 5당 피해량 +10%.
 	# hurt_inflict: 맞을 때 때린 단테에게 부여 [상태, 위력, 횟수, 재발동 대기(초)] — 대상·대기 시간은 게임 오리지널(해석).
@@ -239,6 +240,7 @@ const DEFS := {
 		"attack": "melee", "range": 34.0, "hit_range": 44.0, "windup": 0.7, "recover": 0.75,
 		"radius": 14.0, "faction": "n_corp", "boss": true, "knock_resist": 1.0, "defense": 0.2,
 		"inflict": ["bleed", 3, 3], "bleed_scale": [5, 0.1], "hurt_inflict": ["bleed", 5, 3, 0.5],
+		"pattern": [["lunge", 70.0], ["devour", 80.0], ["strike", 34.0]],  # 사용자 지정: 돌진 / 배의 손으로 끌어당겨 섭취 / 타격
 	},
 }
 

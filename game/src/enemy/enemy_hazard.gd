@@ -12,6 +12,7 @@ var telegraph := 0.8
 var damage := 10
 var color := Color("#ff4a3a")
 var owner_ref: WeakRef
+var hit_method := ""  ## 비우지 않으면 주인의 이 함수로 맞힘을 처리 (예: 크로머의 섭취)
 var fx_kind := ""  ## 발동 연출 (비우면 kind 로 정함: ring→ring, line→line, circle→erupt)
 
 var _t := 0.0
@@ -70,7 +71,10 @@ func _fire() -> void:
 	var target := get_tree().get_first_node_in_group("player") as Node2D
 	if target and target.get("alive") == true and covers(target.global_position):
 		var o: Object = owner_ref.get_ref()
-		o.deal_damage(target, damage)
+		if hit_method != "":
+			o.call(hit_method, target)
+		else:
+			o.deal_damage(target, damage)
 
 
 func _draw() -> void:
