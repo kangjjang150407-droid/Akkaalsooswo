@@ -24,6 +24,7 @@ const STYLE := {
 	"k_extract1": ["blunt", "#b8f03a"], "k_extract2": ["blunt", "#b8f03a"],
 	"n_small_hammer": ["blunt", "#ff4a3a"], "n_mid_hammer": ["heavy", "#ff3a3a"], "guido": ["thrust", "#ff2a3a"],
 	"kromer": ["thrust", "#f0d060"], "kromer2": ["claw", "#ff3a3a"],
+	"four_beast": ["claw", "#ff3a3a"], "heretic_inquisitor": ["heavy", "#ff5a7a"], "writhing_beast": ["claw", "#9ae04a"],
 }
 
 var style := "slash"

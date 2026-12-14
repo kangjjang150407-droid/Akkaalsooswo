@@ -98,7 +98,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 37, "적 37종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3 미리보기: 7) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 40, "적 40종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3 미리보기: 10) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1212,7 +1212,7 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	print("== 스테이지 3 미리보기: 배경 6종 · K사 적출직")
 	_ok(Stage3Art.THEMES.all(func(t: String) -> bool: return Stage2Art.has(t) and StageArt.tileset(t) != null and StageArt.prop_kinds(t).size() > 0), "스테이지 3 배경 6종 그림")
-	_ok(main.STAGES.all(func(st: Dictionary) -> bool: return not Stage3Art.has(st["theme"]) and not str(st["enemies"]).contains("k_extract") and not str(st["enemies"]).contains("n_small") and not str(st["enemies"]).contains("n_mid") and not str(st["enemies"]).contains("guido") and not str(st["enemies"]).contains("kromer")), "스테이지 3 배경·적은 아직 어느 스테이지에도 없음")
+	_ok(main.STAGES.all(func(st: Dictionary) -> bool: return not Stage3Art.has(st["theme"]) and not str(st["enemies"]).contains("k_extract") and not str(st["enemies"]).contains("n_small") and not str(st["enemies"]).contains("n_mid") and not str(st["enemies"]).contains("guido") and not str(st["enemies"]).contains("kromer") and not str(st["enemies"]).contains("beast") and not str(st["enemies"]).contains("inquisitor")), "스테이지 3 배경·적은 아직 어느 스테이지에도 없음")
 	_ok(EnemyArt.frames("k_extract1") != null and EnemyArt.frames("k_extract2") != null, "K사 1·2등급 적출직 그림")
 	var en: Enemy = await _one_enemy(main, player)
 	var fx_before := 0
@@ -1346,6 +1346,53 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	kr.queue_free()
 	e1.queue_free()
 	e2.queue_free()
+	# 네 발 짐승: 한 번 맞히고 이어서 두 번 더 할퀴며 출혈을 쌓는다
+	var fb := Enemy.create("four_beast", 7)
+	en.get_parent().add_child(fb)
+	fb.global_position = player.global_position + Vector2(20, 0)
+	player.clear_status()
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	var hp_b := player.hp
+	fb.deal_damage(player, 10)
+	var after_hit := player.status_potency("bleed")
+	await create_timer(0.4).timeout
+	_ok(EnemyArt.frames("four_beast") != null and after_hit == 2 and player.status_potency("bleed") == 6 and player.hp < hp_b, "네 발 짐승: 적중 출혈 2 → 갈기갈기 찢어 출혈 6")
+	fb.queue_free()
+	# 꿈틀거리는 짐승: 뱀 이빨 → 출혈
+	var wb := Enemy.create("writhing_beast", 7)
+	en.get_parent().add_child(wb)
+	wb.global_position = player.global_position + Vector2(20, 0)
+	player.clear_status()
+	player._invuln_t = 0.0
+	wb.deal_damage(player, 10)
+	_ok(EnemyArt.frames("writhing_beast") != null and player.status_potency("bleed") == 3, "꿈틀거리는 짐승: 물어뜯기 적중 → 출혈 3")
+	wb.queue_free()
+	# 나아가려 하는 이단 심문관: 맞은 기술을 모방해 반격
+	var iq := Enemy.create("heretic_inquisitor", 7)
+	en.get_parent().add_child(iq)
+	iq.global_position = player.global_position + Vector2(20, 0)
+	player.clear_status()
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	player.last_skill = {"kind": "card", "id": "fa_cleave", "sinner": "faust", "name": "츠바이헨더 내려베기", "range": 40.0, "mult": 2.4, "t": Time.get_ticks_msec()}
+	iq.take_hit(10, Vector2.RIGHT)
+	var mim := iq.last_mimic.duplicate()
+	iq.take_hit(10, Vector2.RIGHT)  # 재발동 대기 중이면 다시 모방하지 않는다
+	var hp_i := player.hp
+	await create_timer(Enemy.MIMIC_DELAY + 0.15).timeout
+	_ok(EnemyArt.frames("heretic_inquisitor") != null and str(mim.get("name", "")) == "츠바이헨더 내려베기" and player.hp < hp_i, "이단 심문관: 맞은 기술(츠바이헨더 내려베기)을 모방해 반격")
+	player.last_skill["t"] = Time.get_ticks_msec() - 5000
+	iq._mimic_cd = 0.0
+	iq.last_mimic = {}
+	iq.take_hit(10, Vector2.RIGHT)
+	_ok(iq.last_mimic.is_empty(), "이단 심문관: 오래전에 쓴 기술(상태 피해 등)은 모방하지 않음")
+	player._invuln_t = 0.0
+	player.hp = player.max_hp
+	player.last_skill = {}
+	player.try_attack()
+	_ok(str(player.last_skill.get("kind", "")) == "basic", "단테: 쓴 기술 기록 (기본 공격)")
+	iq.queue_free()
 	player.clear_status()
 	player.hp = player.max_hp
 

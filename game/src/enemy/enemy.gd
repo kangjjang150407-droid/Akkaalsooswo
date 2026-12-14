@@ -12,6 +12,9 @@ const LOSE_RANGE := 260.0
 const LUNGE_SPEED := 250.0
 const LUNGE_TIME := 0.3
 const DEVOUR_EXTRA_WINDUP := 0.5  ## 섭취(즉사) 예고를 이만큼 더 길게
+const MIMIC_DELAY := 0.35  ## 이단 심문관: 맞은 뒤 모방 반격까지 (게임 오리지널 수치)
+const MIMIC_CD := 1.6  ## 이단 심문관: 모방 반격 재발동 대기 (게임 오리지널 수치)
+const MIMIC_FRESH_MS := 400  ## 이 시간 안에 쓴 단테 기술만 "자신을 피격한 기술"로 본다
 const EXTRA_DAMAGE_MULT := 1.5  ## G사 패잔병 추가 피해 배율 (임시값)
 const G_BUFF_STEP := 0.05       ## 노쇠한 G사 부장: 적중마다 G사 아군 받는 피해 -5%
 const G_BUFF_MAX_STACK := 5     ## 최대 중첩 (임시 상한: -25%)
@@ -27,6 +30,8 @@ const STAGGER_TAKEN := 1.5    ## 흐트러진 동안 받는 피해 +50%
 var _pattern_i := 0  ## pattern: 다음에 쓸 공격 차례
 var _move := ""  ## 지금 예고 중인 공격 (pattern 이 없으면 def["attack"])
 var _hurt_inflict_cd := 0.0  ## hurt_inflict 재발동 대기
+var _mimic_cd := 0.0  ## mimic 재발동 대기
+var last_mimic := {}  ## 마지막으로 모방한 단테 기술 (테스트·표시용)
 var weapon_turn := 0  ## inflict_cycle: 다음 공격에 쓸 무기 차례
 var key := "backstreet_rat"
 var def: Dictionary = {}
@@ -178,6 +183,7 @@ func _physics_process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	crow_t = maxf(0.0, crow_t - delta)
 	_hurt_inflict_cd = maxf(0.0, _hurt_inflict_cd - delta)
+	_mimic_cd = maxf(0.0, _mimic_cd - delta)
 	if sack_t > 0.0:
 		sack_t = maxf(0.0, sack_t - delta)
 		if sack_t == 0.0:
@@ -473,9 +479,43 @@ func has_crow_view() -> bool:
 
 
 ## 스테이지 2 적중 효과 (사용자 지정).
+## 이단 심문관의 모방 반격: 단테가 쓴 기술의 연출을 그대로 따라 하고, 그 사거리 안이면 피해를 준다.
+## 피해 = 자기 공격력 × 기술 배율(1~2.5배로 제한) — 배율 제한은 게임 오리지널.
+func mimic_counter(ls: Dictionary) -> bool:
+	if not is_alive() or state == State.TRANSFORM or state == State.STAGGER:
+		return false
+	var pl := _target()
+	if pl == null:
+		return false
+	var p := get_parent()
+	var to := pl.global_position - global_position
+	var d := to.normalized() if to.length() > 0.01 else Vector2.RIGHT
+	var rng_ := clampf(float(ls.get("range", 26.0)), 24.0, 90.0)
+	var tint := Color("#ff5a7a")
+	match str(ls.get("kind", "basic")):
+		"card":
+			SinnerSkillVfx.spawn(p, str(ls["sinner"]), global_position, d, rng_)
+		"ego":
+			Gfx.flash(p, global_position + Vector2(0, -10), tint, 1.4, rng_ / 40.0, 0.5)
+			SlashVfx.spawn(p, global_position + Vector2(0, -12) + d * 12.0, d, tint, 36.0)
+		_:
+			SlashVfx.spawn(p, global_position + Vector2(0, -12) + d * 10.0, d, tint, 28.0)
+	EnemyAttackVfx.swing(p, key, global_position + Vector2(0, -10), d, rng_, is_boss())
+	GameAudio.play("swing_heavy")
+	if to.length() > rng_ + 10.0:
+		return false
+	var mult := clampf(float(ls.get("mult", 1.0)), 1.0, 2.5)
+	return deal_damage(pl, int(round(float(def["damage"]) * mult)))
+
+
 func _on_hit_effects(target: Node) -> void:
 	var p := get_parent()
 	var tpos := (target as Node2D).global_position
+	if def.has("rend") and target.has_method("apply_status"):  # 네 발 짐승: 갈기갈기 찢음 — 첫 적중 뒤 연달아 할퀴며 출혈을 더 쌓는다
+		var rd: Array = def["rend"]
+		var dd := (tpos - global_position).normalized()
+		for k in int(rd[0]):
+			get_tree().create_timer(float(rd[3]) * (k + 1)).timeout.connect(_rend_slash.bind(target, dd, k, rd))
 	if def.has("self_dmg_up"):  # 콩콩이파: 적중마다 자기 피해량 증가
 		dmg_bonus += float(def["self_dmg_up"])
 	if def.has("ally_dmg_up"):  # 아이드: 적중 시 아군 피해량 증가
@@ -631,6 +671,15 @@ func take_hit(amount: int, dir: Vector2) -> void:
 		if pl and pl.has_method("apply_status"):
 			pl.apply_status(hi[0], int(hi[1]), int(hi[2]))
 			_hurt_inflict_cd = float(hi[3])
+	if def.get("mimic", false) and hp > 0 and _mimic_cd <= 0.0:  # 나아가려 하는 이단 심문관: 자신을 피격한 기술을 모방해 반격
+		var mp := _target()
+		if mp and "last_skill" in mp:
+			var ls: Dictionary = mp.get("last_skill")
+			if not ls.is_empty() and Time.get_ticks_msec() - int(ls.get("t", 0)) <= MIMIC_FRESH_MS:
+				_mimic_cd = MIMIC_CD
+				last_mimic = ls.duplicate()
+				DamageNumber.spawn(fx, global_position + Vector2(0, -44), "모방: " + str(ls["name"]), Color("#ff5a7a"))
+				get_tree().create_timer(MIMIC_DELAY).timeout.connect(mimic_counter.bind(last_mimic))
 	if is_boss() and state != State.STAGGER and hp > 0:
 		stagger += dmg
 		if stagger >= max_hp * STAGGER_RATIO:
@@ -923,3 +972,13 @@ func _die(silent: bool = false) -> void:
 	else:
 		tw.tween_property(_sprite, "modulate", Color(1, 1, 1, 0), 0.3)
 	tw.tween_callback(queue_free)
+
+
+func _rend_slash(target: Node, d: Vector2, k: int, rd: Array) -> void:
+	if not is_alive() or not is_instance_valid(target):
+		return
+	var tp := (target as Node2D).global_position
+	EnemyAttackVfx.swing(get_parent(), key, tp - d * 14.0 + Vector2(0, -2), d.rotated(0.5 if k % 2 == 0 else -0.5), 22.0, is_boss())
+	if target.get("alive") == false:
+		return
+	target.apply_status("bleed", int(rd[1]), int(rd[2]))

@@ -50,6 +50,8 @@ var guard_t := 0.0           ## 이스마엘 방패 막기 남은 시간
 var guard_amount := 0.0
 var _guard_drawn := false
 var last_lifesteal := 0
+## 마지막으로 쓴 공격 기술 (나아가려 하는 이단 심문관이 모방한다): kind basic/card/ego, id, sinner, name, range, mult, t(ms)
+var last_skill := {}
 ## 시계 되감기 (게임 오리지널 규칙): 5초 전의 체력·정신력·상태로 되돌리고 E.G.O 대기 시간을 초기화.
 ## 스테이지마다 1번, 거울 던전은 던전 한 번에 2번.
 const REWIND_SECONDS := 5.0
@@ -365,6 +367,7 @@ func try_attack() -> int:
 		if not alive:
 			return 0
 	var striker := current_summon()
+	last_skill = {"kind": "basic", "id": "", "sinner": striker, "name": "기본 공격", "range": ATTACK_RANGE, "mult": 1.0, "t": Time.get_ticks_msec()}
 	GameAudio.play("summon")
 	GameAudio.play("swing_heavy" if striker in HEAVY_SWING else "swing")
 	_play_summon_strike()
@@ -481,6 +484,8 @@ func try_card(i: int) -> int:
 	var id := cards.play(i)
 	var d := Cards.get_def(id)
 	var key: String = d["sinner"]
+	last_skill = {"kind": "card", "id": id, "sinner": key, "name": Cards.name_of(id), "range": float(d.get("range", ATTACK_RANGE)),
+		"mult": float(d.get("mult", 1.0)) * int(d.get("hits", 1)), "t": Time.get_ticks_msec()}
 	GameAudio.play("card")
 	var fx := get_parent()
 	var tint := Cards.color_of(id).lightened(0.45)
@@ -688,6 +693,8 @@ func try_ego_id(id: String) -> int:
 		return -1
 	var d := Ego.get_def(id)
 	ego_cd[id] = float(d["cooldown"])
+	last_skill = {"kind": "ego", "id": id, "sinner": str(d.get("sinner", "")), "name": Ego.name_of(id),
+		"range": float(d.get("range", d.get("radius", 48.0))), "mult": float(d.get("mult", 1.5)), "t": Time.get_ticks_msec()}
 	var n := 0
 	if id == "crow_eye_view":
 		var r: float = d["radius"]

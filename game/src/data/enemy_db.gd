@@ -242,6 +242,30 @@ const DEFS := {
 		"inflict": ["bleed", 3, 3], "bleed_scale": [5, 0.1], "hurt_inflict": ["bleed", 5, 3, 0.5],
 		"pattern": [["lunge", 70.0], ["devour", 80.0], ["strike", 34.0]],  # 사용자 지정: 돌진 / 배의 손으로 끌어당겨 섭취 / 타격
 	},
+	# 사용자 지정: 적중 시 출혈을 부여하고 갈기갈기 찢음.
+	# rend: 첫 적중 뒤 추가로 할퀴는 횟수·출혈 위력·횟수·간격 [n, 위력, 횟수, 초]. 피해는 한 번만 (단테 피격 무적 0.45초 때문).
+	# 출혈 수치·추가 할퀴기 2회·체력 등은 게임 오리지널. 소속은 등의 봉인을 보고 N사로 해석.
+	"four_beast": {
+		"name": "네 발 짐승", "art": "four_beast", "hp": 360, "speed": 62.0, "damage": 18,
+		"attack": "melee", "range": 26.0, "hit_range": 34.0, "windup": 0.5, "recover": 0.7,
+		"radius": 12.0, "faction": "n_corp", "knock_resist": 0.6,
+		"inflict": ["bleed", 2, 1], "rend": [2, 2, 1, 0.12],
+	},
+	# 사용자 지정: 피격 시 자신을 피격한 기술을 모방하여 반격함.
+	# 반격 피해 = 자기 공격력 × 그 기술 배율(1~2.5배), 반격 지연 0.35초·재발동 대기 1.6초, 체력 등은 게임 오리지널.
+	"heretic_inquisitor": {
+		"name": "나아가려 하는 이단 심문관", "art": "heretic_inquisitor", "hp": 1000, "speed": 38.0, "damage": 20,
+		"attack": "melee", "range": 32.0, "hit_range": 42.0, "windup": 0.8, "recover": 0.8,
+		"radius": 13.0, "faction": "n_corp", "boss": true, "defense": 0.25, "knock_resist": 0.95,
+		"mimic": true,
+	},
+	# 사용자 지정: 뱀의 이빨로 물어뜯으며 적중 시 출혈 부여. 출혈 수치·체력 등은 게임 오리지널.
+	"writhing_beast": {
+		"name": "꿈틀거리는 짐승", "art": "writhing_beast", "hp": 480, "speed": 34.0, "damage": 22,
+		"attack": "melee", "range": 36.0, "hit_range": 46.0, "windup": 0.7, "recover": 0.85,
+		"radius": 12.0, "faction": "n_corp", "defense": 0.3, "knock_resist": 0.85,
+		"inflict": ["bleed", 3, 2],
+	},
 }
 
 
