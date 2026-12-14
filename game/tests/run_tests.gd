@@ -525,6 +525,7 @@ func _code_tests(main: Node, player: Dante, hud: Hud) -> void:
 	for id: String in ItemDB.all_ids():
 		all_items = all_items and player.inventory.count_of(id) >= ItemDB.max_stack(id)
 	_ok(all_items, "관리자: 모든 아이템을 한 칸씩 가득 받음")
+	_ok(Ego.SLOTS.all(func(eid: String) -> bool: return player.inventory.owns_ego(eid)) and Cards.IDENTITY_ORDER.all(func(cid: String) -> bool: return int(player.inventory.cards_owned.get(cid, 0)) == Cards.COPY_MAX), "관리자: E.G.O 전부·인격 카드 전부 받음")
 	player.inventory.remove("bandage", 3)
 	main.start_stage(3)
 	await _frames(2)

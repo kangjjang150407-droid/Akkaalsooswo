@@ -73,13 +73,14 @@ static func redeem(code: String, player: Dante) -> String:
 			fill_items(player.inventory)
 			if Checkpoint.has():
 				Checkpoint.save(Checkpoint.stage_index, player.inventory)
-			return "관리자 권한이 부여되었습니다.\n모든 아이템을 받았고, 일시정지 메뉴에서 스테이지를 골라 넘어갈 수 있습니다."
+			return "관리자 권한이 부여되었습니다.\n모든 아이템·E.G.O·인격 카드를 받았고, 일시정지 메뉴에서 스테이지를 골라 넘어갈 수 있습니다."
 		"":
 			return "코드를 입력하세요."
 	return "없는 코드입니다."
 
 
-## 관리자: 아이템 DB 의 모든 아이템을 최대 묶음 수(한 칸)까지 채운다. 관리자가 아니면 아무것도 안 한다.
+## 관리자: 아이템 DB 의 모든 아이템을 최대 묶음 수(한 칸)까지 채우고, E.G.O 전부·인격 카드 전부(최대 장수)를 준다 (사용자 지정).
+## 관리자가 아니면 아무것도 안 한다. 덱 구성은 건드리지 않는다.
 static func fill_items(inv: Inventory) -> void:
 	if not is_admin():
 		return
@@ -89,6 +90,10 @@ static func fill_items(inv: Inventory) -> void:
 		var want := ItemDB.max_stack(id) - inv.count_of(id)
 		if want > 0:
 			inv.add(id, want)
+	for eid: String in Ego.SLOTS:
+		inv.grant_ego(eid)
+	for cid: String in Cards.IDENTITY_ORDER:
+		inv.cards_owned[cid] = maxi(int(inv.cards_owned.get(cid, 0)), Cards.COPY_MAX)
 
 
 ## 테스트용: 사용 기록과 권한을 지운다.
