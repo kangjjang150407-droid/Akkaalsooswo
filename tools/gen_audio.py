@@ -747,6 +747,111 @@ def write_ogg(path, x, quality=4):
     os.remove(tmp)
 
 
+def choir(ms, dur, vel=1.0, vowel="a"):
+    """합창 '아/오': 여러 목소리(살짝 다른 음높이·비브라토)의 톱니파를 모음 포먼트로 거른다."""
+    n = int(dur * SR)
+    tt = np.arange(n) / SR
+    s = np.zeros(n)
+    for m in ms:
+        for v in range(4):
+            vib = 1 + 0.004 * np.sin(2 * np.pi * rng.uniform(4.6, 5.6) * tt + rng.uniform(0, 6.28))
+            f = mtof(m + rng.uniform(-0.08, 0.08)) * vib
+            s += osc("saw", f, n, phase=rng.uniform(0, 6.28), harmonics=40)
+    spec = np.fft.rfft(s)
+    fr = np.fft.rfftfreq(n, 1 / SR)
+    forms = {"a": [(730, 90, 1.0), (1090, 110, 0.5), (2440, 160, 0.25)], "o": [(450, 80, 1.0), (800, 100, 0.45), (2830, 160, 0.12)]}[vowel]
+    g = np.zeros_like(fr)
+    for fc, bw, amp in forms:
+        g += amp * np.exp(-0.5 * ((fr - fc) / bw) ** 2)
+    g += 0.08 * np.exp(-fr / 400.0)  # 낮은 울림
+    s = np.fft.irfft(spec * g, n)
+    e = env_adsr(n, a=min(0.9, dur * 0.35), d=0.3, s=0.9, r=min(1.0, dur * 0.35))
+    return s * e * vel / max(1, len(ms))
+
+
+def organ(ms, dur, vel=1.0):
+    """파이프 오르간: 8'·4'·2⅔'·2'·16' 스톱(사인 합)에 느린 트레몰로."""
+    n = int(dur * SR)
+    tt = np.arange(n) / SR
+    s = np.zeros(n)
+    for m in ms:
+        f = mtof(m)
+        for mult, a in ((0.5, 0.35), (1, 1.0), (2, 0.6), (3, 0.3), (4, 0.25), (6, 0.1), (8, 0.08)):
+            if f * mult < SR * 0.45:
+                s += a * np.sin(2 * np.pi * f * mult * tt + rng.uniform(0, 6.28))
+    s *= 1 + 0.04 * np.sin(2 * np.pi * 5.2 * tt)
+    e = env_adsr(n, a=0.08, d=0.1, s=0.95, r=min(0.5, dur * 0.25))
+    return s * e * vel / max(1, len(ms))
+
+
+def church_bell(m, dur, vel=1.0):
+    """교회 종: 어긋난 배음(험·프라임·3도·5도·옥타브)이 길게 울린다."""
+    f = mtof(m)
+    n = int(dur * SR)
+    tt = np.arange(n) / SR
+    s = np.zeros(n)
+    for ratio, a, tau in ((0.5, 0.6, 4.0), (1.0, 1.0, 2.5), (1.19, 0.5, 1.6), (1.5, 0.35, 1.2), (2.0, 0.45, 1.0), (2.61, 0.2, 0.6), (3.0, 0.15, 0.5)):
+        s += a * np.sin(2 * np.pi * f * ratio * tt) * env_exp(n, tau)
+    s *= env_adsr(n, a=0.002, d=0.02, s=1.0, r=0.05)
+    return s * vel
+
+
+def timpani(m, vel=1.0):
+    n = int(2.2 * SR)
+    tt = np.arange(n) / SR
+    f = mtof(m) * (1 + 0.06 * np.exp(-tt / 0.05))
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR) * env_exp(n, 0.9) + 0.4 * np.sin(2 * np.pi * np.cumsum(f * 1.5) / SR) * env_exp(n, 0.4)
+    s += fft_filter(noise(n), hi=900) * env_exp(n, 0.04) * 0.6
+    return s * vel
+
+
+def song_holy():
+    """3-15 최후의 전투: 아주 성스러운 D 장조 (66 BPM). 파이프 오르간, 합창, 교회 종, 팀파니.
+    I – V – vi – iii – IV – I – ii – V(sus4→V) 를 두 번, 두 번째는 합창 선율이 높이 올라가며 종이 더 울린다 (게임 오리지널 작곡)."""
+    bpm = 66
+    beat = 60 / bpm
+    bars = 16
+    L = bars * 4 * beat
+    buf = np.zeros(int((L + 6) * SR))
+    prog = [  # (베이스, 화음)
+        (38, [62, 66, 69]), (33, [61, 64, 69]), (35, [62, 66, 71]), (30, [61, 66, 69]),
+        (31, [62, 67, 71]), (38, [62, 66, 69]), (40, [64, 67, 71]), (33, [62, 67, 69]),
+    ]
+    for b in range(bars):
+        t0 = b * 4 * beat
+        r, ch = prog[b % 8]
+        last = b % 8 == 7
+        # 오르간: 페달 베이스 + 화음 (마지막 마디는 sus4 → 3도로 풀린다)
+        place(buf, organ([r, r + 12], 4 * beat + 0.3, vel=0.5), t0)
+        if last:
+            place(buf, organ(ch, 2 * beat + 0.2, vel=0.42), t0)
+            place(buf, organ([61, 64, 69], 2 * beat + 0.3, vel=0.42), t0 + 2 * beat)
+        else:
+            place(buf, organ(ch, 4 * beat + 0.3, vel=0.42), t0)
+        # 합창 화음 (뒤 절반에서 더 크게, '오' → '아')
+        place(buf, choir([m + 12 if k == 2 else m for k, m in enumerate(ch)], 4 * beat + 0.8, vel=0.55 if b >= 8 else 0.4, vowel="a" if b >= 8 else "o"), t0)
+        # 팀파니: 마디 첫 박, 프레이즈 끝에서 굴림
+        place(buf, timpani(r if r >= 33 else r + 12, vel=0.35), t0)
+        if last:
+            for q in range(8):
+                place(buf, timpani(33, vel=0.12 + 0.03 * q), t0 + 2 * beat + q * beat / 4)
+        # 교회 종: 프레이즈 처음, 뒤 절반에서는 두 마디마다
+        if b % 8 == 0 or (b >= 8 and b % 2 == 0):
+            place(buf, church_bell(62 if b % 4 == 0 else 69, 6.0, vel=0.35), t0)
+        # 맑은 종소리 아르페지오 (높은 곳에서 반짝임)
+        if b >= 4:
+            for q, m in enumerate(ch + [ch[1] + 12]):
+                place(buf, bell(m + 12, beat * 1.5, ratio=2.0, index=0.8, tau=0.8, vel=0.06), t0 + q * beat)
+    # 합창 소프라노 선율 (두 번째 바퀴에서 한 옥타브 위로 펼쳐진다)
+    mel = [(0, 74, 4), (4, 73, 4), (8, 71, 3), (11, 73, 1), (12, 69, 4), (16, 71, 2), (18, 74, 2), (20, 78, 4),
+           (24, 76, 3), (27, 74, 1), (28, 73, 2), (30, 76, 2)]
+    for rep, vel in ((0, 0.28), (1, 0.38)):
+        for st, m, d in mel:
+            place(buf, choir([m + 12 * rep], d * beat + 0.4, vel=vel, vowel="a"), (rep * 32 + st) * beat)
+    y = finish_loop(buf, L, tail_wet=0.42, decay=3.2, bright=7000)
+    return soft_limit(normalize(y, 1.0), 1.15), L
+
+
 def main():
     bgm_dir = os.path.join(ROOT, "bgm")
     sfx_dir = os.path.join(ROOT, "sfx")
@@ -755,7 +860,7 @@ def main():
     songs = {
         "bus": song_bus, "backstreet": song_backstreet, "facility": song_facility,
         "abnormality": song_abnormality, "boss": song_boss,
-        "stage2": song_stage2, "frozen": song_frozen,
+        "stage2": song_stage2, "frozen": song_frozen, "holy": song_holy,
     }
     only = sys.argv[1:]
     for name, fn in songs.items():

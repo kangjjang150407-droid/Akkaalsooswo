@@ -1750,6 +1750,8 @@ func _stage3_tests(main: Node, player: Dante, hud: Hud) -> void:
 		for key: String in want[id]:
 			ok = ok and _count(key) == int(want[id][key])
 			got.append("%s %d" % [key, _count(key)])
+		if id == "3-15":  # 사용자 요청: 아주 성스러운 곡
+			ok = ok and GameAudio.instance().current_track == "holy"
 		ok = ok and _enemy_total() == (want[id] as Dictionary).values().reduce(func(a: int, b: int) -> int: return a + b, 0)
 		var outside := 0
 		for en: Node in get_nodes_in_group("enemies"):
