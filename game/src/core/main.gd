@@ -438,6 +438,14 @@ func _show_update_dialog() -> void:
 func _on_stage_selected(index: int) -> void:
 	if not Codes.is_admin():
 		return
+	# 관리자로 건너뛴 큰 스테이지도 깬 것으로 친다: 앞의 큰 스테이지마다 최대 체력 +50 (사용자 지정)
+	var grew := false
+	for i in index:
+		if chapter_of(i) != chapter_of(index) and Checkpoint.mark_cleared(chapter_of(i)):
+			grew = true
+	if grew:
+		player.set_cleared_stages(Checkpoint.cleared.size())
+		hud.show_toast("건너뛴 스테이지 포함 — 최대 체력 %d" % player.max_hp)
 	if player.hp < player.max_hp:
 		player.heal(player.max_hp - player.hp)
 	player.clear_status()

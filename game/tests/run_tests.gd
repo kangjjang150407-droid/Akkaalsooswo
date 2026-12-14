@@ -565,6 +565,19 @@ func _code_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _frames(2)
 	_ok(player.inventory.count_of("bandage") == ItemDB.max_stack("bandage"), "관리자: 스테이지 시작 때 아이템 다시 채움")
 	_ok(hud.stage_buttons.size() == main.STAGES.size() and hud.stage_buttons[5].text == "2-1", "스테이지 선택 격자: %d칸 (2-1 포함)" % hud.stage_buttons.size())
+	var cl0: Array = Checkpoint.cleared.duplicate()
+	Checkpoint.cleared = []
+	player.set_cleared_stages(0)
+	hud.open_stage_select()
+	hud._pick_stage(17)  # 3-1
+	await _frames(3)
+	_ok(main.stage_id() == "3-1" and player.max_hp == 200 and player.hp == 200 and Checkpoint.cleared == ["1", "2"], "관리자: 3-1로 건너뛰면 스테이지 1·2 포함 → 최대 체력 %d" % player.max_hp)
+	hud.open_stage_select()
+	hud._pick_stage(2)  # 1-3: 뒤로 가도 줄지 않는다
+	await _frames(3)
+	_ok(player.max_hp == 200, "관리자: 앞 스테이지로 돌아가도 최대 체력 유지")
+	Checkpoint.cleared = cl0
+	player.set_cleared_stages(cl0.size())
 	Codes.reset()
 	player.inventory.load_dict(bag_before)
 	Checkpoint.save(Checkpoint.stage_index, player.inventory)
