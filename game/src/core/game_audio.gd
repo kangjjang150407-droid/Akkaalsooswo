@@ -19,6 +19,9 @@ const THEME_TRACK := {
 	# 스테이지 2: 신나는 곡 (사용자 요청), 2-12 얼어붙은 곳만 긴박한 곡
 	"alley10": "stage2", "casino": "stage2", "casino2": "stage2", "casino3": "stage2", "casino_top": "stage2",
 	"tunnel": "stage2", "tunnel_lab": "stage2", "toyroom": "stage2", "frozen": "frozen",
+	# 스테이지 3 (게임 오리지널 배정, 새 곡 없이 기존 곡): 검문소·마을은 뒷골목 곡, 지하는 환상체 곡, 최후의 전투는 보스 곡
+	"kcorp_gate": "backstreet", "kalf_road": "backstreet", "kalf_village": "backstreet", "kalf_manor": "backstreet",
+	"underground": "abnormality", "last_battle": "boss",
 }
 const TRACKS := ["bus", "backstreet", "facility", "abnormality", "boss", "stage2", "frozen"]
 ## 효과음별 음량(dB)

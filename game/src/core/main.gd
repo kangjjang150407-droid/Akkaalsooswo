@@ -1,6 +1,6 @@
 extends Node2D
 ## 진입점: 맵·단테·적·카메라·HUD를 만들고 스테이지 진행을 관리한다.
-## 스테이지 구성은 사용자 지정(스테이지 1: 1-1 ~ 1-5, 스테이지 2: 2-1 ~ 2-12).
+## 스테이지 구성은 사용자 지정(스테이지 1: 1-1 ~ 1-5, 스테이지 2: 2-1 ~ 2-12, 스테이지 3: 3-1 ~ 3-15).
 
 const ENEMY_MIN_DIST := 140.0
 const BOSS_MIN_DIST := 170.0
@@ -23,6 +23,22 @@ const STAGES := [
 	{"id": "2-10", "area": "J사 로보토미 지부 위 카지노 지하 땅굴?!", "short": "지하 땅굴?!", "theme": "tunnel_lab", "regions": ["j_casino_tunnel_lab"], "enemies": [["stronger_now", 2], ["wanna_hit", 1]]},
 	{"id": "2-11", "area": "J사 로보토미 지부 위 카지노 내부!!!!!", "short": "카지노 내부!!!!!", "theme": "toyroom", "regions": ["j_casino_toyroom"], "enemies": [["pink_lure", 1], ["pink_charm", 1], ["click_walk", 1]]},
 	{"id": "2-12", "area": "얼어붙은 곳", "short": "얼어붙은 곳", "theme": "frozen", "regions": ["frozen_place"], "enemies": [["frozen_slave", 7], ["woken_neighbor", 3]]},
+	# 스테이지 3 (사용자 지정 구성·배경). 3-11은 칼프 마을 두 번째 배경, 3-13의 "꿈틀거리는 이단 심문관"은 꿈틀거리는 짐승으로 해석
+	{"id": "3-1", "area": "K사 검문소", "short": "K사 검문소", "theme": "kcorp_gate", "regions": ["k_corp_checkpoint"], "enemies": [["k_extract1", 5], ["k_extract2", 4]]},
+	{"id": "3-2", "area": "K사 검문소", "short": "K사 검문소", "theme": "kcorp_gate", "regions": ["k_corp_checkpoint"], "enemies": [["k_extract1", 5], ["k_extract2", 4]]},
+	{"id": "3-3", "area": "K사 검문소", "short": "K사 검문소", "theme": "kcorp_gate", "regions": ["k_corp_checkpoint"], "enemies": [["k_extract1", 5], ["k_extract2", 4]]},
+	{"id": "3-4", "area": "칼프 마을로 가는 길", "short": "칼프 마을 길", "theme": "kalf_road", "regions": ["road_to_kalf"], "enemies": [["n_small_hammer", 7]]},
+	{"id": "3-5", "area": "칼프 마을로 가는 길", "short": "칼프 마을 길", "theme": "kalf_road", "regions": ["road_to_kalf"], "enemies": [["n_small_hammer", 7]]},
+	{"id": "3-6", "area": "칼프 마을로 가는 길", "short": "칼프 마을 길", "theme": "kalf_road", "regions": ["road_to_kalf"], "enemies": [["n_small_hammer", 7]]},
+	{"id": "3-7", "area": "칼프 마을", "short": "칼프 마을", "theme": "kalf_village", "regions": ["kalf_village"], "enemies": [["n_small_hammer", 6], ["n_mid_hammer", 3]]},
+	{"id": "3-8", "area": "칼프 마을", "short": "칼프 마을", "theme": "kalf_village", "regions": ["kalf_village"], "enemies": [["n_small_hammer", 6], ["n_mid_hammer", 3]]},
+	{"id": "3-9", "area": "칼프 마을", "short": "칼프 마을", "theme": "kalf_village", "regions": ["kalf_village"], "enemies": [["n_small_hammer", 6], ["n_mid_hammer", 3]]},
+	{"id": "3-10", "area": "칼프 마을", "short": "칼프 마을", "theme": "kalf_village", "regions": ["kalf_village"], "enemies": [["n_small_hammer", 6], ["n_mid_hammer", 3]]},
+	{"id": "3-11", "area": "칼프 마을", "short": "칼프 마을", "theme": "kalf_manor", "regions": ["kalf_village"], "enemies": [["n_small_hammer", 4], ["n_mid_hammer", 5], ["guido", 1]]},
+	{"id": "3-12", "area": "지하", "short": "지하", "theme": "underground", "regions": ["kalf_underground"], "enemies": [["four_beast", 2]]},
+	{"id": "3-13", "area": "지하", "short": "지하", "theme": "underground", "regions": ["kalf_underground"], "enemies": [["writhing_beast", 1], ["four_beast", 1]]},
+	{"id": "3-14", "area": "지하", "short": "지하", "theme": "underground", "regions": ["kalf_underground"], "enemies": [["heretic_inquisitor", 2]]},
+	{"id": "3-15", "area": "최후의 전투", "short": "최후의 전투", "theme": "last_battle", "regions": ["kalf_last_battle"], "enemies": [["kromer", 1]]},
 ]
 
 var map: BackstreetMap

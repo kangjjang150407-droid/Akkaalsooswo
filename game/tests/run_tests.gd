@@ -1212,7 +1212,6 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	print("== 스테이지 3 미리보기: 배경 6종 · K사 적출직")
 	_ok(Stage3Art.THEMES.all(func(t: String) -> bool: return Stage2Art.has(t) and StageArt.tileset(t) != null and StageArt.prop_kinds(t).size() > 0), "스테이지 3 배경 6종 그림")
-	_ok(main.STAGES.all(func(st: Dictionary) -> bool: return not Stage3Art.has(st["theme"]) and not str(st["enemies"]).contains("k_extract") and not str(st["enemies"]).contains("n_small") and not str(st["enemies"]).contains("n_mid") and not str(st["enemies"]).contains("guido") and not str(st["enemies"]).contains("kromer") and not str(st["enemies"]).contains("beast") and not str(st["enemies"]).contains("inquisitor")), "스테이지 3 배경·적은 아직 어느 스테이지에도 없음")
 	_ok(EnemyArt.frames("k_extract1") != null and EnemyArt.frames("k_extract2") != null, "K사 1·2등급 적출직 그림")
 	var en: Enemy = await _one_enemy(main, player)
 	var fx_before := 0
@@ -1454,7 +1453,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	main.stage_flags = {"hit_by_doom_calendar": true}
 	_ok(main.grant_challenges() == ["ebony_stem"], "1-4 흑단여왕의 사과에게 안 맞고 클리어 → 검은줄기 획득")
 	player.hp = player.max_hp
-	main.stage_index = main.STAGES.size() - 1
+	main.stage_index = 16  # 2-12
 	main.stage_flags = {}
 	player.frozen_t = 0.0
 	player.freeze_hits = 0
@@ -1656,6 +1655,47 @@ func _enemy_total() -> int:
 	return get_nodes_in_group("enemies").size()
 
 
+## 스테이지 3: 구성·배경·음악 (사용자 지정).
+func _stage3_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 스테이지 3 구성")
+	var want := {
+		"3-1": {"k_extract1": 5, "k_extract2": 4}, "3-4": {"n_small_hammer": 7},
+		"3-7": {"n_small_hammer": 6, "n_mid_hammer": 3},
+		"3-11": {"n_small_hammer": 4, "n_mid_hammer": 5, "guido": 1}, "3-12": {"four_beast": 2},
+		"3-13": {"writhing_beast": 1, "four_beast": 1}, "3-14": {"heretic_inquisitor": 2}, "3-15": {"kromer": 1},
+	}
+	var themes := {"3-1": "kcorp_gate", "3-4": "kalf_road", "3-7": "kalf_village", "3-11": "kalf_manor", "3-12": "underground", "3-13": "underground", "3-14": "underground", "3-15": "last_battle"}
+	var ids: Array = []
+	for st: Dictionary in main.STAGES:
+		if str(st["id"]).begins_with("3-"):
+			ids.append(st["id"])
+	_ok(ids.size() == 15 and ids[0] == "3-1" and ids[14] == "3-15" and main.STAGES[17]["id"] == "3-1", "스테이지 3: 3-1 ~ 3-15 (15칸, 2-12 다음)")
+	var same := true
+	for k in 3:  # 3-2·3-3 / 3-5·3-6 / 3-8~3-10 은 첫 칸과 같은 구성
+		same = same and main.STAGES[17 + k]["enemies"] == main.STAGES[17]["enemies"] and main.STAGES[20 + k]["enemies"] == main.STAGES[20]["enemies"]
+	for k in 4:
+		same = same and main.STAGES[23 + k]["enemies"] == main.STAGES[23]["enemies"] and main.STAGES[23 + k]["theme"] == "kalf_village"
+	_ok(same, "3-1~3-3, 3-4~3-6, 3-7~3-10 같은 구성·배경")
+	player._invuln_t = 9999.0
+	for id: String in want:
+		var idx: int = ids.find(id) + 17
+		main.start_stage(idx)
+		await _frames(2)
+		var ok: bool = main.stage_id() == id and main.map.theme == themes[id]
+		var got := []
+		for key: String in want[id]:
+			ok = ok and _count(key) == int(want[id][key])
+			got.append("%s %d" % [key, _count(key)])
+		ok = ok and _enemy_total() == (want[id] as Dictionary).values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+		var outside := 0
+		for en: Node in get_nodes_in_group("enemies"):
+			if not main.map.is_floor(main.map.cell_at((en as Node2D).global_position)):
+				outside += 1
+		_ok(ok and outside == 0, "%s: %s, 배경 %s, 음악 %s (%s)" % [id, main.STAGES[idx]["short"], main.map.theme, GameAudio.instance().current_track, ", ".join(got)])
+	player._invuln_t = 0.0
+	_ok(main.chapter_of(16) == "2" and main.chapter_of(17) == "3" and hud.stage_buttons.size() == main.STAGES.size(), "2-12 클리어 → 스테이지 3으로, 스테이지 선택 %d칸" % hud.stage_buttons.size())
+
+
 ## 스테이지 2: 구성·배경·음악, 적 능력 (사용자 지정).
 func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var want := {
@@ -1806,7 +1846,14 @@ func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player._invuln_t = 9999.0
 	_kill_all()
 	await _frames(2)
-	_ok(hud.is_clear_shown() and _clear_title(hud) == "스테이지 2 클리어" and hud._clear_stats.text == "2-1 ~ 2-12 돌파", "2-12 처치 → 스테이지 2 클리어 화면 (%s / %s)" % [_clear_title(hud), hud._clear_stats.text])
+	_ok(not hud.is_clear_shown() and main.stage_cleared, "2-12 처치 → 클리어 화면 대신 메피스토펠레스 도착 (스테이지 3으로)")
+	hud.close_dialog()
+	# 마지막 스테이지 3-15 처치 → 스테이지 3 클리어 화면
+	main.start_stage(main.STAGES.size() - 1)
+	await _frames(2)
+	_kill_all()
+	await _frames(2)
+	_ok(hud.is_clear_shown() and _clear_title(hud) == "스테이지 3 클리어" and hud._clear_stats.text == "3-1 ~ 3-15 돌파", "3-15 처치 → 스테이지 3 클리어 화면 (%s / %s)" % [_clear_title(hud), hud._clear_stats.text])
 
 
 func _clear_title(hud: Hud) -> String:
@@ -1974,6 +2021,7 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _frames(2)
 	_ok(main.in_bus and main.bus_next == 5 and main.STAGES[main.bus_next]["id"] == "2-1", "버스 거점 → 다음 목적지 2-1")
 	await _stage2_tests(main, player, hud)
+	await _stage3_tests(main, player, hud)
 	paused = false
 	hud._clear_panel.visible = false
 	player._invuln_t = 0.0
