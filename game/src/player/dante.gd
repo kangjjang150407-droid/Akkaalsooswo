@@ -492,6 +492,9 @@ func try_card(i: int) -> int:
 	var fx := get_parent()
 	var tint := Cards.color_of(id).lightened(0.45)
 	DamageNumber.spawn(fx, global_position + Vector2(0, -40), Cards.name_of(id), tint)
+	if d.has("sp_cost"):  # 쥐어들 자 싱클레어: 사용하자마자 자신의 정신력 감소
+		set_sp(sp - int(d["sp_cost"]))
+		DamageNumber.spawn(fx, global_position + Vector2(14, -50), "정신력 -%d" % int(d["sp_cost"]), Color("#8ab0e8"))
 	if d["kind"] == "guard":
 		_play_ego_sinner(key)
 		SinnerSkillVfx.spawn(fx, key, global_position, facing, 24.0)
@@ -530,6 +533,9 @@ func try_card(i: int) -> int:
 			var hp_before := en.hp
 			en.take_hit(dealt, dir * float(d.get("knock", 1.0)))
 			_identity_after_hit(d, en, maxi(0, hp_before - en.hp) if en.hp <= hp_before else dealt, fx)
+		if d.has("inflicts") and en.is_alive():  # 여러 상태를 대상마다 한 번씩 (자멸적 정화: 화상 3, 출혈 3)
+			for inf: Array in d["inflicts"]:
+				en.apply_status(str(inf[0]), int(inf[1]))
 		Gfx.burst(fx, en.global_position + Vector2(0, -8), tint, 10, 60.0, 0.35, 1.6)
 		hits += 1
 	if hits > 0:
@@ -553,6 +559,10 @@ func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
 		m += float(d["rupture_bonus"])
 	if d.has("unhurt_bonus") and unhurt:  # 파우스트: 피해를 한 번도 받지 않았다면 +100%
 		m += float(d["unhurt_bonus"])
+	if d.has("machine_bonus") and en.def.get("machine_fused", false):  # 자멸적 정화: 기계융합생명체에게 +100%
+		m += float(d["machine_bonus"])
+	if d.has("sp_negative_bonus") and sp < 0:  # 자멸적 정화: 자신의 정신력이 0 미만이면 +100%
+		m += float(d["sp_negative_bonus"])
 	if d.get("crit_from_sp", false) and _rng.randf() < crit_chance(en):  # 싱클레어: 대상 정신력이 낮을수록
 		m *= Cards.CRIT_MULT
 		DamageNumber.spawn(fx, en.global_position + Vector2(0, -34), "크리티컬!", Color("#ffd04a"))
@@ -619,6 +629,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			GregorRipVfx.spawn(fx, front, facing)
 		"id_ou_gcorp":  # 기합: 금빛 기운 → 금빛 소용돌이 폭발 → 어두운 연기 소용돌이 (OutisRoarVfx)
 			OutisRoarVfx.spawn(fx, origin + Vector2(0, -6), float(Cards.get_def(id)["range"]), facing)
+		"id_si_grip":  # 자멸적 정화: 붉은 잔상 돌진 → 불꽃 베기 → 폭발 → 큰 불꽃 초승달 + 핏빛 폭발 → 올려 베기 (SinclairPurgeVfx)
+			SinclairPurgeVfx.spawn(fx, front, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
 			Gfx.flash(fx, front, Color("#ff3a4a"), 1.0, 1.0, 0.3)
 			FaustChanceVfx.spawn(fx, front, facing)

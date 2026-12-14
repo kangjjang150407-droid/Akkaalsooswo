@@ -10,6 +10,8 @@ extends RefCounted
 ##     등의 반투명 날개 두 장(붉은 시맥) / 무기: 오른팔 자리의 거대한 낫 모양 벌레 팔(피에 젖은 적갈색)
 ##   G사 부장 오티스: 짙은 갈색 단발, 머리 위 나뭇가지 뿔, 가슴 주머니 달린 보랏빛 회색 군복, 사각 은색 버클 벨트,
 ##     어깨에 걸친 긴 코트, 붕대 감은 팔 / 무기 없음: 손을 들어 호령한다
+##   쥐어들 자 싱클레어: 헝클어진 금발, 얼굴의 피, 피 묻은 흰 긴 코트(검은 안감), 붉은 밀랍 봉인과 늘어진 부적 띠,
+##     검은 바지와 갈색 장화 / 무기: 끝에 창날이 달린 긴 자루의 검은 도끼창(초승달 도끼날, 피 묻음)
 ##   살아남은 로보토미 직원 파우스트: 어깨 길이 은발, 뺨의 반창고, 붉은 테두리 남색 재킷(높은 깃·밝은 회색 앞판),
 ##     하늘색 벨트, 붉은 신발, 한 손은 주머니 / 무기: 붉게 빛나는 가는 칼
 
@@ -54,6 +56,8 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 			_hong_lu(img, ox, oy, pose)
 		"id_si_mariachi":
 			_sinclair(img, ox, oy, pose)
+		"id_si_grip":
+			_sinclair_grip(img, ox, oy, pose)
 		"id_gr_gcorp":
 			_gregor(img, ox, oy, pose)
 		"id_ou_gcorp":
@@ -636,3 +640,91 @@ static func _red_blade(img: Image, hand: Vector2, dir: Vector2, length: float) -
 		_px(img, int(round(e.x)), int(round(e.y)), Color("#ff3a4a"))
 		_px(img, int(round(p.x)), int(round(p.y)), Color("#ffc8cc") if t < length - 1.0 else Color("#ff6a78"))
 		t += 0.5
+
+
+# ───────────────── 쥐어들 자 싱클레어 ─────────────────
+
+const SG_COAT := Color("#e8e0d0")
+const SG_COAT_DK := Color("#b8ac98")
+const SG_BLOOD := Color("#8a1418")
+const SG_BLADE := Color("#1a1618")
+
+
+static func _sinclair_grip(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	# 갈색 장화 + 검은 바지
+	_r(img, ox + 6, oy + 28, 4, 6, Color("#5a2a1a"))
+	_r(img, ox + 12, oy + 28, 4, 6, Color("#5a2a1a"))
+	_r(img, ox + 6, oy + 33, 4, 1, Color("#2a120a"))
+	_r(img, ox + 12, oy + 33, 4, 1, Color("#2a120a"))
+	_r(img, ox + 7, oy + 19, 8, 9, Color("#16141a"))
+	for y in range(oy + 22, oy + 28):
+		img.set_pixel(ox + 10, y, Color(0, 0, 0, 0))
+		img.set_pixel(ox + 11, y, Color(0, 0, 0, 0))
+	# 흰 긴 코트: 어깨에서 무릎 아래까지, 앞이 갈라져 검은 안감이 보인다
+	_r(img, ox + 4, oy + 10, 14, 10, SG_COAT)
+	_r(img, ox + 4, oy + 20, 4, 10, SG_COAT)
+	_r(img, ox + 14, oy + 20, 4, 10, SG_COAT)
+	_r(img, ox + 4, oy + 10, 1, 20, SG_COAT_DK)
+	_r(img, ox + 17, oy + 10, 1, 20, SG_COAT_DK)
+	_r(img, ox + 8, oy + 12, 6, 7, Color("#f4ecd8"))  # 셔츠 앞판
+	_r(img, ox + 10, oy + 12, 2, 6, Color("#d8b048"))  # 노란 넥타이
+	_r(img, ox + 7, oy + 18, 8, 1, Color("#141216"))  # 벨트
+	_px(img, ox + 11, oy + 18, Color("#c8c8cc"))
+	_r(img, ox + 7, oy + 20, 1, 9, Color("#24202a"))  # 안감
+	_r(img, ox + 14, oy + 20, 1, 9, Color("#24202a"))
+	for p: Array in [[5, 13], [6, 22], [15, 24], [16, 14], [9, 15], [5, 27], [13, 11]]:  # 피 얼룩
+		_px(img, ox + p[0], oy + p[1], SG_BLOOD)
+		_px(img, ox + p[0] + 1, oy + p[1], Color(SG_BLOOD, 0.6))
+	# 붉은 밀랍 봉인 + 늘어진 부적 띠
+	for sp: Array in [[8, 11, 5], [14, 11, 6], [5, 15, 7], [16, 17, 5]]:
+		_r(img, ox + sp[0], oy + sp[1] + 2, 1, sp[2], Color("#d8c8b8"))
+		_px(img, ox + sp[0], oy + sp[1] + 3, SG_BLOOD)
+		_r(img, ox + sp[0] - 1, oy + sp[1], 3, 2, Color("#b82028"))
+		_px(img, ox + sp[0], oy + sp[1], Color("#e04a40"))
+	# 왼팔 (흰 소매)
+	_r(img, ox + 3, oy + 11, 2, 8, SG_COAT)
+	_r(img, ox + 3, oy + 19, 2, 1, SI_SKIN)
+	# 얼굴: 피곤한 눈, 이마·뺨의 피
+	_r(img, ox + 10, oy + 9, 2, 1, SI_SKIN_DK)
+	_r(img, ox + 8, oy + 3, 6, 6, SI_SKIN)
+	_r(img, ox + 8, oy + 8, 6, 1, SI_SKIN_DK)
+	_r(img, ox + 9, oy + 5, 1, 1, Color("#3a3028"))
+	_r(img, ox + 12, oy + 5, 1, 1, Color("#3a3028"))
+	_px(img, ox + 9, oy + 6, Color("#8a8070"))
+	_px(img, ox + 12, oy + 6, Color("#8a8070"))
+	_r(img, ox + 9, oy + 4, 1, 4, Color(SG_BLOOD, 0.85))  # 얼굴을 타고 흐르는 피
+	_px(img, ox + 13, oy + 7, SG_BLOOD)
+	# 헝클어진 금발 (뻗친 끝)
+	_r(img, ox + 7, oy + 1, 8, 3, SI_HAIR)
+	_r(img, ox + 7, oy + 4, 1, 4, SI_HAIR)
+	_r(img, ox + 14, oy + 4, 1, 4, SI_HAIR_DK)
+	for p: Array in [[6, 2], [15, 2], [8, 0], [12, 0], [6, 5], [15, 6]]:
+		_px(img, ox + p[0], oy + p[1], SI_HAIR if p[0] < 11 else SI_HAIR_DK)
+	_px(img, ox + 10, oy + 1, Color(SG_BLOOD, 0.8))
+	# 오른팔 + 긴 도끼창
+	var hd := _hand(pose, cx, oy, {"idle": [6, 17, 1.0, -0.15], "ready": [4, 6, -0.6, -1.0], "strike": [10, 12, 1.0, 0.1], "follow": [8, 16, 1.0, 0.6]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	_arm(img, Vector2(cx + 6, oy + 11), hand, SG_COAT, SG_COAT, SG_COAT_DK)
+	_px(img, int(hand.x), int(hand.y), SI_SKIN)
+	_halberd(img, hand, dir)
+
+
+## 도끼창: 뒤로 긴 검은 자루, 앞쪽 끝에 초승달 도끼날과 창날
+static func _halberd(img: Image, hand: Vector2, dir: Vector2) -> void:
+	var tail := hand - dir * 12.0
+	var head := hand + dir * 12.0
+	_ln(img, tail, head, SG_BLADE)
+	_ln(img, tail - dir * 2.0, tail, Color("#4a4448"))  # 뒤 창끝
+	_ln(img, head, head + dir * 4.0, Color("#6a6468"))  # 앞 창날
+	var nrm := Vector2(-dir.y, dir.x)
+	if nrm.y < 0:
+		nrm = -nrm
+	for k in range(-2, 4):  # 아래로 처진 초승달 도끼날
+		var base := head - dir * (k + 2)
+		var len := 6 - absi(k - 1)
+		for t in len:
+			_px(img, int(round(base.x + nrm.x * t)), int(round(base.y + nrm.y * t)), SG_BLADE if t < len - 1 else Color("#5a5458"))
+	_px(img, int(round(head.x + nrm.x * 4)), int(round(head.y + nrm.y * 4)), SG_BLOOD)
+	_px(img, int(round(head.x - dir.x + nrm.x * 5)), int(round(head.y - dir.y + nrm.y * 5)), SG_BLOOD)

@@ -59,10 +59,15 @@ const IDENTITY := {
 	"id_fa_lobotomy": {"name": "기회 노리기", "sinner": "faust", "identity": "살아남은 로보토미 직원", "chapter": "1", "cost": 2, "kind": "line", "range": 70.0, "width": 14.0, "mult": 1.6, "hits": 1,
 		"inflict": ["rupture", 5], "unhurt_bonus": 1.0,
 		"desc": "일직선 피해 160%, 파열 5, 이번 전투에서 피해를 받지 않았다면 +100%"},
+	# 사용자 지정: 사용 시 정신력 15 감소, 적중 시 화상 3·출혈 3, 기계융합생명체에게 피해량 +100%, 자신의 정신력이 0 미만이면 피해량 +100%.
+	# 돌진 일직선 3타(영상 흐름 참고)·배율·빛 비용, 정신력은 사용하자마자 깎고 그 뒤에 0 미만인지 본다, 상태는 대상마다 한 번 — 게임 오리지널.
+	"id_si_grip": {"name": "자멸적 정화", "sinner": "sinclair", "identity": "쥐어들 자", "chapter": "3", "cost": 2, "kind": "line", "range": 64.0, "width": 16.0, "mult": 0.8, "hits": 3, "dash": 30.0,
+		"sp_cost": 15, "inflicts": [["burn", 3], ["bleed", 3]], "machine_bonus": 1.0, "sp_negative_bonus": 1.0,
+		"desc": "정신력 -15, 돌진 일직선 피해 80% x3, 화상 3·출혈 3, 기계융합생명체에게 +100%, 자신의 정신력이 0 미만이면 +100%"},
 }
-const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi"]
+const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip"]
 ## 인격 카드 손패 칸 색 (참고 이미지의 옷 색)
-const IDENTITY_COLORS := {"id_hl_kkk": "#3f86bd", "id_si_mariachi": "#b8902a", "id_gr_gcorp": "#4a5262", "id_ou_gcorp": "#5c4d6b", "id_fa_lobotomy": "#a02848"}
+const IDENTITY_COLORS := {"id_hl_kkk": "#3f86bd", "id_si_mariachi": "#b8902a", "id_gr_gcorp": "#4a5262", "id_ou_gcorp": "#5c4d6b", "id_fa_lobotomy": "#a02848", "id_si_grip": "#9a3a28"}
 const CRIT_MULT := 1.5          ## 크리티컬 피해 배율 (게임 오리지널)
 
 const ORDER := ["ys_stab", "fa_cleave", "dq_charge", "ry_slash", "me_smash", "hl_spin", "hc_swing", "is_guard", "ro_chop", "si_sweep", "ou_flurry", "gr_claw"]

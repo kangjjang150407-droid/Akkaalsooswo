@@ -1428,8 +1428,8 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 5 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 5종 정의 + 옷차림")
-	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2, "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종")
+	_ok(Cards.IDENTITY_ORDER.size() == 6 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 6종 정의 + 옷차림")
+	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득
 	player.inventory.cards_owned = Cards.starter_owned()
@@ -1557,6 +1557,17 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(Dante.crit_chance(en) == 0.0, "피냐타 파티: 대상 정신력 0 이상이면 크리티컬 없음")
 	en.sp = -45
 	_ok(is_equal_approx(Dante.crit_chance(en), 1.0) and is_equal_approx(player.identity_mult(Cards.get_def("id_si_mariachi"), en, main), Cards.CRIT_MULT), "피냐타 파티: 정신력 -45 → 크리티컬 100% (피해 x1.5)")
+	var gd := Cards.get_def("id_si_grip")
+	player.set_sp(10)
+	var gm1 := player.identity_mult(gd, en, main)
+	player.set_sp(-5)
+	var gm2 := player.identity_mult(gd, en, main)
+	var def0: Dictionary = en.def
+	en.def = def0.duplicate()
+	en.def["machine_fused"] = true
+	var gm3 := player.identity_mult(gd, en, main)
+	en.def = def0
+	_ok(is_equal_approx(gm1, 1.0) and is_equal_approx(gm2, 2.0) and is_equal_approx(gm3, 3.0), "자멸적 정화: 정신력 0 미만 +100%%, 기계융합생명체 +100%% (%.1f / %.1f / %.1f)" % [gm1, gm2, gm3])
 	en.sp = -18
 	_ok(is_equal_approx(Dante.crit_chance(en), 0.4), "피냐타 파티: 정신력에 비례 (-18 → 40%)")
 	player.stagger = 40.0
@@ -1564,6 +1575,15 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	h.light = 5.0
 	player.try_card(0)
 	_ok(player.stagger < 40.0, "피냐타 파티: 피해의 50%%만큼 흐트러짐 회복 (40 → %.1f)" % player.stagger)
+	en.status.clear()
+	en.global_position = player.global_position + player.facing * 30.0
+	player.set_sp(20)
+	h.hand[0] = "id_si_grip"
+	h.light = 5.0
+	var ghp := en.hp
+	var gn := player.try_card(0)
+	_ok(gn >= 1 and player.sp == 5 and en.hp < ghp and int(en.status.get("burn", {}).get("potency", 0)) == 3 and int(en.status.get("bleed", {}).get("potency", 0)) == 3, "자멸적 정화: 정신력 -15 (20 → %d), 적중 시 화상 3·출혈 3" % player.sp)
+	en.status.clear()
 	# 단테 흐트러짐
 	player.hp = player.max_hp
 	player.stagger = 0.0
