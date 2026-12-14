@@ -1,11 +1,15 @@
 class_name InventoryPanel
 extends Control
-## 가방 팝업 (가로 2단 구조: 왼쪽 칸 그리드 / 오른쪽 상세). 열려 있는 동안 게임은 일시정지한다.
+## 가방 팝업 (가로 2단 구조: 왼쪽 [아이템 | E.G.O] 탭 / 오른쪽 상세). 열려 있는 동안 게임은 일시정지한다.
+## 모바일: E.G.O 가 늘어도 화면 밖으로 넘치지 않게 탭으로 나누고, 버튼을 손가락으로 누르기 좋게 크게 했다 (넘치면 스크롤).
 
 signal closed
 
 const COLS := 8
 const SLOT_SIZE := 30
+const EGO_BTN_H := 26     ## E.G.O 버튼 높이 (터치용)
+const EGO_ROWS_MAX := 9   ## 이 줄 수까지는 스크롤 없이 보인다 (18개). 더 늘면 스크롤
+const TAB_H := 26
 
 var player: Dante
 var _grid: GridContainer
@@ -20,6 +24,10 @@ var _selected := -1
 var _ego_sel := ""        ## 선택한 E.G.O id (가방 칸 선택과 둘 중 하나)
 var _ego_title: Label
 var _ego_buttons := {}    ## E.G.O id → Button
+var _tab := "items"       ## "items" / "ego"
+var _tab_items: Button
+var _tab_ego: Button
+var _ego_scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -45,28 +53,46 @@ func _ready() -> void:
 	# 왼쪽: 칸 그리드
 	var left := VBoxContainer.new()
 	hb.add_child(left)
-	_title = Label.new()
-	_title.add_theme_color_override("font_color", UiTheme.COL_ACCENT)
+	_title = Label.new()  # 탭 글자와 같은 내용 (탭에 표시)
+	_title.visible = false
 	left.add_child(_title)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 2)
+	left.add_child(tabs)
+	var tab_w := COLS * (SLOT_SIZE + 2) / 2 - 1
+	_tab_items = Button.new()
+	_tab_ego = Button.new()
+	for tb: Button in [_tab_items, _tab_ego]:
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.custom_minimum_size = Vector2(tab_w, TAB_H)
+		tabs.add_child(tb)
+	_tab_items.pressed.connect(func() -> void: set_tab("items"))
+	_tab_ego.pressed.connect(func() -> void: set_tab("ego"))
 	_grid = GridContainer.new()
 	_grid.columns = COLS
 	_grid.add_theme_constant_override("h_separation", 2)
 	_grid.add_theme_constant_override("v_separation", 2)
 	left.add_child(_grid)
 	# E.G.O 장착 (최대 3개, 사용자 지정): 가진 E.G.O 목록에서 골라 장착·해제
-	_ego_title = Label.new()
-	_ego_title.add_theme_color_override("font_color", UiTheme.COL_ACCENT)
+	_ego_title = Label.new()  # 탭 글자와 같은 내용 (탭에 표시)
+	_ego_title.visible = false
 	left.add_child(_ego_title)
+	_ego_scroll = ScrollContainer.new()
+	_ego_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var rows := mini(EGO_ROWS_MAX, (Ego.SLOTS.size() + 1) / 2)
+	_ego_scroll.custom_minimum_size = Vector2(COLS * (SLOT_SIZE + 2) + 8, rows * (EGO_BTN_H + 3))
+	_ego_scroll.visible = false
+	left.add_child(_ego_scroll)
 	var eg := GridContainer.new()
 	eg.columns = 2
 	eg.add_theme_constant_override("h_separation", 2)
-	eg.add_theme_constant_override("v_separation", 2)
-	left.add_child(eg)
+	eg.add_theme_constant_override("v_separation", 3)
+	_ego_scroll.add_child(eg)
 	for eid: String in Ego.SLOTS:
 		var b := Button.new()
 		b.name = "Ego_" + eid
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(COLS * (SLOT_SIZE + 2) / 2 - 2, 20)
+		b.custom_minimum_size = Vector2(COLS * (SLOT_SIZE + 2) / 2 - 2, EGO_BTN_H)
 		b.clip_text = true
 		b.add_theme_font_size_override("font_size", 11)
 		var eid2 := eid
@@ -151,6 +177,12 @@ func _refresh() -> void:
 	var inv := player.inventory
 	_title.text = "가방 (%d/%d)" % [inv.used_slots(), inv.size]
 	_ego_title.text = "E.G.O 장착 %d/%d" % [inv.ego_equipped_count(), Ego.EQUIP_MAX]
+	_tab_items.text = _title.text
+	_tab_ego.text = _ego_title.text
+	_tab_items.modulate = Color(1.25, 1.15, 0.8) if _tab == "items" else Color(0.7, 0.7, 0.74)
+	_tab_ego.modulate = Color(1.25, 1.15, 0.8) if _tab == "ego" else Color(0.7, 0.7, 0.74)
+	_grid.visible = _tab == "items"
+	_ego_scroll.visible = _tab == "ego"
 	for eid: String in _ego_buttons:
 		var eb: Button = _ego_buttons[eid]
 		eb.visible = inv.owns_ego(eid)
@@ -167,18 +199,35 @@ func _refresh() -> void:
 			count.text = ""
 		else:
 			icon.texture = PlaceholderArt.item_icon(s["id"])
-			count.text = str(s["count"]) if s["count"] > 1 else ""
+			count.text = str(int(s["count"])) if int(s["count"]) > 1 else ""  # 저장에서 불러오면 실수(6.0)라 정수로
 		b.modulate = Color(1.3, 1.2, 0.8) if i == _selected else Color(1, 1, 1)
 	_show_detail()
 
 
 func _select(i: int) -> void:
+	_tab = "items"
 	_selected = i
 	_ego_sel = ""
 	_refresh()
 
 
+## 탭 바꾸기: "items" (가방 칸) / "ego" (E.G.O 장착). 바꾸면 선택을 풀어 상세를 비운다.
+func set_tab(t: String) -> void:
+	if t == _tab:
+		return
+	_tab = t
+	_selected = -1
+	_ego_sel = ""
+	_refresh()
+
+
+## E.G.O 버튼: 처음 누르면 선택(상세 보기), 선택된 것을 한 번 더 누르면 장착/해제 (모바일에서 손 덜 가게)
 func _select_ego(id: String) -> void:
+	if _tab == "ego" and _ego_sel == id and visible:
+		player.inventory.toggle_ego(id)
+		_refresh()
+		return
+	_tab = "ego"
 	_ego_sel = id
 	_selected = -1
 	_refresh()
@@ -191,7 +240,7 @@ func _show_detail() -> void:
 		_icon.texture = null
 		_name.text = "E.G.O " + Ego.label_of(_ego_sel)
 		_meta.text = "%s · 대기 %d초 · %s" % [Ego.SINNER_NAMES.get(str(d["sinner"]), ""), int(d["cooldown"]), ("%d번 칸 장착 중" % (slot + 1)) if slot >= 0 else "미장착"]
-		_desc.text = str(d["desc"]) + "\n\n장착은 최대 %d개. 장착한 E.G.O 만 화면 버튼과 키(E·R·T)로 쓸 수 있습니다." % Ego.EQUIP_MAX
+		_desc.text = str(d["desc"]) + "\n\n장착은 최대 %d개 (이 버튼을 한 번 더 눌러도 장착·해제). 장착한 E.G.O 만 화면 버튼과 키(E·R·T)로 쓸 수 있습니다." % Ego.EQUIP_MAX
 		_use_btn.text = "해제" if slot >= 0 else "장착"
 		_use_btn.disabled = slot < 0 and player.inventory.ego_equipped_count() >= Ego.EQUIP_MAX
 		return
@@ -200,7 +249,7 @@ func _show_detail() -> void:
 		s = player.inventory.slots[_selected]
 	if s == null:
 		_icon.texture = null
-		_name.text = "칸을 선택하세요"
+		_name.text = "E.G.O 를 선택하세요" if _tab == "ego" else "칸을 선택하세요"
 		_meta.text = ""
 		_desc.text = ""
 		_use_btn.disabled = true

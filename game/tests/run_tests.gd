@@ -217,6 +217,40 @@ func _run() -> void:
 	hud._toggle_inventory()
 	await process_frame
 	_ok(paused and hud.inventory_panel.visible, "가방 열면 일시정지")
+	# 모바일: E.G.O 탭 (전부 가진 상태에서도 화면 안에 다 들어오고, 선택된 것을 다시 누르면 장착·해제)
+	var ip := hud.inventory_panel
+	var owned0: Array = player.inventory.ego_owned.duplicate()
+	var eq0: Array = player.inventory.ego_equipped.duplicate()
+	for eid: String in Ego.SLOTS:
+		player.inventory.grant_ego(eid)
+	ip.set_tab("ego")
+	await process_frame
+	await process_frame
+	var vr := ip.get_viewport_rect()
+	var all_in := true
+	for eid: String in Ego.SLOTS:
+		var eb: Button = ip._ego_buttons[eid]
+		var r := eb.get_global_rect()
+		if not eb.is_visible_in_tree() or not vr.encloses(r) or r.size.y < 24:
+			all_in = false
+	_ok(all_in and not ip._grid.visible and ip._ego_scroll.get_v_scroll_bar().max_value <= ip._ego_scroll.size.y + 1, "가방 E.G.O 탭: E.G.O %d개 전부 화면 안, 스크롤 없이, 버튼 높이 24 이상" % Ego.SLOTS.size())
+	var free_id := ""
+	for eid: String in Ego.SLOTS:
+		if not player.inventory.is_ego_equipped(eid):
+			free_id = eid
+			break
+	player.inventory.toggle_ego(player.inventory.ego_equipped[0]) if player.inventory.ego_equipped_count() >= Ego.EQUIP_MAX else ""
+	ip._select_ego(free_id)
+	var after_one := player.inventory.is_ego_equipped(free_id)
+	ip._select_ego(free_id)
+	var after_two := player.inventory.is_ego_equipped(free_id)
+	ip._select_ego(free_id)
+	_ok(not after_one and after_two and not player.inventory.is_ego_equipped(free_id), "가방 E.G.O: 한 번 누르면 선택, 다시 누르면 장착, 또 누르면 해제")
+	ip.set_tab("items")
+	await process_frame
+	_ok(ip._grid.visible and not ip._ego_scroll.visible, "가방 아이템 탭으로 돌아가기")
+	player.inventory.ego_owned = owned0
+	player.inventory.ego_equipped = eq0
 	hud._toggle_inventory()
 	await process_frame
 	_ok(not paused, "가방 닫으면 재개")

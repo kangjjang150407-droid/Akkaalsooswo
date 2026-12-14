@@ -230,6 +230,8 @@ func _run() -> void:
 		main.start_stage(0)
 		for i in 3:
 			await physics_frame
+		for eid: String in Ego.SLOTS:  # 보상 E.G.O 까지 전부 가진 상태 (관리자처럼)
+			player.inventory.grant_ego(eid)
 		player.inventory.toggle_ego("representation_emitter")
 		player.inventory.toggle_ego("chains_of_others")
 		main.hud._toggle_inventory()
