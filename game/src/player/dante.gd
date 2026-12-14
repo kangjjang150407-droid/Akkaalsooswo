@@ -1396,6 +1396,21 @@ func take_fixed_damage(amount: int, col: Color = Color("#ff6b6b")) -> void:
 		_die()
 
 
+## 즉사 (예: 온전한 인간을 꿈꾸는 크로머의 섭취). 회피 무적이면 피한다. 맞으면 true.
+func instant_kill(label: String = "") -> bool:
+	if not alive or _invuln_t > 0.0:
+		return false
+	if label != "":
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -34), label, Color("#ff2a2a"))
+	hp = 0
+	unhurt = false
+	hp_changed.emit(hp, max_hp)
+	shake_requested.emit(6.0)
+	GameAudio.play("player_hurt")
+	_die()
+	return true
+
+
 func heal(amount: int) -> void:
 	if not alive:
 		return

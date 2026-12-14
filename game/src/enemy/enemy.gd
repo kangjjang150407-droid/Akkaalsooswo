@@ -11,6 +11,7 @@ const DETECT_RANGE := 150.0
 const LOSE_RANGE := 260.0
 const LUNGE_SPEED := 250.0
 const LUNGE_TIME := 0.3
+const DEVOUR_EXTRA_WINDUP := 0.5  ## 섭취(즉사) 예고를 이만큼 더 길게
 const EXTRA_DAMAGE_MULT := 1.5  ## G사 패잔병 추가 피해 배율 (임시값)
 const G_BUFF_STEP := 0.05       ## 노쇠한 G사 부장: 적중마다 G사 아군 받는 피해 -5%
 const G_BUFF_MAX_STACK := 5     ## 최대 중첩 (임시 상한: -25%)
@@ -319,6 +320,10 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 			h.color = Color("#ff3a3a")
 			h.fx_kind = "devour"
 			h.hit_method = "_devour"
+			_t += DEVOUR_EXTRA_WINDUP  # 즉사기라 예고를 더 길게 (게임 오리지널)
+			h.telegraph = _t
+			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "섭취 — 피하세요!", Color("#ff4a4a"))
+			GameAudio.play("warn", 0.0)
 		"shockwave":  # 소리를 지르며 퍼지는 충격파: 예고 동안 바닥에 범위 표시
 			var h := EnemyHazard.spawn(_hazard_parent(), self, "ring", global_position, def["damage"], _t)
 			h.radius = def["hit_range"]
@@ -378,15 +383,22 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 	_t = def["recover"]
 
 
-## 끌어당겨 섭취 (온전한 인간을 꿈꾸는 크로머): 맞으면 단테를 바로 앞까지 끌어당긴다.
+## 끌어당겨 섭취 (온전한 인간을 꿈꾸는 크로머, 사용자 지정: 즉사 — 피해야 한다).
+## 회피 무적이면 빗나간다. 맞으면 단테를 바로 앞까지 끌어당긴 뒤 즉사.
 func _devour(target: Node2D) -> void:
-	if not deal_damage(target, def["damage"]):
+	if not is_alive() or target.get("alive") != true or float(target.get("_invuln_t")) > 0.0:
 		return
 	var to := global_position - target.global_position
 	var dest := global_position - to.normalized() * (radius + 10.0)
+	target.set("_invuln_t", 0.0)
 	var tw := target.create_tween()
 	tw.tween_property(target, "global_position", dest, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "섭취!", Color("#ff4a4a"))
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(target) and target.has_method("instant_kill"):
+			target.set("_invuln_t", 0.0)  # 붙잡힌 뒤에는 피할 수 없다
+			target.instant_kill("섭취!")
+	)
+	EnemyAttackVfx.hit_player(get_parent(), key, dest + Vector2(0, -10), to.normalized(), true, Color("#ff2a2a"))
 	GameAudio.play("hit", 0.0)
 
 

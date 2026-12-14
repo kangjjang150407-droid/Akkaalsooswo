@@ -1323,9 +1323,18 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	player._invuln_t = 0.0
 	player.global_position = kr.global_position + Vector2(70, 0)
 	var far0 := player.global_position.distance_to(kr.global_position)
+	player._invuln_t = 0.5  # 회피 중이면 빗나간다
 	kr._devour(player)
 	await create_timer(0.3).timeout
-	_ok(player.global_position.distance_to(kr.global_position) < far0 - 30.0 and player.hp < player.max_hp, "섭취: 맞으면 단테를 끌어당김 + 피해")
+	_ok(player.alive and player.hp == player.max_hp, "섭취: 회피 무적이면 빗나감")
+	player._invuln_t = 0.0
+	kr._devour(player)
+	await create_timer(0.3).timeout
+	_ok(player.global_position.distance_to(kr.global_position) < far0 - 30.0 and not player.alive and player.hp == 0, "섭취: 맞으면 끌어당긴 뒤 즉사")
+	player.revive()
+	main.hud.close_dialog()
+	await _frames(2)
+	player.hp = player.max_hp
 	player.clear_status()
 	player.hp = player.max_hp
 	player.apply_status("bleed", 10, 5)
