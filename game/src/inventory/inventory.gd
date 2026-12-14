@@ -111,7 +111,7 @@ func ids_of_type(type: String) -> Array:
 
 func to_dict() -> Dictionary:
 	return {"size": size, "slots": slots.duplicate(true), "equipment": equipment.duplicate(true),
-		"cards_owned": cards_owned.duplicate(), "deck": deck.duplicate()}
+		"cards_owned": cards_owned.duplicate(), "deck": deck.duplicate(), "ego_equipped": ego_equipped.duplicate()}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -120,6 +120,17 @@ func load_dict(d: Dictionary) -> void:
 	slots.resize(size)
 	cards_owned = _int_dict(d.get("cards_owned", Cards.starter_owned()))
 	deck = _int_dict(d.get("deck", Cards.starter_deck()))
+	ego_equipped = Ego.default_equipped()
+	var ee: Variant = d.get("ego_equipped")
+	if ee is Array:
+		ego_equipped = []
+		for v: Variant in ee:
+			var id := str(v)
+			ego_equipped.append(id if not Ego.get_def(id).is_empty() and not ego_equipped.has(id) else "")
+		ego_equipped.resize(Ego.EQUIP_MAX)
+		for i in Ego.EQUIP_MAX:
+			if ego_equipped[i] == null:
+				ego_equipped[i] = ""
 	var eq: Variant = d.get("equipment", {})
 	equipment = {"weapon": null, "armor": null}
 	if eq is Dictionary:
@@ -134,6 +145,35 @@ func load_dict(d: Dictionary) -> void:
 ## 장착 중인 장비: "weapon"/"armor" → {"id", "lv"(강화), "dur"(내구도)} 또는 null.
 ## 가방과 함께 to_dict 로 저장되므로 체크포인트에도 같이 남는다.
 var equipment := {"weapon": null, "armor": null}
+
+## E.G.O 장착 칸 (최대 3, 빈 칸은 ""). 가방에서 장착·해제한다. 가방과 함께 저장된다.
+var ego_equipped: Array = Ego.default_equipped()
+
+
+func is_ego_equipped(id: String) -> bool:
+	return ego_equipped.has(id)
+
+
+func ego_equipped_count() -> int:
+	return ego_equipped.filter(func(x: String) -> bool: return x != "").size()
+
+
+## 장착돼 있으면 해제, 아니면 빈 칸에 장착. 결과 문구를 돌려준다 (실패면 "" 아닌 이유 + ok=false 는 is_ego_equipped 로 확인).
+func toggle_ego(id: String) -> String:
+	if Ego.get_def(id).is_empty():
+		return "없는 E.G.O"
+	var i := ego_equipped.find(id)
+	if i >= 0:
+		ego_equipped[i] = ""
+		changed.emit()
+		return "%s 해제" % Ego.name_of(id)
+	var empty := ego_equipped.find("")
+	if empty < 0:
+		return "E.G.O 는 %d개까지만 장착할 수 있습니다. 먼저 하나를 해제하세요." % Ego.EQUIP_MAX
+	ego_equipped[empty] = id
+	changed.emit()
+	return "%s 장착 (%d번 칸)" % [Ego.name_of(id), empty + 1]
+
 
 ## 도상구축 (카드): 가진 카드 수와 덱 구성. id → 장수. 가방과 함께 저장된다.
 var cards_owned: Dictionary = Cards.starter_owned()

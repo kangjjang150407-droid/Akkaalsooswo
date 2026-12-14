@@ -48,10 +48,12 @@ var crow_expose := 0.0
 var stagger := 0.0     ## 쌓인 흐트러짐 피해 (보스만)
 var status := {}       ## 인격 카드가 남긴 출혈·파열 {kind: {potency, count}}
 var weaken := 0.0      ## 오티스 '기합': 주는 피해 감소 (누적, 최대 50%)
+var chain_t := 0.0     ## 타인의 사슬: 주는 피해 감소 남은 시간
+var chain_down := 0.0
 const SP_HIT_LOSS := 2  ## 맞을 때마다 정신력 -2 (단테와 같은 규칙, 게임 오리지널 — 사용자 선택)
 const WEAKEN_CAP := 0.5
-const STATUS_COLORS := {"bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "burn": Color("#ff8a3a")}
-const STATUS_NAMES := {"bleed": "출혈", "rupture": "파열", "burn": "화상"}
+const STATUS_COLORS := {"bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "burn": Color("#ff8a3a"), "sinking": Color("#5a7ae8")}
+const STATUS_NAMES := {"bleed": "출혈", "rupture": "파열", "burn": "화상", "sinking": "침잠"}
 const BURN_TICK := 1.0  ## 적 화상: 1초마다 위력만큼 피해, 횟수 -1 (게임 오리지널)
 var _burn_t := BURN_TICK
 
@@ -166,6 +168,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_flash = maxf(0.0, _flash - delta)
 	crow_t = maxf(0.0, crow_t - delta)
+	if chain_t > 0.0:
+		chain_t = maxf(0.0, chain_t - delta)
+		if chain_t == 0.0:
+			queue_redraw()
 	if status.has("burn"):  # 화상: 일정 시간마다 위력만큼 피해
 		_burn_t -= delta
 		if _burn_t <= 0.0:
@@ -344,6 +350,8 @@ func damage_mult() -> float:
 	if crow_t > 0.0:
 		m *= 1.0 - crow_weaken
 	m *= 1.0 - weaken
+	if chain_t > 0.0:
+		m *= 1.0 - chain_down
 	return maxf(0.1, m)
 
 
@@ -530,6 +538,8 @@ func take_hit(amount: int, dir: Vector2) -> void:
 		_try_spawn_minion()
 	if status.has("rupture"):  # 파열: 맞을 때마다 위력만큼 추가 피해
 		_trigger_status("rupture")
+	if status.has("sinking") and is_alive():
+		_trigger_sinking()
 
 
 # ───────────────── 인격 카드 상태 효과 (출혈·파열) ─────────────────
@@ -552,6 +562,14 @@ func status_potency(kind: String) -> int:
 	return int(status[kind]["potency"]) if status.has(kind) else 0
 
 
+## 타인의 사슬: duration 초 동안 주는 피해 -v (다시 걸면 시간만 새로).
+func apply_chain(v: float, duration: float) -> void:
+	chain_down = v
+	chain_t = duration
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -30), "사슬 피해량 -%d%%" % int(round(v * 100.0)), Color("#c8a080"))
+	queue_redraw()
+
+
 func add_weaken(v: float) -> void:
 	weaken = minf(WEAKEN_CAP, weaken + v)
 
@@ -564,10 +582,14 @@ func _trigger_status(kind: String) -> void:
 	if int(st["count"]) <= 0:
 		status.erase(kind)
 	queue_redraw()
+	_trigger_status_dmg(dmg, STATUS_COLORS[kind])
+
+
+func _trigger_status_dmg(dmg: int, col: Color) -> void:
 	if dmg <= 0 or not is_alive():
 		return
 	hp = maxi(0, hp - dmg)
-	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-5, 5), -24), str(dmg), STATUS_COLORS[kind])
+	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-5, 5), -24), str(dmg), col)
 	if hp == 0:
 		if def.has("endure") and endure_used < int(def["endure"]):
 			hp = 1
@@ -577,13 +599,37 @@ func _trigger_status(kind: String) -> void:
 			_die()
 
 
+## 침잠: 맞을 때마다 위력만큼 정신력을 깎고 횟수 -1. 정신력이 이미 바닥이면 대신 위력만큼 피해
+## (원작의 침잠 = 정신력 피해 개념을 실시간으로 옮긴 게임 오리지널 해석).
+func _trigger_sinking() -> void:
+	var st: Dictionary = status["sinking"]
+	var pot := int(st["potency"])
+	st["count"] = int(st["count"]) - 1
+	if int(st["count"]) <= 0:
+		status.erase("sinking")
+	queue_redraw()
+	if sp > -SP_MAX:
+		sp = maxi(-SP_MAX, sp - pot)
+		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-5, 5), -24), "정신력 -%d" % pot, STATUS_COLORS["sinking"])
+		return
+	_trigger_status_dmg(pot, STATUS_COLORS["sinking"])
+
+
 ## 머리 위 상태 표시: 출혈·파열 위력
 func _draw() -> void:
-	if status.is_empty() or not is_alive():
+	if not is_alive():
+		return
+	if chain_t > 0.0:  # 사슬에 묶임: 몸에 감긴 녹슨 사슬 두 줄
+		for k in 2:
+			var y := -radius - 4.0 + k * 5.0
+			for i in 4:
+				var x := -6.0 + i * 4.0
+				draw_arc(Vector2(x, y + (i % 2)), 1.8, 0, TAU, 8, Color("#8a5a3a"), 1.0)
+	if status.is_empty():
 		return
 	var x := -float(status.size()) * 7.0 + 1.0
 	var font := ThemeDB.fallback_font
-	for k: String in ["bleed", "rupture", "burn"]:
+	for k: String in ["bleed", "rupture", "burn", "sinking"]:
 		if not status.has(k):
 			continue
 		var pos := Vector2(x, -radius * 2.0 - 26.0)

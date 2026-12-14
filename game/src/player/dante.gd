@@ -103,6 +103,8 @@ const STAGGER_REGEN := 1.0
 var stagger := 0.0      ## 쌓인 흐트러짐
 var stagger_t := 0.0    ## 흐트러진 남은 시간
 var unhurt := true      ## 이번 전투(스테이지·던전 방)에서 아직 피해를 받지 않았다
+var chain_t := 0.0      ## 타인의 사슬: 단테가 주는 피해 감소 남은 시간
+var chain_down := 0.0
 
 
 func _ready() -> void:
@@ -161,6 +163,7 @@ func _physics_process(delta: float) -> void:
 	for k: String in ego_cd:
 		ego_cd[k] = maxf(0.0, float(ego_cd[k]) - delta)
 	cards.tick(delta)
+	chain_t = maxf(0.0, chain_t - delta)
 	_snap_t -= delta
 	if _snap_t <= 0.0:
 		_snap_t = SNAP_EVERY
@@ -213,8 +216,6 @@ func _physics_process(delta: float) -> void:
 		try_ego(1)
 	if InputMap.has_action("ego_3") and Input.is_action_just_pressed("ego_3"):
 		try_ego(2)
-	if InputMap.has_action("ego_4") and Input.is_action_just_pressed("ego_4"):
-		try_ego(3)
 	if InputMap.has_action("rewind") and Input.is_action_just_pressed("rewind"):
 		try_rewind()
 	for ci in Cards.HAND:
@@ -682,12 +683,20 @@ func reset_rewind(charges: int) -> void:
 	_snaps.clear()
 
 
-## E.G.O 사용. 맞힌(디버프를 건) 적 수를 돌려준다. 못 쓰면 -1.
+## 장착 칸(0~2)의 E.G.O id. 빈 칸이면 "".
+func ego_in_slot(slot: int) -> String:
+	if slot < 0 or slot >= inventory.ego_equipped.size():
+		return ""
+	return str(inventory.ego_equipped[slot])
+
+
+## 장착 칸의 E.G.O 사용. 맞힌(디버프를 건) 적 수를 돌려준다. 못 쓰거나 빈 칸이면 -1.
 func try_ego(slot: int) -> int:
-	if slot < 0 or slot >= Ego.SLOTS.size():
-		return -1
-	var id: String = Ego.SLOTS[slot]
-	if id == "" or not alive or is_frozen() or _dodge_t > 0.0 or float(ego_cd.get(id, 0.0)) > 0.0:
+	return try_ego_id(ego_in_slot(slot))
+
+
+func try_ego_id(id: String) -> int:
+	if id == "" or Ego.get_def(id).is_empty() or not alive or is_frozen() or _dodge_t > 0.0 or float(ego_cd.get(id, 0.0)) > 0.0:
 		return -1
 	var d := Ego.get_def(id)
 	ego_cd[id] = float(d["cooldown"])
@@ -765,6 +774,69 @@ func try_ego(slot: int) -> int:
 		shake_requested.emit(3.5)
 		Gfx.hit_stop(get_tree(), 0.1)
 		n = 1
+	elif id == "heohwangyeong":
+		# 허환경: 단테 둘레를 크게 베어 반경 안의 적 전체에 피해 + 침잠
+		var fx := get_parent()
+		var r: float = d["radius"]
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		var hits: Array = []
+		for e: Node in get_tree().get_nodes_in_group("enemies"):
+			if e is Enemy and (e as Enemy).is_alive() and (e as Enemy).global_position.distance_to(global_position) - (e as Enemy).radius <= r:
+				hits.append(e)
+		if hits.is_empty():  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		HeohwanVfx.spawn(fx, global_position + Vector2(0, -8), r)
+		GameAudio.play("swing_heavy")
+		var sk: Array = d["sinking"]
+		for en: Enemy in hits:
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var to := en.global_position - global_position
+			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), to.normalized() * 1.2 if to.length() > 0.01 else facing)
+			if en.is_alive():
+				en.apply_status("sinking", int(sk[0]), int(sk[1]))
+			n += 1
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 허환경", Color("#e8c050"))
+		shake_requested.emit(4.0)
+		Gfx.hit_stop(get_tree(), 0.08)
+	elif id == "chains_of_others":
+		# 타인의 사슬: 가까운 적 여럿에게 사슬을 뻗어 피해, 맞은 적과 단테 모두 주는 피해 감소
+		var fx := get_parent()
+		var cands: Array = []
+		for e: Node in get_tree().get_nodes_in_group("enemies"):
+			if e is Enemy and (e as Enemy).is_alive() and (e as Enemy).global_position.distance_to(global_position) - (e as Enemy).radius <= float(d["range"]):
+				cands.append(e)
+		cands.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
+		cands = cands.slice(0, int(d["targets"]))
+		if not cands.is_empty():
+			var tv: Vector2 = (cands[0] as Enemy).global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if cands.is_empty():  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		var ends: Array = []
+		for en: Enemy in cands:
+			ends.append(en.global_position + Vector2(0, -8))
+		ChainVfx.spawn(fx, global_position + Vector2(0, -10), ends)
+		GameAudio.play("swing_heavy")
+		for en: Enemy in cands:
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var to := en.global_position - global_position
+			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), to.normalized() * 0.5 if to.length() > 0.01 else facing)
+			if en.is_alive():
+				en.apply_chain(float(d["target_down"]), float(d["duration"]))
+			n += 1
+		chain_t = float(d["duration"])  # 사슬은 단테에게도 걸린다: 자신의 피해량 감소
+		chain_down = float(d["self_down"])
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 타인의 사슬", Color("#c8a080"))
+		DamageNumber.spawn(fx, global_position + Vector2(0, -52), "피해량 -%d%%" % int(round(chain_down * 100.0)), Color("#a8a0a0"))
+		shake_requested.emit(3.0)
+		Gfx.hit_stop(get_tree(), 0.06)
 	elif id == "samra_yeomsang":
 		# 삼라염상: 사거리 안 가장 가까운 적 하나를 불꽃으로 베고 화상을 남긴다
 		var fx := get_parent()
@@ -809,8 +881,11 @@ func _nearest_enemy(max_range: float) -> Enemy:
 
 
 func ego_cooldown_ratio(slot: int) -> float:
-	var id: String = Ego.SLOTS[slot] if slot < Ego.SLOTS.size() else ""
-	if id == "":
+	return ego_cd_ratio_id(ego_in_slot(slot))
+
+
+func ego_cd_ratio_id(id: String) -> float:
+	if id == "" or Ego.get_def(id).is_empty():
 		return 0.0
 	return float(ego_cd.get(id, 0.0)) / float(Ego.get_def(id)["cooldown"])
 
@@ -904,6 +979,7 @@ func recover_stagger(v: float) -> void:
 
 ## 전투(스테이지·던전 방)를 새로 시작할 때: 흐트러짐 초기화, '피해 안 받음' 다시 켬.
 func begin_fight() -> void:
+	chain_t = 0.0
 	stagger = 0.0
 	stagger_t = 0.0
 	unhurt = true
@@ -942,7 +1018,8 @@ func clear_status() -> void:
 
 ## 주는 피해 배율: 마리아치 피해량 감소 × 정신력.
 func attack_mult() -> float:
-	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult"))
+	var chain := 1.0 - chain_down if chain_t > 0.0 else 1.0  # 타인의 사슬: 자신의 피해량 -20%
+	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * chain
 
 
 func add_damage_down(v: float) -> void:

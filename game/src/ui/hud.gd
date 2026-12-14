@@ -353,11 +353,10 @@ func _layout() -> void:
 	_buttons = [
 		{"id": "attack", "center": br - Vector2(56, 58), "r": 26.0, "label": "공격", "enabled": true},
 		{"id": "dodge", "center": br - Vector2(112, 26), "r": 16.0, "label": "회피", "enabled": true},
-		{"id": "ego1", "center": br - Vector2(116, 80), "r": 15.0, "label": "오감도", "enabled": true},
-		{"id": "ego2", "center": br - Vector2(96, 118), "r": 15.0, "label": "표상 방출기", "enabled": true},
-		{"id": "ego3", "center": br - Vector2(56, 128), "r": 15.0, "label": "라 샹그레 데 산초", "enabled": true},
+		{"id": "ego1", "center": br - Vector2(116, 80), "r": 15.0, "label": "", "enabled": true},
+		{"id": "ego2", "center": br - Vector2(96, 118), "r": 15.0, "label": "", "enabled": true},
+		{"id": "ego3", "center": br - Vector2(56, 128), "r": 15.0, "label": "", "enabled": true},
 		{"id": "rewind", "center": br - Vector2(18, 108), "r": 17.0, "label": "되감기", "enabled": true},
-		{"id": "ego4", "center": br - Vector2(156, 60), "r": 15.0, "label": "삼라염상", "enabled": true},
 	]
 	_qs_rects.clear()
 	var total := QUICKSLOTS * SLOT + (QUICKSLOTS - 1) * SLOT_GAP
@@ -457,18 +456,13 @@ func _on_press(target: String, pos: Vector2, index: int) -> void:
 			player.try_attack()
 		"dodge":
 			player.try_dodge()
-		"ego1":
-			if player.try_ego(0) < 0 and player.ego_cooldown_ratio(0) > 0.0:
-				show_toast("오감도 대기 중")
-		"ego2":
-			if player.try_ego(1) < 0 and player.ego_cooldown_ratio(1) > 0.0:
-				show_toast("표상 방출기 대기 중")
-		"ego3":
-			if player.try_ego(2) < 0 and player.ego_cooldown_ratio(2) > 0.0:
-				show_toast("라 샹그레 데 산초 대기 중")
-		"ego4":
-			if player.try_ego(3) < 0 and player.ego_cooldown_ratio(3) > 0.0:
-				show_toast("삼라염상 대기 중")
+		"ego1", "ego2", "ego3":
+			var slot := int(target.substr(3)) - 1
+			var eid := player.ego_in_slot(slot)
+			if eid == "":
+				show_toast("빈 E.G.O 칸: 가방에서 장착하세요")
+			elif player.try_ego(slot) < 0 and player.ego_cooldown_ratio(slot) > 0.0:
+				show_toast("%s 대기 중" % Ego.name_of(eid))
 		"rewind":
 			if player.try_rewind() < 0:
 				show_toast("시계 되감기를 모두 썼습니다" if player.rewind_charges <= 0 else "지금은 되감을 수 없습니다")
@@ -905,6 +899,8 @@ func status_entries() -> Array:
 			out.append(["%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)], Dante.STATUS_COLORS[k]])
 	if player.damage_down > 0.0:
 		out.append(["피해량 -%d%%" % int(round(player.damage_down * 100.0)), Color("#e8a040")])
+	if player.chain_t > 0.0:
+		out.append(["사슬 피해량 -%d%% %.0f초" % [int(round(player.chain_down * 100.0)), ceilf(player.chain_t)], Color("#c8a080")])
 	if player.is_staggered():
 		out.append(["흐트러짐 %.1f초" % player.stagger_t, Color("#f0d060")])
 	if player.frozen_t > 0.0:
@@ -979,14 +975,8 @@ func _draw_buttons() -> void:
 			ratio = player.attack_cooldown_ratio()
 		elif b["id"] == "dodge":
 			ratio = player.dodge_cooldown_ratio()
-		elif b["id"] == "ego1":
-			ratio = player.ego_cooldown_ratio(0)
-		elif b["id"] == "ego2":
-			ratio = player.ego_cooldown_ratio(1)
-		elif b["id"] == "ego3":
-			ratio = player.ego_cooldown_ratio(2)
-		elif b["id"] == "ego4":
-			ratio = player.ego_cooldown_ratio(3)
+		elif str(b["id"]).begins_with("ego"):
+			ratio = player.ego_cooldown_ratio(int(str(b["id"]).substr(3)) - 1)
 		if ratio > 0.0:
 			draw_arc(c, r - 3, -PI / 2, -PI / 2 + TAU * ratio, 24, Color(0, 0, 0, 0.6), 4.0)
 		var col := UiTheme.COL_TEXT if enabled else Color(1, 1, 1, 0.3)
@@ -996,12 +986,18 @@ func _draw_buttons() -> void:
 			if npc:
 				label = npc.prompt
 				col = Color("#ffd860")
-		if b["id"] == "ego1":  # 오감도: 버튼 안은 철조망 원 아이콘, 이름은 버튼 아래
-			_draw_crow_icon(c, r - 5, enabled and ratio == 0.0)
-			_text(c + Vector2(-r - 12, r + 10), label, col, HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 24)
-		elif b["id"] == "ego2":  # 표상 방출기: 궤도 고리 아이콘, 이름은 버튼 왼쪽 (아래는 오감도 버튼과 겹침)
-			_draw_emitter_icon(c, r - 5, enabled and ratio == 0.0)
-			_text(c + Vector2(-r - 74, 4), label, col, HORIZONTAL_ALIGNMENT_RIGHT, 70)
+		if str(b["id"]).begins_with("ego"):  # 장착한 E.G.O: 아이콘 + 이름 (1번 칸은 아래, 2번은 왼쪽, 3번은 위)
+			var slot := int(str(b["id"]).substr(3)) - 1
+			var eid := player.ego_in_slot(slot)
+			label = Ego.name_of(eid) if eid != "" else "빈 칸"
+			if eid == "":
+				col = Color(1, 1, 1, 0.35)
+			else:
+				_draw_ego_icon(eid, c, r - 5, enabled and ratio == 0.0)
+			match slot:
+				0: _text(c + Vector2(-r - 30, r + 10), label, col, HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 60)
+				1: _text(c + Vector2(-r - 94, 4), label, col, HORIZONTAL_ALIGNMENT_RIGHT, 90)
+				_: _text(c + Vector2(-60, -r - 4), label, col, HORIZONTAL_ALIGNMENT_CENTER, 120)
 		elif b["id"] == "rewind":  # 시계 되감기: 시계 아이콘 + 남은 횟수
 			var ok := enabled and player.rewind_charges > 0
 			draw_circle(c, r - 5, Color("#a8231f") if ok else Color(0.4, 0.2, 0.2, 0.5))
@@ -1016,17 +1012,44 @@ func _draw_buttons() -> void:
 			var bp := c + Vector2(-r + 2, -r + 2)
 			draw_circle(bp, 6.0, Color("#f2c230") if ok else Color(0.3, 0.3, 0.32, 0.9))
 			_text(bp + Vector2(-6, 4), str(player.rewind_charges), Color(0.1, 0.08, 0.06) if ok else UiTheme.COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER, 12)
-		elif b["id"] == "ego3":  # 라 샹그레 데 산초: 붉은 랜스 아이콘, 이름은 버튼 위
-			_draw_lance_icon(c, r - 5, enabled and ratio == 0.0)
-			_text(c + Vector2(-60, -r - 4), label, col, HORIZONTAL_ALIGNMENT_CENTER, 120)
-		elif b["id"] == "ego4":  # 삼라염상: 불꽃 아이콘, 이름은 버튼 왼쪽 (아래는 카드 칸)
-			_draw_flame_icon(c, r - 5, enabled and ratio == 0.0)
-			_text(c + Vector2(-r - 64, 4), label, col, HORIZONTAL_ALIGNMENT_RIGHT, 60)
 		else:
 			_text(c + Vector2(-r, 4), label, col, HORIZONTAL_ALIGNMENT_CENTER, r * 2)
 		if not enabled:
 			# 잠금 표시
 			draw_rect(Rect2(c + Vector2(-3, -r + 3), Vector2(6, 4)), Color(1, 1, 1, 0.3))
+
+
+## E.G.O id 에 맞는 버튼 아이콘
+func _draw_ego_icon(id: String, c: Vector2, r: float, ready: bool) -> void:
+	match id:
+		"crow_eye_view": _draw_crow_icon(c, r, ready)
+		"representation_emitter": _draw_emitter_icon(c, r, ready)
+		"la_sangre_de_sancho": _draw_lance_icon(c, r, ready)
+		"samra_yeomsang": _draw_flame_icon(c, r, ready)
+		"chains_of_others": _draw_chain_icon(c, r, ready)
+		"heohwangyeong": _draw_blade_icon(c, r, ready)
+
+
+## 허환경 버튼 아이콘: 휘어진 검은 칼날과 아래 금화 셋.
+func _draw_blade_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_arc(c + Vector2(2, 2), r, PI * 1.05, PI * 1.75, 12, Color(0.12, 0.1, 0.12, a), 4.0)
+	draw_arc(c + Vector2(2, 2), r + 1.5, PI * 1.05, PI * 1.75, 12, Color(0.75, 0.75, 0.8, a), 1.0)
+	draw_line(c + Vector2(2, 2) + Vector2.from_angle(PI * 1.4) * r, c + Vector2(4, r), Color(0.4, 0.2, 0.15, a), 1.5)
+	for i in 3:
+		draw_circle(c + Vector2(-r * 0.6 + i * 4.0, r * 0.55 - (i % 2) * 2.0), 1.8, Color(0.95, 0.78, 0.3, a))
+
+
+## 타인의 사슬 버튼 아이콘: 엇갈린 녹슨 사슬 두 줄 + 가운데 눈.
+func _draw_chain_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	for k: float in [-1.0, 1.0]:
+		for i in 5:
+			var t := -1.0 + i * 0.5
+			var p := c + Vector2(t * r, t * r * k * 0.8)
+			draw_arc(p, 2.2, 0, TAU, 10, Color(0.7, 0.45, 0.28, a), 1.2)
+	draw_circle(c, 2.4, Color(0.92, 0.9, 0.86, a))
+	draw_circle(c, 1.1, Color(0.1, 0.1, 0.12, a))
 
 
 ## 삼라염상 버튼 아이콘: 촛불 같은 주황 불꽃 + 노란 속불.

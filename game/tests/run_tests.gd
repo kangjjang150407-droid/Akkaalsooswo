@@ -401,7 +401,34 @@ func _status_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(EnemyDB.DEFS["ebony_apple"]["inflict"][0] == "rupture" and EnemyDB.DEFS["doom_clay"]["inflict"][0] == "burn" and EnemyDB.DEFS["golden_apple"]["inflict"][0] == "bleed" and EnemyDB.DEFS["false_apple"]["inflict"][0] == "bleed", "부여 설정: 흑단 파열 / 종말 토우 화상 / 황금·거짓 사과 출혈")
 	_ok(EnemyDB.DEFS["backstreet_rat"]["hp"] == 46 and EnemyDB.DEFS["ebony_apple"]["hp"] == 640 and EnemyDB.DEFS["false_apple"]["damage"] == 18, "스테이지 1 적 강화 (쥐 체력 46, 흑단 640, 거짓 사과 피해 18)")
 	var hud_btns: Array = hud._buttons.filter(func(b: Dictionary) -> bool: return str(b["id"]).begins_with("ego"))
-	_ok(hud_btns.size() == 4 and hud_btns[0]["label"] == "오감도" and hud_btns[0]["enabled"] and hud_btns[1]["label"] == "표상 방출기" and hud_btns[1]["enabled"] and hud_btns[2]["label"] == "라 샹그레 데 산초" and hud_btns[2]["enabled"] and hud_btns[3]["label"] == "삼라염상" and hud_btns[3]["enabled"], "E.G.O 4칸: 오감도, 표상 방출기, 라 샹그레 데 산초, 삼라염상")
+	_ok(hud_btns.size() == 3, "E.G.O 버튼은 장착 칸 3개")
+	var inv_e := player.inventory
+	_ok(inv_e.ego_equipped == ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho"] and player.ego_in_slot(2) == "la_sangre_de_sancho", "E.G.O 처음 장착: 오감도·표상 방출기·라 샹그레 데 산초")
+	inv_e.toggle_ego("heohwangyeong")
+	_ok(not inv_e.is_ego_equipped("heohwangyeong") and inv_e.ego_equipped_count() == 3, "E.G.O 는 3개까지만 장착 (넷째는 거절)")
+	inv_e.toggle_ego("representation_emitter")
+	inv_e.toggle_ego("heohwangyeong")
+	_ok(player.ego_in_slot(1) == "heohwangyeong" and not inv_e.is_ego_equipped("representation_emitter"), "해제한 칸에 허환경 장착 → 2번 버튼이 허환경")
+	var inv_copy := Inventory.new()
+	inv_copy.load_dict(inv_e.to_dict())
+	_ok(inv_copy.ego_equipped == inv_e.ego_equipped, "E.G.O 장착 상태 저장·불러오기")
+	var inv_old := Inventory.new()
+	var od := inv_e.to_dict()
+	od.erase("ego_equipped")
+	inv_old.load_dict(od)
+	_ok(inv_old.ego_equipped == Ego.default_equipped(), "예전 저장: 기본 3개 장착")
+	_ok(not InputMap.has_action("ego_4"), "E.G.O 키는 장착 칸 3개 (E·R·T)")
+	var ip := InventoryPanel.new()
+	get_root().add_child(ip)
+	ip.bind(player)
+	ip.open()
+	ip._select_ego("heohwangyeong")
+	_ok(ip._use_btn.text == "해제" and ip._ego_title.text == "E.G.O 장착 3/3", "가방 E.G.O 목록: 장착 중이면 '해제'")
+	ip._use_selected()
+	ip._select_ego("representation_emitter")
+	ip._use_selected()
+	_ok(player.ego_in_slot(1) == "representation_emitter" and inv_e.ego_equipped == Ego.default_equipped(), "가방에서 해제·장착")
+	ip.queue_free()
 	# 기존 적은 잠시 멈춰 둔다
 	for e: Node in get_nodes_in_group("enemies"):
 		e.process_mode = Node.PROCESS_MODE_DISABLED
@@ -607,10 +634,10 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var tm0 := boss.damage_taken_mult()
 	var dm0 := boss.damage_mult()
 	player.ego_cd.clear()
-	var hits := player.try_ego(0)
+	var hits := player.try_ego_id(Ego.SLOTS[0])
 	_ok(hits >= 1 and boss.has_crow_view() and not far.has_crow_view(), "오감도: 범위 안 적만 디버프 (%d명)" % hits)
 	_ok(is_equal_approx(boss.damage_taken_mult(), tm0 * 1.2) and is_equal_approx(boss.damage_mult(), dm0 * 0.75), "오감도: 받는 피해 +20%, 주는 피해 -25%")
-	_ok(player.try_ego(0) == -1 and player.ego_cooldown_ratio(0) > 0.9, "오감도: 대기 시간 18초")
+	_ok(player.try_ego_id(Ego.SLOTS[0]) == -1 and player.ego_cd_ratio_id(Ego.SLOTS[0]) > 0.9, "오감도: 대기 시간 18초")
 	boss.crow_t = 0.01
 	await _frames(3)
 	_ok(not boss.has_crow_view(), "오감도: 6초 뒤 해제")
@@ -626,10 +653,10 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var hp_boss := boss.hp
 	var hp_far := far.hp
 	player.ego_cd.clear()
-	var eh := player.try_ego(1)
+	var eh := player.try_ego_id(Ego.SLOTS[1])
 	_ok(eh >= 2 and near_e.hp < hp_near and boss.hp < hp_boss, "표상 방출기: 범위 안 적 모두 피해 (%d명)" % eh)
 	_ok(far.hp == hp_far, "표상 방출기: 범위 밖 적은 안 맞음")
-	_ok(player.try_ego(1) == -1 and player.ego_cooldown_ratio(1) > 0.9, "표상 방출기: 대기 시간 22초")
+	_ok(player.try_ego_id(Ego.SLOTS[1]) == -1 and player.ego_cd_ratio_id(Ego.SLOTS[1]) > 0.9, "표상 방출기: 대기 시간 22초")
 	# E.G.O 라 샹그레 데 산초: 가장 가까운 적 하나만, 준 피해의 50% 회복
 	near_e.global_position = player.global_position + Vector2(30, 0)
 	boss.global_position = player.global_position + Vector2(70, 0)
@@ -640,16 +667,16 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var keep_gifts := player.gifts.duplicate()
 	player.gifts.clear()  # 피의 맛(처치 시 회복) 기프트가 섞이지 않게
 	player.ego_cd.clear()
-	var sh := player.try_ego(2)
+	var sh := player.try_ego_id(Ego.SLOTS[2])
 	var dealt := hp_near - near_e.hp if near_e.is_alive() else hp_near
 	_ok(sh == 1 and near_e.hp < hp_near and boss.hp == hp_boss, "라 샹그레 데 산초: 가장 가까운 적 하나만 피해")
 	_ok(player.last_lifesteal == int(round(dealt * 0.5)) and player.hp == mini(player.max_hp, 40 + player.last_lifesteal), "라 샹그레 데 산초: 준 피해 %d의 50%% 회복 (+%d, 체력 %d)" % [dealt, player.last_lifesteal, player.hp])
 	player.gifts = keep_gifts
-	_ok(player.try_ego(2) == -1 and player.ego_cooldown_ratio(2) > 0.9, "라 샹그레 데 산초: 대기 시간 20초")
+	_ok(player.try_ego_id(Ego.SLOTS[2]) == -1 and player.ego_cd_ratio_id(Ego.SLOTS[2]) > 0.9, "라 샹그레 데 산초: 대기 시간 20초")
 	for n: Node in get_nodes_in_group("enemies"):
 		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
 	player.ego_cd.clear()
-	_ok(player.try_ego(2) == 0 and player.ego_cooldown_ratio(2) == 0.0, "라 샹그레 데 산초: 사거리 안에 적이 없으면 대기 시간 안 씀")
+	_ok(player.try_ego_id(Ego.SLOTS[2]) == 0 and player.ego_cd_ratio_id(Ego.SLOTS[2]) == 0.0, "라 샹그레 데 산초: 사거리 안에 적이 없으면 대기 시간 안 씀")
 	# E.G.O 삼라염상 (료슈): 가장 가까운 적 하나에 피해 + 화상
 	var alive_e: Array = get_nodes_in_group("enemies").filter(func(x: Node) -> bool: return (x as Enemy).is_alive())
 	near_e = alive_e[0]
@@ -662,9 +689,9 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	hp_near = near_e.hp
 	hp_boss = boss.hp
 	player.ego_cd.clear()
-	_ok(player.try_ego(3) == 1 and near_e.hp < hp_near and boss.hp == hp_boss, "삼라염상: 가장 가까운 적 하나만 피해")
+	_ok(player.try_ego_id(Ego.SLOTS[3]) == 1 and near_e.hp < hp_near and boss.hp == hp_boss, "삼라염상: 가장 가까운 적 하나만 피해")
 	_ok(not near_e.is_alive() or (near_e.status_potency("burn") == 5 and int(near_e.status["burn"]["count"]) == 3), "삼라염상: 화상 5 (3회) 부여")
-	_ok(player.try_ego(3) == -1 and player.ego_cooldown_ratio(3) > 0.9, "삼라염상: 대기 시간 20초")
+	_ok(player.try_ego_id(Ego.SLOTS[3]) == -1 and player.ego_cd_ratio_id(Ego.SLOTS[3]) > 0.9, "삼라염상: 대기 시간 20초")
 	if near_e.is_alive():
 		var hb := near_e.hp
 		await create_timer(1.15).timeout
@@ -672,12 +699,65 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	for n: Node in get_nodes_in_group("enemies"):
 		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
 	player.ego_cd.clear()
-	_ok(player.try_ego(3) == 0 and player.ego_cooldown_ratio(3) == 0.0, "삼라염상: 사거리 안에 적이 없으면 대기 시간 안 씀")
+	_ok(player.try_ego_id(Ego.SLOTS[3]) == 0 and player.ego_cd_ratio_id(Ego.SLOTS[3]) == 0.0, "삼라염상: 사거리 안에 적이 없으면 대기 시간 안 씀")
+	# E.G.O 허환경 (홍루): 반경 안 적 전체 피해 + 침잠 5
+	var live_h: Array = get_nodes_in_group("enemies").filter(func(x: Node) -> bool: return (x as Enemy).is_alive())
+	for i in live_h.size():
+		var le := live_h[i] as Enemy
+		le.max_hp = 9999
+		le.hp = 9999
+		le.status.clear()
+		le.sp = 0
+		le.global_position = player.global_position + (Vector2(40, 0).rotated(i * 1.1) if i < 5 else Vector2(600, 600))
+	player.ego_cd.clear()
+	var hh := player.try_ego_id(Ego.SLOTS[5])
+	var sunk: Array = live_h.filter(func(x: Node) -> bool: return (x as Enemy).status_potency("sinking") == 5)
+	_ok(hh == mini(5, live_h.size()) and sunk.size() == hh, "허환경: 반경 안 적 %d명 모두 피해 + 침잠 5" % hh)
+	var se := sunk[0] as Enemy
+	var sp0 := se.sp
+	var hp_h := se.hp
+	se.take_hit(1, Vector2.ZERO)
+	_ok(se.sp == sp0 - 2 - 5 and se.hp == hp_h - 1 and int(se.status["sinking"]["count"]) == 2, "침잠: 맞으면 정신력 -위력, 횟수 -1")
+	se.sp = -Enemy.SP_MAX
+	hp_h = se.hp
+	se.take_hit(1, Vector2.ZERO)
+	_ok(se.hp == hp_h - 1 - 5, "침잠: 정신력이 바닥이면 대신 위력만큼 피해")
+	_ok(player.try_ego_id(Ego.SLOTS[5]) == -1 and player.ego_cd_ratio_id(Ego.SLOTS[5]) > 0.9, "허환경: 대기 시간 22초")
+	for n: Node in get_nodes_in_group("enemies"):
+		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id(Ego.SLOTS[5]) == 0 and player.ego_cd_ratio_id(Ego.SLOTS[5]) == 0.0, "허환경: 대상 없으면 대기 시간 안 씀")
+	# E.G.O 타인의 사슬 (뫼르소): 가까운 적 4명까지 피해, 맞은 적·단테 모두 주는 피해 -20%
+	var live: Array = get_nodes_in_group("enemies").filter(func(x: Node) -> bool: return (x as Enemy).is_alive())
+	for i in live.size():
+		var le := live[i] as Enemy
+		le.max_hp = 9999
+		le.hp = 9999
+		le.global_position = player.global_position + (Vector2(30 + i * 10, (i % 3) * 12 - 12) if i < 6 else Vector2(600, 600))
+	player.ego_cd.clear()
+	player.chain_t = 0.0
+	var am0 := player.attack_mult()
+	var chained := player.try_ego_id(Ego.SLOTS[4])
+	var n_chain := live.filter(func(x: Node) -> bool: return (x as Enemy).chain_t > 0.0).size()
+	_ok(chained == mini(4, mini(6, live.size())) and n_chain == chained, "타인의 사슬: 가까운 적 %d명까지 (사슬 %d)" % [chained, n_chain])
+	var ce: Enemy = live.filter(func(x: Node) -> bool: return (x as Enemy).chain_t > 0.0)[0]
+	var dm := ce.damage_mult()
+	ce.chain_t = 0.0
+	_ok(is_equal_approx(dm, ce.damage_mult() * 0.8), "타인의 사슬: 맞은 적이 주는 피해 -20%")
+	_ok(is_equal_approx(player.attack_mult(), am0 * 0.8) and hud.status_text().contains("사슬"), "타인의 사슬: 단테가 주는 피해도 -20% (상태 줄 표시)")
+	_ok(player.try_ego_id(Ego.SLOTS[4]) == -1 and player.ego_cd_ratio_id(Ego.SLOTS[4]) > 0.9, "타인의 사슬: 대기 시간 18초")
+	player.chain_t = 0.01
+	await _frames(3)
+	_ok(is_equal_approx(player.attack_mult(), am0), "타인의 사슬: 8초 뒤 풀림")
+	for n: Node in get_nodes_in_group("enemies"):
+		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id(Ego.SLOTS[4]) == 0 and player.ego_cd_ratio_id(Ego.SLOTS[4]) == 0.0, "타인의 사슬: 사거리 안에 적이 없으면 대기 시간 안 씀")
 	player.hp = player.max_hp
 	player.ego_cd.clear()
-	player.try_ego(1)
+	player.try_ego_id(Ego.SLOTS[1])
 	player.ego_cd["crow_eye_view"] = 0.0
-	_ok(player.ego_cooldown_ratio(0) == 0.0 and player.ego_cooldown_ratio(1) > 0.9, "E.G.O 대기 시간은 칸마다 따로")
+	_ok(player.ego_cd_ratio_id(Ego.SLOTS[0]) == 0.0 and player.ego_cd_ratio_id(Ego.SLOTS[1]) > 0.9, "E.G.O 대기 시간은 칸마다 따로")
 	_kill_all()
 	await _frames(3)
 	_ok(hud.menu_title() == "E.G.O 기프트 선택" and hud.menu_labels().size() == 3, "정예 처치 → 기프트 3개 중 선택")
@@ -819,7 +899,7 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var gain := player.try_rewind()
 	_ok(gain == 60 and player.hp == 90, "되감기: 5초 전 체력으로 (30 → 90)")
 	_ok(player.sp == 10 and not player.status.has("burn"), "되감기: 정신력·상태 효과도 5초 전으로")
-	_ok(player.ego_cooldown_ratio(0) == 0.0 and player.ego_cooldown_ratio(1) == 0.0, "되감기: E.G.O 대기 시간 초기화")
+	_ok(player.ego_cd_ratio_id(Ego.SLOTS[0]) == 0.0 and player.ego_cd_ratio_id(Ego.SLOTS[1]) == 0.0, "되감기: E.G.O 대기 시간 초기화")
 	_ok(player._invuln_t > 0.5 and GameAudio.instance().played.has("rewind"), "되감기: 잠깐 무적 + 효과음")
 	var vfx := 0
 	for c: Node in player.get_children():
@@ -1016,7 +1096,7 @@ func _gfx_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.try_card(0)
 	_ok(GameAudio.instance().played.has("card"), "카드 효과음")
 	player.ego_cd.clear()
-	player.try_ego(0)
+	player.try_ego_id(Ego.SLOTS[0])
 	_ok(GameAudio.instance().played.has("ego"), "E.G.O 효과음")
 	var parts := 0
 	var e: Enemy = null

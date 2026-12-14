@@ -59,7 +59,7 @@ func _run() -> void:
 				player.try_card(k / 20 % Cards.HAND)
 			if k % 90 == 0:
 				player.ego_cd.clear()
-				player.try_ego(0)
+				player.try_ego_id(Ego.SLOTS[0])
 			max_draw = maxi(max_draw, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 			max_nodes = maxi(max_nodes, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
 		times.sort()

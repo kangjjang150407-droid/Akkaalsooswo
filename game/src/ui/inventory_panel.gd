@@ -17,6 +17,9 @@ var _meta: Label
 var _desc: Label
 var _use_btn: Button
 var _selected := -1
+var _ego_sel := ""        ## 선택한 E.G.O id (가방 칸 선택과 둘 중 하나)
+var _ego_title: Label
+var _ego_buttons := {}    ## E.G.O id → Button
 
 
 func _ready() -> void:
@@ -50,6 +53,26 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("h_separation", 2)
 	_grid.add_theme_constant_override("v_separation", 2)
 	left.add_child(_grid)
+	# E.G.O 장착 (최대 3개, 사용자 지정): 가진 E.G.O 목록에서 골라 장착·해제
+	_ego_title = Label.new()
+	_ego_title.add_theme_color_override("font_color", UiTheme.COL_ACCENT)
+	left.add_child(_ego_title)
+	var eg := GridContainer.new()
+	eg.columns = 2
+	eg.add_theme_constant_override("h_separation", 2)
+	eg.add_theme_constant_override("v_separation", 2)
+	left.add_child(eg)
+	for eid: String in Ego.SLOTS:
+		var b := Button.new()
+		b.name = "Ego_" + eid
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(COLS * (SLOT_SIZE + 2) / 2 - 2, 20)
+		b.clip_text = true
+		b.add_theme_font_size_override("font_size", 11)
+		var eid2 := eid
+		b.pressed.connect(func() -> void: _select_ego(eid2))
+		eg.add_child(b)
+		_ego_buttons[eid] = b
 
 	# 오른쪽: 상세
 	var right := VBoxContainer.new()
@@ -127,6 +150,12 @@ func _refresh() -> void:
 		return
 	var inv := player.inventory
 	_title.text = "가방 (%d/%d)" % [inv.used_slots(), inv.size]
+	_ego_title.text = "E.G.O 장착 %d/%d" % [inv.ego_equipped_count(), Ego.EQUIP_MAX]
+	for eid: String in _ego_buttons:
+		var eb: Button = _ego_buttons[eid]
+		var slot := inv.ego_equipped.find(eid)
+		eb.text = ("%d %s" % [slot + 1, Ego.name_of(eid)]) if slot >= 0 else Ego.name_of(eid)
+		eb.modulate = Color(1.3, 1.2, 0.8) if eid == _ego_sel else (Color(1.15, 1.0, 0.6) if slot >= 0 else Color(0.75, 0.75, 0.78))
 	for i in _slot_buttons.size():
 		var s: Variant = inv.slots[i]
 		var b := _slot_buttons[i]
@@ -144,10 +173,27 @@ func _refresh() -> void:
 
 func _select(i: int) -> void:
 	_selected = i
+	_ego_sel = ""
+	_refresh()
+
+
+func _select_ego(id: String) -> void:
+	_ego_sel = id
+	_selected = -1
 	_refresh()
 
 
 func _show_detail() -> void:
+	if _ego_sel != "":
+		var d := Ego.get_def(_ego_sel)
+		var slot := player.inventory.ego_equipped.find(_ego_sel)
+		_icon.texture = null
+		_name.text = "E.G.O " + Ego.name_of(_ego_sel)
+		_meta.text = "%s · 대기 %d초 · %s" % [Ego.SINNER_NAMES.get(str(d["sinner"]), ""), int(d["cooldown"]), ("%d번 칸 장착 중" % (slot + 1)) if slot >= 0 else "미장착"]
+		_desc.text = str(d["desc"]) + "\n\n장착은 최대 %d개. 장착한 E.G.O 만 화면 버튼과 키(E·R·T)로 쓸 수 있습니다." % Ego.EQUIP_MAX
+		_use_btn.text = "해제" if slot >= 0 else "장착"
+		_use_btn.disabled = slot < 0 and player.inventory.ego_equipped_count() >= Ego.EQUIP_MAX
+		return
 	var s: Variant = null
 	if _selected >= 0 and _selected < player.inventory.size:
 		s = player.inventory.slots[_selected]
@@ -173,6 +219,10 @@ func _show_detail() -> void:
 
 
 func _use_selected() -> void:
+	if _ego_sel != "":
+		player.inventory.toggle_ego(_ego_sel)
+		_refresh()
+		return
 	if _selected < 0:
 		return
 	var s: Variant = player.inventory.slots[_selected]

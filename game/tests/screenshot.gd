@@ -188,7 +188,7 @@ func _run() -> void:
 		for e: Node in get_nodes_in_group("enemies"):
 			(e as Node2D).global_position = player.global_position + Vector2(70, 0).rotated(k * 0.9)
 			k += 1
-		player.try_ego(1)
+		player.try_ego_id(Ego.SLOTS[1])
 		for i in 12:
 			await physics_frame
 	if mode == "samra":  # E.G.O 삼라염상 사용 직후 (불꽃 베기 + 화상)
@@ -201,8 +201,47 @@ func _run() -> void:
 			(e as Enemy).max_hp = 999
 			(e as Enemy).hp = 999
 			k += 1
-		player.try_ego(3)
+		player.try_ego_id(Ego.SLOTS[3])
 		for i in 9:
+			await physics_frame
+	if mode == "heohwan":  # E.G.O 허환경 사용 직후 (칼날 회전 + 금화 + 침잠)
+		main.start_stage(0)
+		for i in 3:
+			await physics_frame
+		var k := 0
+		for e: Node in get_nodes_in_group("enemies"):
+			(e as Node2D).global_position = player.global_position + Vector2(55, 0).rotated(k * 0.9)
+			(e as Enemy).max_hp = 999
+			(e as Enemy).hp = 999
+			k += 1
+		player.inventory.toggle_ego("la_sangre_de_sancho")
+		player.inventory.toggle_ego("heohwangyeong")
+		player.try_ego(2)
+		for i in 7:
+			await physics_frame
+	if mode == "ego_bag":  # 가방: E.G.O 장착 목록
+		main.start_stage(0)
+		for i in 3:
+			await physics_frame
+		player.inventory.toggle_ego("representation_emitter")
+		player.inventory.toggle_ego("chains_of_others")
+		main.hud._toggle_inventory()
+		await process_frame
+		main.hud.inventory_panel._select_ego("heohwangyeong")
+		for i in 3:
+			await process_frame
+	if mode == "chains":  # E.G.O 타인의 사슬 사용 직후
+		main.start_stage(0)
+		for i in 3:
+			await physics_frame
+		var k := 0
+		for e: Node in get_nodes_in_group("enemies"):
+			(e as Node2D).global_position = player.global_position + Vector2(50 + k * 18, -40 + (k % 4) * 25)
+			(e as Enemy).max_hp = 999
+			(e as Enemy).hp = 999
+			k += 1
+		player.try_ego_id(Ego.SLOTS[4])
+		for i in 8:
 			await physics_frame
 	if mode == "sancho":  # E.G.O 라 샹그레 데 산초 사용 직후
 		main.start_stage(0)
@@ -213,7 +252,7 @@ func _run() -> void:
 			(e as Node2D).global_position = player.global_position + Vector2(80 + k * 30, -20 + (k % 3) * 20)
 			k += 1
 		player.hp = 50
-		player.try_ego(2)
+		player.try_ego_id(Ego.SLOTS[2])
 		for i in 15:
 			await physics_frame
 	if mode.begins_with("rewind"):  # 시계 되감기: rewind8 처럼 주면 8프레임 뒤 장면
@@ -238,7 +277,7 @@ func _run() -> void:
 		for e: Node in get_nodes_in_group("enemies"):
 			(e as Node2D).global_position = player.global_position + Vector2(60, 0).rotated(k * 1.3)
 			k += 1
-		player.try_ego(0)
+		player.try_ego_id(Ego.SLOTS[0])
 		for i in 14:
 			await physics_frame
 	for i in 4:
