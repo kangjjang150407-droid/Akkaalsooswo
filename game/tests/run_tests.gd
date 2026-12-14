@@ -1391,8 +1391,11 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	iq.take_hit(10, Vector2.RIGHT)
 	var mim := iq.last_mimic.duplicate()
 	iq.take_hit(10, Vector2.RIGHT)  # 재발동 대기 중이면 다시 모방하지 않는다
+	iq.set_physics_process(false)  # 자기 공격으로 단테를 먼저 때려 무적을 만들지 않게
+	await create_timer(Enemy.MIMIC_DELAY - 0.1).timeout
+	player._invuln_t = 0.0
 	var hp_i := player.hp
-	await create_timer(Enemy.MIMIC_DELAY + 0.15).timeout
+	await create_timer(0.25).timeout
 	_ok(EnemyArt.frames("heretic_inquisitor") != null and str(mim.get("name", "")) == "츠바이헨더 내려베기" and player.hp < hp_i, "이단 심문관: 맞은 기술(츠바이헨더 내려베기)을 모방해 반격")
 	player.last_skill["t"] = Time.get_ticks_msec() - 5000
 	iq._mimic_cd = 0.0
@@ -1428,8 +1431,8 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 6 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 6종 정의 + 옷차림")
-	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어")
+	_ok(Cards.IDENTITY_ORDER.size() == 7 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 7종 정의 + 옷차림")
+	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득
 	player.inventory.cards_owned = Cards.starter_owned()
@@ -1582,8 +1585,36 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	h.light = 5.0
 	var ghp := en.hp
 	var gn := player.try_card(0)
-	_ok(gn >= 1 and player.sp == 5 and en.hp < ghp and int(en.status.get("burn", {}).get("potency", 0)) == 3 and int(en.status.get("bleed", {}).get("potency", 0)) == 3, "자멸적 정화: 정신력 -15 (20 → %d), 적중 시 화상 3·출혈 3" % player.sp)
+	var g_ok := gn >= 1 and player.sp == 5 and en.hp < ghp and int(en.status.get("burn", {}).get("potency", 0)) == 3 and int(en.status.get("bleed", {}).get("potency", 0)) == 3
+	_ok(g_ok, "자멸적 정화: 정신력 -15 (20 → %d), 적중 시 화상 3·출혈 3" % player.sp)
 	en.status.clear()
+	# 쥐는 자 파우스트 '처단': 덱에 있으면 자멸적 정화가 바뀐다
+	var deck0: Dictionary = player.inventory.deck.duplicate()
+	player.inventory.deck = {"id_si_grip": 3, "id_fa_grip": 2}
+	var alt := Cards.effective_def("id_si_grip", player.inventory.deck)
+	_ok(int(alt["sp_cost"]) == -5 and alt.has("sp_positive_bonus") and not alt.has("sp_negative_bonus") and Cards.get_def("id_si_grip").has("sp_negative_bonus"), "처단 장착: 자멸적 정화 → 정신력 +5, 정신력 0 이상이면 +110%%")
+	player.set_sp(0)
+	_ok(is_equal_approx(player.identity_mult(alt, en, main), 2.1), "처단 장착 자멸적 정화: 정신력 0 이상 → 피해량 +110%%")
+	h.hand[0] = "id_si_grip"
+	h.light = 5.0
+	player.try_card(0)
+	_ok(player.sp == 5, "처단 장착 자멸적 정화: 쓰면 정신력 +5 (0 → %d)" % player.sp)
+	var fd := Cards.get_def("id_fa_grip")
+	en.status.clear()
+	var fm1 := player.identity_mult(fd, en, main)
+	en.apply_status("bleed", 15)
+	var fm2 := player.identity_mult(fd, en, main)
+	player.inventory.deck = {"id_si_grip": 2, "id_fa_grip": 2}
+	var fm3 := player.identity_mult(fd, en, main)
+	_ok(Cards.zealot_count({"id_si_grip": 3, "id_fa_grip": 2}) == 5 and is_equal_approx(fm1, 2.0) and is_equal_approx(fm2, 2.7) and is_equal_approx(fm3, 1.7), "처단: 광신도 카드 5장당 +100%%, 대상 출혈 15 이상 +70%% (%.1f / %.1f / %.1f)" % [fm1, fm2, fm3])
+	en.status.clear()
+	en.global_position = player.global_position + player.facing * 40.0
+	h.hand[0] = "id_fa_grip"
+	h.light = 5.0
+	var fn := player.try_card(0)
+	_ok(fn == 1 and int(en.status.get("bleed", {}).get("potency", 0)) == 8, "처단: 적중마다 출혈 4 (2타 → 출혈 %d)" % int(en.status.get("bleed", {}).get("potency", 0)))
+	en.status.clear()
+	player.inventory.deck = deck0
 	# 단테 흐트러짐
 	player.hp = player.max_hp
 	player.stagger = 0.0

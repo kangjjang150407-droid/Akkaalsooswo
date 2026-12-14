@@ -62,12 +62,20 @@ const IDENTITY := {
 	# 사용자 지정: 사용 시 정신력 15 감소, 적중 시 화상 3·출혈 3, 기계융합생명체에게 피해량 +100%, 자신의 정신력이 0 미만이면 피해량 +100%.
 	# 돌진 일직선 3타(영상 흐름 참고)·배율·빛 비용, 정신력은 사용하자마자 깎고 그 뒤에 0 미만인지 본다, 상태는 대상마다 한 번 — 게임 오리지널.
 	"id_si_grip": {"name": "자멸적 정화", "sinner": "sinclair", "identity": "쥐어들 자", "chapter": "3", "cost": 2, "kind": "line", "range": 64.0, "width": 16.0, "mult": 0.8, "hits": 3, "dash": 30.0,
-		"sp_cost": 15, "inflicts": [["burn", 3], ["bleed", 3]], "machine_bonus": 1.0, "sp_negative_bonus": 1.0,
-		"desc": "정신력 -15, 돌진 일직선 피해 80% x3, 화상 3·출혈 3, 기계융합생명체에게 +100%, 자신의 정신력이 0 미만이면 +100%"},
+		"sp_cost": 15, "inflicts": [["burn", 3], ["bleed", 3]], "machine_bonus": 1.0, "sp_negative_bonus": 1.0, "zealot": true,
+		"desc": "정신력 -15, 돌진 일직선 피해 80% x3, 화상 3·출혈 3, 기계융합생명체에게 +100%, 자신의 정신력이 0 미만이면 +100%",
+		# 사용자 지정: 쥐는 자 파우스트 '처단'을 장착(덱에 넣음)하면 효과가 바뀐다 — 정신력 5 증가, 자신의 정신력이 0 이상이면 +110%
+		"alt_with": "id_fa_grip", "alt": {"sp_cost": -5, "sp_positive_bonus": 1.1}, "alt_remove": ["sp_negative_bonus"],
+		"alt_desc": "[처단 장착] 정신력 +5, 돌진 일직선 피해 80% x3, 화상 3·출혈 3, 기계융합생명체에게 +100%, 자신의 정신력이 0 이상이면 +110%"},
+	# 사용자 지정: 적중 시 출혈 4, 대상 출혈 15 이상이면 70% 추가 피해, 장착한 N사 광신도 카드 5장당 피해량 +100%, 장착 시 자멸적 정화 효과 변경.
+	# 원거리 찌르기 일직선 2타(영상 흐름 참고)·배율·빛 비용, '70% 추가 피해'를 피해량 +70%로 본 것, 광신도 카드는 덱에 넣은 장 수로 센다 — 게임 오리지널.
+	"id_fa_grip": {"name": "처단", "sinner": "faust", "identity": "쥐는 자", "chapter": "3", "cost": 2, "kind": "line", "range": 84.0, "width": 12.0, "mult": 1.0, "hits": 2, "dash": 16.0,
+		"inflict": ["bleed", 4], "bleed_bonus": [15, 0.7], "zealot_bonus": [5, 1.0], "zealot": true,
+		"desc": "멀리 찌르는 일직선 피해 100% x2, 출혈 4, 대상 출혈 15 이상이면 +70%, 덱의 N사 광신도 카드 5장당 +100%. 덱에 있으면 자멸적 정화가 바뀜"},
 }
-const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip"]
+const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip", "id_fa_grip"]
 ## 인격 카드 손패 칸 색 (참고 이미지의 옷 색)
-const IDENTITY_COLORS := {"id_hl_kkk": "#3f86bd", "id_si_mariachi": "#b8902a", "id_gr_gcorp": "#4a5262", "id_ou_gcorp": "#5c4d6b", "id_fa_lobotomy": "#a02848", "id_si_grip": "#9a3a28"}
+const IDENTITY_COLORS := {"id_hl_kkk": "#3f86bd", "id_si_mariachi": "#b8902a", "id_gr_gcorp": "#4a5262", "id_ou_gcorp": "#5c4d6b", "id_fa_lobotomy": "#a02848", "id_si_grip": "#9a3a28", "id_fa_grip": "#4a3a5a"}
 const CRIT_MULT := 1.5          ## 크리티컬 피해 배율 (게임 오리지널)
 
 const ORDER := ["ys_stab", "fa_cleave", "dq_charge", "ry_slash", "me_smash", "hl_spin", "hc_swing", "is_guard", "ro_chop", "si_sweep", "ou_flurry", "gr_claw"]
@@ -95,6 +103,29 @@ static func get_def(id: String) -> Dictionary:
 	if IDENTITY.has(id):
 		return IDENTITY[id]
 	return DEFS.get(id, {})
+
+
+## 덱 구성에 따라 바뀐 카드 정의 (예: 처단을 장착하면 자멸적 정화가 바뀐다).
+static func effective_def(id: String, deck: Dictionary) -> Dictionary:
+	var d := get_def(id)
+	if not d.has("alt_with") or int(deck.get(str(d["alt_with"]), 0)) <= 0:
+		return d
+	var e := d.duplicate()
+	for k: String in d["alt"]:
+		e[k] = d["alt"][k]
+	for k: String in d.get("alt_remove", []):
+		e.erase(k)
+	e["desc"] = d["alt_desc"]
+	return e
+
+
+## 덱에 넣은 N사 광신도 소속 카드 장 수 (사용자 지정 소속: 쥐는 자 파우스트, 쥐어들 자 싱클레어)
+static func zealot_count(deck: Dictionary) -> int:
+	var n := 0
+	for id: String in deck:
+		if get_def(id).get("zealot", false):
+			n += int(deck[id])
+	return n
 
 
 static func is_identity(id: String) -> bool:

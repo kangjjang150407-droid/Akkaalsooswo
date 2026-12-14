@@ -12,6 +12,8 @@ extends RefCounted
 ##     어깨에 걸친 긴 코트, 붕대 감은 팔 / 무기 없음: 손을 들어 호령한다
 ##   쥐어들 자 싱클레어: 헝클어진 금발, 얼굴의 피, 피 묻은 흰 긴 코트(검은 안감), 붉은 밀랍 봉인과 늘어진 부적 띠,
 ##     검은 바지와 갈색 장화 / 무기: 끝에 창날이 달린 긴 자루의 검은 도끼창(초승달 도끼날, 피 묻음)
+##   쥐는 자 파우스트: 흰 단발에 금빛 가닥, 피 범벅 얼굴, 금빛 망치 문장의 흰 가슴판, 노란 꼰 끈 허리띠, 판금 팔·다리,
+##     바닥까지 끌리는 검은 망토, 붉은 봉인과 부적 띠 / 무기: 피 묻은 가늘고 긴 검
 ##   살아남은 로보토미 직원 파우스트: 어깨 길이 은발, 뺨의 반창고, 붉은 테두리 남색 재킷(높은 깃·밝은 회색 앞판),
 ##     하늘색 벨트, 붉은 신발, 한 손은 주머니 / 무기: 붉게 빛나는 가는 칼
 
@@ -58,6 +60,8 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 			_sinclair(img, ox, oy, pose)
 		"id_si_grip":
 			_sinclair_grip(img, ox, oy, pose)
+		"id_fa_grip":
+			_faust_grip(img, ox, oy, pose)
 		"id_gr_gcorp":
 			_gregor(img, ox, oy, pose)
 		"id_ou_gcorp":
@@ -728,3 +732,81 @@ static func _halberd(img: Image, hand: Vector2, dir: Vector2) -> void:
 			_px(img, int(round(base.x + nrm.x * t)), int(round(base.y + nrm.y * t)), SG_BLADE if t < len - 1 else Color("#5a5458"))
 	_px(img, int(round(head.x + nrm.x * 4)), int(round(head.y + nrm.y * 4)), SG_BLOOD)
 	_px(img, int(round(head.x - dir.x + nrm.x * 5)), int(round(head.y - dir.y + nrm.y * 5)), SG_BLOOD)
+
+
+# ───────────────── 쥐는 자 파우스트 ─────────────────
+
+const FG_PLATE := Color("#d8d8dc")
+const FG_PLATE_DK := Color("#9a9aa2")
+const FG_CLOAK := Color("#141216")
+
+
+static func _faust_grip(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	# 바닥까지 끌리는 검은 망토 (뒤)
+	for y in range(oy + 10, oy + 34):
+		var f := float(y - oy - 10) / 24.0
+		var half := int(7 + f * 5)
+		_r(img, cx - half, y, half * 2, 1, FG_CLOAK)
+	_r(img, cx - 12, oy + 31, 6, 2, Color("#5a1418"))  # 망토 끝의 피
+	# 판금 다리 + 붉은 장화
+	_r(img, ox + 7, oy + 21, 3, 9, FG_PLATE)
+	_r(img, ox + 12, oy + 21, 3, 9, FG_PLATE)
+	_r(img, ox + 7, oy + 24, 3, 1, FG_PLATE_DK)
+	_r(img, ox + 12, oy + 24, 3, 1, FG_PLATE_DK)
+	_r(img, ox + 6, oy + 30, 4, 4, Color("#7a1a1e"))
+	_r(img, ox + 12, oy + 30, 4, 4, Color("#7a1a1e"))
+	# 몸통: 흰 가슴판(금빛 망치 문장) + 노란 꼰 끈 허리띠
+	_r(img, ox + 7, oy + 10, 8, 10, Color("#f0ece4"))
+	_r(img, ox + 8, oy + 11, 4, 6, Color("#f4f0e0"))
+	_r(img, ox + 8, oy + 11, 4, 1, Color("#d8b048"))
+	_r(img, ox + 8, oy + 11, 1, 6, Color("#d8b048"))
+	_r(img, ox + 11, oy + 11, 1, 6, Color("#d8b048"))
+	_px(img, ox + 9, oy + 13, Color("#b8902a"))
+	_px(img, ox + 10, oy + 14, Color("#b8902a"))
+	_r(img, ox + 12, oy + 11, 2, 3, Color("#2a2228"))  # 검은 리본 타이
+	_r(img, ox + 7, oy + 19, 8, 2, Color("#d8b048"))
+	for x in range(ox + 7, ox + 15, 2):
+		_px(img, x, oy + 20, Color("#a8802a"))
+	for p: Array in [[8, 16], [13, 15], [10, 18], [14, 12]]:  # 피
+		_px(img, ox + p[0], oy + p[1], Color("#8a1418"))
+	# 붉은 봉인 + 늘어진 부적 띠
+	for sp: Array in [[7, 10, 6], [14, 10, 6], [8, 22, 5], [13, 23, 5]]:
+		_r(img, ox + sp[0], oy + sp[1] + 2, 1, sp[2], Color("#d8c8b8"))
+		_px(img, ox + sp[0], oy + sp[1] + 4, Color("#8a1418"))
+		_r(img, ox + sp[0] - 1, oy + sp[1], 3, 2, Color("#b82028"))
+	# 왼팔: 핏자국 소매, 손으로 얼굴을 짚는다
+	_r(img, ox + 15, oy + 10, 2, 5, Color("#f0ece4"))
+	_r(img, ox + 14, oy + 6, 2, 4, Color("#f0ece4"))
+	_px(img, ox + 15, oy + 11, Color("#8a1418"))
+	_r(img, ox + 13, oy + 6, 2, 2, FA_SKIN)
+	_px(img, ox + 13, oy + 7, Color("#8a1418"))
+	# 얼굴: 웃는 입, 푸른 눈, 피 범벅
+	_r(img, ox + 8, oy + 3, 6, 5, FA_SKIN)
+	_r(img, ox + 8, oy + 7, 6, 1, FA_SKIN_DK)
+	_px(img, ox + 9, oy + 5, Color("#6a9ac8"))
+	_px(img, ox + 12, oy + 5, Color("#6a9ac8"))
+	_r(img, ox + 10, oy + 7, 2, 1, Color("#a03038"))
+	_r(img, ox + 8, oy + 4, 1, 3, Color(0.55, 0.08, 0.1, 0.85))
+	_px(img, ox + 13, oy + 3, Color("#8a1418"))
+	# 흰 단발 + 금빛 가닥 + 피
+	_r(img, ox + 7, oy + 0, 8, 3, FA_HAIR)
+	_r(img, ox + 6, oy + 2, 2, 7, FA_HAIR)
+	_r(img, ox + 14, oy + 2, 2, 5, FA_HAIR)
+	_r(img, ox + 9, oy + 1, 1, 3, Color("#e0b048"))
+	_r(img, ox + 13, oy + 1, 1, 3, Color("#e0b048"))
+	_px(img, ox + 7, oy + 1, Color("#a01c20"))
+	_px(img, ox + 6, oy + 5, Color("#a01c20"))
+	_px(img, ox + 11, oy + 0, Color("#a01c20"))
+	# 오른팔(판금) + 가늘고 긴 검
+	var hd := _hand(pose, cx, oy, {"idle": [-3, 18, -0.6, 1.0], "ready": [-4, 10, -1.0, 0.2], "strike": [10, 12, 1.0, 0.0], "follow": [9, 15, 1.0, 0.4]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	_arm(img, Vector2(ox + 6, oy + 11), hand, FG_PLATE, FG_PLATE_DK, FG_PLATE_DK)
+	_px(img, int(hand.x), int(hand.y), Color("#3a3438"))
+	_ln(img, hand - dir * 2.0, hand, Color("#2a2028"))
+	_ln(img, hand + dir, hand + dir * 24.0, Color("#3a383c"))
+	_ln(img, hand + dir * 2.0, hand + dir * 22.0, Color("#6a686e"))
+	for k in [6, 11, 15, 19]:  # 칼날의 피
+		var p: Vector2 = hand + dir * float(k)
+		_px(img, int(round(p.x)), int(round(p.y)), Color("#9a1a20"))

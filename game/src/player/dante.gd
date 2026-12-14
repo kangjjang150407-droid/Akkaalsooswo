@@ -484,7 +484,7 @@ func try_card(i: int) -> int:
 	if not alive or is_frozen() or _dodge_t > 0.0 or not cards.can_play(i):
 		return -1
 	var id := cards.play(i)
-	var d := Cards.get_def(id)
+	var d := Cards.effective_def(id, inventory.deck)
 	var key: String = d["sinner"]
 	last_skill = {"kind": "card", "id": id, "sinner": key, "name": Cards.name_of(id), "range": float(d.get("range", ATTACK_RANGE)),
 		"mult": float(d.get("mult", 1.0)) * int(d.get("hits", 1)), "t": Time.get_ticks_msec()}
@@ -492,9 +492,10 @@ func try_card(i: int) -> int:
 	var fx := get_parent()
 	var tint := Cards.color_of(id).lightened(0.45)
 	DamageNumber.spawn(fx, global_position + Vector2(0, -40), Cards.name_of(id), tint)
-	if d.has("sp_cost"):  # 쥐어들 자 싱클레어: 사용하자마자 자신의 정신력 감소
-		set_sp(sp - int(d["sp_cost"]))
-		DamageNumber.spawn(fx, global_position + Vector2(14, -50), "정신력 -%d" % int(d["sp_cost"]), Color("#8ab0e8"))
+	if d.has("sp_cost"):  # 쥐어들 자 싱클레어: 사용하자마자 자신의 정신력 감소 (처단 장착 시 증가)
+		var spc := int(d["sp_cost"])
+		set_sp(sp - spc)
+		DamageNumber.spawn(fx, global_position + Vector2(14, -50), ("정신력 -%d" % spc) if spc > 0 else ("정신력 +%d" % -spc), Color("#8ab0e8"))
 	if d["kind"] == "guard":
 		_play_ego_sinner(key)
 		SinnerSkillVfx.spawn(fx, key, global_position, facing, 24.0)
@@ -563,6 +564,12 @@ func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
 		m += float(d["machine_bonus"])
 	if d.has("sp_negative_bonus") and sp < 0:  # 자멸적 정화: 자신의 정신력이 0 미만이면 +100%
 		m += float(d["sp_negative_bonus"])
+	if d.has("sp_positive_bonus") and sp >= 0:  # 자멸적 정화(처단 장착): 자신의 정신력이 0 이상이면 +110%
+		m += float(d["sp_positive_bonus"])
+	if d.has("bleed_bonus") and en.status.has("bleed") and int(en.status["bleed"]["potency"]) >= int(d["bleed_bonus"][0]):  # 처단: 대상 출혈 15 이상이면 +70%
+		m += float(d["bleed_bonus"][1])
+	if d.has("zealot_bonus"):  # 처단: 덱의 N사 광신도 카드 5장당 +100%
+		m += float(d["zealot_bonus"][1]) * float(Cards.zealot_count(inventory.deck) / int(d["zealot_bonus"][0]))
 	if d.get("crit_from_sp", false) and _rng.randf() < crit_chance(en):  # 싱클레어: 대상 정신력이 낮을수록
 		m *= Cards.CRIT_MULT
 		DamageNumber.spawn(fx, en.global_position + Vector2(0, -34), "크리티컬!", Color("#ffd04a"))
@@ -631,6 +638,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			OutisRoarVfx.spawn(fx, origin + Vector2(0, -6), float(Cards.get_def(id)["range"]), facing)
 		"id_si_grip":  # 자멸적 정화: 붉은 잔상 돌진 → 불꽃 베기 → 폭발 → 큰 불꽃 초승달 + 핏빛 폭발 → 올려 베기 (SinclairPurgeVfx)
 			SinclairPurgeVfx.spawn(fx, front, facing)
+		"id_fa_grip":  # 처단: 보라 잔상 돌진 → 주황 원형 베기 → 금빛 찌르기 광선 + 별 폭발 → 꿰뚫는 금빛 돌진 + 폭발 (FaustExecuteVfx)
+			FaustExecuteVfx.spawn(fx, front, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
 			Gfx.flash(fx, front, Color("#ff3a4a"), 1.0, 1.0, 0.3)
 			FaustChanceVfx.spawn(fx, front, facing)

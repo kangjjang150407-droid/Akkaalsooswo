@@ -104,7 +104,7 @@ func _make_row(id: String) -> Control:
 	row.add_child(minus)
 	row.add_child(count)
 	row.add_child(plus)
-	_row_labels[id] = [count, minus, plus]
+	_row_labels[id] = [count, minus, plus, desc]
 	return row
 
 
@@ -174,6 +174,7 @@ func _refresh() -> void:
 		(arr[0] as Label).text = "덱 %d / 소지 %d" % [int(inv.deck.get(id, 0)), int(inv.cards_owned.get(id, 0))]
 		(arr[1] as Button).disabled = int(inv.deck.get(id, 0)) == 0
 		(arr[2] as Button).disabled = not Cards.can_add(inv.deck, inv.cards_owned, id)
+		(arr[3] as Label).text = str(Cards.effective_def(id, inv.deck)["desc"])  # 처단을 넣으면 자멸적 정화 설명이 바뀐다
 
 
 func deck_text() -> String:
