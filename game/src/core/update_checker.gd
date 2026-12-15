@@ -4,12 +4,11 @@ extends Node
 ## 지금 게임보다 새 버전이 있으면 신호를 보낸다. 링크는 기기에 맞는 것을 고른다
 ## (Windows → PC 다운로드, 안드로이드 → 모바일 APK, x86_64 안드로이드 → x86_64 APK).
 ## 새 버전을 낼 때: VERSION, export_presets.cfg 의 version/code, apk/version.json 을 같은 숫자로 올린다.
-## 튜토리얼(src/ui/tutorial.gd)에도 since 가 새 VERSION 인 페이지를 추가한다 (테스트가 검사).
 
 signal update_available(version_name: String, url: String)
 
-const VERSION := 38
-const VERSION_NAME := "0.9.28-prototype"
+const VERSION := 39
+const VERSION_NAME := "0.9.29-prototype"
 const VERSION_URL := "https://raw.githubusercontent.com/kangjjang150407-droid/Akkaalsooswo/claude/peaceful-hypatia-610f4i/apk/version.json"
 
 var _http: HTTPRequest

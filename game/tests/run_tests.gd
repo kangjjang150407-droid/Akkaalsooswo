@@ -1760,13 +1760,14 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 func _tutorial_tests(hud: Hud) -> void:
 	print("== 튜토리얼 (파우스트)")
 	var now := UpdateChecker.VERSION
-	_ok(Tutorial.PAGES.any(func(p: Dictionary) -> bool: return int(p["since"]) == now), "튜토리얼: 현재 버전(%d) 새 페이지가 있다 — 업데이트마다 추가할 것" % now)
+	_ok(Tutorial.PAGES.size() <= 10 and not Tutorial.PAGES.any(func(p: Dictionary) -> bool: return String(p["title"]) in ["설정", "안내 정리", "도서관의 소리"]), "튜토리얼: 콘텐츠 안내만 (%d쪽)" % Tutorial.PAGES.size())
+	var latest := Tutorial.latest_since()
 	_ok(Tutorial.latest_since() <= now, "튜토리얼: 미래 버전 페이지 없음")
 	_ok(Tutorial.pages_since(0).size() == Tutorial.PAGES.size(), "튜토리얼: 처음 실행이면 전부")
-	_ok(Tutorial.pages_since(now - 1).all(func(p: Dictionary) -> bool: return int(p["since"]) == now), "튜토리얼: 업데이트 뒤엔 새 페이지만")
+	_ok(Tutorial.pages_since(latest - 1).all(func(p: Dictionary) -> bool: return int(p["since"]) == latest) and Tutorial.pages_since(latest).is_empty(), "튜토리얼: 업데이트 뒤엔 새 페이지만 (새 페이지가 없으면 안 뜸)")
 	_ok(Tutorial.pages_since(now).is_empty(), "튜토리얼: 이미 본 버전이면 안 뜸")
 	var keep := Tutorial.load_seen()
-	hud.open_tutorial(Tutorial.pages_since(now - 1))
+	hud.open_tutorial(Tutorial.pages_since(latest - 1))
 	_ok(hud.is_tutorial_open() and paused and hud.modal_open(), "튜토리얼: 열리면 일시정지")
 	await _frames(2)
 	var tp := hud.tutorial_panel
