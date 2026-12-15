@@ -597,6 +597,39 @@ def sfx_enemy_die(big=False):
     return out
 
 
+def sfx_book_open():
+    """도서관 사망음: 책 펼치는 소리 (사용자 지정). 절차적 합성:
+    표지가 열리며 낮게 '툭' → 책장이 여러 장 '파라락' 넘어감 → 마지막 장이 펼쳐지며 바람 '스윽'."""
+    rng = np.random.default_rng(37)
+    dur = 1.15
+    n = int(dur * SR)
+    out = np.zeros(n)
+    # 1) 표지: 두꺼운 종이·가죽이 벌어지는 낮은 둔음 + 짧은 마찰
+    m = int(0.18 * SR)
+    tt = np.arange(m) / SR
+    thud = np.sin(2 * np.pi * np.cumsum(95 + 60 * np.exp(-tt / 0.03)) / SR) * env_exp(m, 0.05)
+    rub = fft_filter(noise(m), lo=250, hi=1800) * env_exp(m, 0.06)
+    place(out, thud * 0.7 + rub * 0.45, 0.0)
+    # 2) 책장 넘김: 종이 한 장마다 짧은 고역 마찰 + 끝에 '팍' 하는 가벼운 딱소리, 간격이 점점 벌어짐
+    t0 = 0.09
+    for i in range(9):
+        L = int(rng.uniform(0.035, 0.06) * SR)
+        e = np.sin(np.linspace(0, np.pi, L)) ** 1.5
+        sheet = fft_filter(noise(L), lo=1800, hi=9000) * e * rng.uniform(0.35, 0.6)
+        flick = fft_filter(noise(int(0.012 * SR)), lo=2500, hi=7000) * env_exp(int(0.012 * SR), 0.003) * 0.5
+        place(out, sheet, t0)
+        place(out, flick, t0 + L / SR * 0.85)
+        t0 += 0.032 + i * 0.007
+    # 3) 마지막 장이 내려앉음: 부드러운 바람 소리 '스윽'
+    L = int(0.45 * SR)
+    e = np.sin(np.linspace(0, np.pi, L)) ** 2 * np.linspace(1, 0.4, L)
+    whoosh = fft_filter(noise(L), lo=500, hi=3500) * e * 0.35
+    place(out, whoosh, t0 - 0.02)
+    tap = fft_filter(noise(int(0.03 * SR)), lo=200, hi=1500) * env_exp(int(0.03 * SR), 0.01) * 0.35
+    place(out, tap, t0 + 0.3)
+    return reverb(out, wet=0.18, decay=0.6, bright=7000)[:n]
+
+
 def sfx_player_hurt():
     dur = 0.3
     n = int(dur * SR)
@@ -985,7 +1018,7 @@ def main():
         "heal": sfx_heal(), "click": sfx_click(), "dialog": sfx_dialog(), "warn": sfx_warn(),
         "bus_engine": sfx_bus_engine(), "stage_clear": sfx_stage_clear(), "game_over": sfx_game_over(),
         "transform": sfx_transform(), "maracas": sfx_maracas(), "freeze": sfx_freeze(),
-        "card": sfx_card(), "ego": sfx_ego(), "guard": sfx_guard(), "rewind": sfx_rewind(),
+        "card": sfx_card(), "ego": sfx_ego(), "guard": sfx_guard(), "rewind": sfx_rewind(), "book_open": sfx_book_open(),
     }
     if not only or "sfx" in only or any(k in effects for k in only):
         for name, x in effects.items():

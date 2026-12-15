@@ -960,8 +960,8 @@ func _die(silent: bool = false) -> void:
 	collision_mask = 0
 	_alert.visible = false
 	var parent := get_parent()
-	if not silent:
-		GameAudio.play("boss_die" if is_boss() else "enemy_die")
+	if not silent:  # 도서관에선 책 펼치는 소리 (사용자 지정)
+		GameAudio.play("book_open" if library_death else ("boss_die" if is_boss() else "enemy_die"))
 		# 6단계 VFX: 쓰러질 때 검붉은 파편, 보스는 더 크게 + 번쩍임 + 히트스톱
 		Gfx.burst(parent, global_position + Vector2(0, -8), Color("#8a1a1a"), 30 if is_boss() else 14, 110.0 if is_boss() else 70.0, 0.6, 2.4 if is_boss() else 1.8)
 		Gfx.burst(parent, global_position + Vector2(0, -6), Color(0.6, 0.6, 0.62, 0.7), 8, 30.0, 0.8, 3.0)

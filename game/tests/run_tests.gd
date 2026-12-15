@@ -2084,13 +2084,14 @@ func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var lib_en: Array = get_nodes_in_group("enemies").map(func(e: Node) -> String: return (e as Enemy).key)
 	lib_en.sort()
 	_ok(lib_menu_ok and main.in_library and not main.in_bus and lib_en == ["jack", "pierre"] and main.map.theme == "library_bridge" and hud.area_name == "기술과학의 층", "도서관 창 → 기술과학의 층 입장 (피에르·잭, 네온 도시 배경)")
+	GameAudio.instance().played.clear()
 	var flags_ok := get_nodes_in_group("enemies").all(func(e: Node) -> bool: return (e as Enemy).library_death)
 	_kill_all()
 	await _frames(2)
 	var bits := 0
 	for ld: Node in main.get_tree().root.find_children("*", "LibraryDeathVfx", true, false):
 		bits += (ld as LibraryDeathVfx)._bits.size()
-	_ok(flags_ok and bits > 40, "도서관 사망: 적이 노란 빛 조각으로 변해 사라짐 (조각 %d)" % bits)
+	_ok(flags_ok and bits > 40 and "book_open" in GameAudio.instance().played and not ("enemy_die" in GameAudio.instance().played), "도서관 사망: 적이 노란 빛 조각으로 변해 사라짐 + 책 펼치는 소리 (조각 %d)" % bits)
 	_ok(hud.is_menu_open() and hud.menu_title() == "도서관 1 클리어" and not hud.is_clear_shown() and int(player.inventory.cards_owned.get("id_ry_chef", 0)) == Cards.COPY_MAX and player.inventory.owns_ego("contempt_awe") and main.library_cleared(0), "도서관 1 클리어 → 주방장 료슈·조수 그레고르 카드, 경멸, 경외 획득")
 	_ok(player.max_hp == 250 and main.stage_index == si and Checkpoint.stage_index == cp_idx, "도서관은 스테이지 진행·체크포인트·최대 체력과 따로")
 	hud.close_dialog()
@@ -2099,9 +2100,10 @@ func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 	# 도서관에서 단테가 쓰러지면: 빛 조각으로 흩어진 뒤 버스로 (다시 보임)
 	main.start_library(0)
 	await _frames(2)
+	GameAudio.instance().played.clear()
 	player._die()
 	await _frames(1)
-	var vanished: bool = not player._sprite.visible
+	var vanished: bool = not player._sprite.visible and "book_open" in GameAudio.instance().played and not ("game_over" in GameAudio.instance().played)
 	await main.get_tree().create_timer(1.2).timeout
 	await _frames(2)
 	_ok(vanished and main.in_bus and not main.in_library and player.alive and player._sprite.visible, "도서관에서 쓰러짐 → 단테가 빛 조각으로 흩어진 뒤 버스로")

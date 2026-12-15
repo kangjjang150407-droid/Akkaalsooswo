@@ -1562,6 +1562,7 @@ func library_vanish() -> void:
 	var tex := _sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame) if _sprite.sprite_frames != null else null
 	LibraryDeathVfx.spawn(get_parent(), global_position, tex, _sprite.position + _sprite.offset, _sprite.flip_h)
 	_sprite.visible = false
+	GameAudio.play("book_open", 0.0)
 
 
 func revive() -> void:
