@@ -236,7 +236,7 @@ func set_stage_list(stages: Array) -> void:
 	_stage_panel = _make_modal("스테이지 선택 (관리자)", [["취소", close_stage_select]])
 	var box: VBoxContainer = _stage_panel.get_meta("box")
 	var grid := GridContainer.new()
-	grid.columns = 6
+	grid.columns = 11  # 스테이지 4(21칸)까지 화면 안에 들어가게
 	grid.add_theme_constant_override("h_separation", 4)
 	grid.add_theme_constant_override("v_separation", 4)
 	box.add_child(grid)

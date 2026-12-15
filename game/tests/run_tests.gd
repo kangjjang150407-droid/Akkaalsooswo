@@ -99,7 +99,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 60, "적 60종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치 18) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 60, "적 60종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 스테이지 4: 18, 2페이즈 포함) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1225,10 +1225,10 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 ## 스테이지 3 미리 만든 배경·적 (아직 스테이지에 넣지 않음)
 ## 도서관 스테이지 1 미리보기 적: 피에르·잭 (스테이지에는 아직 넣지 않음)
 func _k_drone_tests(en: Enemy, player: Dante) -> void:
-	print("== K사 드론 (아직 미배치)")
+	print("== K사 드론 (4-1~4-5 배치)")
 	var mscript := preload("res://src/core/main.gd")
 	var placed := str(mscript.STAGES).contains("k_drone") or str(mscript.LIBRARY).contains("k_drone")
-	_ok(not placed and EnemyArt.frames("k_drone") != null and EnemyDB.display_name("k_drone") == "K사 드론", "K사 드론: 데이터·그림 준비, 어느 스테이지에도 안 들어감")
+	_ok(placed and EnemyArt.frames("k_drone") != null and EnemyDB.display_name("k_drone") == "K사 드론", "K사 드론: 데이터·그림 준비, 스테이지 4에 배치")
 	var dr := Enemy.create("k_drone", 7)
 	en.get_parent().add_child(dr)
 	dr.global_position = player.global_position + Vector2(60, 0)
@@ -1254,7 +1254,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	player.hp = player.max_hp
 	# 해킹당한 K사 재생 드론: 주사 투척 → 피해량 -10%, 붕괴 앰플 2. 5 이상이면 수치 × 최대 체력 2% 고정 피해
 	var placed2 := str(mscript.STAGES).contains("k_regen_drone") or str(mscript.LIBRARY).contains("k_regen_drone")
-	_ok(not placed2 and EnemyArt.frames("k_regen_drone") != null, "해킹당한 K사 재생 드론: 데이터·그림 준비, 어느 스테이지에도 안 들어감")
+	_ok(placed2 and EnemyArt.frames("k_regen_drone") != null, "해킹당한 K사 재생 드론: 데이터·그림 준비, 스테이지 4에 배치")
 	var rd := Enemy.create("k_regen_drone", 7)
 	en.get_parent().add_child(rd)
 	rd.global_position = player.global_position + Vector2(70, 0)
@@ -1279,10 +1279,10 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	rd.queue_free()
 	player.clear_status()
 	player.hp = player.max_hp
-	# 완성된 철공 기계 로봇 (머리로 내려찍기 → 진동) · 완성된 톱니 기계 로봇 (톱 → 파열): 아직 미배치
+	# 완성된 철공 기계 로봇 (머리로 내려찍기 → 진동) · 완성된 톱니 기계 로봇 (톱 → 파열): 4-6~4-10 배치
 	for pair: Array in [["iron_machine", "tremor", "smash"], ["saw_machine", "rupture", "melee"], ["rose_spanner_vet", "tremor", "smash"], ["rose_spanner_shaky", "rupture", "melee"], ["nikolai", "tremor", "melee"], ["ego_hongjeok", "rupture", "melee"]]:
 		var mk: String = pair[0]
-		var unplaced := not (str(mscript.STAGES).contains(mk) or str(mscript.LIBRARY).contains(mk))
+		var unplaced := str(mscript.STAGES).contains(mk)  # 스테이지 4(4-6~4-10)에 배치
 		var mm := Enemy.create(mk, 7)
 		en.get_parent().add_child(mm)
 		mm.global_position = player.global_position + Vector2(24, 0)
@@ -1290,12 +1290,12 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 		player.clear_status()
 		player._invuln_t = 0.0
 		mm.deal_damage(player, 10)
-		_ok(unplaced and EnemyArt.frames(mk) != null and EnemyDB.get_def(mk)["attack"] == pair[2] and player.status_potency(pair[1]) > 0, "%s: 적중 → %s, 어느 스테이지에도 안 들어감" % [EnemyDB.display_name(mk), Dante.STATUS_NAMES[pair[1]]])
+		_ok(unplaced and EnemyArt.frames(mk) != null and EnemyDB.get_def(mk)["attack"] == pair[2] and player.status_potency(pair[1]) > 0, "%s: 적중 → %s, 스테이지 4에 배치" % [EnemyDB.display_name(mk), Dante.STATUS_NAMES[pair[1]]])
 		mm.queue_free()
 	player.clear_status()
 	player.hp = player.max_hp
-	var unplaced_all := ["rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok"].all(func(k: String) -> bool: return not (str(mscript.STAGES).contains(k) or str(mscript.LIBRARY).contains(k)) and EnemyArt.frames(k) != null)
-	_ok(unplaced_all, "장미스패너 공방 셋·출렁임·홍적: 그림 준비, 어느 스테이지에도 안 들어감")
+	var unplaced_all := ["rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok"].all(func(k: String) -> bool: return str(mscript.STAGES).contains(k) and EnemyArt.frames(k) != null)
+	_ok(unplaced_all, "장미스패너 공방 셋·출렁임·홍적: 그림 준비, 스테이지 4에 배치")
 	# 떨고있는 해결사: 파열 3 + 진동 3 함께
 	var sk := Enemy.create("rose_spanner_shaky", 7)
 	en.get_parent().add_child(sk)
@@ -1364,7 +1364,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 		var h0 := player.hp
 		mr.deal_damage(player, 30)
 		hits.append(h0 - player.hp)
-	var unplaced_m := not (str(mscript.STAGES).contains("ego_hongjeok_marir") or str(mscript.LIBRARY).contains("ego_hongjeok_marir"))
+	var unplaced_m := str(mscript.STAGES).contains("ego_hongjeok_marir")
 	# 0개: 100, 1개: 100×1.1(공격)×1.1(받음)=121, 2개: 100×1.2×1.2=144 (방어 보정 전 기준이라 비율로 확인)
 	var r1 := float(hits[1]) / float(hits[0])
 	var r2 := float(hits[2]) / float(hits[0])
@@ -1379,7 +1379,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	var tc := Enemy.create("t_collector3", 7)
 	en.get_parent().add_child(tc)
 	tc.set_physics_process(false)
-	var unplaced_t := not (str(mscript.STAGES).contains("t_collector3") or str(mscript.LIBRARY).contains("t_collector3")) and EnemyArt.frames("t_collector3") != null
+	var unplaced_t := str(mscript.STAGES).contains("t_collector3") and EnemyArt.frames("t_collector3") != null
 	player.clear_status()
 	player.hp = player.max_hp
 	player._invuln_t = 0.0
@@ -1411,7 +1411,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	var bb := Enemy.create("brazen_bull", 7)
 	en.get_parent().add_child(bb)
 	bb.set_physics_process(false)
-	var unplaced_b := not (str(mscript.STAGES).contains("brazen_bull") or str(mscript.LIBRARY).contains("brazen_bull")) and EnemyArt.frames("brazen_bull") != null
+	var unplaced_b := str(mscript.STAGES).contains("brazen_bull") and EnemyArt.frames("brazen_bull") != null
 	player.set_sp(0)
 	player._invuln_t = 0.0
 	bb.deal_damage(player, 10)
@@ -1419,7 +1419,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	var n0 := en.get_parent().get_child_count()
 	bb._physics_process(0.2)
 	var dripped := en.get_parent().get_child_count() > n0
-	_ok(unplaced_b and inflicted and dripped and EnemyDB.get_def("brazen_bull")["attack"] == "lunge", "놋쇠 황소: 박치기 → 화상 3 + 침잠 3, 파란 액체 방울, 어느 스테이지에도 안 들어감")
+	_ok(unplaced_b and inflicted and dripped and EnemyDB.get_def("brazen_bull")["attack"] == "lunge", "놋쇠 황소: 박치기 → 화상 3 + 침잠 3, 파란 액체 방울, 스테이지 4에 배치")
 	# 단테가 받는 침잠: 맞을 때마다 정신력 -위력, 정신력 최저면 그만큼 피해
 	player.status.erase("burn")
 	player._invuln_t = 0.0
@@ -1438,11 +1438,11 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	bb.queue_free()
 	player.clear_status()
 	player.hp = player.max_hp
-	_ok(Stage3Art.has("brazen_altar") and StageArt.tileset("brazen_altar") != null and StageArt.prop_kinds("brazen_altar").size() > 0 and not str(mscript.STAGES).contains("brazen_altar") and not str(mscript.LIBRARY).contains("brazen_altar"), "놋쇠 황소 배경(이름 미정): 그림 준비, 스테이지에 연결 안 함")
+	_ok(Stage3Art.has("brazen_altar") and StageArt.tileset("brazen_altar") != null and StageArt.prop_kinds("brazen_altar").size() > 0 and str(mscript.STAGES).contains("brazen_altar"), "놋쇠 황소 배경: 그림 준비, 4-16 에 연결")
 	# 이름 받은 배경 9종 (사용자 지정 이름, 미연결): 바닥·벽·장애물·소품이 모두 그려진다
 	var named_ok := true
 	for th: String in Stage4Art.THEMES:
-		if not Stage3Art.has(th) or StageArt.tileset(th) == null or StageArt.prop_kinds(th).is_empty() or str(mscript.STAGES).contains(th) or str(mscript.LIBRARY).contains(th):
+		if not Stage3Art.has(th) or StageArt.tileset(th) == null or StageArt.prop_kinds(th).is_empty() or not str(mscript.STAGES).contains(th):
 			named_ok = false
 		for pk: String in StageArt.prop_kinds(th):
 			if StageArt.prop(th, pk, 0).get_width() <= 1:
@@ -1450,14 +1450,17 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 		for bsz: Vector2i in [Vector2i(1, 1), Vector2i(2, 2), Vector2i(5, 3), Vector2i(4, 4)]:
 			if StageArt.block(th, bsz.x, bsz.y, 12) == null:
 				named_ok = false
-	_ok(named_ok and Stage4Art.THEMES.size() == 9 and Stage4Art.NAMES["kcorp_lab"] == "K사 연구소" and Stage4Art.NAMES["kcorp_lab_ruined"] == "파괴된 K사 연구소" and Stage4Art.NAMES["lobotomy_branch"] == "로보토미 코퍼레이션 지부" and Stage4Art.NAMES["duel_plaza"] == "결투" and Stage4Art.NAMES["spicy_flowers"] == "알싸한 꽃향기" and Stage4Art.NAMES["the_past"] == "과거" and Stage4Art.NAMES["ego_depth_sunset"] == "자아심도", "이름 받은 배경 9종: 그림 준비(바닥·장애물·소품), 스테이지에 연결 안 함")
+	_ok(named_ok and Stage4Art.THEMES.size() == 9 and Stage4Art.NAMES["kcorp_lab"] == "K사 연구소" and Stage4Art.NAMES["kcorp_lab_ruined"] == "파괴된 K사 연구소" and Stage4Art.NAMES["lobotomy_branch"] == "로보토미 코퍼레이션 지부" and Stage4Art.NAMES["duel_plaza"] == "결투" and Stage4Art.NAMES["spicy_flowers"] == "알싸한 꽃향기" and Stage4Art.NAMES["the_past"] == "과거" and Stage4Art.NAMES["ego_depth_sunset"] == "자아심도", "이름 받은 배경 9종: 그림 준비(바닥·장애물·소품), 모두 스테이지 4에 연결")
 	for th: String in ["fairy_grotto", "talisman_hall"]:
-		_ok(Stage3Art.has(th) and StageArt.tileset(th) != null and StageArt.prop_kinds(th).size() > 0 and not str(mscript.STAGES).contains(th) and not str(mscript.LIBRARY).contains(th), "배경 %s (이름 미정): 그림 준비, 스테이지에 연결 안 함" % th)
+		_ok(Stage3Art.has(th) and StageArt.tileset(th) != null and StageArt.prop_kinds(th).size() > 0 and str(mscript.STAGES).contains(th), "배경 %s: 그림 준비, 스테이지 4에 연결" % th)
 	var unplaced_new := true
-	for k: String in ["ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang"]:
-		if str(mscript.STAGES).contains(k) or str(mscript.LIBRARY).contains(k) or EnemyArt.frames(k) == null:
+	for k: String in ["ego_fox_rain", "gentleman_fairy", "no_one_cries", "dongrang_twist"]:
+		if not str(mscript.STAGES).contains(k) or EnemyArt.frames(k) == null:
 			unplaced_new = false
-	_ok(unplaced_new, "동백(여우비·동백)·신사 요정·누구도 울지 않도록: 그림 있음, 어느 스테이지에도 안 들어감")
+	for k: String in ["bloom_camellia", "withering_dongrang"]:  # 2페이즈는 변신으로만 나온다
+		if str(mscript.STAGES).contains(k) or EnemyArt.frames(k) == null:
+			unplaced_new = false
+	_ok(unplaced_new and EnemyDB.get_def("ego_fox_rain")["transform_into"] == "bloom_camellia" and EnemyDB.get_def("dongrang_twist")["transform_into"] == "withering_dongrang", "동백·신사 요정·누구도 울지 않도록·동랑: 스테이지 4에 배치 (2페이즈는 변신으로)")
 	# 동백 1페이즈 여우비: 보호막 1600 이 먼저 깎이고, 치명타는 체력 1 에서 멈춘 뒤 2페이즈로
 	var fr := Enemy.create("ego_fox_rain", 9)
 	en.get_parent().add_child(fr)
@@ -2255,6 +2258,66 @@ func _stage3_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(main.chapter_of(16) == "2" and main.chapter_of(17) == "3" and hud.stage_buttons.size() == main.STAGES.size(), "2-12 클리어 → 스테이지 3으로, 스테이지 선택 %d칸" % hud.stage_buttons.size())
 
 
+## 스테이지 4: 구성·배경·음악, 4-18·4-21 페이즈 변경 → 배경 변경 (사용자 지정).
+func _chapter4_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 스테이지 4 구성")
+	var want := {
+		"4-1": {"k_drone": 3, "k_regen_drone": 2, "k_extract1": 3, "k_extract2": 2},
+		"4-6": {"iron_machine": 5, "saw_machine": 5},
+		"4-11": {"rose_spanner_vet": 5, "rose_spanner_shaky": 4, "nikolai": 1},
+		"4-12": {"ego_slosh": 6, "ego_hongjeok": 4},
+		"4-15": {"ego_hongjeok": 9, "ego_hongjeok_marir": 1},
+		"4-16": {"brazen_bull": 1}, "4-17": {"t_collector3": 4}, "4-18": {"ego_fox_rain": 1},
+		"4-19": {"gentleman_fairy": 1}, "4-20": {"no_one_cries": 1}, "4-21": {"dongrang_twist": 1},
+	}
+	var themes := {"4-1": "kcorp_lab", "4-6": "kcorp_lab_ruined", "4-11": "lobotomy_branch", "4-12": "lobotomy_branch", "4-15": "lobotomy_branch",
+		"4-16": "brazen_altar", "4-17": "the_past", "4-18": "duel_plaza", "4-19": "fairy_grotto", "4-20": "talisman_hall", "4-21": "ego_depth_dusk"}
+	var s4ids: Array = []
+	for st: Dictionary in main.STAGES:
+		if str(st["id"]).begins_with("4-"):
+			s4ids.append(st["id"])
+	var base4: int = main.STAGES.map(func(x: Dictionary) -> String: return str(x["id"])).find("4-1")
+	_ok(s4ids.size() == 21 and s4ids[0] == "4-1" and s4ids[20] == "4-21" and main.STAGES[base4 - 1]["id"] == "3-15", "스테이지 4: 4-1 ~ 4-21 (21칸, 3-15 다음)")
+	var same4 := true
+	for k in 5:  # 4-1~4-5 / 4-6~4-10 같은 구성, 4-12~4-14 같은 구성
+		same4 = same4 and main.STAGES[base4 + k]["enemies"] == main.STAGES[base4]["enemies"] and main.STAGES[base4 + 5 + k]["enemies"] == main.STAGES[base4 + 5]["enemies"]
+	for k in 3:
+		same4 = same4 and main.STAGES[base4 + 11 + k]["enemies"] == main.STAGES[base4 + 11]["enemies"]
+	same4 = same4 and str(main.STAGES[base4 + 3]["theme"]) == "kcorp_lab_dark"
+	_ok(same4, "4-1~4-5, 4-6~4-10, 4-12~4-14 같은 구성 (4-4·4-5 는 K사 연구소 두 번째 그림)")
+	player._invuln_t = 9999.0
+	for id: String in want:
+		var idx: int = s4ids.find(id) + base4
+		main.start_stage(idx)
+		await _frames(2)
+		var ok: bool = main.stage_id() == id and main.map.theme == themes[id]
+		var got := []
+		for key: String in want[id]:
+			ok = ok and _count(key) == int(want[id][key])
+			got.append("%s %d" % [key, _count(key)])
+		ok = ok and GameAudio.instance().current_track == GameAudio.THEME_TRACK[themes[id]]
+		ok = ok and _enemy_total() == (want[id] as Dictionary).values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+		var outside := 0
+		for en: Node in get_nodes_in_group("enemies"):
+			if not main.map.is_floor(main.map.cell_at((en as Node2D).global_position)):
+				outside += 1
+		_ok(ok and outside == 0, "%s: %s, 배경 %s, 음악 %s (%s)" % [id, main.STAGES[idx]["short"], main.map.theme, GameAudio.instance().current_track, ", ".join(got)])
+	# 페이즈 변경 → 배경 변경
+	for pair: Array in [["4-18", "ego_fox_rain", "spicy_flowers", "bloom_camellia"], ["4-21", "dongrang_twist", "ego_depth_sunset", "withering_dongrang"]]:
+		main.start_stage(s4ids.find(pair[0]) + base4)
+		await _frames(2)
+		var boss4: Enemy = _first(pair[1])
+		var th0: String = main.map.theme
+		boss4.shield = 0
+		boss4.take_hit(99999, Vector2.RIGHT)
+		boss4._finish_transform()
+		await _frames(3)
+		var on_floor: bool = main.map.is_floor(main.map.cell_at(player.global_position)) and main.map.is_floor(main.map.cell_at(boss4.global_position))
+		_ok(boss4.key == pair[3] and boss4.is_alive() and th0 != main.map.theme and main.map.theme == pair[2] and on_floor and main.stage_id() == pair[0], "%s: 페이즈 변경 → 배경 %s → %s, 단테·보스는 바닥 위 (지역 %s)" % [pair[0], th0, main.map.theme, hud.area_name])
+	player._invuln_t = 0.0
+	_ok(main.chapter_of(base4 - 1) == "3" and main.chapter_of(base4) == "4" and hud.stage_buttons.size() == main.STAGES.size(), "3-15 클리어 → 스테이지 4로, 스테이지 선택 %d칸" % hud.stage_buttons.size())
+
+
 ## 스테이지 2: 구성·배경·음악, 적 능력 (사용자 지정).
 func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var want := {
@@ -2433,13 +2496,21 @@ func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 	Checkpoint.load_file()
 	_ok(Checkpoint.cleared == ["1", "2"], "이전 버전 저장(3-1 체크포인트) → 스테이지 1·2 깬 것으로 (최대 체력 200)")
 	hud.close_dialog()
-	# 마지막 스테이지 3-15 처치 → 스테이지 3 클리어 화면
-	main.start_stage(main.STAGES.size() - 1)
+	# 3-15 처치 → 스테이지 3 클리어 (최대 체력 +50, 버스 타고 스테이지 4로)
+	var i315: int = main.STAGES.map(func(x: Dictionary) -> String: return str(x["id"])).find("3-15")
+	main.start_stage(i315)
 	await _frames(2)
 	_kill_all()
 	await _frames(2)
-	_ok(hud.is_clear_shown() and _clear_title(hud) == "스테이지 3 클리어" and hud._clear_stats.text == "3-1 ~ 3-15 돌파", "3-15 처치 → 스테이지 3 클리어 화면 (%s / %s)" % [_clear_title(hud), hud._clear_stats.text])
-	_ok(player.max_hp == 250 and Checkpoint.cleared.has("3"), "스테이지 3 클리어 → 최대 체력 +50 (%d)" % player.max_hp)
+	var bus_here := get_nodes_in_group("npcs").size() > 0
+	_ok(bus_here and not hud.is_clear_shown() and player.max_hp == 250 and Checkpoint.cleared.has("3") and main.chapter_of(i315 + 1) == "4", "3-15 처치 → 스테이지 3 클리어: 최대 체력 +50 (%d), 다음은 스테이지 4" % player.max_hp)
+	# 마지막 스테이지 4-21 처치 (동랑 두 페이즈) → 스테이지 4 클리어 화면
+	main.start_stage(main.STAGES.size() - 1)
+	await _frames(2)
+	_kill_all()
+	await _frames(3)
+	_ok(hud.is_clear_shown() and _clear_title(hud) == "스테이지 4 클리어" and hud._clear_stats.text == "4-1 ~ 4-21 돌파", "4-21 처치 → 스테이지 4 클리어 화면 (%s / %s)" % [_clear_title(hud), hud._clear_stats.text])
+	_ok(player.max_hp == 300 and Checkpoint.cleared.has("4"), "스테이지 4 클리어 → 최대 체력 +50 (%d)" % player.max_hp)
 	hud._clear_panel.visible = false
 	get_root().get_tree().paused = false
 	# 도서관: 스테이지와 따로 도는 창 (카론 → 도서관)
@@ -2465,7 +2536,7 @@ func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 		bits += (ld as LibraryDeathVfx)._bits.size()
 	_ok(flags_ok and bits > 40 and "book_open" in GameAudio.instance().played and not ("enemy_die" in GameAudio.instance().played), "도서관 사망: 적이 노란 빛 조각으로 변해 사라짐 + 책 펼치는 소리 (조각 %d)" % bits)
 	_ok(hud.is_menu_open() and hud.menu_title() == "도서관 1 클리어" and not hud.is_clear_shown() and int(player.inventory.cards_owned.get("id_ry_chef", 0)) == Cards.COPY_MAX and player.inventory.owns_ego("contempt_awe") and main.library_cleared(0), "도서관 1 클리어 → 주방장 료슈·조수 그레고르 카드, 경멸, 경외 획득")
-	_ok(player.max_hp == 250 and main.stage_index == si and Checkpoint.stage_index == cp_idx, "도서관은 스테이지 진행·체크포인트·최대 체력과 따로")
+	_ok(player.max_hp == 300 and main.stage_index == si and Checkpoint.stage_index == cp_idx, "도서관은 스테이지 진행·체크포인트·최대 체력과 따로")
 	hud.close_dialog()
 	main.end_library(true)
 	_ok(main.in_bus and not main.in_library and not hud.dungeon_mode, "도서관에서 버스로 돌아옴")
@@ -2650,6 +2721,7 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(main.in_bus and main.bus_next == 5 and main.STAGES[main.bus_next]["id"] == "2-1", "버스 거점 → 다음 목적지 2-1")
 	await _stage2_tests(main, player, hud)
 	await _stage3_tests(main, player, hud)
+	await _chapter4_tests(main, player, hud)
 	paused = false
 	hud._clear_panel.visible = false
 	player._invuln_t = 0.0

@@ -1,6 +1,6 @@
 extends Node2D
 ## 진입점: 맵·단테·적·카메라·HUD를 만들고 스테이지 진행을 관리한다.
-## 스테이지 구성은 사용자 지정(스테이지 1: 1-1 ~ 1-5, 스테이지 2: 2-1 ~ 2-12, 스테이지 3: 3-1 ~ 3-15).
+## 스테이지 구성은 사용자 지정(스테이지 1: 1-1 ~ 1-5, 스테이지 2: 2-1 ~ 2-12, 스테이지 3: 3-1 ~ 3-15, 스테이지 4: 4-1 ~ 4-21).
 ## 도서관은 스테이지와 따로 도는 모드 (사용자 지정: 따로 창). 카론에게 '도서관'을 고르면 도서관 창이 열린다.
 
 const ENEMY_MIN_DIST := 140.0
@@ -40,6 +40,29 @@ const STAGES := [
 	{"id": "3-13", "area": "지하", "short": "지하", "theme": "underground", "regions": ["kalf_underground"], "enemies": [["writhing_beast", 1], ["four_beast", 1]]},
 	{"id": "3-14", "area": "지하", "short": "지하", "theme": "underground", "regions": ["kalf_underground"], "enemies": [["heretic_inquisitor", 2]]},
 	{"id": "3-15", "area": "최후의 전투", "short": "최후의 전투", "theme": "last_battle", "regions": ["kalf_last_battle"], "enemies": [["kromer", 1]]},
+	# 스테이지 4 (사용자 지정 구성·배경). 4-1~4-3/4-4~4-5 는 K사 연구소 두 그림을 나눠 씀(게임 오리지널 배정).
+	# 4-16·4-19·4-20 지역 이름은 배경 이름이 정해지지 않아 적 이름을 씀(게임 오리지널 임시). phase_theme: 보스가 페이즈를 바꾸면 배경이 바뀐다 (사용자 지정)
+	{"id": "4-1", "area": "K사 연구소", "short": "K사 연구소", "theme": "kcorp_lab", "regions": ["k_corp_lab"], "enemies": [["k_drone", 3], ["k_regen_drone", 2], ["k_extract1", 3], ["k_extract2", 2]]},
+	{"id": "4-2", "area": "K사 연구소", "short": "K사 연구소", "theme": "kcorp_lab", "regions": ["k_corp_lab"], "enemies": [["k_drone", 3], ["k_regen_drone", 2], ["k_extract1", 3], ["k_extract2", 2]]},
+	{"id": "4-3", "area": "K사 연구소", "short": "K사 연구소", "theme": "kcorp_lab", "regions": ["k_corp_lab"], "enemies": [["k_drone", 3], ["k_regen_drone", 2], ["k_extract1", 3], ["k_extract2", 2]]},
+	{"id": "4-4", "area": "K사 연구소", "short": "K사 연구소", "theme": "kcorp_lab_dark", "regions": ["k_corp_lab"], "enemies": [["k_drone", 3], ["k_regen_drone", 2], ["k_extract1", 3], ["k_extract2", 2]]},
+	{"id": "4-5", "area": "K사 연구소", "short": "K사 연구소", "theme": "kcorp_lab_dark", "regions": ["k_corp_lab"], "enemies": [["k_drone", 3], ["k_regen_drone", 2], ["k_extract1", 3], ["k_extract2", 2]]},
+	{"id": "4-6", "area": "파괴된 K사 연구소", "short": "파괴된 연구소", "theme": "kcorp_lab_ruined", "regions": ["k_corp_lab_ruined"], "enemies": [["iron_machine", 5], ["saw_machine", 5]]},
+	{"id": "4-7", "area": "파괴된 K사 연구소", "short": "파괴된 연구소", "theme": "kcorp_lab_ruined", "regions": ["k_corp_lab_ruined"], "enemies": [["iron_machine", 5], ["saw_machine", 5]]},
+	{"id": "4-8", "area": "파괴된 K사 연구소", "short": "파괴된 연구소", "theme": "kcorp_lab_ruined", "regions": ["k_corp_lab_ruined"], "enemies": [["iron_machine", 5], ["saw_machine", 5]]},
+	{"id": "4-9", "area": "파괴된 K사 연구소", "short": "파괴된 연구소", "theme": "kcorp_lab_ruined", "regions": ["k_corp_lab_ruined"], "enemies": [["iron_machine", 5], ["saw_machine", 5]]},
+	{"id": "4-10", "area": "파괴된 K사 연구소", "short": "파괴된 연구소", "theme": "kcorp_lab_ruined", "regions": ["k_corp_lab_ruined"], "enemies": [["iron_machine", 5], ["saw_machine", 5]]},
+	{"id": "4-11", "area": "로보토미 코퍼레이션 지부", "short": "로보토미 지부", "theme": "lobotomy_branch", "regions": ["lobotomy_branch_s4"], "enemies": [["rose_spanner_vet", 5], ["rose_spanner_shaky", 4], ["nikolai", 1]]},
+	{"id": "4-12", "area": "로보토미 코퍼레이션 지부", "short": "로보토미 지부", "theme": "lobotomy_branch", "regions": ["lobotomy_branch_s4"], "enemies": [["ego_slosh", 6], ["ego_hongjeok", 4]]},
+	{"id": "4-13", "area": "로보토미 코퍼레이션 지부", "short": "로보토미 지부", "theme": "lobotomy_branch", "regions": ["lobotomy_branch_s4"], "enemies": [["ego_slosh", 6], ["ego_hongjeok", 4]]},
+	{"id": "4-14", "area": "로보토미 코퍼레이션 지부", "short": "로보토미 지부", "theme": "lobotomy_branch", "regions": ["lobotomy_branch_s4"], "enemies": [["ego_slosh", 6], ["ego_hongjeok", 4]]},
+	{"id": "4-15", "area": "로보토미 코퍼레이션 지부", "short": "로보토미 지부", "theme": "lobotomy_branch", "regions": ["lobotomy_branch_s4"], "enemies": [["ego_hongjeok", 9], ["ego_hongjeok_marir", 1]]},
+	{"id": "4-16", "area": "놋쇠 황소", "short": "놋쇠 황소", "theme": "brazen_altar", "regions": ["brazen_bull_area"], "enemies": [["brazen_bull", 1]]},
+	{"id": "4-17", "area": "과거", "short": "과거", "theme": "the_past", "regions": ["the_past"], "enemies": [["t_collector3", 4]]},
+	{"id": "4-18", "area": "결투", "short": "결투", "theme": "duel_plaza", "phase_theme": "spicy_flowers", "phase_short": "알싸한 꽃향기", "regions": ["duel_camellia"], "enemies": [["ego_fox_rain", 1]]},
+	{"id": "4-19", "area": "신사 요정", "short": "신사 요정", "theme": "fairy_grotto", "regions": ["gentleman_fairy_area"], "enemies": [["gentleman_fairy", 1]]},
+	{"id": "4-20", "area": "누구도 울지 않도록", "short": "누구도 울지 않도록", "theme": "talisman_hall", "regions": ["no_one_cries_area"], "enemies": [["no_one_cries", 1]]},
+	{"id": "4-21", "area": "자아심도", "short": "자아심도", "theme": "ego_depth_dusk", "phase_theme": "ego_depth_sunset", "regions": ["ego_depth"], "enemies": [["dongrang_twist", 1]]},
 ]
 
 ## 도서관 스테이지 (사용자 지정: 스테이지와 따로). key = 보상 키 (Cards/Ego 의 chapter·REWARD_CHAPTER 값).
@@ -342,12 +365,37 @@ func apply_gfx() -> void:
 func _register(e: Enemy) -> void:
 	e.died.connect(_on_enemy_died)
 	e.summoned.connect(_on_enemy_summoned)
+	e.phase_changed.connect(_on_enemy_phase_changed, CONNECT_DEFERRED)
 
 
 func _on_enemy_summoned(m: Enemy) -> void:
 	_register(m)
 	m.library_death = in_library
 	hud.enemies_left = _enemy_count()
+
+
+## 보스 페이즈 변경 → 배경 변경 (사용자 지정: 4-18 결투 → 알싸한 꽃향기, 4-21 자아심도 해질녘 → 노을).
+## 맵을 새 배경으로 다시 만들고, 단테·적은 가장 가까운 바닥으로 옮긴다 (배치는 게임 오리지널).
+func _on_enemy_phase_changed(_e: Enemy) -> void:
+	if in_library or in_dungeon or in_bus:
+		return
+	var nt := str(STAGES[stage_index].get("phase_theme", ""))
+	if nt == "" or map.theme == nt:
+		return
+	var ppos := player.position
+	var keep: Array = []
+	for en: Node in get_tree().get_nodes_in_group("enemies"):
+		keep.append([en, (en as Node2D).position])
+	_rebuild_map(nt)
+	player.position = map.nearest_floor_position(ppos)
+	for pair: Array in keep:
+		var en: Node2D = pair[0]
+		if is_instance_valid(en):
+			en.position = map.nearest_floor_position(pair[1])
+	camera.reset_smoothing()
+	_apply_theme_look()
+	if STAGES[stage_index].has("phase_short"):
+		hud.area_name = str(STAGES[stage_index]["phase_short"])
 
 
 func _on_enemy_died(_e: Enemy) -> void:
