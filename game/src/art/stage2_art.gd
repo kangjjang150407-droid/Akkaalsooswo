@@ -35,6 +35,8 @@ static var _glows: Dictionary = {}
 
 
 static func prop_kinds(theme: String) -> Array:
+	if Stage4Art.has(theme):
+		return Stage4Art.PROP_KINDS[theme]
 	return Stage3Art.PROP_KINDS[theme] if Stage3Art.has(theme) else PROP_KINDS[theme]
 
 

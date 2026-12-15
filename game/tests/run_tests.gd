@@ -1439,6 +1439,18 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	player.clear_status()
 	player.hp = player.max_hp
 	_ok(Stage3Art.has("brazen_altar") and StageArt.tileset("brazen_altar") != null and StageArt.prop_kinds("brazen_altar").size() > 0 and not str(mscript.STAGES).contains("brazen_altar") and not str(mscript.LIBRARY).contains("brazen_altar"), "놋쇠 황소 배경(이름 미정): 그림 준비, 스테이지에 연결 안 함")
+	# 이름 받은 배경 9종 (사용자 지정 이름, 미연결): 바닥·벽·장애물·소품이 모두 그려진다
+	var named_ok := true
+	for th: String in Stage4Art.THEMES:
+		if not Stage3Art.has(th) or StageArt.tileset(th) == null or StageArt.prop_kinds(th).is_empty() or str(mscript.STAGES).contains(th) or str(mscript.LIBRARY).contains(th):
+			named_ok = false
+		for pk: String in StageArt.prop_kinds(th):
+			if StageArt.prop(th, pk, 0).get_width() <= 1:
+				named_ok = false
+		for bsz: Vector2i in [Vector2i(1, 1), Vector2i(2, 2), Vector2i(5, 3), Vector2i(4, 4)]:
+			if StageArt.block(th, bsz.x, bsz.y, 12) == null:
+				named_ok = false
+	_ok(named_ok and Stage4Art.THEMES.size() == 9 and Stage4Art.NAMES["kcorp_lab"] == "K사 연구소" and Stage4Art.NAMES["kcorp_lab_ruined"] == "파괴된 K사 연구소" and Stage4Art.NAMES["lobotomy_branch"] == "로보토미 코퍼레이션 지부" and Stage4Art.NAMES["duel_plaza"] == "결투" and Stage4Art.NAMES["spicy_flowers"] == "알싸한 꽃향기" and Stage4Art.NAMES["the_past"] == "과거" and Stage4Art.NAMES["ego_depth_sunset"] == "자아심도", "이름 받은 배경 9종: 그림 준비(바닥·장애물·소품), 스테이지에 연결 안 함")
 	for th: String in ["fairy_grotto", "talisman_hall"]:
 		_ok(Stage3Art.has(th) and StageArt.tileset(th) != null and StageArt.prop_kinds(th).size() > 0 and not str(mscript.STAGES).contains(th) and not str(mscript.LIBRARY).contains(th), "배경 %s (이름 미정): 그림 준비, 스테이지에 연결 안 함" % th)
 	var unplaced_new := true

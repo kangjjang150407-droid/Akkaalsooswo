@@ -55,7 +55,7 @@ static var _glows: Dictionary = {}
 
 
 static func has(theme: String) -> bool:
-	return theme in THEMES or theme in LIBRARY_THEMES or theme in EXTRA_THEMES
+	return theme in THEMES or theme in LIBRARY_THEMES or theme in EXTRA_THEMES or Stage4Art.has(theme)
 
 
 static func _px(img: Image, x: int, y: int, c: Color) -> void:
@@ -80,6 +80,8 @@ static func _line(img: Image, a: Vector2, b: Vector2, c: Color) -> void:
 
 
 static func glow_color(theme: String) -> Color:
+	if Stage4Art.has(theme):
+		return Stage4Art.glow_color(theme)
 	match theme:
 		"kcorp_gate": return Color("#c060ff")
 		"kalf_road": return Color("#ff4a3a")
@@ -95,6 +97,8 @@ static func glow_color(theme: String) -> Color:
 
 
 static func tint(theme: String) -> Color:
+	if Stage4Art.has(theme):
+		return Stage4Art.tint(theme)
 	match theme:
 		"kcorp_gate": return Color(0.90, 0.94, 1.04)
 		"kalf_road": return Color(0.98, 0.66, 0.66)
@@ -110,6 +114,8 @@ static func tint(theme: String) -> Color:
 
 
 static func fog_color(theme: String) -> Color:
+	if Stage4Art.has(theme):
+		return Stage4Art.fog_color(theme)
 	match theme:
 		"kcorp_gate": return Color(0.75, 0.6, 1.0, 0.05)
 		"kalf_road": return Color(0.9, 0.3, 0.3, 0.09)
@@ -125,6 +131,8 @@ static func fog_color(theme: String) -> Color:
 
 
 static func mote_color(theme: String, i: int) -> Color:
+	if Stage4Art.has(theme):
+		return Stage4Art.mote_color(theme, i)
 	match theme:
 		"kcorp_gate": return Color(0.8, 0.6, 1.0, 0.35) if i % 2 == 0 else Color(0.5, 1.0, 0.6, 0.3)
 		"kalf_road": return Color(1.0, 0.85, 0.85, 0.5) if i % 3 == 0 else Color(1.0, 0.35, 0.25, 0.45)
@@ -139,6 +147,8 @@ static func mote_color(theme: String, i: int) -> Color:
 
 
 static func block_limit(theme: String) -> int:
+	if Stage4Art.has(theme):
+		return Stage4Art.block_limit(theme)
 	match theme:
 		"kcorp_gate": return 12
 		"kalf_road": return 18
@@ -293,6 +303,8 @@ static func _floor_base(img: Image, ox: int, theme: String, rng: RandomNumberGen
 
 ## 구역마다 정해 깔 바닥 (-1 이면 무작위 바탕). 맵 크기 w x h 칸.
 static func floor_override(theme: String, c: Vector2i, w: int, h: int, top_row: int) -> int:
+	if Stage4Art.has(theme):
+		return Stage4Art.floor_override(theme, c, w, h, top_row)
 	match theme:
 		"kcorp_gate":  # 가로 유도선 두 줄 + 일정 간격 화살표
 			if c.y == top_row + 6 or c.y == h - 9:
@@ -333,6 +345,8 @@ static func floor_override(theme: String, c: Vector2i, w: int, h: int, top_row: 
 
 
 static func tileset(theme: String) -> ImageTexture:
+	if Stage4Art.has(theme):
+		return Stage4Art.tileset(theme)
 	return PlaceholderArt._make("st3_tiles_" + theme, T * BackstreetArt.TILE_COUNT, T, func(img: Image) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 131 + THEMES.find(theme)
@@ -482,10 +496,12 @@ static func tileset(theme: String) -> ImageTexture:
 # ───────────────────────── 블록 (장애물) ─────────────────────────
 
 static func block_glows(key: String) -> Array:
-	return _glows.get(key, [])
+	return _glows.get(key, Stage4Art.block_glows(key))
 
 
 static func block(theme: String, wc: int, hc: int, seed_value: int) -> ImageTexture:
+	if Stage4Art.has(theme):
+		return Stage4Art.block(theme, wc, hc, seed_value)
 	var key := StageArt.block_key(theme, wc, hc, seed_value)
 	var w := wc * T
 	var h := hc * T + RISE
@@ -898,6 +914,8 @@ static func _cave_rock(img: Image, w: int, h: int, rng: RandomNumberGenerator, g
 # ───────────────────────── 소품 ─────────────────────────
 
 static func prop(theme: String, kind: String, variant: int = 0) -> ImageTexture:
+	if Stage4Art.has(theme):
+		return Stage4Art.prop(theme, kind, variant)
 	var key := "st3_%s_%s_%d" % [theme, kind, variant]
 	match kind:
 		"barrier":  # 흰 바리케이드 + 주황 띠
