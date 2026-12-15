@@ -98,7 +98,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 40, "적 40종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3 미리보기: 10) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 42, "적 42종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관 미리보기: 2) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1222,6 +1222,52 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 
 
 ## 스테이지 3 미리 만든 배경·적 (아직 스테이지에 넣지 않음)
+## 도서관 스테이지 1 미리보기 적: 피에르·잭 (스테이지에는 아직 넣지 않음)
+func _library_preview_tests(en: Enemy, player: Dante) -> void:
+	print("== 도서관 미리보기: 피에르 · 잭")
+	var in_stage := false
+	for st: Dictionary in preload("res://src/core/main.gd").STAGES:
+		var s := str(st)
+		if s.contains("pierre") or s.contains("jack"):
+			in_stage = true
+	_ok(not in_stage and EnemyArt.frames("pierre") != null and EnemyArt.frames("jack") != null, "피에르·잭 그림 있음 + 어느 스테이지에도 아직 없음")
+	var pi := Enemy.create("pierre", 7)
+	en.get_parent().add_child(pi)
+	pi.global_position = player.global_position + Vector2(20, 0)
+	pi.set_physics_process(false)
+	pi.hp = 100
+	player.clear_status()
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	pi.deal_damage(player, 10)
+	var healed := pi.hp
+	_ok(healed == 100 + int(round(pi.max_hp * 0.02)) and player.status_potency("bleed") == 2, "피에르: 적중 시 최대 체력 2%% 회복 (+%d) + 출혈 2" % (healed - 100))
+	var dd: Array = []
+	for b: int in [Dante.STATUS_CAP, 25]:  # 상한(20)일 때와, 상한을 넘겨 25로 직접 넣었을 때
+		player.clear_status()
+		player.status["bleed"] = {"potency": b, "count": 1}
+		player.hp = player.max_hp
+		player._invuln_t = 0.0
+		var h0 := player.hp
+		pi.deal_damage(player, 40)
+		dd.append(h0 - player.hp)
+	_ok(int(dd[0]) > 0 and absf(float(dd[1]) / float(dd[0]) - 1.2) < 0.06, "피에르: 대상 출혈 25당 피해량 +20%% (출혈 %d: %d → 출혈 25: %d)" % [Dante.STATUS_CAP, dd[0], dd[1]])
+	var jk := Enemy.create("jack", 7)
+	en.get_parent().add_child(jk)
+	jk.global_position = player.global_position + Vector2(40, 0)
+	jk.set_physics_process(false)
+	player.clear_status()
+	player._invuln_t = 0.0
+	jk.deal_damage(player, 10)
+	var bl := player.status_potency("bleed")
+	var sp0 := jk.sp
+	pi._die(true)
+	_ok(bl == 3 and jk.sp == sp0 - 10, "잭: 클리버 적중 출혈 3 + 피에르 사망 시 정신력 -10 (%d → %d)" % [sp0, jk.sp])
+	jk.queue_free()
+	pi.queue_free()
+	player.clear_status()
+
+
 func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	print("== 스테이지 3 미리보기: 배경 6종 · K사 적출직")
 	_ok(Stage3Art.THEMES.all(func(t: String) -> bool: return Stage2Art.has(t) and StageArt.tileset(t) != null and StageArt.prop_kinds(t).size() > 0), "스테이지 3 배경 6종 그림")
@@ -1381,6 +1427,7 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	wb.deal_damage(player, 10)
 	_ok(EnemyArt.frames("writhing_beast") != null and player.status_potency("bleed") == 3, "꿈틀거리는 짐승: 물어뜯기 적중 → 출혈 3")
 	wb.queue_free()
+	await _library_preview_tests(en, player)
 	# 나아가려 하는 이단 심문관: 맞은 기술을 모방해 반격
 	var iq := Enemy.create("heretic_inquisitor", 7)
 	en.get_parent().add_child(iq)

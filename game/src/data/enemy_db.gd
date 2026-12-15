@@ -267,6 +267,22 @@ const DEFS := {
 		"radius": 12.0, "faction": "n_corp", "defense": 0.3, "knock_resist": 0.85,
 		"inflict": ["bleed", 3, 2],
 	},
+	# ── 도서관 스테이지 1 미리보기 (아직 스테이지에 넣지 않음) ──
+	# 사용자 지정: 셰프 나이프로 베며 적중 시 최대 체력 2% 회복 + 출혈, 대상 출혈 25당 피해량 +20%.
+	# 출혈 수치·체력·피해 등은 게임 오리지널. 소속은 지정되지 않아 비워 둔다.
+	"pierre": {
+		"name": "피에르", "art": "pierre", "hp": 320, "speed": 50.0, "damage": 14,
+		"attack": "melee", "range": 24.0, "hit_range": 32.0, "windup": 0.45, "recover": 0.55,
+		"radius": 8.0, "knock_resist": 0.4,
+		"inflict": ["bleed", 2, 2], "heal_max_pct": 0.02, "bleed_scale": [25, 0.2],
+	},
+	# 사용자 지정: 거대한 클리버로 공격, 적중 시 출혈, 피에르 사망 시 정신력 -10. 수치는 게임 오리지널.
+	"jack": {
+		"name": "잭", "art": "jack", "hp": 420, "speed": 40.0, "damage": 22,
+		"attack": "melee", "range": 28.0, "hit_range": 38.0, "windup": 0.75, "recover": 0.85,
+		"radius": 10.0, "knock_resist": 0.6,
+		"inflict": ["bleed", 3, 2], "grieve": ["pierre", 10],
+	},
 }
 
 

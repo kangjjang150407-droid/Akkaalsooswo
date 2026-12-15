@@ -18,6 +18,7 @@ extends RefCounted
 ##                  한쪽 팔이 뿔과 초록 눈, 이빨 둘레의 입을 단 거대한 살덩이 촉수, 허리 뒤의 짧은 검
 ##  writhing_beast: 꿈틀거리는 짐승 — 녹슨 초록빛 네모 투구와 판금, 붉은 망토와 봉인, 어깨의 작은 뱀 둘,
 ##                  망토 밑에서 뻗어 나온 거대한 초록 뱀(벌린 턱과 송곳니, 붉은 혀)
+##  pierre / jack: 도서관 스테이지 1 미리보기 적 (요리사 둘) — 아래 그림 함수 설명 참고
 ##  n_mid_hammer:   N사 중간망치 — 같은 판금 + 붉은 망토, 세로 창살 투구, 봉인이 붙은 긴 자루의 큰 망치, 큰 못
 
 const W := 48
@@ -30,10 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
-	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62)}
+	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64)}
 
 
 static func has(key: String) -> bool:
@@ -65,6 +67,10 @@ static func painter(key: String) -> Callable:
 		return _four_beast
 	if key == "kromer":
 		return _kromer
+	if key == "pierre":
+		return _pierre
+	if key == "jack":
+		return _jack
 	if key == "kromer2":
 		return _kromer2
 	if key == "n_mid_hammer":
@@ -871,3 +877,195 @@ static func _writhing(img: Image, pose: String) -> void:
 	_snake(img, base, sp[0], sp[1], 3.0, 5.0, float(sp[2]), 4.0)
 	if hurt:
 		_r(img, cx - 4, top + 1, 9, 1, Color("#ffffff"))
+
+
+# ───────────── 도서관 (미리보기, 스테이지 미연결) ─────────────
+const CHEF := Color("#ece8e2")
+const CHEF_SH := Color("#bdb8b0")
+const CHEF_LN := Color("#7a7670")
+const BLOOD := Color("#a0141c")
+const BLOOD_DK := Color("#5a0a10")
+const TRIM := Color("#d8b050")
+
+
+## 흰 요리사 옷 위에 핏자국을 흩뿌린다 (항상 같은 무늬)
+static func _blood_spots(img: Image, x: int, y: int, w: int, h: int, n: int, seed_v: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	for i in n:
+		var px := x + rng.randi_range(0, w - 1)
+		var py := y + rng.randi_range(0, h - 1)
+		var c := BLOOD if rng.randf() < 0.65 else BLOOD_DK
+		_p(img, px, py, c)
+		if rng.randf() < 0.5:
+			_p(img, px, py + 1, c)
+		if rng.randf() < 0.3:
+			_p(img, px + 1, py, BLOOD)
+
+
+## 칼날: hand 에서 dir 방향으로 len 길이, wdt 폭 (perp 쪽으로)
+static func _blade(img: Image, hand: Vector2, dir: Vector2, handle: int, length: int, wdt: int, steel: Color, edge: Color) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	for t in range(-handle, 0):  # 손잡이
+		var q := hand + dir * t
+		_p(img, int(round(q.x)), int(round(q.y)), Color("#2a1e18"))
+		var q2 := q + perp
+		_p(img, int(round(q2.x)), int(round(q2.y)), Color("#3a2a20"))
+	for t in range(0, length):
+		for s in range(0, wdt):
+			var q: Vector2 = hand + dir * t + perp * s
+			var c := steel
+			if s == wdt - 1:
+				c = edge
+			elif s == 0:
+				c = steel.darkened(0.25)
+			if t > length * 0.55 and (t + s) % 3 == 0:
+				c = BLOOD
+			_p(img, int(round(q.x)), int(round(q.y)), c)
+
+
+## 피에르: 긴 흰 머리, 피 묻은 흰 이중 단추 요리사 옷(금빛 깃·소매), 흰 바지, 갈색 구두,
+## 오른손에 셰프 나이프, 왼손은 허리에 (사용자 제공 일러스트 참고, 코드로 그림)
+static func _pierre(img: Image, pose: String) -> void:
+	var gy := 56
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var hurt := pose == "hurt"
+	var top := 4 + bob
+	var cx := 22 + (-1 if hurt else 0)
+	var skin := Color("#f0d8c8")
+	var hair := Color("#f4f2ee")
+	var hair_dk := Color("#c8c4c0")
+	# 뒤로 늘어진 긴 흰 머리
+	_r(img, cx - 6, top + 3, 12, 16, hair_dk)
+	_r(img, cx - 5, top + 3, 10, 15, hair)
+	# 다리 (흰 바지) + 갈색 구두
+	for lx in [cx - 6, cx + 1]:
+		var l := lift if lx == cx - 6 else 0
+		_r(img, lx, top + 31, 5, gy - top - 34 - l, CHEF)
+		_r(img, lx + 4, top + 31, 1, gy - top - 34 - l, CHEF_SH)
+		_r(img, lx - 1, gy - 3 - l, 7, 3, Color("#6a3a1e"))
+		_r(img, lx - 1, gy - 1 - l, 7, 1, Color("#3a1e0e"))
+	_blood_spots(img, cx - 6, top + 32, 12, 14, 6, 11)
+	# 요리사 옷 (이중 단추, 허벅지까지)
+	_r(img, cx - 8, top + 12, 16, 21, CHEF)
+	_r(img, cx + 6, top + 12, 2, 21, CHEF_SH)
+	_r(img, cx - 8, top + 32, 16, 1, CHEF_LN)
+	for k in 4:  # 두 줄 단추
+		_p(img, cx - 2, top + 15 + k * 4, CHEF_LN)
+		_p(img, cx + 3, top + 15 + k * 4, CHEF_LN)
+	EnemyArt._ln(img, Vector2(cx - 3, top + 12), Vector2(cx + 5, top + 21), CHEF_SH)
+	_blood_spots(img, cx - 8, top + 14, 16, 18, 13, 7)
+	# 금빛 테 깃
+	_r(img, cx - 4, top + 10, 8, 3, CHEF)
+	_r(img, cx - 4, top + 12, 8, 1, TRIM)
+	# 머리 (얼굴 + 앞머리)
+	EnemyArt._ellipse(img, cx + 0.5, top + 5.5, 4.0, 4.5, skin)
+	_r(img, cx - 4, top + 1, 9, 3, hair)
+	_r(img, cx - 4, top + 3, 1, 7, hair)
+	_r(img, cx + 4, top + 3, 1, 6, hair)
+	_p(img, cx - 1, top + 6, Color("#3a2a2a"))
+	_p(img, cx + 2, top + 6, Color("#3a2a2a"))
+	_r(img, cx, top + 8, 2, 1, Color("#c06060"))  # 웃는 입
+	if hurt:
+		_r(img, cx - 2, top + 5, 6, 1, Color("#ffffff"))
+	# 왼팔: 허리에 손 (팔꿈치가 바깥으로)
+	EnemyArt._ln(img, Vector2(cx - 8, top + 14), Vector2(cx - 12, top + 21), CHEF, 2)
+	EnemyArt._ln(img, Vector2(cx - 12, top + 21), Vector2(cx - 7, top + 26), CHEF, 2)
+	_r(img, cx - 12, top + 20, 3, 2, TRIM)  # 소매 금테
+	_r(img, cx - 8, top + 25, 3, 3, skin)
+	# 오른팔 + 셰프 나이프
+	var tab := {
+		"raised": [Vector2(cx + 11, top + 4), Vector2(0.2, -1)],
+		"swing": [Vector2(cx + 14, top + 16), Vector2(1, 0.15)],
+		"swung": [Vector2(cx + 12, top + 26), Vector2(0.5, 1)],
+	}
+	var hp: Array = tab.get(pose, [Vector2(cx + 11, top + 28), Vector2(0.15, 1)])
+	var hand: Vector2 = hp[0]
+	var dir: Vector2 = (hp[1] as Vector2).normalized()
+	var sh := Vector2(cx + 8, top + 14)
+	EnemyArt._ln(img, sh, hand, CHEF, 2)
+	_r(img, int(hand.x) - 2, int(hand.y) - 3, 4, 2, TRIM)
+	_blade(img, hand + dir * 3, dir, 4, 12, 2, Color("#d8dce4"), Color("#ffffff"))
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 3, 3, skin)
+
+
+## 잭: 검은 긴 머리를 뒤로 묶고 수염, 어두운 피부, 피 묻은 흰 요리사 옷, 멜빵 달린 갈색 가죽 앞치마
+## (점선 바느질·큰 주머니), 짙은 바지와 갈색 장화, 거대한 클리버 (사용자 제공 일러스트 참고, 코드로 그림)
+static func _jack(img: Image, pose: String) -> void:
+	var gy := 62
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var hurt := pose == "hurt"
+	var top := 4 + bob
+	var cx := 24 + (-1 if hurt else 0)
+	var skin := Color("#8a5e48")
+	var skin_dk := Color("#5e3e2e")
+	var hair := Color("#1e1a1c")
+	var apron := Color("#5e4a3c")
+	var apron_dk := Color("#3e3028")
+	# 묶은 긴 머리 (등 뒤)
+	_r(img, cx - 5, top + 3, 3, 14, hair)
+	# 다리 (짙은 바지) + 갈색 장화
+	for lx in [cx - 7, cx + 1]:
+		var l := lift if lx == cx - 7 else 0
+		_r(img, lx, top + 34, 6, gy - top - 42 - l, Color("#34322e"))
+		_r(img, lx - 1, gy - 9 - l, 8, 9, Color("#5a3a26"))
+		_r(img, lx + 5, gy - 9 - l, 2, 8, Color("#3e2618"))
+		_r(img, lx - 1, gy - 9 - l, 8, 1, Color("#7a5236"))
+		_r(img, lx - 1, gy - 1 - l, 8, 1, Color("#2a1a10"))
+		_blood_spots(img, lx - 1, gy - 8 - l, 8, 7, 2, 31 + lx)
+	# 흰 요리사 옷 (상체, 앞치마 옆으로 보이는 자락)
+	_r(img, cx - 9, top + 12, 18, 26, CHEF)
+	_r(img, cx + 7, top + 12, 2, 26, CHEF_SH)
+	_blood_spots(img, cx - 9, top + 12, 18, 24, 12, 5)
+	_r(img, cx - 3, top + 10, 7, 3, CHEF)  # 깃
+	_r(img, cx - 3, top + 12, 7, 1, CHEF_LN)
+	# 갈색 가죽 앞치마 (가슴 ~ 무릎) + 멜빵
+	_r(img, cx - 7, top + 15, 14, 27, apron)
+	_r(img, cx + 5, top + 15, 2, 27, apron_dk)
+	_r(img, cx - 7, top + 41, 14, 1, apron_dk)
+	EnemyArt._ln(img, Vector2(cx - 6, top + 15), Vector2(cx - 5, top + 11), apron_dk)
+	EnemyArt._ln(img, Vector2(cx + 6, top + 15), Vector2(cx + 5, top + 11), apron_dk)
+	_p(img, cx - 6, top + 15, Color("#b8b0a0"))
+	_p(img, cx + 6, top + 15, Color("#b8b0a0"))
+	for y in range(top + 17, top + 41, 2):  # 점선 바느질
+		_p(img, cx - 6, y, Color("#c8bca8"))
+		_p(img, cx + 5, y, Color("#c8bca8"))
+	for x in range(cx - 4, cx + 4, 2):  # 주머니
+		_p(img, x, top + 28, Color("#c8bca8"))
+		_p(img, x, top + 37, Color("#c8bca8"))
+	for y in range(top + 28, top + 38, 2):
+		_p(img, cx - 4, y, Color("#c8bca8"))
+		_p(img, cx + 3, y, Color("#c8bca8"))
+	_blood_spots(img, cx - 7, top + 30, 14, 11, 8, 9)
+	for k in 3:  # 흘러내린 핏줄기
+		_r(img, cx - 5 + k * 4, top + 34 + k, 1, 6 - k, BLOOD_DK)
+	# 머리 (어두운 피부, 수염, 뒤로 넘긴 검은 머리)
+	EnemyArt._ellipse(img, cx + 0.5, top + 5.5, 4.0, 5.0, skin)
+	_r(img, cx - 4, top, 9, 3, hair)
+	_r(img, cx - 4, top + 2, 2, 4, hair)
+	_p(img, cx - 1, top + 5, Color("#1a1210"))
+	_p(img, cx + 2, top + 5, Color("#1a1210"))
+	_r(img, cx - 2, top + 8, 6, 2, skin_dk)  # 수염
+	_r(img, cx - 1, top + 8, 3, 1, Color("#e8e0d8"))  # 웃는 이
+	if hurt:
+		_r(img, cx - 2, top + 5, 6, 1, Color("#ffffff"))
+	# 클리버를 든 오른손 (+ 왼손은 칼날을 받친다, 평소 자세)
+	var tab := {
+		"raised": [Vector2(cx + 10, top + 2), Vector2(0.1, -1)],
+		"swing": [Vector2(cx + 15, top + 16), Vector2(1, 0.25)],
+		"swung": [Vector2(cx + 12, top + 28), Vector2(0.55, 1)],
+	}
+	var idle := not tab.has(pose)
+	var hp: Array = tab.get(pose, [Vector2(cx + 4, top + 24), Vector2(-1, -0.25)])
+	var hand: Vector2 = hp[0]
+	var dir: Vector2 = (hp[1] as Vector2).normalized()
+	# 왼팔
+	var lh := Vector2(cx - 9, top + 22) if idle else Vector2(cx - 11, top + 28)
+	EnemyArt._ln(img, Vector2(cx - 9, top + 14), lh, CHEF, 2)
+	_r(img, int(lh.x) - 1, int(lh.y) - 1, 4, 3, Color("#5a3424"))  # 피 묻은 가죽 장갑
+	# 오른팔
+	EnemyArt._ln(img, Vector2(cx + 9, top + 14), hand, CHEF, 2)
+	_blade(img, hand + dir * 2, dir, 4, 13, 7, Color("#a8a8a8"), Color("#e0e0e0"))
+	_r(img, int(hand.x) - 2, int(hand.y) - 1, 4, 3, Color("#5a3424"))

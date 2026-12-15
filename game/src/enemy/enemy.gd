@@ -445,6 +445,8 @@ func deal_damage(target: Node, base: int) -> bool:
 		target.apply_status(cyc_inf[1], int(cyc_inf[2]), int(cyc_inf[3]))
 	if def.get("lifesteal", false):  # 황금빛의 사과/거짓 사과: 적중마다 체력 회복
 		heal_self(dmg)
+	if def.has("heal_max_pct"):  # 피에르: 적중 시 최대 체력의 일정 비율 회복
+		heal_self(maxi(1, int(round(max_hp * float(def["heal_max_pct"])))))
 	_on_hit_effects(target)
 	if def.get("buff_allies", false):  # 노쇠한 G사 부장: G사 아군 받는 피해 감소
 		for e: Node in get_tree().get_nodes_in_group("enemies"):
@@ -583,6 +585,21 @@ func stagger_ratio() -> float:
 func add_g_buff() -> void:
 	if g_buff_stacks < G_BUFF_MAX_STACK:
 		g_buff_stacks += 1
+
+
+## 잭: 피에르가 쓰러지면 정신력이 떨어진다 (def "grieve": [대상 적 키, 감소량])
+func _notify_grieve() -> void:
+	if not is_inside_tree():
+		return
+	for e: Node in get_tree().get_nodes_in_group("enemies"):
+		var en := e as Enemy
+		if en == null or en == self or not en.is_alive() or not en.def.has("grieve"):
+			continue
+		var g: Array = en.def["grieve"]
+		if str(g[0]) != key:
+			continue
+		en.sp = maxi(-SP_MAX, en.sp - int(g[1]))
+		DamageNumber.spawn(get_parent(), en.global_position + Vector2(0, -30), "정신력 -%d" % int(g[1]), Color("#8ab0e8"))
 
 
 func heal_self(amount: int) -> void:
@@ -960,6 +977,7 @@ func _die(silent: bool = false) -> void:
 	for m: Enemy in minions:
 		if is_instance_valid(m) and m.is_alive():
 			m._die(true)
+	_notify_grieve()
 	died.emit(self)
 	_sprite.play("hurt")
 	var fall := -90.0 if not _sprite.flip_h else 90.0
