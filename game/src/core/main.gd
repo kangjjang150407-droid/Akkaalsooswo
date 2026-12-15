@@ -40,7 +40,7 @@ const STAGES := [
 	{"id": "3-13", "area": "지하", "short": "지하", "theme": "underground", "regions": ["kalf_underground"], "enemies": [["writhing_beast", 1], ["four_beast", 1]]},
 	{"id": "3-14", "area": "지하", "short": "지하", "theme": "underground", "regions": ["kalf_underground"], "enemies": [["heretic_inquisitor", 2]]},
 	{"id": "3-15", "area": "최후의 전투", "short": "최후의 전투", "theme": "last_battle", "regions": ["kalf_last_battle"], "enemies": [["kromer", 1]]},
-	{"id": "4-1", "area": "도서관 스테이지 1", "short": "도서관 1", "theme": "library_bridge", "regions": ["library_stage1"], "enemies": [["pierre", 1], ["jack", 1]]},
+	{"id": "4-1", "area": "기술과학의 층", "short": "기술과학의 층", "theme": "library_bridge", "regions": ["library_stage1"], "enemies": [["pierre", 1], ["jack", 1]]},
 ]
 
 var map: BackstreetMap
