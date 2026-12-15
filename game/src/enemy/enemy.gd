@@ -93,6 +93,24 @@ var _shape: CollisionShape2D
 var _alert: Label
 
 
+## 보호막 (여우비: 1600 으로 시작, 사용자 지정). 체력보다 먼저 깎이고 다시 차오르지 않는다 (게임 오리지널 처리).
+var shield := 0
+var shield_max := 0
+
+
+## 보호막이 먼저 받아내고 남은 피해를 돌려준다
+func _absorb(dmg: int) -> int:
+	if shield <= 0 or dmg <= 0:
+		return dmg
+	var a := mini(shield, dmg)
+	shield -= a
+	queue_redraw()
+	if shield == 0:
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -38), "보호막 파괴!", Color("#8ad8ff"))
+		Gfx.burst(get_parent(), global_position + Vector2(0, -10), Color("#8ad8ff"), 16, 80.0, 0.45, 2.0)
+	return dmg - a
+
+
 static func create(enemy_key: String, seed_value: int = 0) -> Enemy:
 	var e := Enemy.new()
 	e.key = enemy_key
@@ -108,6 +126,8 @@ func _apply_def() -> void:
 	radius = def["radius"]
 	max_hp = def["hp"]
 	hp = max_hp
+	shield = int(def.get("shield", 0))
+	shield_max = shield
 	always_aggro = def.get("boss", false)
 
 
@@ -490,6 +510,11 @@ func deal_damage(target: Node, base: int) -> bool:
 			status.erase("tremor")
 			queue_redraw()
 			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "충전 %d" % charge, Color("#7ad8ff"))
+	if def.has("move_inflict") and (def["move_inflict"] as Dictionary).has(_move) and target.has_method("apply_status"):  # 신사 요정: 타격 → 진동
+		var mi: Array = def["move_inflict"][_move]
+		target.apply_status(str(mi[0]), int(mi[1]), int(mi[2]))
+	if _move in def.get("move_burst", []) and target.has_method("tremor_burst"):  # 신사 요정: 깔아뭉개기 → 진동 폭발
+		target.tremor_burst()
 	if def.get("tremor_burst_on_hit", false) and target.has_method("tremor_burst"):  # 출렁임: 진동 폭발
 		target.tremor_burst()
 	if def.has("tremor_burst_at") and target.has_method("tremor_burst") and int(target.status_potency("tremor")) >= int(def["tremor_burst_at"]):
@@ -500,6 +525,8 @@ func deal_damage(target: Node, base: int) -> bool:
 		heal_self(dmg)
 	if def.has("curse_tag_on_hit") and target.has_method("add_curse_tag"):  # 마리르: 붙여진 저주 부적
 		target.add_curse_tag(int(def["curse_tag_on_hit"]))
+	if def.has("bloom_on_hit") and target.has_method("add_bloom"):  # 개화 E.G.O::동백: 개화 (5 이상이면 사망)
+		target.add_bloom(int(def["bloom_on_hit"]))
 	if def.has("ampoule_on_hit") and target.has_method("add_ampoule"):  # 재생 드론: 붕괴 앰플
 		target.add_ampoule(int(def["ampoule_on_hit"]))
 	if def.has("slow_on_hit") and target.has_method("apply_slow"):  # K사 드론: 이동 속도 감소
@@ -728,12 +755,13 @@ func take_hit(amount: int, dir: Vector2) -> void:
 	if state == State.DEAD or state == State.TRANSFORM:
 		return
 	var dmg := maxi(1, int(round(amount * damage_taken_mult())))
-	hp = maxi(0, hp - dmg)
+	var shielded := shield > 0
+	hp = maxi(0, hp - _absorb(dmg))
 	_knock = dir * 150.0 * (1.0 - float(def.get("knock_resist", 0.0)))
 	_flash = 0.08
 	_hurt_t = 0.15 * (1.0 - float(def.get("knock_resist", 0.0)) * 0.7)
 	var fx := get_parent()
-	DamageNumber.spawn(fx, global_position + Vector2(0, -16), str(dmg), Color("#ffe08a") if dmg >= amount else Color("#b8c0c8"))
+	DamageNumber.spawn(fx, global_position + Vector2(0, -16), str(dmg), Color("#8ad8ff") if shielded else (Color("#ffe08a") if dmg >= amount else Color("#b8c0c8")))
 	HitSpark.spawn(fx, global_position + Vector2(0, -10), Color(1, 0.85, 0.5), dir, clampf(0.9 + dmg / 40.0, 0.9, 1.8))
 	if Gfx.high:  # 6단계 애니메이션: 맞으면 찌그러졌다가 돌아온다
 		_sprite.scale = Vector2(1.18, 0.84)
@@ -865,7 +893,7 @@ func _trigger_status(kind: String) -> void:
 func _trigger_status_dmg(dmg: int, col: Color) -> void:
 	if dmg <= 0 or not is_alive():
 		return
-	hp = maxi(0, hp - dmg)
+	hp = maxi(0, hp - _absorb(dmg))
 	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-5, 5), -24), str(dmg), col)
 	if hp == 0:
 		if def.has("endure") and endure_used < int(def["endure"]):
@@ -936,6 +964,8 @@ func _draw() -> void:
 				draw_arc(Vector2(x, y + (i % 2)), 1.8, 0, TAU, 8, Color("#8a5a3a"), 1.0)
 	if sack_t > 0.0:  # 시체자루에 짓눌림: 발밑에 검붉은 얼룩
 		draw_arc(Vector2(0, 2), radius + 2.0, 0, TAU, 16, Color(0.55, 0.08, 0.08, 0.7), 1.2)
+	if shield > 0:  # 보호막: 몸을 감싼 옅은 하늘빛 고리
+		draw_arc(Vector2(0, -radius), radius + 6.0, 0, TAU, 24, Color(0.55, 0.85, 1.0, 0.55), 1.2)
 	if harpoon_t > 0.0:  # 작살이 꽂힘: 몸에 비스듬한 작살대 + 청록 물빛
 		draw_line(Vector2(-radius - 6.0, -radius - 2.0), Vector2(radius * 0.4, -radius * 0.2), Color(0.25, 0.2, 0.15), 1.5)
 		draw_arc(Vector2(0, 2), radius + 3.0, 0, TAU, 16, Color(0.3, 0.85, 0.8, 0.6), 1.0)
@@ -998,6 +1028,8 @@ func _finish_transform() -> void:
 	radius = def["radius"]
 	max_hp = def["hp"]
 	hp = max_hp
+	shield = int(def.get("shield", 0))
+	shield_max = shield
 	if keep_boss and not is_in_group("bosses"):
 		add_to_group("bosses")
 	_apply_visual()

@@ -22,7 +22,7 @@ const THEMES := ["kcorp_gate", "kalf_road", "kalf_village", "kalf_manor", "under
 const LIBRARY_THEMES := ["library_bridge"]
 ## 놋쇠 황소와 함께 받은 배경 (사용자 제공 그림: 용암 기둥, 거대한 휜 뼈 고리, 불타는 큰 화로, 용암이 흐르는 갈라진 검은 돌바닥).
 ## 이름은 아직 정해지지 않았고 어느 스테이지에도 연결하지 않음.
-const EXTRA_THEMES := ["brazen_altar"]
+const EXTRA_THEMES := ["brazen_altar", "fairy_grotto", "talisman_hall"]
 
 ## 미리보기 화면에 쓰는 이름 (사용자가 정한 이름)
 const NAMES := {
@@ -34,6 +34,8 @@ const NAMES := {
 	"last_battle": "최후의 전투",
 	"library_bridge": "기술과학의 층",  # 사용자 지정 배경 이름
 	"brazen_altar": "이름 미정 (놋쇠 황소 배경)",
+	"fairy_grotto": "이름 미정 (신사 요정 배경)",
+	"talisman_hall": "이름 미정 (누구도 울지 않도록 배경)",
 }
 
 const PROP_KINDS := {
@@ -45,6 +47,8 @@ const PROP_KINDS := {
 	"last_battle": ["lump", "lump", "lump_tall"],
 	"library_bridge": ["chain_post", "chain_post", "neon_sign", "neon_lamp", "gear_scrap"],
 	"brazen_altar": ["ember_rock", "ember_rock", "ground_fire", "horn_arc", "broken_column"],
+	"fairy_grotto": ["crystal_shard", "crystal_shard", "glow_fungus", "glow_fungus", "stalagmite"],
+	"talisman_hall": ["candle_one", "candle_one", "candle_group", "tag_scatter", "tag_scatter"],
 }
 
 static var _glows: Dictionary = {}
@@ -85,6 +89,8 @@ static func glow_color(theme: String) -> Color:
 		"last_battle": return Color("#ff6a8a")
 		"library_bridge": return Color("#c060ff")
 		"brazen_altar": return Color("#ff6a1a")
+		"fairy_grotto": return Color("#3ae8b0")
+		"talisman_hall": return Color("#ff9a3a")
 	return BackstreetArt.GLOW_TEAL
 
 
@@ -98,6 +104,8 @@ static func tint(theme: String) -> Color:
 		"last_battle": return Color(1.04, 0.70, 0.82)
 		"library_bridge": return Color(0.90, 0.84, 1.06)
 		"brazen_altar": return Color(1.06, 0.74, 0.62)
+		"fairy_grotto": return Color(0.74, 1.0, 0.94)
+		"talisman_hall": return Color(1.04, 0.80, 0.64)
 	return Color(0.8, 0.8, 0.8)
 
 
@@ -111,6 +119,8 @@ static func fog_color(theme: String) -> Color:
 		"last_battle": return Color(1.0, 0.45, 0.65, 0.10)
 		"library_bridge": return Color(0.75, 0.4, 1.0, 0.08)
 		"brazen_altar": return Color(1.0, 0.25, 0.08, 0.12)
+		"fairy_grotto": return Color(0.2, 0.9, 0.7, 0.10)
+		"talisman_hall": return Color(0.9, 0.45, 0.15, 0.10)
 	return Color(0.75, 0.82, 0.86, 0.10)
 
 
@@ -123,6 +133,8 @@ static func mote_color(theme: String, i: int) -> Color:
 		"last_battle": return Color(1.0, 0.7, 0.8, 0.5)
 		"library_bridge": return Color(0.85, 0.5, 1.0, 0.45) if i % 2 == 0 else Color(0.4, 0.9, 1.0, 0.4)
 		"brazen_altar": return Color(1.0, 0.6, 0.15, 0.6) if i % 2 == 0 else Color(1.0, 0.85, 0.4, 0.5)  # 불티
+		"fairy_grotto": return Color(0.6, 1.0, 0.85, 0.5) if i % 2 == 0 else Color(0.85, 1.0, 1.0, 0.4)  # 물방울·반짝임
+		"talisman_hall": return Color(1.0, 0.7, 0.3, 0.5) if i % 2 == 0 else Color(1.0, 0.9, 0.6, 0.35)  # 촛불 불티
 	return Color(1, 1, 1, 0.6)
 
 
@@ -136,6 +148,8 @@ static func block_limit(theme: String) -> int:
 		"last_battle": return 15
 		"library_bridge": return 12
 		"brazen_altar": return 10
+		"fairy_grotto": return 10
+		"talisman_hall": return 10
 	return 15
 
 
@@ -151,6 +165,8 @@ static func _palette(theme: String) -> Dictionary:
 		"last_battle": return {"base": Color("#6a2a34"), "lt": Color("#8a3a44"), "dk": Color("#4e1e28"), "line": Color("#3a141c")}
 		"library_bridge": return {"base": Color("#4a4a50"), "lt": Color("#56565c"), "dk": Color("#3c3c42"), "line": Color("#d8d4cc")}
 		"brazen_altar": return {"base": Color("#241614"), "lt": Color("#2e1c18"), "dk": Color("#180e0c"), "line": Color("#ff7a1a")}
+		"fairy_grotto": return {"base": Color("#0e2a26"), "lt": Color("#14362f"), "dk": Color("#0a1e1b"), "line": Color("#3ae8b0")}
+		"talisman_hall": return {"base": Color("#2a1610"), "lt": Color("#341c14"), "dk": Color("#1c0e0a"), "line": Color("#e8862a")}
 	return {"base": Color("#333"), "lt": Color("#3a3a3a"), "dk": Color("#2a2a2a"), "line": Color("#222")}
 
 
@@ -233,6 +249,46 @@ static func _floor_base(img: Image, ox: int, theme: String, rng: RandomNumberGen
 				_speckle(img, Rect2i(ox, 0, T, T), rng, 26, [Color("#ff8a1a"), Color("#ffc040"), Color("#e8520e"), Color("#a02a08")])
 				_rect(img, ox, 0, T, 1, Color("#5a1a0a"))
 				_rect(img, ox, 15, T, 1, Color("#5a1a0a"))
+		"talisman_hall":  # 어두운 나무 바닥에 흩어진 주황 부적 (두 번째 바닥면은 부적이 빽빽이 덮인 자리)
+			for k in T:
+				_px(img, ox + k, 7 + (1 if (k + variant) % 9 == 0 else 0), p["dk"])
+				_px(img, ox + k, 15, Color("#120806"))
+			_speckle(img, Rect2i(ox, 0, T, T), rng, 6, [p["lt"]])
+			var n_tags: int = [1, 2, 0, 14][variant]
+			if variant == 3:
+				_rect(img, ox, 0, T, T, Color("#3a1a0c"))
+			for k in n_tags:
+				var x := ox + rng.randi_range(-2, 13)
+				var y := rng.randi_range(-1, 13)
+				var vert := rng.randi() % 2 == 0
+				var col: Color = [Color("#e8862a"), Color("#c8601a"), Color("#f0a040"), Color("#a8481a")][rng.randi() % 4]
+				if variant == 3:
+					col = col.darkened(0.35)
+				var tw := (2 if vert else 4) + (rng.randi_range(0, 1) if variant == 3 else 0)
+				var th := (4 if vert else 2) + (rng.randi_range(0, 1) if variant == 3 else 0)
+				for yy in th:  # 타일 가장자리를 넘으면 반대편으로 감아 이음매를 숨긴다
+					for xx in tw:
+						_px(img, ox + posmod(x - ox + xx, T), posmod(y + yy, T), col)
+				_px(img, ox + posmod(x - ox + 1, T), posmod(y + 1, T), Color("#7a2a10"))
+				if variant == 3:
+					_px(img, ox + posmod(x - ox + tw, T), posmod(y + th, T), Color("#2a0e06"))  # 그림자
+		"fairy_grotto":  # 얕은 물에 잠긴 짙은 청록 돌판 (판 사이 틈, 잔물결 빛)
+			_speckle(img, Rect2i(ox, 0, T, T), rng, 6, [p["lt"], p["dk"]])
+			for k in T:
+				_px(img, ox + k, 15 - (1 if (k * 5 + variant) % 7 == 0 else 0), Color("#06120f"))
+				_px(img, ox + 15 - (1 if (k * 3 + variant) % 6 == 0 else 0), k, Color("#06120f"))
+			var ry := rng.randi_range(3, 11)
+			for k in rng.randi_range(4, 8):  # 잔물결 하이라이트
+				_px(img, ox + 2 + k + rng.randi_range(0, 2), ry + (k % 2), Color("#2a6a5a") if variant != 2 else Color("#4ab89a"))
+			if variant == 3:  # 빛나는 얕은 물웅덩이
+				_rect(img, ox, 0, T, T, Color("#124a40"))
+				_speckle(img, Rect2i(ox, 0, T, T), rng, 16, [Color("#185a4e"), Color("#0e3a32")])
+				for k in 2:  # 짧고 불규칙한 물결 빛
+					var x0 := ox + rng.randi_range(0, 9)
+					var row := rng.randi_range(1, 14)
+					_rect(img, x0, row, rng.randi_range(2, 5), 1, Color("#3ac8a0"))
+					if k == 0:
+						_px(img, x0 + rng.randi_range(0, 2), row, Color("#8affd8"))
 
 
 ## 구역마다 정해 깔 바닥 (-1 이면 무작위 바탕). 맵 크기 w x h 칸.
@@ -264,6 +320,14 @@ static func floor_override(theme: String, c: Vector2i, w: int, h: int, top_row: 
 		"brazen_altar":  # 가운데를 구불구불 가로지르는 용암 줄기 (발밑 장식, 막히지 않음)
 			var mid := (top_row + h) / 2 + int(round(3.0 * sin(c.x * 0.22) + 1.5 * sin(c.x * 0.07)))
 			if c.y == mid:
+				return TILE.PUDDLE
+		"talisman_hall":  # 가운데 넓게 부적이 수북이 깔린 자리
+			var d := Vector2((c.x - w * 0.5) / (w * 0.42), (c.y - (top_row + h) * 0.5) / (h * 0.3))
+			if d.length() < 1.0 - 0.15 * sin(c.x * 0.8 + c.y * 1.3):
+				return TILE.PUDDLE
+		"fairy_grotto":  # 가운데 넓게 고인 빛나는 물 (발밑 장식, 막히지 않음)
+			var d := Vector2((c.x - w * 0.5) / (w * 0.38), (c.y - (top_row + h) * 0.5) / (h * 0.28))
+			if d.length() < 1.0 - 0.18 * sin(c.x * 0.6 + c.y * 1.1) - 0.1 * cos(c.x * 0.23):
 				return TILE.PUDDLE
 	return -1
 
@@ -317,6 +381,13 @@ static func tileset(theme: String) -> ImageTexture:
 			"last_battle":
 				_disc(img, ox + 8, 8, 4.0, p["lt"])
 				_disc(img, ox + 7, 7, 2.0, Color("#c06a74"))
+			"talisman_hall":  # 녹아 굳은 촛농
+				_disc(img, ox + 7, 9, 2.5, Color("#e8dcc8"))
+				_px(img, ox + 10, 10, Color("#d8ccb8"))
+			"fairy_grotto":  # 물에 잠긴 작은 자갈
+				_disc(img, ox + 6, 8, 2.0, Color("#1e4a42"))
+				_disc(img, ox + 10, 10, 1.5, Color("#1a3e38"))
+				_px(img, ox + 5, 7, Color("#4ab89a"))
 			"brazen_altar":  # 식어 가는 불씨 돌
 				_disc(img, ox + 7, 8, 3.0, Color("#3a1e18"))
 				_px(img, ox + 7, 7, Color("#ff7a1a"))
@@ -341,6 +412,10 @@ static func tileset(theme: String) -> ImageTexture:
 				_disc(img, ox + 8, 8, 4.0, Color("#4a4234"))
 			"last_battle":
 				_disc(img, ox + 8, 8, 4.5, Color("#c04a64"))
+			"talisman_hall":  # 촛불 빛이 비친 자리
+				_disc(img, ox + 8, 8, 5.0, p["base"].lerp(Color("#ff9a3a"), 0.22))
+			"fairy_grotto":  # 수정 빛이 비친 자리
+				_disc(img, ox + 8, 8, 5.0, p["base"].lerp(Color("#3ae8b0"), 0.25))
 			"brazen_altar":  # 용암 빛이 비친 자리
 				_disc(img, ox + 8, 8, 5.0, p["base"].lerp(Color("#ff5a1a"), 0.25))
 			"library_bridge":  # 네온 빛이 비친 자리
@@ -372,6 +447,19 @@ static func tileset(theme: String) -> ImageTexture:
 				_rect(img, ox, 0, T, 3, Color("#d8c8c0"))
 			"last_battle":  # 언덕 사이 빈틈이 바닥처럼 보이게
 				_floor_base(img, ox, theme, rng, 0)
+			"talisman_hall":  # 세로 나무 판자 벽 + 매달린 부적
+				_rect(img, ox, 0, T, T, Color("#24120c"))
+				for x in [0, 5, 10, 15]:
+					_rect(img, ox + x, 0, 1, T, Color("#140806"))
+				_rect(img, ox, 2, T, 1, Color("#8a6a48"))  # 가로로 걸린 밧줄
+				_rect(img, ox + 3, 3, 2, 4, Color("#e8862a"))
+				_rect(img, ox + 11, 3, 2, 4, Color("#e8862a"))
+			"fairy_grotto":  # 젖은 동굴 바위 벽 + 청록 물줄기
+				_rect(img, ox, 0, T, T, Color("#0a1a18"))
+				_speckle(img, Rect2i(ox, 0, T, T), rng, 18, [Color("#14302a"), Color("#06100e")])
+				_rect(img, ox + 6, 0, 2, T, Color("#2a8a72"))
+				_px(img, ox + 6, 5, Color("#8affd8"))
+				_px(img, ox + 7, 11, Color("#5ae8c0"))
 			"brazen_altar":  # 검은 바위 벽 + 갈라진 틈의 용암
 				_rect(img, ox, 0, T, T, Color("#140a08"))
 				_speckle(img, Rect2i(ox, 0, T, T), rng, 18, [Color("#24140e"), Color("#0a0404")])
@@ -419,6 +507,18 @@ static func block(theme: String, wc: int, hc: int, seed_value: int) -> ImageText
 					_brazier(img, w, h, rng, glows)
 				else:
 					_lava_rock(img, w, h, rng, glows)
+			"talisman_hall":
+				if wc <= 2 and hc <= 2:
+					_candle_altar(img, w, h, rng, glows)
+				else:
+					_tag_heap(img, w, h, rng, glows)
+			"fairy_grotto":
+				if wc <= 2 and hc <= 2:
+					_waterfall(img, w, h, rng, glows)
+				elif seed_value % 2 == 0:
+					_crystal_mound(img, w, h, rng, glows)
+				else:
+					_cave_rock(img, w, h, rng, glows)
 			"library_bridge":
 				if wc <= 2 and hc <= 2:
 					_pylon(img, w, h, rng, glows)
@@ -715,6 +815,86 @@ static func _brazier(img: Image, w: int, h: int, rng: RandomNumberGenerator, glo
 	glows.append([Vector2(cx, cy), Color("#ff8a1a"), 1.6])
 
 
+## 이름 미정 배경 (누구도 울지 않도록): 흰 양초가 빽빽이 선 받침 (녹아내린 촛농)
+static func _candle_altar(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#d8ccb8"), Color("#c8bca8"))
+	for k in w * fy / 18:  # 위에서 본 양초 머리 + 불꽃
+		var q := Vector2(rng.randi_range(2, w - 3), rng.randi_range(2, maxi(3, fy - 3)))
+		_disc(img, q.x, q.y, 1.8, Color("#f0e8d8"))
+		_px(img, int(q.x), int(q.y), Color("#ffd060"))
+		_px(img, int(q.x), int(q.y) - 1, Color("#ff8a2a"))
+	for x in range(1, w - 1, 3):  # 앞면: 흘러내린 촛농 줄
+		_rect(img, x, fy + 2, 2, rng.randi_range(4, FACADE - 4), Color("#f0e8d8"))
+	glows.append([Vector2(w / 2, fy / 2), Color("#ffb050"), 1.2])
+
+
+## 수북이 쌓인 부적 더미
+static func _tag_heap(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#5a2a14"), Color("#3a1a0c"))
+	for k in w * h / 7:
+		var x := rng.randi_range(0, w - 4)
+		var y := rng.randi_range(0, h - 4)
+		var vert := rng.randi() % 2 == 0
+		var col: Color = [Color("#e8862a"), Color("#c8601a"), Color("#f0a040"), Color("#a8481a")][rng.randi() % 4]
+		if y > fy:
+			col = col.darkened(0.3)
+		_rect(img, x, y, 2 if vert else 4, 4 if vert else 2, col)
+		_px(img, x + 1, y + 1, Color("#7a2a10"))
+	_rect(img, 0, fy, w, 1, Color("#2a1008"))
+	glows.append([Vector2(w / 2, fy / 2), Color("#ff8a2a"), 0.5])
+
+
+## 이름 미정 배경 (신사 요정): 위에서 본 떨어지는 물기둥 — 윗면은 물보라, 앞면은 빛나는 물줄기
+static func _waterfall(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#2a9a80"), Color("#3ac8a0"))
+	_speckle(img, Rect2i(0, 0, w, fy), rng, w * fy / 5, [Color("#8affd8"), Color("#5ae8c0"), Color("#1a6a5a")])
+	for x in range(1, w - 1, 2):  # 앞면: 떨어지는 물줄기
+		var c := Color("#b8fff0") if (x / 2) % 3 == 0 else (Color("#5ae8c0") if (x / 2) % 3 == 1 else Color("#2a9a80"))
+		_rect(img, x, fy + 2, 1, FACADE - 4, c)
+	_rect(img, 0, h - 3, w, 3, Color("#d8fff4"))  # 바닥에 부딪히는 물보라
+	glows.append([Vector2(w / 2, fy / 2), Color("#5ae8c0"), 1.1])
+	glows.append([Vector2(w / 2, h - 4), Color("#8affd8"), 0.8])
+
+
+## 빛나는 청록 수정 덩어리 (윗면은 깎인 면, 앞면은 갈라진 금)
+static func _crystal_mound(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#1a3a34"), Color("#0e2420"))
+	var cx := w / 2.0
+	var cy := fy / 2.0
+	var rx := w * 0.42
+	var ry := fy * 0.42
+	for y in fy:
+		for x in w:
+			var u := Vector2((x - cx) / rx, (y - cy) / ry)
+			if u.length() > 1.0:
+				continue
+			var facet := int(floor((atan2(u.y, u.x) + PI) / (TAU / 6.0)))
+			var c: Color = [Color("#3ae8b0"), Color("#5af0c8"), Color("#2ac898"), Color("#7affd8"), Color("#28b088"), Color("#4adcb0")][facet % 6]
+			if u.length() > 0.85:
+				c = Color("#1a8a6a")
+			_px(img, x, y, c)
+	for k in 4:  # 면 사이 금
+		var a := TAU * k / 4.0 + rng.randf() * 0.5
+		_line(img, Vector2(cx, cy), Vector2(cx + cos(a) * rx * 0.9, cy + sin(a) * ry * 0.9), Color("#b8fff0"))
+	_rect(img, int(cx - rx * 0.8), fy + 2, int(rx * 1.6), FACADE - 5, Color("#2ac898"))
+	_rect(img, int(cx - rx * 0.8), fy + 2, int(rx * 1.6), 1, Color("#8affd8"))
+	for k in 3:
+		var x := int(cx - rx * 0.6 + k * rx * 0.6)
+		_line(img, Vector2(x, fy + 3), Vector2(x + 2, h - 4), Color("#1a6a5a"))
+	glows.append([Vector2(cx, cy), Color("#3ae8b0"), 1.5])
+
+
+## 젖은 동굴 바위 (이끼 같은 청록 얼룩)
+static func _cave_rock(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#14302a"), Color("#0a1c18"))
+	for k in maxi(3, w / 6):
+		_disc(img, rng.randi_range(2, w - 3), rng.randi_range(2, maxi(3, fy - 3)), rng.randf_range(1.2, 2.6), Color("#1e4a40"))
+	for k in maxi(2, w / 12):
+		var x := rng.randi_range(2, w - 3)
+		_line(img, Vector2(x, fy + 2), Vector2(x, h - 3), Color("#2a6a5a"))
+	glows.append([Vector2(w / 2, fy / 2), Color("#2ac898"), 0.4])
+
+
 # ───────────────────────── 소품 ─────────────────────────
 
 static func prop(theme: String, kind: String, variant: int = 0) -> ImageTexture:
@@ -900,6 +1080,63 @@ static func prop(theme: String, kind: String, variant: int = 0) -> ImageTexture:
 					_disc(img, q.x, q.y, r + 0.6, Color("#140a08"))
 					_disc(img, q.x, q.y, r, Color("#4a2a20"))
 					_px(img, int(q.x), int(q.y - r * 0.5), Color("#c8602a"))
+			)
+		"candle_one":  # 흰 양초 하나 (녹아내린 촛농)
+			return PlaceholderArt._make(key, 8, 16, func(img: Image) -> void:
+				var hh := 8 + variant % 3 * 2
+				_rect(img, 2, 15 - hh, 4, hh, Color("#f0e8d8"))
+				_rect(img, 5, 15 - hh, 1, hh, Color("#c8bca8"))
+				_rect(img, 1, 14, 6, 2, Color("#e8dcc8"))
+				_px(img, 4, 14 - hh, Color("#ffd060"))
+				_px(img, 4, 13 - hh, Color("#ff8a2a"))
+			)
+		"candle_group":  # 키가 다른 양초 무리
+			return PlaceholderArt._make(key, 16, 18, func(img: Image) -> void:
+				for k in 4:
+					var x := 1 + k * 4
+					var hh := [12, 7, 14, 9][(k + variant) % 4] as int
+					_rect(img, x, 17 - hh, 3, hh, Color("#f0e8d8"))
+					_px(img, x + 2, 17 - hh, Color("#c8bca8"))
+					_px(img, x + 1, 16 - hh, Color("#ffd060"))
+				_rect(img, 0, 16, 16, 2, Color("#e8dcc8"))
+			)
+		"tag_scatter":  # 바닥에 흩어진 부적 몇 장
+			return PlaceholderArt._make(key, 16, 10, func(img: Image) -> void:
+				var rng := RandomNumberGenerator.new()
+				rng.seed = 41 + variant
+				for k in 5:
+					var x := rng.randi_range(0, 11)
+					var y := rng.randi_range(0, 6)
+					_rect(img, x, y, 4, 3, [Color("#e8862a"), Color("#f0a040"), Color("#c8601a")][k % 3])
+					_px(img, x + 1, y + 1, Color("#7a2a10"))
+			)
+		"crystal_shard":  # 바닥에서 솟은 작은 청록 수정
+			return PlaceholderArt._make(key, 12, 16, func(img: Image) -> void:
+				for i in 12:
+					var hw := int(round(3.0 * (1.0 - i / 12.0))) + 1
+					_rect(img, 6 - hw, 15 - i, hw, 1, Color("#2ac898"))
+					_rect(img, 6, 15 - i, hw, 1, Color("#5af0c8"))
+				_px(img, 6, 3, Color("#b8fff0"))
+				if variant % 2:
+					for i in 6:
+						_rect(img, 1, 15 - i, 2, 1, Color("#3ae8b0"))
+			)
+		"glow_fungus":  # 물가의 작은 빛나는 버섯 무리
+			return PlaceholderArt._make(key, 14, 10, func(img: Image) -> void:
+				for k in 3:
+					var x := 2 + k * 4 + (variant % 2)
+					var y := 5 + (k % 2) * 2
+					_rect(img, x + 1, y + 1, 1, 9 - y - 1, Color("#1a4a40"))
+					_rect(img, x - 1, y, 4, 2, Color("#5ae8c0"))
+					_px(img, x, y, Color("#b8fff0"))
+			)
+		"stalagmite":  # 젖은 석순
+			return PlaceholderArt._make(key, 12, 20, func(img: Image) -> void:
+				for i in 18:
+					var hw := int(round(4.5 * (1.0 - i / 18.0))) + 1
+					_rect(img, 6 - hw, 19 - i, hw * 2, 1, Color("#14302a"))
+					_px(img, 6 - hw, 19 - i, Color("#2a6a5a"))
+				_px(img, 6, 2, Color("#5ae8c0"))
 			)
 		"broken_column":  # 부서진 돌기둥 밑동
 			return PlaceholderArt._make(key, 14, 18, func(img: Image) -> void:

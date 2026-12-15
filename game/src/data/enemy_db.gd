@@ -382,6 +382,37 @@ const DEFS := {
 		"radius": 12.0, "knock_resist": 0.8,
 		"inflict": ["burn", 3, 2], "inflict_extra": [["sinking", 3, 2]], "blue_drip": true,
 	},
+	# 사용자 지정 (아직 넣지 마): 동백 — 2페이즈.
+	# 1페이즈 로보토미 E.G.O::여우비: 보호막 1600 으로 시작, 적중 시 침잠. 체력이 1 미만으로 내려갈 피해를 받으면 1 에서 멈추고 페이즈 변경.
+	# 2페이즈 개화 E.G.O::동백: 적중 시 개화 1 + 침잠. (체력·피해·침잠 수치 3/2·보스 처리는 게임 오리지널)
+	"ego_fox_rain": {
+		"name": "로보토미 E.G.O::여우비", "art": "ego_fox_rain", "hp": 450, "speed": 50.0, "damage": 15,
+		"attack": "melee", "range": 26.0, "hit_range": 32.0, "windup": 0.55, "recover": 0.7,
+		"radius": 8.0, "boss": true, "knock_resist": 0.7, "shield": 1600,
+		"inflict": ["sinking", 3, 2], "transform_into": "bloom_camellia",
+	},
+	"bloom_camellia": {
+		"name": "개화 E.G.O::동백", "art": "bloom_camellia", "hp": 900, "speed": 52.0, "damage": 18,
+		"attack": "melee", "range": 28.0, "hit_range": 34.0, "windup": 0.6, "recover": 0.7,
+		"radius": 9.0, "boss": true, "knock_resist": 0.75,
+		"inflict": ["sinking", 3, 2], "bloom_on_hit": 1,
+	},
+	# 사용자 지정 (아직 넣지 마): 신사 요정 — 타격하듯 치며 진동 부여 / 깔아뭉개듯 내려눌러 적중 시 진동 폭발 (번갈아 사용).
+	# 진동 수치 4·2, 체력·피해 등은 게임 오리지널
+	"gentleman_fairy": {
+		"name": "신사 요정", "art": "gentleman_fairy", "hp": 620, "speed": 38.0, "damage": 17,
+		"attack": "strike", "range": 26.0, "hit_range": 32.0, "windup": 0.6, "recover": 0.8,
+		"radius": 13.0, "knock_resist": 0.85,
+		"pattern": [["strike", 26.0], ["smash", 34.0]], "move_inflict": {"strike": ["tremor", 4, 2]}, "move_burst": ["smash"],
+	},
+	# 사용자 지정 (아직 넣지 마): 누구도 울지 않도록 — 팔을 내리쳐 적중 시 붙여진 저주 부적 + 파열.
+	# 저주 부적 1, 파열 3·2, 체력·피해 등은 게임 오리지널
+	"no_one_cries": {
+		"name": "누구도 울지 않도록", "art": "no_one_cries", "hp": 560, "speed": 40.0, "damage": 18,
+		"attack": "smash", "range": 30.0, "hit_range": 24.0, "windup": 0.7, "recover": 0.85,
+		"radius": 10.0, "knock_resist": 0.8,
+		"inflict": ["rupture", 3, 2], "curse_tag_on_hit": 1,
+	},
 }
 
 

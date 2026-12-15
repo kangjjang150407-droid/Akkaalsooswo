@@ -725,7 +725,7 @@ func end_dungeon(success: bool) -> void:
 func _on_player_died_main() -> void:
 	if not in_dungeon and not in_library:
 		return
-	if in_library:  # 도서관: 단테도 노란 빛 조각으로 변해 사라진다
+	if in_library and not player.bloom_dead:  # 도서관: 단테도 노란 빛 조각으로 변해 사라진다 (개화 사망이면 동백꽃 연출이 우선)
 		player.library_vanish()
 	await get_tree().create_timer(1.0).timeout
 	player.revive()

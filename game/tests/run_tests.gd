@@ -99,7 +99,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 54, "적 54종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치 12) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 58, "적 58종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치 16) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1439,6 +1439,89 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	player.clear_status()
 	player.hp = player.max_hp
 	_ok(Stage3Art.has("brazen_altar") and StageArt.tileset("brazen_altar") != null and StageArt.prop_kinds("brazen_altar").size() > 0 and not str(mscript.STAGES).contains("brazen_altar") and not str(mscript.LIBRARY).contains("brazen_altar"), "놋쇠 황소 배경(이름 미정): 그림 준비, 스테이지에 연결 안 함")
+	for th: String in ["fairy_grotto", "talisman_hall"]:
+		_ok(Stage3Art.has(th) and StageArt.tileset(th) != null and StageArt.prop_kinds(th).size() > 0 and not str(mscript.STAGES).contains(th) and not str(mscript.LIBRARY).contains(th), "배경 %s (이름 미정): 그림 준비, 스테이지에 연결 안 함" % th)
+	var unplaced_new := true
+	for k: String in ["ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries"]:
+		if str(mscript.STAGES).contains(k) or str(mscript.LIBRARY).contains(k) or EnemyArt.frames(k) == null:
+			unplaced_new = false
+	_ok(unplaced_new, "동백(여우비·동백)·신사 요정·누구도 울지 않도록: 그림 있음, 어느 스테이지에도 안 들어감")
+	# 동백 1페이즈 여우비: 보호막 1600 이 먼저 깎이고, 치명타는 체력 1 에서 멈춘 뒤 2페이즈로
+	var fr := Enemy.create("ego_fox_rain", 9)
+	en.get_parent().add_child(fr)
+	fr.set_physics_process(false)
+	var sh0 := fr.shield
+	fr.take_hit(100, Vector2.RIGHT)
+	var shield_ok := sh0 == 1600 and fr.shield == 1500 and fr.hp == fr.max_hp
+	fr.take_hit(5000, Vector2.RIGHT)
+	var held := fr.hp == 1 and fr.state == Enemy.State.TRANSFORM and fr.shield == 0
+	fr._finish_transform()
+	_ok(shield_ok and held and fr.key == "bloom_camellia" and fr.hp == fr.max_hp and fr.is_alive(), "여우비: 보호막 1600 먼저 깎임, 체력 1 미만 피해는 1 에서 멈추고 개화 E.G.O::동백으로 페이즈 변경")
+	# 여우비 적중 → 침잠
+	var fr2 := Enemy.create("ego_fox_rain", 10)
+	en.get_parent().add_child(fr2)
+	fr2.set_physics_process(false)
+	player.clear_status()
+	player._invuln_t = 0.0
+	fr2.deal_damage(player, 1)
+	_ok(player.status_potency("sinking") == 3, "여우비: 적중 시 침잠 3")
+	fr2.queue_free()
+	# 동백: 적중마다 개화 1 + 침잠, 개화 5 면 사망 (동백꽃 연출)
+	player.clear_status()
+	player.hp = player.max_hp
+	player.set_sp(0)
+	var bloom_ok := true
+	for i in 4:
+		player._invuln_t = 0.0
+		player.stagger = 0.0
+		fr.deal_damage(player, 1)
+		bloom_ok = bloom_ok and player.bloom == i + 1 and player.alive
+	var sink_ok := player.status.has("sinking")
+	var fx_before := 0
+	for c: Node in player.get_parent().get_children():
+		if c is BloomDeathVfx:
+			fx_before += 1
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	fr.deal_damage(player, 1)
+	var fx_after := 0
+	for c: Node in player.get_parent().get_children():
+		if c is BloomDeathVfx:
+			fx_after += 1
+	_ok(bloom_ok and sink_ok and not player.alive and player.hp == 0 and fx_after == fx_before + 1 and player.bloom_dead, "동백: 적중마다 개화 +1·침잠, 개화 5 에 사망 + 동백꽃 연출")
+	player.revive()
+	_ok(player.alive and player.bloom == 0 and not player.bloom_dead and player._sprite.visible, "개화 사망 후 되살아나면 개화 0, 모습 다시 보임")
+	fr.queue_free()
+	player.clear_status()
+	player.hp = player.max_hp
+	# 신사 요정: 타격 → 진동 4, 깔아뭉개기 적중 → 진동 폭발
+	var gf := Enemy.create("gentleman_fairy", 11)
+	en.get_parent().add_child(gf)
+	gf.set_physics_process(false)
+	gf._move = "strike"
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	gf.deal_damage(player, 1)
+	var trem_ok := player.status_potency("tremor") == 4 and player.status_count("tremor") == 2
+	gf._move = "smash"
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	gf.deal_damage(player, 1)  # 맞아서 -1, 폭발로 -1 → 사라짐 (폭발이 없으면 1 남음)
+	_ok(trem_ok and not player.status.has("tremor") and (EnemyDB.get_def("gentleman_fairy")["pattern"] as Array).size() == 2, "신사 요정: 타격 → 진동 4, 깔아뭉개기 적중 → 진동 폭발 (번갈아)")
+	gf.queue_free()
+	player.clear_status()
+	player.hp = player.max_hp
+	# 누구도 울지 않도록: 팔 내리치기 → 저주 부적 1 + 파열 3
+	var nc := Enemy.create("no_one_cries", 12)
+	en.get_parent().add_child(nc)
+	nc.set_physics_process(false)
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	nc.deal_damage(player, 1)
+	_ok(player.curse_tag == 1 and player.status_potency("rupture") == 3 and EnemyDB.get_def("no_one_cries")["attack"] == "smash", "누구도 울지 않도록: 내리치기 적중 → 저주 부적 1 + 파열 3")
+	nc.queue_free()
+	player.clear_status()
+	player.hp = player.max_hp
 	player.clear_status()
 	player.hp = player.max_hp
 

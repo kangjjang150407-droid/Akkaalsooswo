@@ -905,6 +905,8 @@ func status_entries() -> Array:
 		out.append(["맞물림 %d/%d" % [player.interlock, Dante.INTERLOCK_AT], Color("#f0b040")])
 	if player.curse_tag > 0:
 		out.append(["저주 부적 %d" % player.curse_tag, Color("#f0a03a")])
+	if player.bloom > 0:
+		out.append(["개화 %d/%d" % [player.bloom, Dante.BLOOM_DEATH], BloomDeathVfx.PETAL])
 	if player.ampoule > 0:
 		out.append(["붕괴 앰플 %d/%d" % [player.ampoule, Dante.AMPOULE_BURST], Color("#6aff3a")])
 	if player.slow_t > 0.0:
@@ -956,6 +958,9 @@ func _draw_boss_bars() -> void:
 		var label: String = b.display_name + ("  [%s]" % b.risk if b.risk != "" else "")
 		_text(Vector2(x, y), label, Color("#e8d0a0"), HORIZONTAL_ALIGNMENT_CENTER, w)
 		_bar(Rect2(Vector2(x, y + 3), Vector2(w, 5)), float(b.hp) / maxf(1.0, b.max_hp), Color("#c83a3a"))
+		if int(b.get("shield")) > 0:  # 보호막: 체력 막대 위에 하늘빛으로 겹쳐 그린다
+			draw_rect(Rect2(Vector2(x, y + 3), Vector2(w * float(b.shield) / maxf(1.0, b.shield_max), 2)), Color("#8ad8ff"))
+			_text(Vector2(x, y + 20), "보호막 %d" % b.shield, Color("#8ad8ff"), HORIZONTAL_ALIGNMENT_CENTER, w)
 		# 흐트러짐 게이지: 차면 잠시 무방비
 		if b.is_staggered():
 			_bar(Rect2(Vector2(x, y + 9), Vector2(w, 2)), 1.0, Color("#f0d060"))

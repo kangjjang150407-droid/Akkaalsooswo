@@ -31,11 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
 	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
-	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62)}
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106)}
 
 
 static func has(key: String) -> bool:
@@ -95,6 +95,14 @@ static func painter(key: String) -> Callable:
 		return _t_collector
 	if key == "brazen_bull":
 		return _brazen_bull
+	if key == "ego_fox_rain":
+		return _ego_fox_rain
+	if key == "bloom_camellia":
+		return _bloom_camellia
+	if key == "gentleman_fairy":
+		return _gentleman_fairy
+	if key == "no_one_cries":
+		return _no_one_cries
 	if key == "kromer2":
 		return _kromer2
 	if key == "n_mid_hammer":
@@ -2196,3 +2204,457 @@ static func _brazen_bull(img: Image, pose: String) -> void:
 				var a := -0.9 + i * 0.22
 				var q := Vector2(hx + 4, hy) + Vector2(cos(a), sin(a)) * (9.0 + k * 2.5)
 				_p(img, int(q.x), int(q.y), BB_HI if k < 2 else Color("#ffd080"))
+
+
+# ───────────────────────── 동백 1페이즈: 로보토미 E.G.O::여우비 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 작은 몸을 덮는 해진 갈색 두건 망토(물방울 얼룩), 흰 앞머리가 한쪽 눈을 가리고 노란 눈,
+# 검은 셔츠와 흰 넥타이, 갈색 장화, 등 뒤로 펼쳐진 찢어진 검은 우산(청록·올리브 얼룩, 살대),
+# 한 손에 접은 긴 우산(창처럼 길고 끝이 뾰족, 얼룩진 은회색). 오른쪽을 본다.
+
+const FR_CLOAK := Color("#6a4628")
+const FR_CLOAK_DK := Color("#4a2e18")
+const FR_CLOAK_HI := Color("#8a6038")
+const FR_UMB := Color("#141a18")
+const FR_TEAL := Color("#2a5a52")
+const FR_OLIVE := Color("#5a5a2a")
+
+
+static func _fr_canopy(img: Image, c: Vector2, rx: float, ry: float, tilt: float, seed_v: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var holes: Array = []
+	for i in 7:
+		holes.append([Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 0.1)), rng.randf_range(0.08, 0.16)])
+	for y in range(int(c.y - ry - 4), int(c.y + ry * 0.5)):
+		for x in range(int(c.x - rx - 4), int(c.x + rx + 4)):
+			var p := (Vector2(x, y) - c).rotated(-tilt)
+			var u := Vector2(p.x / rx, p.y / ry)
+			# 둥근 지붕 + 살대 사이마다 아래로 처지는 가장자리 (평평한 부채처럼 보이지 않게)
+			if u.length() > 1.0 or u.y > -0.02 + 0.16 * absf(sin((u.x + 1.0) * PI * 3.0)) * (1.0 - absf(u.x) * 0.3):
+				continue
+			# 찢어진 가장자리: 끝에서 불규칙하게 비운다
+			var edge := 1.0 - u.length()
+			if edge < 0.12 and (int(x * 7 + y * 13 + seed_v) % 5) < 2:
+				continue
+			var hole := false
+			for h: Array in holes:
+				if (u - (h[0] as Vector2) * 0.75).length() < float(h[1]):
+					hole = true
+			if hole:
+				continue
+			var n := sin(x * 0.5 + seed_v) + cos(y * 0.6 - x * 0.2)
+			var col := FR_UMB
+			if u.y < -0.15 and n > 0.9:
+				col = FR_TEAL
+			elif u.y < -0.1 and n < -1.1:
+				col = FR_OLIVE
+			_p(img, x, y, col)
+	for k in 7:  # 살대: 꼭대기에서 가장자리 처진 사이 끝으로
+		var ux := -1.0 + k / 3.0
+		var e := c + Vector2(ux * rx * 0.96, -0.02 * ry).rotated(tilt)
+		var top_c := c + Vector2(0, -ry * 0.92).rotated(tilt)
+		EnemyArt._ln(img, top_c, top_c.lerp(e, 0.5) + Vector2(0, -ry * 0.25 * (1.0 - absf(ux))).rotated(tilt), Color("#3a4240"))
+		EnemyArt._ln(img, top_c.lerp(e, 0.5) + Vector2(0, -ry * 0.25 * (1.0 - absf(ux))).rotated(tilt), e, Color("#3a4240"))
+
+
+static func _fr_umbrella(img: Image, grip: Vector2, d: Vector2) -> void:
+	var n := Vector2(-d.y, d.x)
+	for i in range(-6, 46):  # 손잡이 뒤쪽 6, 앞으로 46
+		var q := grip + d * i
+		var w := 0 if i < 0 else (3 if i < 8 else int(round(lerpf(3.0, 0.0, (i - 8) / 38.0))))
+		for s in range(-w, w + 1):
+			var pp := q + n * s
+			var c := Color("#c8ccd0") if s <= 0 else Color("#8a9094")
+			if (i + s * 3) % 9 < 2 and i > 4:
+				c = Color("#6a6a3a")  # 얼룩
+			if i < 0:
+				c = Color("#2a2420")
+			_p(img, int(round(pp.x)), int(round(pp.y)), c)
+	var tip := grip + d * 47
+	_p(img, int(round(tip.x)), int(round(tip.y)), Color("#101010"))
+
+
+static func _ego_fox_rain(img: Image, pose: String) -> void:
+	var gy := 76
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var hurt := pose == "hurt"
+	var cx := 44 + (-1 if hurt else 0) + {"swing": 2, "swung": 2, "raised": -1}.get(pose, 0) as int
+	var top := 36 + bob
+	# 등 뒤 찢어진 우산 (몸보다 먼저)
+	_fr_canopy(img, Vector2(cx - 3, top + 4), 30.0, 22.0, -0.25 if not hurt else -0.4, 7)
+	# 장화
+	_r(img, cx - 6, gy - 5 - lift, 5, 5, Color("#5a3a22"))
+	_r(img, cx + 1, gy - 5, 5, 5, Color("#5a3a22"))
+	_r(img, cx - 6, gy - 5 - lift, 5, 1, Color("#7a5232"))
+	_r(img, cx + 1, gy - 5, 5, 1, Color("#7a5232"))
+	# 망토: 머리에서 무릎 아래까지 넓어지는 자락, 해진 밑단
+	for y in range(top + 6, gy - 5):
+		var t := float(y - top - 6) / float(gy - top - 11)
+		var half := int(round(lerpf(6.0, 13.0, t)))
+		for x in range(cx - half, cx + half + 1):
+			if y > gy - 12 and (x * 5 + 3) % 7 < (y - (gy - 12)) - 1:
+				continue  # 해진 밑단
+			var c := FR_CLOAK
+			if x >= cx + half - 2:
+				c = FR_CLOAK_DK
+			elif x <= cx - half + 1:
+				c = FR_CLOAK_HI
+			_p(img, x, y, c)
+	for k in 6:  # 흰 물방울 얼룩
+		_p(img, cx - 8 + (k * 5) % 15, top + 14 + (k * 7) % 18, Color("#e8e4dc"))
+		_p(img, cx - 7 + (k * 5) % 15, top + 15 + (k * 7) % 18, Color("#e8e4dc"))
+	# 두건과 얼굴
+	EnemyArt._ellipse(img, cx + 0.5, top + 3.0, 7.0, 7.5, FR_CLOAK)
+	EnemyArt._ellipse(img, cx + 1.5, top + 4.0, 4.5, 5.0, Color("#e8dcd0"))
+	_r(img, cx - 3, top - 1, 8, 3, Color("#f0f0ec"))  # 흰 앞머리
+	_r(img, cx - 3, top + 2, 4, 4, Color("#f0f0ec"))  # 한쪽 눈을 가림
+	_r(img, cx - 2, top + 3, 1, 1, Color("#3a3a3a"))
+	_p(img, cx + 3, top + 4, Color("#e8c83a"))  # 노란 눈
+	_r(img, cx + 1, top + 9, 2, 3, Color("#1a1a1a"))  # 검은 셔츠
+	_r(img, cx + 1, top + 10, 1, 3, Color("#e8e8e8"))  # 흰 넥타이
+	EnemyArt._ln(img, Vector2(cx - 6, top - 2), Vector2(cx + 7, top - 2), FR_CLOAK_DK)
+	if hurt:
+		_r(img, cx + 2, top + 7, 3, 1, Color("#ffffff"))
+	# 접은 우산: 평소 아래로 비스듬히 → 예고 때 뒤로 당겨 겨눔 → 앞으로 찌름
+	var tab := {
+		"raised": [Vector2(cx - 2, top + 18), Vector2(1, -0.12)],
+		"swing": [Vector2(cx + 8, top + 18), Vector2(1, 0.02)],
+		"swung": [Vector2(cx + 10, top + 19), Vector2(1, 0.08)],
+	}
+	var sp: Array = tab.get(pose, [Vector2(cx + 6, top + 20), Vector2(-1, 0.62)])
+	_fr_umbrella(img, sp[0], (sp[1] as Vector2).normalized())
+	_r(img, int((sp[0] as Vector2).x) - 1, int((sp[0] as Vector2).y) - 1, 3, 3, FR_CLOAK_DK)
+
+
+# ───────────────────────── 동백 2페이즈: 개화 E.G.O::동백 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 회녹색 긴 겉옷(넓은 소매), 흰 저고리와 옷고름, 흰 바지와 감은 각반, 짚신,
+# 눈을 가린 검은 띠, 머리를 뒤덮은 노란 꽃 무더기, 등에서 뻗어 나온 검은 가지들과 끝마다 핀 노란 꽃,
+# 꽃에 파묻힌 오른손, 긴 검은 가지(끝에 꽃 무더기)를 무기로 든다. 오른쪽을 본다.
+
+const CM_YEL := Color("#ffc81a")
+const CM_YEL_DK := Color("#e8920e")
+const CM_BRANCH := Color("#141010")
+const CM_ROBE := Color("#7a8478")
+const CM_ROBE_DK := Color("#55605a")
+const CM_WHITE := Color("#ecebe4")
+
+
+static func _cm_flowers(img: Image, c: Vector2, r: float, seed_v: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	for i in int(r * 0.8) + 2:  # 꽃술 선 (검은 가는 선 + 노란 실)
+		var a := rng.randf() * TAU
+		var ln := r + rng.randf_range(1.5, 4.0)
+		EnemyArt._ln(img, c, c + Vector2(cos(a), sin(a)) * ln, CM_BRANCH if i % 2 == 0 else CM_YEL)
+	EnemyArt._ellipse(img, c.x, c.y, r, r * 0.9, CM_YEL)
+	for i in int(r) + 2:
+		var q := c + Vector2(rng.randf_range(-r, r), rng.randf_range(-r, r) * 0.85) * 0.75
+		_p(img, int(q.x), int(q.y), CM_YEL_DK)
+	_p(img, int(c.x), int(c.y), Color("#6a3a0a"))
+
+
+static func _cm_branch(img: Image, a: Vector2, ctrl: Vector2, b: Vector2, w0: float) -> void:
+	var steps := int(a.distance_to(b)) + 4
+	for i in steps + 1:
+		var t := float(i) / steps
+		var q := _bez(a, ctrl, b, t)
+		var w := lerpf(w0, 0.6, t)
+		EnemyArt._ellipse(img, q.x, q.y, w, w, CM_BRANCH)
+		if i % 6 == 3 and t < 0.85:  # 짧은 잔가지
+			var nb := Vector2(-(b - a).y, (b - a).x).normalized() * (3.0 if i % 12 == 3 else -3.0)
+			EnemyArt._ln(img, q, q + nb + (b - a).normalized() * 2.0, CM_BRANCH)
+
+
+static func _bloom_camellia(img: Image, pose: String) -> void:
+	var gy := 82
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var hurt := pose == "hurt"
+	var cx := 48 + (-1 if hurt else 0)
+	var top := 30 + bob
+	var sway := {"raised": -2.0, "swing": 2.0, "swung": 1.0, "hurt": -1.0}.get(pose, 0.0) as float
+	# 등의 가지 (몸보다 먼저)
+	var back := Vector2(cx - 2, top + 12)
+	var tips := [Vector2(cx - 26 + sway, top - 18), Vector2(cx - 4 + sway, top - 26), Vector2(cx + 20 + sway, top - 16), Vector2(cx - 34 + sway, top + 2), Vector2(cx + 30 + sway, top + 2)]
+	for i in tips.size():
+		var tp: Vector2 = tips[i]
+		_cm_branch(img, back, (back + tp) * 0.5 + Vector2(0, -4 + i * 2), tp, 2.0)
+	for i in tips.size():
+		_cm_flowers(img, tips[i], 3.0 + (i % 2), 11 + i)
+	_cm_flowers(img, (back + (tips[0] as Vector2)) * 0.5 + Vector2(-2, -3), 2.5, 21)
+	_cm_flowers(img, (back + (tips[2] as Vector2)) * 0.5 + Vector2(2, -3), 2.5, 22)
+	# 짚신 + 감은 각반 + 흰 바지
+	for lx in [cx - 7, cx + 2]:
+		var l := lift if lx == cx - 7 else 0
+		_r(img, lx, top + 32, 6, gy - top - 38 - l, CM_WHITE)
+		_r(img, lx + 4, top + 32, 2, gy - top - 38 - l, Color("#c8c6be"))
+		_r(img, lx + 1, gy - 8 - l, 5, 5, Color("#d8d4c8"))
+		for k in 3:
+			_r(img, lx + 1, gy - 8 - l + k * 2, 5, 1, Color("#3a3430"))
+		_r(img, lx, gy - 3 - l, 7, 3, Color("#8a6a4a"))
+	# 회녹색 겉옷 (앞이 열려 흰 저고리가 보임)
+	_r(img, cx - 10, top + 10, 20, 28, CM_ROBE)
+	_r(img, cx + 7, top + 10, 3, 28, CM_ROBE_DK)
+	_r(img, cx - 3, top + 10, 6, 24, CM_WHITE)
+	_r(img, cx - 3, top + 16, 5, 1, Color("#c8c6be"))
+	_r(img, cx - 1, top + 17, 2, 6, CM_WHITE)  # 옷고름
+	_r(img, cx + 1, top + 17, 1, 5, Color("#c8c6be"))
+	_r(img, cx - 10, top + 37, 20, 1, CM_ROBE_DK)
+	# 왼팔: 넓은 소매가 늘어짐
+	_r(img, cx - 15, top + 12, 6, 15, CM_ROBE)
+	_r(img, cx - 15, top + 26, 6, 1, CM_ROBE_DK)
+	_r(img, cx - 13, top + 27, 3, 2, Color("#e0d4c8"))
+	# 머리: 검은 눈가리개 + 머리를 덮은 노란 꽃 무더기
+	EnemyArt._ellipse(img, cx + 0.5, top + 4.5, 4.5, 5.0, Color("#e8dcd0"))
+	_r(img, cx - 4, top + 3, 10, 2, Color("#121010"))
+	if hurt:
+		_r(img, cx - 1, top + 7, 4, 1, Color("#ffffff"))
+	_cm_flowers(img, Vector2(cx - 1, top - 2), 5.0, 31)
+	_cm_flowers(img, Vector2(cx + 4, top - 1), 3.5, 32)
+	_cm_flowers(img, Vector2(cx - 5, top + 2), 3.0, 33)
+	# 오른팔 + 가지 무기: 평소 아래로 비스듬히 → 예고 때 머리 위로 → 앞으로 휘두름
+	var tab := {
+		"raised": [Vector2(cx + 8, top + 2), Vector2(-0.5, -1)],
+		"swing": [Vector2(cx + 14, top + 14), Vector2(1, -0.2)],
+		"swung": [Vector2(cx + 13, top + 20), Vector2(1, 0.65)],
+	}
+	var sp: Array = tab.get(pose, [Vector2(cx + 13, top + 20), Vector2(0.55, 0.85)])
+	var grip: Vector2 = sp[0]
+	var d: Vector2 = (sp[1] as Vector2).normalized()
+	EnemyArt._ln(img, Vector2(cx + 8, top + 13), grip, CM_ROBE, 3)
+	var end := grip + d * 30.0
+	_cm_branch(img, grip - d * 6.0, grip + d * 14.0 + Vector2(-d.y, d.x) * 3.0, end, 1.8)
+	_cm_flowers(img, end, 4.5, 41)
+	_cm_flowers(img, grip, 4.0, 42)  # 꽃에 파묻힌 손
+
+
+# ───────────────────────── 신사 요정 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 반들거리는 초록 점액 덩어리 몸(밝은 얼룩·흰 반짝임, 아래로 흘러내림),
+# 머리 위 아주 작은 검은 실크해트, 뾰족한 귀와 얼굴 양옆으로 늘어진 긴 귀, 감은 눈과 꿰맨 듯한 이빨의 웃음,
+# 흰 옷깃과 검은 넥타이, 배를 가로지르는 커다란 입(이빨 줄)과 그 밑으로 늘어진 술잔 모양 혀,
+# 한 손에 든 작은 잔, 등 뒤 청록 유리 같은 날개. 정면을 본다.
+
+const GF_MID := Color("#2fb87a")
+const GF_HI := Color("#62f0b4")
+const GF_DK := Color("#1a6a4a")
+const GF_DEEP := Color("#0e3626")
+
+
+static func _gf_shade(x: int, y: int, c: Vector2, rx: float, ry: float) -> Color:
+	var u := Vector2((x - c.x) / rx, (y - c.y) / ry)
+	var lit := -u.x * 0.35 - u.y * 0.45
+	var n := sin(x * 0.45 + y * 0.2) + cos(y * 0.5 - x * 0.31)
+	var col := GF_MID
+	if lit > 0.3 or n > 1.35:
+		col = GF_HI
+	elif lit < -0.35 or n < -1.3:
+		col = GF_DK
+	if u.length() > 0.9:
+		col = GF_DK
+	return col
+
+
+static func _gf_blob(img: Image, c: Vector2, rx: float, ry: float) -> void:
+	for y in range(int(c.y - ry) - 1, int(c.y + ry) + 2):
+		for x in range(int(c.x - rx) - 1, int(c.x + rx) + 2):
+			if Vector2((x - c.x) / rx, (y - c.y) / ry).length() <= 1.0:
+				_p(img, x, y, _gf_shade(x, y, c, rx, ry))
+
+
+static func _gf_drips(img: Image, x0: int, x1: int, y: int, seed_v: int) -> void:
+	for x in range(x0, x1):
+		var ln := (x * 7 + seed_v) % 9
+		if ln < 3:
+			continue
+		for k in ln:
+			_p(img, x, y + k, GF_DK if k < ln - 1 else GF_DEEP)
+
+
+static func _gf_wing(img: Image, root: Vector2, tip: Vector2, w: float) -> void:
+	var d := (tip - root)
+	var n := Vector2(-d.y, d.x).normalized()
+	var steps := int(d.length())
+	for i in steps:
+		var t := float(i) / steps
+		var hw := w * sin(t * PI) + 1.0
+		for s in range(-int(hw), int(hw) + 1):
+			var q := root + d * t + n * s
+			var line := (i % 6 == 0) or absi(s) == int(hw) or (i + s * 2) % 9 == 0
+			var col := Color(0.55, 0.95, 0.95, 0.85) if line else Color(0.3, 0.8, 0.82, 0.45)
+			var px := int(round(q.x))
+			var py := int(round(q.y))
+			if px >= 0 and py >= 0 and px < img.get_width() and py < img.get_height():
+				img.set_pixel(px, py, img.get_pixel(px, py).blend(col))
+
+
+static func _gentleman_fairy(img: Image, pose: String) -> void:
+	var gy := 90
+	var bob := 1 if pose == "rest1" else 0
+	var hurt := pose == "hurt"
+	var squash := {"raised": -3, "swing": 3, "swung": 4, "hurt": 1}.get(pose, 0) as int  # 깔아뭉갤 때 몸이 눌린다
+	var cx := 55 + (-1 if hurt else 0)
+	var by := 52 + bob + squash
+	# 등 뒤 유리 날개 (오른쪽 둘)
+	_gf_wing(img, Vector2(cx + 16, by - 18), Vector2(cx + 46, by - 30), 7.0)
+	_gf_wing(img, Vector2(cx + 18, by - 6), Vector2(cx + 46, by + 4), 6.0)
+	# 다리 (짙은 그늘 덩어리)
+	_gf_blob(img, Vector2(cx - 14, gy - 8), 8.0, 8.0)
+	_gf_blob(img, Vector2(cx + 15, gy - 8), 8.0, 8.0)
+	_r(img, cx - 22, gy - 4, 16, 4, GF_DEEP)
+	_r(img, cx + 7, gy - 4, 16, 4, GF_DEEP)
+	# 몸통: 서양배 모양 큰 덩어리
+	var rx := 25.0 + squash * 0.8
+	var ry := 25.0 - squash * 0.8
+	_gf_blob(img, Vector2(cx, by), rx, ry)
+	_gf_drips(img, cx - int(rx) + 3, cx + int(rx) - 3, by + int(ry * 0.75), 3)
+	# 머리 (몸과 이어짐)
+	var hy := by - int(ry) - 6
+	_gf_blob(img, Vector2(cx, hy), 11.0, 10.0)
+	_gf_blob(img, Vector2(cx, hy + 7), 14.0, 6.0)
+	# 뾰족한 귀 (위) + 늘어진 긴 귀 (얼굴 양옆)
+	for sgn: int in [-1, 1]:
+		for i in 6:
+			_r(img, cx + sgn * (9 + i), hy - 6 - (5 - i), 2, 2 + i % 2, GF_DK)
+		for i in 18:
+			var q := Vector2(cx + sgn * (8 + i * 0.25), hy + 1 + i)
+			_r(img, int(q.x) - 1, int(q.y), 3, 1, GF_MID if i % 5 != 0 else GF_HI)
+			_p(img, int(q.x) + sgn, int(q.y), GF_DEEP)
+	# 작은 실크해트
+	_r(img, cx + 1, hy - 10, 6, 1, Color("#0a0a0a"))
+	_r(img, cx + 2, hy - 14, 4, 4, Color("#0a0a0a"))
+	_r(img, cx + 2, hy - 11, 4, 1, Color("#3a3a3a"))
+	# 감은 눈 + 꿰맨 이빨 웃음
+	_r(img, cx - 5, hy - 2, 3, 1, GF_DEEP)
+	_r(img, cx + 3, hy - 2, 3, 1, GF_DEEP)
+	_r(img, cx - 7, hy + 3, 15, 3, GF_DEEP)
+	for k in 7:
+		_p(img, cx - 6 + k * 2, hy + 4, Color("#b8f0d0"))
+	if hurt:
+		_r(img, cx - 5, hy - 2, 3, 2, Color("#ffffff"))
+		_r(img, cx + 3, hy - 2, 3, 2, Color("#ffffff"))
+	# 흰 옷깃 + 검은 넥타이
+	_r(img, cx - 4, hy + 9, 3, 2, Color("#f0f0ea"))
+	_r(img, cx + 2, hy + 9, 3, 2, Color("#f0f0ea"))
+	_r(img, cx - 1, hy + 9, 3, 10, Color("#0a0a0a"))
+	_r(img, cx - 2, hy + 17, 5, 2, Color("#0a0a0a"))
+	# 배의 큰 입 (이빨 줄) + 술잔 모양 혀
+	var my := by + 6
+	_r(img, cx - 17, my, 34, 6, GF_DEEP)
+	for k in 16:
+		_p(img, cx - 16 + k * 2, my, Color("#b8f0d0"))
+		_p(img, cx - 15 + k * 2, my + 5, Color("#b8f0d0"))
+	EnemyArt._ellipse(img, cx + 0.5, my + 9.0, 7.0, 5.0, GF_HI)
+	_r(img, cx - 6, my + 4, 13, 4, GF_HI)
+	_r(img, cx, my + 13, 2, gy - my - 16, GF_MID)
+	_r(img, cx - 4, gy - 3, 10, 2, GF_HI)
+	# 흰 반짝임
+	for k in 10:
+		_p(img, cx - 18 + (k * 11) % 36, by - 18 + (k * 7) % 22, Color("#e8fff4"))
+	# 팔: 평소 왼팔에 잔을 들고 오른팔은 늘어뜨림 → 예고 때 두 팔을 치켜듦 → 앞으로 내려친다
+	var lh: Vector2 = {"raised": Vector2(cx - 30, by - 34), "swing": Vector2(cx - 26, by + 16), "swung": Vector2(cx - 24, by + 22)}.get(pose, Vector2(cx - 32, by - 18))
+	var rh: Vector2 = {"raised": Vector2(cx + 30, by - 34), "swing": Vector2(cx + 26, by + 16), "swung": Vector2(cx + 24, by + 22)}.get(pose, Vector2(cx + 30, by + 18))
+	for side: Array in [[Vector2(cx - 20, by - 12), lh], [Vector2(cx + 20, by - 12), rh]]:
+		var a: Vector2 = side[0]
+		var b: Vector2 = side[1]
+		var steps := int(a.distance_to(b)) + 1
+		for i in steps:
+			var q := a.lerp(b, float(i) / steps)
+			var rr := lerpf(6.5, 5.0, float(i) / steps)
+			EnemyArt._ellipse(img, q.x, q.y, rr, rr, GF_MID)
+		for i in steps:  # 그늘·윤기를 한 번 더 (마디가 보이지 않게 한 덩어리로)
+			var q := a.lerp(b, float(i) / steps)
+			_p(img, int(q.x) - 2, int(q.y) - 3, GF_HI)
+			_p(img, int(q.x) + 3, int(q.y) + 3, GF_DK)
+		_gf_blob(img, b, 7.0, 6.5)
+	if not pose in ["raised", "swing", "swung"]:  # 작은 잔
+		_r(img, int(lh.x) - 2, int(lh.y) - 10, 5, 4, Color(0.85, 0.95, 0.95))
+		_r(img, int(lh.x), int(lh.y) - 6, 1, 3, Color(0.85, 0.95, 0.95))
+		_r(img, int(lh.x) - 1, int(lh.y) - 9, 3, 2, Color("#1a4a3a"))
+
+
+# ───────────────────────── 누구도 울지 않도록 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 네모난 나무토막을 이어 붙인 키 큰 인형 — 비스듬히 기운 네모 머리, 넓은 몸통,
+# 토막 팔다리와 둥근 주먹, 납작한 발판. 검붉은 나무에 갈라진 검은 결, 온몸에 붙은 노란 부적(붉은 글씨 자리). 정면을 본다.
+
+const NC_WOOD := Color("#5a1a14")
+const NC_WOOD_LT := Color("#7a2a1e")
+const NC_WOOD_DK := Color("#2a0a08")
+const NC_TAG := Color("#f0b040")
+const NC_INK := Color("#b02a1a")
+
+
+## 나무토막 하나 (a→b 방향 길이, 너비 half*2) + 결 + 부적
+static func _nc_block(img: Image, a: Vector2, b: Vector2, half: float, seed_v: int, tags: int) -> void:
+	var d := b - a
+	var ln := d.length()
+	var u := d / maxf(1.0, ln)
+	var n := Vector2(-u.y, u.x)
+	for i in int(ln) + 1:
+		for s in range(-int(half), int(half) + 1):
+			var q := a + u * i + n * s
+			var c := NC_WOOD
+			if absi(s) == int(half) or i == 0 or i == int(ln):
+				c = NC_WOOD_DK
+			elif (s * 5 + seed_v) % 7 == 0:
+				c = NC_WOOD_DK  # 세로 결
+			elif s < -half * 0.4:
+				c = NC_WOOD_LT
+			elif (i * 3 + s * 7 + seed_v) % 11 == 0:
+				c = Color("#8a1a10")
+			_p(img, int(round(q.x)), int(round(q.y)), c)
+	for k in tags:  # 부적 (기울어진 작은 노란 종이 + 붉은 글씨)
+		var t := (k + 0.5) / tags
+		var q := a + u * ln * t + n * (((seed_v + k * 3) % 3) - 1) * half * 0.35
+		var tw := 1 + int(half >= 6.0)
+		for yy in range(-tw - 1, tw + 1):
+			for xx in range(-tw, tw + 1):
+				var pp := q + Vector2(xx, yy).rotated(0.3 * (((k + seed_v) % 3) - 1))
+				_p(img, int(round(pp.x)), int(round(pp.y)), NC_TAG)
+		_p(img, int(q.x), int(q.y), NC_INK)
+		_p(img, int(q.x), int(q.y) - 1, NC_INK)
+	# 갈라진 가장자리 (짧은 검은 가시)
+	for k in int(ln / 4.0):
+		var q := a + u * (k * 4 + 2) + n * (half + 1) * (1 if k % 2 == 0 else -1)
+		_p(img, int(round(q.x)), int(round(q.y)), Color("#0a0404"))
+
+
+static func _no_one_cries(img: Image, pose: String) -> void:
+	var gy := 104
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var hurt := pose == "hurt"
+	var cx := 40 + (-1 if hurt else 0)
+	var top := 16 + bob
+	# 다리 + 발판
+	for side: int in [-1, 1]:
+		var lx := cx + side * 6
+		var l := lift if side < 0 else 0
+		_nc_block(img, Vector2(lx, top + 50), Vector2(lx, top + 69 - l), 4.0, 3 + side, 1)
+		_nc_block(img, Vector2(lx, top + 70 - l), Vector2(lx, gy - 5 - l), 4.0, 5 + side, 1)
+		_r(img, lx - 6, gy - 4 - l, 12, 4, NC_WOOD_DK)
+		_r(img, lx - 5, gy - 4 - l, 10, 1, NC_WOOD)
+	# 허리 토막 + 몸통
+	_nc_block(img, Vector2(cx, top + 42), Vector2(cx, top + 50), 9.0, 2, 1)
+	_nc_block(img, Vector2(cx, top + 18), Vector2(cx, top + 41), 13.0, 9, 3)
+	# 머리: 비스듬히 기운 네모 토막 (짧은 목)
+	_r(img, cx - 1, top + 14, 3, 4, NC_WOOD_DK)
+	var tilt := Vector2(1, -2.4).normalized() if not hurt else Vector2(1.6, -2).normalized()
+	_nc_block(img, Vector2(cx + 1, top + 15), Vector2(cx + 1, top + 15) + tilt * 14.0, 6.0, 4, 2)
+	# 팔: 위팔 + 아래팔 + 둥근 주먹. 예고 때 두 팔을 치켜들고 → 내리친다
+	# [팔꿈치, 주먹] 어깨 기준 (x 는 바깥쪽이 +)
+	var arms := {
+		"raised": [Vector2(4, -12), Vector2(0, -24)],
+		"swing": [Vector2(2, 12), Vector2(-4, 22)],
+		"swung": [Vector2(1, 14), Vector2(-6, 28)],
+	}
+	var ar: Array = arms.get(pose, [Vector2(1, 15), Vector2(1, 30)])
+	for side: int in [-1, 1]:
+		var sh := Vector2(cx + side * 16, top + 20)
+		var el := sh + Vector2((ar[0] as Vector2).x * side, (ar[0] as Vector2).y)
+		var hd := sh + Vector2((ar[1] as Vector2).x * side, (ar[1] as Vector2).y)
+		_nc_block(img, sh, el, 4.0, 7 + side, 1)
+		_nc_block(img, el, hd, 4.0, 8 + side, 1)
+		EnemyArt._ellipse(img, hd.x + 0.5, hd.y + 0.5, 4.5, 4.5, NC_WOOD_DK)
+		EnemyArt._ellipse(img, hd.x, hd.y, 3.6, 3.6, Color("#8a1a10"))
+		_p(img, int(hd.x) - 1, int(hd.y) - 1, NC_TAG)
