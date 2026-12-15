@@ -315,6 +315,56 @@ const DEFS := {
 		"radius": 12.0, "knock_resist": 0.7,
 		"inflict": ["rupture", 3, 2],
 	},
+	# 베테랑 장미스패너 공방 해결사 (사용자 지정, 아직 어느 스테이지에도 넣지 않음): 망치를 내려쳐 진동 6,
+	# 대상의 진동이 20 이상이면 진동 폭발. 진동 횟수 2, 체력·범위 등 수치는 게임 오리지널.
+	"rose_spanner_vet": {
+		"name": "베테랑 장미스패너 공방 해결사", "art": "rose_spanner_vet", "hp": 360, "speed": 44.0, "damage": 22,
+		"attack": "smash", "range": 30.0, "hit_range": 20.0, "windup": 0.85, "recover": 0.9,
+		"radius": 8.0, "knock_resist": 0.5,
+		"inflict": ["tremor", 6, 2], "tremor_burst_at": 20,
+	},
+	# 떨고있는 장미스패너 공방 해결사 (사용자 지정, 배치 지시 없음 → 미배치): 톱으로 갈아내 파열 3·진동 3.
+	# 횟수(각 2), 체력·사거리 등 수치는 게임 오리지널.
+	"rose_spanner_shaky": {
+		"name": "떨고있는 장미스패너 공방 해결사", "art": "rose_spanner_shaky", "hp": 240, "speed": 52.0, "damage": 16,
+		"attack": "melee", "range": 28.0, "hit_range": 38.0, "windup": 0.6, "recover": 0.7,
+		"radius": 7.0, "knock_resist": 0.3,
+		"inflict": ["rupture", 3, 2], "inflict_extra": [["tremor", 3, 2]],
+	},
+	# 장미스패너 공방 대표 니코 (사용자 지정, 배치 지시 없음 → 미배치): 스패너로 공격, 적중 시 자신과 대상에게 진동.
+	# 자신의 진동이 5 이상이면 자신의 진동을 모두 충전으로 바꾸고, 충전 1당 피해량 +1%.
+	# 진동 양(위력 3·횟수 2), 충전 상한 20, 체력 등 수치는 게임 오리지널. 보스 여부는 지정되지 않아 일반 적.
+	"nikolai": {
+		"name": "장미스패너 공방 대표 니코", "art": "nikolai", "hp": 520, "speed": 48.0, "damage": 20,
+		"attack": "melee", "range": 30.0, "hit_range": 40.0, "windup": 0.65, "recover": 0.75,
+		"radius": 8.0, "knock_resist": 0.5,
+		"inflict": ["tremor", 3, 2], "self_tremor": [3, 2], "tremor_to_charge": 5, "charge_dmg": 0.01,
+	},
+	# 로보토미 E.G.O::출렁임 (사용자 지정, 배치 지시 없음 → 미배치): 무기를 내려쳐 진동 폭발.
+	# 진동을 새로 걸지는 않고 걸려 있는 진동만 터뜨린다(해석). 체력·범위 등 수치는 게임 오리지널.
+	"ego_slosh": {
+		"name": "로보토미 E.G.O::출렁임", "art": "ego_slosh", "hp": 300, "speed": 42.0, "damage": 21,
+		"attack": "smash", "range": 32.0, "hit_range": 20.0, "windup": 0.8, "recover": 0.9,
+		"radius": 8.0, "knock_resist": 0.5,
+		"tremor_burst_on_hit": true,
+	},
+	# 로보토미 E.G.O::홍적 (사용자 지정, 배치 지시 없음 → 미배치): 부적이 붙은 몽둥이를 휘둘러 공격, 적중 시 파열 5.
+	# 파열 횟수 2, 체력·사거리 등 수치는 게임 오리지널.
+	"ego_hongjeok": {
+		"name": "로보토미 E.G.O::홍적", "art": "ego_hongjeok", "hp": 300, "speed": 46.0, "damage": 19,
+		"attack": "melee", "range": 30.0, "hit_range": 42.0, "windup": 0.65, "recover": 0.75,
+		"radius": 8.0, "knock_resist": 0.4,
+		"inflict": ["rupture", 5, 2],
+	},
+	# 로보토미 E.G.O::홍적 - 마리르 (사용자 지정, 배치 지시 없음 → 미배치): 부적 몽둥이로 공격,
+	# 적중 시 붙여진 저주 부적 1, 대상의 저주 부적 1당 피해량 +10%. (저주 부적: 1당 받는 피해량 +10%)
+	# 저주 부적 상한 10·쓰러지거나 정화될 때까지 유지, 체력 등 수치는 게임 오리지널.
+	"ego_hongjeok_marir": {
+		"name": "로보토미 E.G.O::홍적 - 마리르", "art": "ego_hongjeok_marir", "hp": 340, "speed": 48.0, "damage": 17,
+		"attack": "melee", "range": 32.0, "hit_range": 46.0, "windup": 0.6, "recover": 0.7,
+		"radius": 8.0, "knock_resist": 0.4,
+		"curse_tag_on_hit": 1, "curse_tag_dmg": 0.1,
+	},
 }
 
 

@@ -103,6 +103,9 @@ var freeze_hits := 0
 var frozen_t := 0.0
 var slow_amt := 0.0  ## 이동 속도 감소 비율 (K사 드론 스캔)
 var ampoule := 0  ## 붕괴 앰플 수치 (해킹당한 K사 재생 드론)
+var curse_tag := 0  ## 붙여진 저주 부적 수치 (홍적 - 마리르)
+const CURSE_TAG_TAKEN := 0.1  ## 사용자 지정: 수치당 받는 피해량 +10%
+const CURSE_TAG_CAP := 10  ## 게임 오리지널 상한
 var slow_t := 0.0
 var _burn_t := BURN_TICK
 ## 단테 흐트러짐 (게임 오리지널, 사용자 선택): 받은 피해가 최대 체력의 60% 만큼 쌓이면 2초 동안 행동 불가,
@@ -1310,6 +1313,8 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * (1.0 - guard_amount if guard_t > 0.0 else 1.0)) * screw_mult("taken_up")))
 	if stagger_t > 0.0:
 		amount = int(round(amount * STAGGER_TAKEN))
+	if curse_tag > 0:  # 붙여진 저주 부적: 수치당 받는 피해량 +10%
+		amount = int(round(amount * (1.0 + curse_tag * CURSE_TAG_TAKEN)))
 	unhurt = false
 	if Crafting.wear(inventory, "armor"):
 		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "방어구 부서짐!", Color("#e8a040"))
@@ -1330,6 +1335,18 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 		_trigger_status("rupture")
 	if status.has("tremor") and alive:  # 진동: 맞을 때마다 흐트러짐 추가 (피해는 없음)
 		_trigger_tremor()
+	return true
+
+
+## 진동 폭발 (적이 일으킴): 걸린 진동을 그 자리에서 한 번 터뜨린다 (맞은 것과 같은 효과). 진동이 없으면 false.
+func tremor_burst() -> bool:
+	if not status.has("tremor") or not alive:
+		return false
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -46), "진동 폭발!", STATUS_COLORS["tremor"])
+	if Gfx.high:
+		Shockwave.spawn(get_parent(), global_position + Vector2(0, -10), 30.0, 0.014, 0.35)
+	Gfx.burst(get_parent(), global_position + Vector2(0, -10), STATUS_COLORS["tremor"], 12, 80.0, 0.4, 1.8)
+	_trigger_tremor()
 	return true
 
 
@@ -1416,6 +1433,7 @@ func clear_status() -> void:
 	slow_amt = 0.0
 	slow_t = 0.0
 	ampoule = 0
+	curse_tag = 0
 	stagger = 0.0
 	stagger_t = 0.0
 
@@ -1589,6 +1607,13 @@ func add_ampoule(n: int) -> void:
 	GameAudio.play("player_hurt", 0.1)
 	if hp == 0:
 		_die()
+
+
+func add_curse_tag(n: int) -> void:
+	if not alive or n <= 0:
+		return
+	curse_tag = mini(CURSE_TAG_CAP, curse_tag + n)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "저주 부적 %d" % curse_tag, Color("#f0a03a"))
 
 
 ## 이동 속도 감소 (겹치지 않고 더 센 쪽·더 긴 시간으로 갱신). 게임 오리지널 규칙.

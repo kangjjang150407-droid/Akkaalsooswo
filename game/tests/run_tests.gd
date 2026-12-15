@@ -99,7 +99,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 46, "적 46종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치 4: K사 드론·재생 드론·철공 기계·톱니 기계) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 52, "적 52종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치 10) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1280,7 +1280,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	player.clear_status()
 	player.hp = player.max_hp
 	# 완성된 철공 기계 로봇 (머리로 내려찍기 → 진동) · 완성된 톱니 기계 로봇 (톱 → 파열): 아직 미배치
-	for pair: Array in [["iron_machine", "tremor", "smash"], ["saw_machine", "rupture", "melee"]]:
+	for pair: Array in [["iron_machine", "tremor", "smash"], ["saw_machine", "rupture", "melee"], ["rose_spanner_vet", "tremor", "smash"], ["rose_spanner_shaky", "rupture", "melee"], ["nikolai", "tremor", "melee"], ["ego_hongjeok", "rupture", "melee"]]:
 		var mk: String = pair[0]
 		var unplaced := not (str(mscript.STAGES).contains(mk) or str(mscript.LIBRARY).contains(mk))
 		var mm := Enemy.create(mk, 7)
@@ -1292,6 +1292,89 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 		mm.deal_damage(player, 10)
 		_ok(unplaced and EnemyArt.frames(mk) != null and EnemyDB.get_def(mk)["attack"] == pair[2] and player.status_potency(pair[1]) > 0, "%s: 적중 → %s, 어느 스테이지에도 안 들어감" % [EnemyDB.display_name(mk), Dante.STATUS_NAMES[pair[1]]])
 		mm.queue_free()
+	player.clear_status()
+	player.hp = player.max_hp
+	var unplaced_all := ["rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok"].all(func(k: String) -> bool: return not (str(mscript.STAGES).contains(k) or str(mscript.LIBRARY).contains(k)) and EnemyArt.frames(k) != null)
+	_ok(unplaced_all, "장미스패너 공방 셋·출렁임·홍적: 그림 준비, 어느 스테이지에도 안 들어감")
+	# 떨고있는 해결사: 파열 3 + 진동 3 함께
+	var sk := Enemy.create("rose_spanner_shaky", 7)
+	en.get_parent().add_child(sk)
+	sk.set_physics_process(false)
+	player._invuln_t = 0.0
+	sk.deal_damage(player, 10)
+	_ok(player.status_potency("rupture") == 3 and player.status_potency("tremor") == 3, "떨고있는 장미스패너 해결사: 파열 3 + 진동 3")
+	sk.queue_free()
+	# 베테랑 해결사: 진동 6, 진동이 20 이상이면 진동 폭발 (진동 횟수 -1)
+	player.clear_status()
+	var vt := Enemy.create("rose_spanner_vet", 7)
+	en.get_parent().add_child(vt)
+	vt.set_physics_process(false)
+	player._invuln_t = 0.0
+	vt.deal_damage(player, 10)
+	var c_low := player.status_count("tremor")
+	player.apply_status("tremor", 14, 1)
+	player._invuln_t = 0.0
+	var c_before := player.status_count("tremor")
+	player.stagger = 0.0
+	vt.deal_damage(player, 10)  # 맞음 효과로 -1, 진동 폭발로 또 -1
+	_ok(c_low == 2 and c_before == 3 and player.status_potency("tremor") == 20 and player.status_count("tremor") == c_before + 2 - 2, "베테랑 장미스패너 해결사: 진동 6, 진동 20 이상이면 진동 폭발 (횟수 %d → %d)" % [c_before + 2 - 1, player.status_count("tremor")])
+	vt.queue_free()
+	# 니코: 자신에게도 진동 3, 5 이상이면 모두 충전으로, 충전 1당 피해량 +1%
+	player.clear_status()
+	var nk := Enemy.create("nikolai", 7)
+	en.get_parent().add_child(nk)
+	nk.set_physics_process(false)
+	var m0 := nk.damage_mult()
+	player._invuln_t = 0.0
+	nk.deal_damage(player, 10)
+	var first_ok := nk.charge == 0 and int(nk.status["tremor"]["potency"]) == 3
+	player._invuln_t = 0.0
+	nk.deal_damage(player, 10)
+	_ok(first_ok and nk.charge == 6 and not nk.status.has("tremor") and is_equal_approx(nk.damage_mult(), m0 * 1.06), "니코: 자신 진동 3 → 6 (5 이상) → 충전 6, 피해량 +6%")
+	nk.charge = 99
+	nk.apply_status("tremor", 9, 1)
+	player._invuln_t = 0.0
+	nk.deal_damage(player, 10)
+	_ok(nk.charge == Enemy.CHARGE_CAP, "니코: 충전 상한 %d" % Enemy.CHARGE_CAP)
+	nk.queue_free()
+	# 출렁임: 내려쳐서 걸린 진동을 터뜨림 (진동이 없으면 아무 일 없음)
+	player.clear_status()
+	var sl := Enemy.create("ego_slosh", 7)
+	en.get_parent().add_child(sl)
+	sl.set_physics_process(false)
+	player._invuln_t = 0.0
+	sl.deal_damage(player, 10)
+	var no_tremor := not player.status.has("tremor")
+	player.apply_status("tremor", 4, 5)
+	player._invuln_t = 0.0
+	sl.deal_damage(player, 10)
+	_ok(no_tremor and player.status_count("tremor") == 3, "출렁임: 진동을 새로 걸지 않고, 걸린 진동을 폭발 (횟수 5 → 3)")
+	sl.queue_free()
+	# 홍적 - 마리르: 저주 부적 1 (받는 피해 +10%/수치) + 대상 저주 부적 1당 피해량 +10%
+	player.clear_status()
+	player.curse_tag = 0
+	var mr := Enemy.create("ego_hongjeok_marir", 7)
+	en.get_parent().add_child(mr)
+	mr.set_physics_process(false)
+	var hits: Array = []
+	for k in 3:
+		player.hp = player.max_hp
+		player._invuln_t = 0.0
+		player.stagger = 0.0
+		var h0 := player.hp
+		mr.deal_damage(player, 30)
+		hits.append(h0 - player.hp)
+	var unplaced_m := not (str(mscript.STAGES).contains("ego_hongjeok_marir") or str(mscript.LIBRARY).contains("ego_hongjeok_marir"))
+	# 0개: 100, 1개: 100×1.1(공격)×1.1(받음)=121, 2개: 100×1.2×1.2=144 (방어 보정 전 기준이라 비율로 확인)
+	var r1 := float(hits[1]) / float(hits[0])
+	var r2 := float(hits[2]) / float(hits[0])
+	_ok(unplaced_m and EnemyArt.frames("ego_hongjeok_marir") != null and player.curse_tag == 3 and absf(r1 - 1.21) < 0.04 and absf(r2 - 1.44) < 0.04, "마리르: 저주 부적 1씩, 수치당 받는 피해 +10%% × 마리르 피해 +10%% (%d → %d → %d)" % hits)
+	player.curse_tag = 99
+	player.add_curse_tag(1)
+	_ok(player.curse_tag == Dante.CURSE_TAG_CAP, "저주 부적 상한 %d" % Dante.CURSE_TAG_CAP)
+	mr.queue_free()
+	player.clear_status()
+	_ok(player.curse_tag == 0, "정화(상태 해제)하면 저주 부적도 사라짐")
 	player.clear_status()
 	player.hp = player.max_hp
 

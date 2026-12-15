@@ -49,6 +49,8 @@ var transformed := false
 var always_aggro := false
 var dmg_bonus := 0.0   ## 피해량 증가 비율 (콩콩이파 적중 누적, 아이드 지원)
 var sp := 0            ## 적 정신력 (철공회 보스 연기 지원)
+var charge := 0  ## 충전 (니코: 진동을 바꿔 쌓음, 1당 피해량 +1%)
+const CHARGE_CAP := 20  ## 게임 오리지널 상한
 var library_death := false  ## 도서관에서 쓰러지면 노란 빛 조각으로 변해 사라진다 (사용자 지정)
 var endure_used := 0   ## 버티기 발동 횟수
 var _smoke_t := 2.0
@@ -434,6 +436,8 @@ func deal_damage(target: Node, base: int) -> bool:
 	if def.has("bleed_scale") and target.has_method("status_potency"):  # 크로머: 대상 출혈 N 당 피해량 증가
 		var bs: Array = def["bleed_scale"]
 		mult *= 1.0 + floori(int(target.status_potency("bleed")) / int(bs[0])) * float(bs[1])
+	if def.has("curse_tag_dmg") and target.get("curse_tag") != null:  # 마리르: 대상 저주 부적 1당 피해량 +10%
+		mult *= 1.0 + int(target.get("curse_tag")) * float(def["curse_tag_dmg"])
 	var dmg := int(round(base * mult))
 	var cyc_inf: Array = []
 	if def.has("inflict_cycle"):  # K사 적출직: 방패·진압봉을 번갈아 휘두른다 (맞든 안 맞든 다음 무기로)
@@ -459,10 +463,28 @@ func deal_damage(target: Node, base: int) -> bool:
 	if def.has("inflict") and target.has_method("apply_status"):  # 적중 시 상태 효과 부여 (사용자 지정)
 		var inf: Array = def["inflict"]
 		target.apply_status(inf[0], int(inf[1]), int(inf[2]))
+	if def.has("inflict_extra") and target.has_method("apply_status"):  # 둘 이상의 상태를 함께 부여
+		for ex: Array in def["inflict_extra"]:
+			target.apply_status(ex[0], int(ex[1]), int(ex[2]))
+	if def.has("self_tremor"):  # 니코: 자신에게도 진동, 5 이상이면 모두 충전으로
+		var stv: Array = def["self_tremor"]
+		apply_status("tremor", int(stv[0]), int(stv[1]))
+		var own := int(status["tremor"]["potency"]) if status.has("tremor") else 0
+		if own >= int(def.get("tremor_to_charge", 5)):
+			charge = mini(CHARGE_CAP, charge + own)
+			status.erase("tremor")
+			queue_redraw()
+			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "충전 %d" % charge, Color("#7ad8ff"))
+	if def.get("tremor_burst_on_hit", false) and target.has_method("tremor_burst"):  # 출렁임: 진동 폭발
+		target.tremor_burst()
+	if def.has("tremor_burst_at") and target.has_method("tremor_burst") and int(target.status_potency("tremor")) >= int(def["tremor_burst_at"]):
+		target.tremor_burst()  # 장미스패너 해결사: 진동이 일정 이상이면 진동 폭발
 	if not cyc_inf.is_empty() and target.has_method("apply_status"):
 		target.apply_status(cyc_inf[1], int(cyc_inf[2]), int(cyc_inf[3]))
 	if def.get("lifesteal", false):  # 황금빛의 사과/거짓 사과: 적중마다 체력 회복
 		heal_self(dmg)
+	if def.has("curse_tag_on_hit") and target.has_method("add_curse_tag"):  # 마리르: 붙여진 저주 부적
+		target.add_curse_tag(int(def["curse_tag_on_hit"]))
 	if def.has("ampoule_on_hit") and target.has_method("add_ampoule"):  # 재생 드론: 붕괴 앰플
 		target.add_ampoule(int(def["ampoule_on_hit"]))
 	if def.has("slow_on_hit") and target.has_method("apply_slow"):  # K사 드론: 이동 속도 감소
@@ -480,7 +502,7 @@ func deal_damage(target: Node, base: int) -> bool:
 
 ## 주는 피해 배율: 피해량 증가 누적 × 정신력.
 func damage_mult() -> float:
-	var m := (1.0 + dmg_bonus) * (1.0 + sp * SP_DAMAGE_STEP)
+	var m := (1.0 + dmg_bonus) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + charge * float(def.get("charge_dmg", 0.0)))
 	if crow_t > 0.0:
 		m *= 1.0 - crow_weaken
 	m *= 1.0 - weaken

@@ -31,11 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
 	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
-	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74)}
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70)}
 
 
 static func has(key: String) -> bool:
@@ -79,6 +79,18 @@ static func painter(key: String) -> Callable:
 		return _iron_machine
 	if key == "saw_machine":
 		return _saw_machine
+	if key == "rose_spanner_vet":
+		return _rose_spanner.bind(false)
+	if key == "rose_spanner_shaky":
+		return _rose_spanner.bind(true)
+	if key == "nikolai":
+		return _nikolai
+	if key == "ego_slosh":
+		return _ego_slosh
+	if key == "ego_hongjeok":
+		return _ego_hongjeok
+	if key == "ego_hongjeok_marir":
+		return _ego_marir
 	if key == "kromer2":
 		return _kromer2
 	if key == "n_mid_hammer":
@@ -1461,3 +1473,505 @@ static func _saw_machine(img: Image, pose: String) -> void:
 			_p(img, int(blade.x) + 7 + k, int(blade.y) + 3 + (k % 2) * 2, Color("#ffd870"))
 	if hurt:
 		_r(img, tx - 6, hy + 4, 4, 1, Color("#ffffff"))
+
+
+# ───────────────────────── 베테랑 장미스패너 공방 해결사 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 뒤로 넘긴 검은 머리, 감은 듯한 눈, 자주색 가죽 재킷(흰 박음질), 검은 목폴라,
+# 자주색 바지, 흰 끈 검은 운동화, 톱니바퀴가 박힌 거대한 망치(긴 손잡이, 붉은 감개). 오른쪽을 본다.
+
+const RS_JACKET := Color("#5a2438")
+const RS_JACKET_DK := Color("#3a1424")
+const RS_STITCH := Color("#d8c8d0")
+const RS_SKIN := Color("#d8c8b0")
+
+
+static func _rs_hammer(img: Image, grip: Vector2, d: Vector2) -> void:
+	# 손잡이: grip 에서 뒤로 8, 앞으로 22 → 앞 끝에 망치 머리 (d 에 수직으로 긴 상자)
+	var n := Vector2(-d.y, d.x)
+	for i in range(-8, 23):
+		var q := grip + d * i
+		_p(img, int(round(q.x)), int(round(q.y)), IM_DK)
+		var q2 := q + n
+		_p(img, int(round(q2.x)), int(round(q2.y)), Color("#3a3a3a") if not i in [-6, -5, 2, 3] else Color("#a03a2a"))
+	var hc := grip + d * 26  # 망치 머리 가운데
+	for a in range(-4, 5):
+		for b in range(-10, 11):
+			var q := hc + d * a + n * b
+			var c := IM_METAL
+			if absi(a) == 4 or absi(b) == 10:
+				c = IM_DK
+			elif a == -3:
+				c = IM_HI
+			elif (a + b) % 5 == 0:
+				c = IM_RUST
+			_p(img, int(round(q.x)), int(round(q.y)), c)
+	for g: int in [-5, 4]:  # 박힌 톱니바퀴 둘
+		var gc := hc + n * g
+		EnemyArt._ellipse(img, gc.x, gc.y, 2.6, 2.6, Color("#8a6a3a"))
+		_p(img, int(gc.x), int(gc.y), IM_DK)
+	for b: int in [-8, -3, 2, 7]:  # 바닥면 리벳
+		var q := hc + d * 4 + n * b
+		_p(img, int(round(q.x)), int(round(q.y)), IM_HI)
+
+
+## 톱날 검 (떨고있는 해결사): 긴 검은 체인톱 날, 가장자리 톱니, 가운데 금빛 홈
+static func _rs_chainsaw(img: Image, grip: Vector2, d: Vector2) -> void:
+	var n := Vector2(-d.y, d.x)
+	for i in range(-5, 3):  # 손잡이
+		var q := grip + d * i
+		_p(img, int(round(q.x)), int(round(q.y)), IM_DK)
+	for a in range(-3, 4):  # 날밑 상자
+		for b in range(-4, 5):
+			var q := grip + d * (3 + a * 0.5) + n * b
+			_p(img, int(round(q.x)), int(round(q.y)), Color("#2a2a2e"))
+	for i in range(5, 36):  # 날
+		for b in range(-3, 4):
+			var q := grip + d * i + n * b
+			var c := Color("#1c1c20")
+			if absi(b) == 3:
+				c = IM_DK if (i % 2) else Color("#4a4a50")  # 톱니
+			elif b == 0 and i > 7 and i < 33:
+				c = Color("#8a6a3a")  # 금빛 홈
+			_p(img, int(round(q.x)), int(round(q.y)), c)
+	var tip := grip + d * 36
+	_p(img, int(round(tip.x)), int(round(tip.y)), IM_DK)
+
+
+static func _rose_spanner(img: Image, pose: String, shaky: bool) -> void:
+	var gy := 60
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var hurt := pose == "hurt"
+	var top := 8 + bob
+	var cx := 40 + (-1 if hurt else 0)
+	if shaky:  # 떨고있다: 프레임마다 좌우로 1픽셀씩 흔들림
+		cx += {"rest0": -1, "rest1": 1, "walk1": -1, "raised": 1, "swing": 0, "swung": 1}.get(pose, 0) as int
+	# 다리 (자주 바지) + 검은 운동화
+	for lx in [cx - 6, cx + 1]:
+		var l := lift if lx == cx - 6 else 0
+		_r(img, lx, top + 30, 5, gy - top - 33 - l, RS_JACKET if lx > cx else RS_JACKET_DK)
+		_r(img, lx - 1, gy - 3 - l, 7, 3, Color("#1a1a1e"))
+		_r(img, lx, gy - 3 - l, 3, 1, Color("#e8e8e8"))
+		_r(img, lx - 1, gy - 1 - l, 7, 1, Color("#e8e8e8"))
+	# 몸통: 검은 목폴라 + 자주 재킷(앞섶 열림, 흰 박음질), 대각선 가방끈
+	_r(img, cx - 8, top + 12, 16, 19, RS_JACKET)
+	_r(img, cx + 6, top + 12, 2, 19, RS_JACKET_DK)
+	_r(img, cx - 2, top + 11, 5, 19, Color("#16161a"))
+	EnemyArt._ln(img, Vector2(cx - 3, top + 12), Vector2(cx - 3, top + 29), RS_STITCH)
+	EnemyArt._ln(img, Vector2(cx + 3, top + 12), Vector2(cx + 3, top + 29), RS_STITCH)
+	_r(img, cx - 8, top + 30, 16, 1, RS_STITCH)
+	EnemyArt._ln(img, Vector2(cx + 6, top + 13), Vector2(cx - 6, top + 25), Color("#6a4a2a"))
+	# 머리: 감은 눈, 뒤로 넘긴 검은 머리
+	EnemyArt._ellipse(img, cx + 0.5, top + 5.5, 4.5, 5.0, RS_SKIN)
+	_r(img, cx - 4, top, 10, 3, Color("#141418"))
+	_r(img, cx - 5, top + 1, 3, 6, Color("#141418"))
+	_r(img, cx - 1, top + 6, 2, 1, Color("#5a4a40"))
+	_r(img, cx + 2, top + 6, 2, 1, Color("#5a4a40"))
+	_r(img, cx - 2, top + 10, 6, 2, Color("#16161a"))  # 목폴라 깃
+	if shaky:  # 눈을 덮는 앞머리, 입을 가린 검은 마스크
+		_r(img, cx - 4, top + 2, 8, 4, Color("#141418"))
+		_r(img, cx + 3, top + 2, 2, 5, Color("#141418"))
+		_r(img, cx - 3, top + 7, 8, 4, Color("#16161a"))
+		_p(img, cx + 2, top + 6, Color("#e8d8c8"))  # 앞머리 사이로 보이는 눈
+	if hurt:
+		_r(img, cx - 2, top + 5, 6, 1, Color("#ffffff"))
+	if shaky:  # 톱날 검: 평소 앞쪽 아래로 늘어뜨린다
+		var tb := {
+			"raised": [Vector2(cx, top + 14), Vector2(-1, -0.45)],
+			"swing": [Vector2(cx + 10, top + 16), Vector2(1, -0.1)],
+			"swung": [Vector2(cx + 10, top + 22), Vector2(1, 0.45)],
+		}
+		var sp: Array = tb.get(pose, [Vector2(cx + 6, top + 26), Vector2(1, 0.9)])
+		var sg: Vector2 = sp[0]
+		var sd: Vector2 = (sp[1] as Vector2).normalized()
+		EnemyArt._ln(img, Vector2(cx + 7, top + 14), sg, RS_JACKET, 2)
+		EnemyArt._ln(img, Vector2(cx - 7, top + 14), sg - sd * 4, RS_JACKET_DK, 2)
+		_rs_chainsaw(img, sg, sd)
+		_r(img, int(sg.x) - 1, int(sg.y) - 1, 3, 3, Color("#16161a"))
+		if pose in ["swing", "swung"]:  # 갈리는 불꽃
+			var tip := sg + sd * 30
+			for k in 4:
+				_p(img, int(tip.x) + k, int(tip.y) - 4 + k * 2, Color("#ffd870"))
+		return
+	# 망치: 자세별 쥔 손 위치와 방향
+	var tab := {
+		"raised": [Vector2(cx - 2, top + 14), Vector2(-1, -0.35)],
+		"swing": [Vector2(cx + 10, top + 12), Vector2(1, -0.35)],
+		"swung": [Vector2(cx + 10, top + 22), Vector2(1, 0.55)],
+	}
+	var hp: Array = tab.get(pose, [Vector2(cx + 8, top + 24), Vector2(1, 0.75)])
+	var grip: Vector2 = hp[0]
+	var d: Vector2 = (hp[1] as Vector2).normalized()
+	# 두 팔 (재킷 소매 + 검은 장갑)
+	EnemyArt._ln(img, Vector2(cx + 7, top + 14), grip, RS_JACKET, 2)
+	EnemyArt._ln(img, Vector2(cx - 7, top + 14), grip - d * 5, RS_JACKET_DK, 2)
+	_rs_hammer(img, grip, d)
+	_r(img, int(grip.x) - 1, int(grip.y) - 1, 3, 3, Color("#16161a"))
+	var g2 := grip - d * 5
+	_r(img, int(g2.x) - 1, int(g2.y) - 1, 3, 3, Color("#16161a"))
+	if pose == "swung":
+		var hc := grip + d * 26
+		_blend(img, int(hc.x) - 10, int(hc.y) + 3, 20, 3, Color(0.85, 0.75, 0.4, 0.5))
+
+
+# ───────────────────────── 장미스패너 공방 대표 니코 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 회색 단발, 진홍 긴 코트(주황 테·안쪽 장미 무늬 자리), 회색 셔츠, 검은 바지·구두,
+# 끝이 벌어진 톱니 스패너(연두 빛 전구)가 달린 긴 지팡이, 손잡이에서 늘어진 검은 줄. 오른쪽을 본다.
+
+const NK_COAT := Color("#8a1a34")
+const NK_COAT_DK := Color("#5a0e22")
+const NK_TRIM := Color("#e88a3a")
+const NK_HAIR := Color("#9a9a9e")
+const NK_HAIR_DK := Color("#6a6a70")
+const NK_SHIRT := Color("#8a8a90")
+
+
+static func _nk_spanner(img: Image, grip: Vector2, d: Vector2) -> void:
+	# 손잡이 (grip 에서 뒤로 14, 앞으로 22, 붉은 갈색 나무 + 검은 감개) → 앞 끝에 벌어진 스패너 머리
+	var n := Vector2(-d.y, d.x)
+	for i in range(-14, 23):
+		var q := grip + d * i
+		_p(img, int(round(q.x)), int(round(q.y)), Color("#6a2a1e") if i % 7 != 0 else IM_DK)
+		var q2 := q + n
+		_p(img, int(round(q2.x)), int(round(q2.y)), Color("#8a3a26") if i % 7 != 0 else IM_DK)
+	var base := grip + d * 22
+	for a in range(0, 6):  # 목 상자
+		for b in range(-3, 5):
+			var q := base + d * a + n * b
+			_p(img, int(round(q.x)), int(round(q.y)), IM_DK if absi(b) == 3 or b == 4 or a == 0 else Color("#4a4640"))
+	for side: int in [-1, 1]:  # 벌어진 두 집게 (바깥쪽에 톱니)
+		for a in range(5, 17):
+			var spread := side * (3 + (a - 5) * 0.25)
+			for w in range(0, 3):
+				var q := base + d * a + n * (spread + side * w)
+				var c := Color("#4a4640") if w < 2 else IM_DK
+				_p(img, int(round(q.x)), int(round(q.y)), c)
+			if a % 2 == 0:
+				var t := base + d * a + n * (spread + side * 4)
+				_p(img, int(round(t.x)), int(round(t.y)), IM_DK)
+	var bulb := base + d * 3 + n * 2  # 연두 전구
+	_p(img, int(round(bulb.x)), int(round(bulb.y)), Color("#c8f04a"))
+	_p(img, int(round(bulb.x)) + 1, int(round(bulb.y)), Color("#e8ff9a"))
+
+
+static func _nikolai(img: Image, pose: String) -> void:
+	var gy := 90
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var hurt := pose == "hurt"
+	var top := 36 + bob
+	var cx := 40 + (-1 if hurt else 0)
+	# 긴 코트 뒷자락
+	_r(img, cx - 10, top + 14, 20, 30, NK_COAT_DK)
+	# 다리 (검은 바지) + 검은 구두
+	for lx in [cx - 5, cx + 1]:
+		var l := lift if lx == cx - 5 else 0
+		_r(img, lx, top + 30, 4, gy - top - 33 - l, Color("#1e1a1e"))
+		_r(img, lx - 1, gy - 3 - l, 6, 3, Color("#121014"))
+	# 몸통: 회색 셔츠 + 허리띠, 열린 진홍 코트 (주황 테)
+	_r(img, cx - 5, top + 12, 10, 18, NK_SHIRT)
+	_r(img, cx - 5, top + 25, 10, 1, Color("#5a3a2a"))
+	_r(img, cx - 10, top + 12, 5, 31, NK_COAT)
+	_r(img, cx + 5, top + 12, 5, 31, NK_COAT)
+	_r(img, cx - 5, top + 12, 1, 31, NK_TRIM)
+	_r(img, cx + 4, top + 12, 1, 31, NK_TRIM)
+	_r(img, cx - 10, top + 42, 20, 1, NK_TRIM)
+	_r(img, cx + 7, top + 34, 2, 3, Color("#c84a5a"))  # 안쪽 장미 무늬 자리
+	_r(img, cx - 2, top + 12, 4, 2, Color("#e8e0e0"))  # 셔츠 깃
+	# 머리: 창백한 얼굴, 회색 단발, 귀걸이
+	EnemyArt._ellipse(img, cx + 0.5, top + 6.0, 4.5, 5.0, Color("#e8dcd0"))
+	_r(img, cx - 5, top, 11, 3, NK_HAIR)
+	_r(img, cx - 6, top + 2, 3, 8, NK_HAIR)
+	_r(img, cx + 4, top + 2, 2, 6, NK_HAIR_DK)
+	_r(img, cx - 2, top + 2, 4, 2, NK_HAIR)
+	_r(img, cx - 1, top + 6, 2, 1, Color("#5a3a3a"))
+	_r(img, cx + 2, top + 6, 2, 1, Color("#5a3a3a"))
+	_p(img, cx - 5, top + 9, NK_TRIM)
+	if hurt:
+		_r(img, cx - 2, top + 5, 6, 1, Color("#ffffff"))
+	# 스패너: 평소 곧게 세워 든다
+	var tab := {
+		"raised": [Vector2(cx + 4, top + 10), Vector2(-0.8, -1)],
+		"swing": [Vector2(cx + 10, top + 14), Vector2(1, -0.3)],
+		"swung": [Vector2(cx + 10, top + 22), Vector2(1, 0.6)],
+	}
+	var sp: Array = tab.get(pose, [Vector2(cx + 9, top + 20), Vector2(0.12, -1)])
+	var grip: Vector2 = sp[0]
+	var d: Vector2 = (sp[1] as Vector2).normalized()
+	EnemyArt._ln(img, Vector2(cx + 7, top + 14), grip, NK_SHIRT, 2)
+	_nk_spanner(img, grip, d)
+	_r(img, int(grip.x) - 1, int(grip.y) - 1, 3, 3, Color("#e8dcd0"))
+	for i in 14:  # 손잡이 끝에서 늘어진 검은 줄
+		var t := i / 13.0
+		var end := grip - d * 14
+		var q := _bez(end, end + Vector2(6, 8), Vector2(cx + 4, gy - 4), t)
+		_p(img, int(q.x), int(q.y), IM_DK)
+	# 왼팔 (코트 소매)
+	EnemyArt._ln(img, Vector2(cx - 8, top + 14), Vector2(cx - 9, top + 26), NK_COAT, 2)
+	_r(img, cx - 10, top + 26, 3, 2, Color("#e8dcd0"))
+	if pose in ["swing", "swung"]:  # 진동 불꽃
+		var tip := grip + d * 36
+		for k in 4:
+			_p(img, int(tip.x) + k - 2, int(tip.y) - 3 + k * 2, Color("#e8c84a"))
+
+
+# ───────────────────────── 로보토미 E.G.O::출렁임 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 갈색 단발, 검은 눈가리개, 흰 셔츠·붉은 넥타이, 초록 점액이 흘러내리는
+# 회녹색 갑옷, 등 뒤의 옅은 하늘색 날개, 초록 점액이 뚝뚝 떨어지는 대검. 오른쪽을 본다.
+
+const SL_GOO := Color("#2ad890")
+const SL_GOO_DK := Color("#108a5a")
+const SL_GOO_HI := Color("#9affd0")
+const SL_PLATE := Color("#9ab0a8")
+const SL_PLATE_DK := Color("#5a706a")
+
+
+static func _sl_drips(img: Image, x: int, y: int, w: int, seed_v: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	for i in maxi(1, w / 3):
+		var dx := x + rng.randi_range(0, maxi(0, w - 1))
+		var ln := rng.randi_range(1, 4)
+		_r(img, dx, y, 1, ln, SL_GOO)
+		_p(img, dx, y + ln, SL_GOO_DK)
+
+
+static func _sl_sword(img: Image, grip: Vector2, d: Vector2) -> void:
+	var n := Vector2(-d.y, d.x)
+	for i in range(-4, 2):
+		var q := grip + d * i
+		_p(img, int(round(q.x)), int(round(q.y)), Color("#1a2a24"))
+	for i in range(2, 34):  # 점액에 덮인 날 (울퉁불퉁)
+		var hw := 2 + int(1.5 + sin(i * 0.9) * 1.5)
+		for b in range(-hw, hw + 1):
+			var q := grip + d * i + n * b
+			var c := SL_GOO if absi(b) < hw else SL_GOO_DK
+			if b == -hw + 1 and i % 3 != 0:
+				c = SL_GOO_HI
+			_p(img, int(round(q.x)), int(round(q.y)), c)
+		if i % 5 == 2:  # 떨어지는 방울
+			var q := grip + d * i + n * (hw + 1) + Vector2(0, 2)
+			_p(img, int(round(q.x)), int(round(q.y)), SL_GOO)
+
+
+static func _ego_slosh(img: Image, pose: String) -> void:
+	var gy := 64
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var hurt := pose == "hurt"
+	var top := 10 + bob
+	var cx := 46 + (-1 if hurt else 0)
+	# 등 뒤 옅은 날개 (반투명 하늘색 결정): 어깨 뒤에서 위로 비스듬히 펼친 작은 날개 둘씩
+	for side: int in [-1, 1]:
+		for k in 2:
+			var root := Vector2(cx + side * 9, top + 15 + k * 4)
+			var tip := root + Vector2(side * (9 - k * 2), -6 + k * 3)
+			for t in 8:
+				var q := root.lerp(tip, t / 7.0)
+				var hw := 1.6 * sin(PI * t / 7.0) + 0.4
+				_blend(img, int(q.x), int(q.y - hw), 1, int(hw * 2.0) + 1, Color(0.65, 0.95, 1.0, 0.5))
+			_p(img, int(tip.x), int(tip.y), Color(0.85, 1.0, 1.0, 0.8))
+	# 다리 (점액 덮인 갑옷 다리) + 검은 장화
+	for lx in [cx - 7, cx + 1]:
+		var l := lift if lx == cx - 7 else 0
+		_r(img, lx, top + 32, 7, gy - top - 35 - l, SL_GOO_DK)
+		_r(img, lx + 1, top + 32, 5, gy - top - 36 - l, SL_GOO)
+		_r(img, lx + 1, top + 38, 5, 5, SL_PLATE)  # 무릎 판
+		_r(img, lx + 1, top + 42, 5, 1, SL_PLATE_DK)
+		_r(img, lx, gy - 3 - l, 7, 3, Color("#141818"))
+	# 몸통: 부푼 점액 갑옷 + 가슴판 + 허리띠
+	EnemyArt._ellipse(img, cx + 0.5, top + 22.0, 11.0, 11.0, SL_GOO_DK)
+	EnemyArt._ellipse(img, cx + 0.5, top + 21.5, 10.0, 10.0, SL_GOO)
+	EnemyArt._ellipse(img, cx - 3.0, top + 18.0, 4.0, 3.0, SL_GOO_HI)
+	_r(img, cx - 5, top + 14, 11, 10, SL_PLATE)
+	_r(img, cx - 5, top + 23, 11, 1, SL_PLATE_DK)
+	_r(img, cx - 3, top + 24, 7, 4, SL_PLATE_DK)
+	_r(img, cx - 9, top + 29, 19, 2, SL_PLATE)
+	_sl_drips(img, cx - 9, top + 31, 19, 5)
+	_sl_drips(img, cx - 5, top + 24, 11, 9)
+	_r(img, cx - 11, top + 13, 6, 4, SL_PLATE)  # 어깨 판
+	_r(img, cx + 6, top + 13, 6, 4, SL_PLATE)
+	# 흰 셔츠 깃 + 붉은 넥타이
+	_r(img, cx - 2, top + 11, 5, 3, Color("#f0f0f0"))
+	_r(img, cx, top + 12, 1, 5, Color("#b02a2a"))
+	# 머리: 갈색 단발, 검은 눈가리개
+	EnemyArt._ellipse(img, cx + 0.5, top + 5.5, 4.5, 5.0, Color("#f0e4d8"))
+	_r(img, cx - 6, top - 1, 13, 4, Color("#6a5040"))
+	_r(img, cx - 6, top + 2, 3, 9, Color("#6a5040"))
+	_r(img, cx + 4, top + 2, 3, 9, Color("#5a4234"))
+	_r(img, cx - 4, top + 4, 9, 3, Color("#101014"))
+	_r(img, cx - 6, top + 9, 2, 3, SL_GOO)  # 머리끝에 묻은 점액
+	if hurt:
+		_r(img, cx - 2, top + 8, 6, 1, Color("#ffffff"))
+	# 대검: 평소 앞쪽 아래로 늘어뜨린다
+	var tab := {
+		"raised": [Vector2(cx + 2, top + 14), Vector2(-1, -0.5)],
+		"swing": [Vector2(cx + 12, top + 14), Vector2(1, -0.2)],
+		"swung": [Vector2(cx + 12, top + 22), Vector2(1, 0.55)],
+	}
+	var sp: Array = tab.get(pose, [Vector2(cx + 8, top + 28), Vector2(0.9, 0.7)])
+	var grip: Vector2 = sp[0]
+	var d: Vector2 = (sp[1] as Vector2).normalized()
+	EnemyArt._ln(img, Vector2(cx + 9, top + 16), grip, SL_GOO_DK, 2)
+	_sl_sword(img, grip, d)
+	_r(img, int(grip.x) - 1, int(grip.y) - 1, 3, 3, Color("#e8e0d8"))
+	if pose == "swung":  # 바닥에 튄 점액
+		var tip := grip + d * 30
+		_blend(img, int(tip.x) - 8, int(tip.y) + 2, 16, 3, Color(SL_GOO, 0.55))
+
+
+# ───────────────────────── 로보토미 E.G.O::홍적 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 짙은 갈색 단발과 머리띠, 그늘진 눈, 갈색 승복풍 옷(여밈 깃·검은 허리띠·넓은 바지),
+# 온몸에 붙은 주황 부적, 양 끝이 주황 장식인 긴 몽둥이(부적이 감김). 오른쪽을 본다.
+
+const HJ_ROBE := Color("#4a3426")
+const HJ_ROBE_DK := Color("#2e1e16")
+const HJ_ROBE_HI := Color("#6a4c38")
+const HJ_TAG := Color("#f0a03a")
+const HJ_TAG_DK := Color("#b8621e")
+
+
+static func _hj_tag(img: Image, x: int, y: int) -> void:
+	_r(img, x, y, 3, 2, HJ_TAG)
+	_p(img, x + 1, y, HJ_TAG_DK)
+
+
+static func _hj_staff(img: Image, grip: Vector2, d: Vector2) -> void:
+	var n := Vector2(-d.y, d.x)
+	for i in range(-22, 26):
+		var q := grip + d * i
+		var c := Color("#3a2418") if i % 5 != 0 else HJ_TAG
+		_p(img, int(round(q.x)), int(round(q.y)), c)
+		var q2 := q + n
+		_p(img, int(round(q2.x)), int(round(q2.y)), Color("#5a3a26") if i % 5 != 0 else HJ_TAG_DK)
+	for e: int in [-23, 26]:  # 양 끝 주황 장식
+		var q := grip + d * e
+		EnemyArt._ellipse(img, q.x + 0.5, q.y + 0.5, 1.8, 1.8, HJ_TAG)
+		_p(img, int(round(q.x)), int(round(q.y)), HJ_TAG_DK)
+
+
+static func _ego_hongjeok(img: Image, pose: String) -> void:
+	var gy := 72
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var hurt := pose == "hurt"
+	var top := 14 + bob
+	var cx := 40 + (-1 if hurt else 0)
+	# 넓은 바지 (발목에서 조임) + 검은 신
+	for lx in [cx - 8, cx + 1]:
+		var l := lift if lx == cx - 8 else 0
+		_r(img, lx, top + 33, 8, gy - top - 38 - l, HJ_ROBE)
+		_r(img, lx + 6, top + 33, 2, gy - top - 38 - l, HJ_ROBE_DK)
+		_r(img, lx + 1, gy - 5 - l, 6, 2, HJ_ROBE_DK)
+		_r(img, lx + 1, gy - 3 - l, 6, 3, Color("#1a1410"))
+		_hj_tag(img, lx + 1, gy - 9 - l)
+		_hj_tag(img, lx + 4, top + 38)
+	# 웃옷: 여밈 깃, 허벅지까지 오는 앞자락, 검은 허리띠
+	_r(img, cx - 9, top + 12, 18, 22, HJ_ROBE)
+	_r(img, cx + 7, top + 12, 2, 22, HJ_ROBE_DK)
+	_r(img, cx - 9, top + 12, 18, 1, HJ_ROBE_HI)
+	EnemyArt._ln(img, Vector2(cx - 4, top + 12), Vector2(cx + 4, top + 22), HJ_ROBE_DK)
+	_r(img, cx - 9, top + 23, 18, 2, Color("#121010"))
+	_r(img, cx - 1, top + 25, 2, 6, Color("#121010"))  # 늘어진 띠
+	_r(img, cx - 6, top + 26, 12, 8, HJ_ROBE_HI)  # 앞치마 자락
+	_r(img, cx - 6, top + 33, 12, 1, HJ_ROBE_DK)
+	_hj_tag(img, cx - 8, top + 15)
+	_hj_tag(img, cx + 4, top + 17)
+	_hj_tag(img, cx - 6, top + 20)
+	# 목: 셔츠 깃 + 가는 검은 넥타이
+	_r(img, cx - 2, top + 10, 5, 3, Color("#5a4234"))
+	_r(img, cx, top + 11, 1, 8, Color("#121010"))
+	# 머리: 짙은 갈색 단발, 주황 머리띠, 그늘진 눈
+	EnemyArt._ellipse(img, cx + 0.5, top + 5.5, 4.5, 5.0, Color("#e8dcd0"))
+	_r(img, cx - 5, top - 1, 11, 4, Color("#2a1e18"))
+	_r(img, cx - 5, top + 2, 2, 6, Color("#2a1e18"))
+	_r(img, cx + 4, top + 2, 2, 5, Color("#2a1e18"))
+	_r(img, cx - 4, top, 9, 1, HJ_TAG)
+	_r(img, cx - 3, top + 4, 7, 2, Color("#6a5a50"))  # 그늘진 눈
+	if hurt:
+		_r(img, cx - 2, top + 7, 6, 1, Color("#ffffff"))
+	# 왼팔 (부적 감은 소매)
+	_r(img, cx - 12, top + 13, 4, 12, HJ_ROBE)
+	_hj_tag(img, cx - 12, top + 17)
+	_r(img, cx - 12, top + 25, 3, 3, Color("#d8ccc0"))
+	# 몽둥이: 평소 세워 든다 → 예고 때 뒤로 젖히고 → 앞으로 휘두른다
+	var tab := {
+		"raised": [Vector2(cx + 8, top + 8), Vector2(-0.7, -1)],
+		"swing": [Vector2(cx + 12, top + 16), Vector2(1, -0.15)],
+		"swung": [Vector2(cx + 11, top + 22), Vector2(1, 0.7)],
+	}
+	var sp: Array = tab.get(pose, [Vector2(cx + 11, top + 20), Vector2(0.05, -1)])
+	var grip: Vector2 = sp[0]
+	var d: Vector2 = (sp[1] as Vector2).normalized()
+	EnemyArt._ln(img, Vector2(cx + 8, top + 14), grip, HJ_ROBE, 2)
+	_hj_staff(img, grip, d)
+	_r(img, int(grip.x) - 1, int(grip.y) - 1, 3, 3, Color("#d8ccc0"))
+
+
+# ───────────────────────── 로보토미 E.G.O::홍적 - 마리르 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 금테 검은 두건, 입을 가린 검은 마스크(금빛 고리), 붉은 넥타이, 짙은 줄무늬 승복풍 옷,
+# 검은 허리띠, 온몸과 얼굴에 붙은 주황 부적, 흰 맨손, 부적이 빼곡히 감긴 긴 몽둥이(양손으로 비스듬히). 오른쪽을 본다.
+
+static func _ego_marir(img: Image, pose: String) -> void:
+	var gy := 68
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var hurt := pose == "hurt"
+	var top := 12 + bob
+	var cx := 44 + (-1 if hurt else 0)
+	var robe := Color("#2e2620")
+	var robe_ln := Color("#4a3e34")
+	# 두건 뒷자락
+	_r(img, cx - 8, top + 2, 16, 18, Color("#141210"))
+	# 넓은 바지 + 검은 신
+	for lx in [cx - 8, cx + 1]:
+		var l := lift if lx == cx - 8 else 0
+		_r(img, lx, top + 32, 8, gy - top - 35 - l, robe)
+		for y in range(top + 33, gy - 3 - l, 2):
+			_p(img, lx + 2, y, robe_ln)
+		_r(img, lx + 1, gy - 3 - l, 6, 3, Color("#121010"))
+		_hj_tag(img, lx + 2, gy - 8 - l)
+		_hj_tag(img, lx + 4, top + 36)
+	# 웃옷 (줄무늬) + 허리띠
+	_r(img, cx - 8, top + 13, 16, 20, robe)
+	for x in range(cx - 7, cx + 8, 2):
+		_r(img, x, top + 14, 1, 18, robe_ln)
+	EnemyArt._ln(img, Vector2(cx - 4, top + 13), Vector2(cx + 4, top + 22), Color("#121010"))
+	_r(img, cx - 8, top + 23, 16, 2, Color("#0e0c0a"))
+	_r(img, cx - 2, top + 25, 2, 6, Color("#0e0c0a"))
+	_hj_tag(img, cx + 3, top + 15)
+	_hj_tag(img, cx - 7, top + 27)
+	_r(img, cx, top + 12, 1, 7, Color("#b8402a"))  # 넥타이
+	# 머리: 금테 검은 두건, 얼굴의 부적, 검은 마스크
+	EnemyArt._ellipse(img, cx + 0.5, top + 6.5, 4.5, 5.0, Color("#e8dcd0"))
+	_r(img, cx - 7, top - 2, 14, 4, Color("#141210"))
+	_r(img, cx - 7, top + 2, 3, 14, Color("#141210"))
+	_r(img, cx + 5, top + 2, 2, 12, Color("#141210"))
+	_r(img, cx - 6, top - 1, 12, 1, Color("#a8823a"))  # 금테
+	_r(img, cx - 2, top + 8, 7, 4, Color("#121010"))  # 마스크
+	_p(img, cx + 1, top + 9, Color("#c8a040"))
+	_hj_tag(img, cx - 3, top + 3)  # 얼굴의 부적
+	_p(img, cx + 2, top + 5, Color("#3a2a20"))
+	if hurt:
+		_r(img, cx - 2, top + 6, 6, 1, Color("#ffffff"))
+	# 왼손: 흰 맨손을 들어 올림 (부적 감은 소매)
+	_r(img, cx - 12, top + 12, 4, 9, robe)
+	_hj_tag(img, cx - 12, top + 15)
+	_r(img, cx - 13, top + 8, 4, 4, Color("#e8e4dc"))
+	_p(img, cx - 13, top + 7, Color("#e8e4dc"))
+	_p(img, cx - 11, top + 7, Color("#e8e4dc"))
+	# 몽둥이: 평소 비스듬히 아래로 → 예고 때 머리 위로 → 앞으로 내려친다
+	var tab := {
+		"raised": [Vector2(cx + 4, top + 10), Vector2(-0.8, -0.6)],
+		"swing": [Vector2(cx + 10, top + 16), Vector2(1, -0.1)],
+		"swung": [Vector2(cx + 10, top + 22), Vector2(1, 0.6)],
+	}
+	var sp: Array = tab.get(pose, [Vector2(cx + 4, top + 24), Vector2(-1, 0.55)])
+	var grip: Vector2 = sp[0]
+	var d: Vector2 = (sp[1] as Vector2).normalized()
+	EnemyArt._ln(img, Vector2(cx + 7, top + 14), grip, robe, 2)
+	_hj_staff(img, grip, d)
+	_r(img, int(grip.x) - 1, int(grip.y) - 1, 3, 3, Color("#e8e4dc"))
+	for k in range(-18, 22, 6):  # 몽둥이에 빼곡한 부적
+		var q := grip + d * k
+		_hj_tag(img, int(q.x) - 1, int(q.y) - 1)
