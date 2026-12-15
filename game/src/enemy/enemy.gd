@@ -331,6 +331,23 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 			h.telegraph = _t
 			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "섭취 — 피하세요!", Color("#ff4a4a"))
 			GameAudio.play("warn", 0.0)
+		"syringe":  # 해킹당한 K사 재생 드론: 대상이 선 자리로 주사를 던진다 (예고: 바닥에 초록 원)
+			var at := target.global_position if target else global_position + Vector2.RIGHT * 40.0
+			var h := EnemyHazard.spawn(_hazard_parent(), self, "circle", at, def["damage"], _t)
+			h.radius = 14.0
+			h.color = Color("#6aff3a")
+			h.fx_kind = "syringe"
+			h.dir = (global_position + Vector2(0, -26) - at).normalized()
+			h.length = (global_position + Vector2(0, -26) - at).length()
+		"scan":  # K사 드론: 렌즈 빛을 앞으로 길게 비춰 훑는다 (예고: 초록 띠)
+			var eye := global_position + Vector2(0, -14)
+			var h := EnemyHazard.spawn(_hazard_parent(), self, "line", eye, def["damage"], _t)
+			var aim := (target.global_position - eye) if target else to  # 렌즈 높이에서 대상 발치를 향해
+			h.dir = aim.normalized() if aim.length() > 1.0 else Vector2.RIGHT
+			h.length = float(def["hit_range"])
+			h.width = 14.0
+			h.color = Color("#5aff3a")
+			h.fx_kind = "scan"
 		"shockwave":  # 소리를 지르며 퍼지는 충격파: 예고 동안 바닥에 범위 표시
 			var h := EnemyHazard.spawn(_hazard_parent(), self, "ring", global_position, def["damage"], _t)
 			h.radius = def["hit_range"]
@@ -446,6 +463,11 @@ func deal_damage(target: Node, base: int) -> bool:
 		target.apply_status(cyc_inf[1], int(cyc_inf[2]), int(cyc_inf[3]))
 	if def.get("lifesteal", false):  # 황금빛의 사과/거짓 사과: 적중마다 체력 회복
 		heal_self(dmg)
+	if def.has("ampoule_on_hit") and target.has_method("add_ampoule"):  # 재생 드론: 붕괴 앰플
+		target.add_ampoule(int(def["ampoule_on_hit"]))
+	if def.has("slow_on_hit") and target.has_method("apply_slow"):  # K사 드론: 이동 속도 감소
+		var sl: Array = def["slow_on_hit"]
+		target.apply_slow(float(sl[0]), float(sl[1]))
 	if def.has("heal_max_pct"):  # 피에르: 적중 시 최대 체력의 일정 비율 회복
 		heal_self(maxi(1, int(round(max_hp * float(def["heal_max_pct"])))))
 	_on_hit_effects(target)

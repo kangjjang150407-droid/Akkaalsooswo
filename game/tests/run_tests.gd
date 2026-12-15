@@ -99,7 +99,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 42, "적 42종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 44, "적 44종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치: K사 드론·해킹당한 K사 재생 드론) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1224,6 +1224,63 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 
 ## 스테이지 3 미리 만든 배경·적 (아직 스테이지에 넣지 않음)
 ## 도서관 스테이지 1 미리보기 적: 피에르·잭 (스테이지에는 아직 넣지 않음)
+func _k_drone_tests(en: Enemy, player: Dante) -> void:
+	print("== K사 드론 (아직 미배치)")
+	var mscript := preload("res://src/core/main.gd")
+	var placed := str(mscript.STAGES).contains("k_drone") or str(mscript.LIBRARY).contains("k_drone")
+	_ok(not placed and EnemyArt.frames("k_drone") != null and EnemyDB.display_name("k_drone") == "K사 드론", "K사 드론: 데이터·그림 준비, 어느 스테이지에도 안 들어감")
+	var dr := Enemy.create("k_drone", 7)
+	en.get_parent().add_child(dr)
+	dr.global_position = player.global_position + Vector2(60, 0)
+	dr.set_physics_process(false)
+	player.clear_status()
+	player.slow_amt = 0.0
+	player.slow_t = 0.0
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	dr._begin_windup(player, player.global_position - dr.global_position)
+	var hz: EnemyHazard = null
+	for n: Node in dr._hazard_parent().get_children():
+		if n is EnemyHazard and (n as EnemyHazard).fx_kind == "scan":
+			hz = n
+	var covers_ok := hz != null and hz.covers(player.global_position) and not hz.covers(dr.global_position + Vector2(130, 0))
+	hz._fire()
+	_ok(covers_ok and player.hp < player.max_hp and player.status_potency("rupture") == 3 and is_equal_approx(player.slow_amt, 0.1) and is_equal_approx(player.slow_t, 3.0), "K사 드론: 렌즈 스캔 적중 → 이동 속도 10% 감소 (3초) + 파열 3")
+	player._physics_process(3.1)
+	_ok(player.slow_amt == 0.0, "K사 드론: 3초 뒤 이동 속도 회복")
+	hz.queue_free()
+	dr.queue_free()
+	player.clear_status()
+	player.hp = player.max_hp
+	# 해킹당한 K사 재생 드론: 주사 투척 → 피해량 -10%, 붕괴 앰플 2. 5 이상이면 수치 × 최대 체력 2% 고정 피해
+	var placed2 := str(mscript.STAGES).contains("k_regen_drone") or str(mscript.LIBRARY).contains("k_regen_drone")
+	_ok(not placed2 and EnemyArt.frames("k_regen_drone") != null, "해킹당한 K사 재생 드론: 데이터·그림 준비, 어느 스테이지에도 안 들어감")
+	var rd := Enemy.create("k_regen_drone", 7)
+	en.get_parent().add_child(rd)
+	rd.global_position = player.global_position + Vector2(70, 0)
+	rd.set_physics_process(false)
+	player.ampoule = 0
+	player._invuln_t = 0.0
+	rd._begin_windup(player, player.global_position - rd.global_position)
+	var sz: EnemyHazard = null
+	for n: Node in rd._hazard_parent().get_children():
+		if n is EnemyHazard and (n as EnemyHazard).fx_kind == "syringe":
+			sz = n
+	var on_target := sz != null and sz.covers(player.global_position)
+	sz._fire()
+	sz.queue_free()
+	_ok(on_target and player.hp < player.max_hp and is_equal_approx(player.damage_down, 0.1) and player.ampoule == 2, "재생 드론: 주사 적중 → 피해량 -10%, 붕괴 앰플 2")
+	player.hp = 100
+	var mh := player.max_hp
+	player.add_ampoule(2)
+	var hp4 := player.hp
+	player.add_ampoule(2)  # 2+2+2 = 6 ≥ 5 → 6 × 2% 최대 체력
+	_ok(hp4 == 100 and player.hp == 100 - int(round(6 * mh * 0.02)) and player.ampoule == 0, "붕괴 앰플: 4 까지는 피해 없음, 6 이 되는 순간 6×최대 체력 2%% = %d 고정 피해 후 0" % int(round(6 * mh * 0.02)))
+	rd.queue_free()
+	player.clear_status()
+	player.hp = player.max_hp
+
+
 func _library_preview_tests(en: Enemy, player: Dante) -> void:
 	print("== 도서관 스테이지 1: 피에르 · 잭")
 	var mscript := preload("res://src/core/main.gd")
@@ -1492,6 +1549,7 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	_ok(EnemyArt.frames("writhing_beast") != null and player.status_potency("bleed") == 3, "꿈틀거리는 짐승: 물어뜯기 적중 → 출혈 3")
 	wb.queue_free()
 	await _library_preview_tests(en, player)
+	await _k_drone_tests(en, player)
 	# 나아가려 하는 이단 심문관: 맞은 기술을 모방해 반격
 	var iq := Enemy.create("heretic_inquisitor", 7)
 	en.get_parent().add_child(iq)

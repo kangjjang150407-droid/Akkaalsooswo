@@ -25,7 +25,7 @@ const STYLE := {
 	"n_small_hammer": ["blunt", "#ff4a3a"], "n_mid_hammer": ["heavy", "#ff3a3a"], "guido": ["thrust", "#ff2a3a"],
 	"kromer": ["thrust", "#f0d060"], "kromer2": ["claw", "#ff3a3a"],
 	"four_beast": ["claw", "#ff3a3a"], "heretic_inquisitor": ["heavy", "#ff5a7a"], "writhing_beast": ["claw", "#9ae04a"],
-	"pierre": ["slash", "#ff3a4a"], "jack": ["heavy", "#c81a24"],
+	"pierre": ["slash", "#ff3a4a"], "jack": ["heavy", "#c81a24"], "k_drone": ["thrust", "#5aff3a"], "k_regen_drone": ["thrust", "#6aff3a"],
 }
 
 var style := "slash"
@@ -72,7 +72,9 @@ static func charge(parent: Node, key: String, pos: Vector2, time: float, boss: b
 static func hazard(parent: Node, kind: String, pos: Vector2, col: Color, r: float, d: Vector2 = Vector2.RIGHT, length: float = 0.0) -> EnemyAttackVfx:
 	var v := _make(parent, "hz_" + kind, col, pos, d, r, false)
 	v.life = 0.55 if kind != "nail" else 0.9
-	v.reach = r if not kind in ["line", "nail", "devour"] else length
+	v.reach = r if not kind in ["line", "nail", "devour", "scan", "syringe"] else length
+	if kind == "syringe":
+		v.life = 0.5
 	match kind:
 		"ring":
 			Sparks.burst(parent, pos, col, 16, 80.0, 180.0, 0.35, Vector2.ZERO, PI, 1.4, Vector2.ZERO, 3.0)
@@ -85,6 +87,10 @@ static func hazard(parent: Node, kind: String, pos: Vector2, col: Color, r: floa
 			Sparks.burst(parent, pos, Color(0.7, 0.62, 0.5, 0.7), 10, 20.0, 70.0, 0.5, Vector2.ZERO, PI, 2.4, Vector2(0, -20), 6.0)
 			if Gfx.high:
 				Shockwave.spawn(parent, pos, r * 1.4, 0.014, 0.35)
+		"syringe":  # 주사가 꽂히며 초록 액체가 튄다
+			Sparks.burst(parent, pos, col, 12, 50.0, 130.0, 0.4, Vector2.UP, 1.2, 1.4, Vector2(0, 240))
+		"scan":
+			Sparks.burst(parent, pos + d * length * 0.5, col, 10, 20.0, 60.0, 0.35, Vector2.ZERO, PI, 1.0, Vector2.ZERO)
 		"line", "nail", "devour":
 			Sparks.burst(parent, pos + d * length, col, 8, 60.0, 140.0, 0.3, d, 0.5, 1.3, Vector2.ZERO)
 	return v
@@ -232,6 +238,23 @@ func draw_glow(ci: CanvasItem) -> void:
 			Fx.star(ci, dir * reach * q, 10.0 * a, Color(1, 1, 1, a))
 		"hz_devour":
 			Fx.glow(ci, dir * reach * 0.5, reach * 0.5, Color(color, a * 0.25))
+		"hz_syringe":  # 주사가 꽂힌 자리: 초록 액체가 번지는 고리 + 꽂힌 주사
+			Fx.glow(ci, Vector2.ZERO, 16.0 * (1.0 - p * 0.4), Color(color, 0.6 * a))
+			Fx.ring(ci, Vector2.ZERO, 6.0 + 12.0 * Fx.ease_out(p), 2.0 * a + 0.4, Color(color, a), 0.45)
+			Fx.streak(ci, dir * 7.0, Vector2.ZERO, 2.5, Color("#d8f0e8", a))
+		"hz_scan":  # 렌즈 스캔: 초록 빛 부채가 앞으로 뻗고, 가로 주사선이 끝까지 훑고 지나간다
+			var perp := Vector2(-dir.y, dir.x)
+			var q := Fx.ease_out(minf(1.0, p * 3.0))
+			var far := dir * reach * q
+			var hw := 9.0 + 4.0 * a
+			Fx.tri(ci, Vector2.ZERO, far + perp * hw, far - perp * hw, Color(color, 0.55 * a), Color(color, 0.12 * a), Color(color, 0.12 * a))
+			Fx.streak(ci, Vector2.ZERO, far, 1.5 + 1.5 * a, Color(1, 1, 1, a))
+			for i in 5:  # 주사선
+				var f := fmod(p * 2.2 + i / 5.0, 1.0) * q
+				var w := hw * f
+				Fx.streak(ci, dir * reach * f - perp * w, dir * reach * f + perp * w, 1.2, Color(color.lightened(0.4), a * 0.9))
+			Fx.glow(ci, Vector2.ZERO, 10.0, Color(color, a))
+			Fx.star(ci, Vector2.ZERO, 8.0 * a, Color(1, 1, 1, a))
 		"hz_line":
 			var perp := Vector2(-dir.y, dir.x)
 			var w := 6.0 * a + 1.0

@@ -101,6 +101,9 @@ var damage_down := 0.0
 var gifts: Array = []  ## 거울 던전 E.G.O 기프트 (던전 안에서만)
 var freeze_hits := 0
 var frozen_t := 0.0
+var slow_amt := 0.0  ## 이동 속도 감소 비율 (K사 드론 스캔)
+var ampoule := 0  ## 붕괴 앰플 수치 (해킹당한 K사 재생 드론)
+var slow_t := 0.0
 var _burn_t := BURN_TICK
 ## 단테 흐트러짐 (게임 오리지널, 사용자 선택): 받은 피해가 최대 체력의 60% 만큼 쌓이면 2초 동안 행동 불가,
 ## 그동안 받는 피해 +50%. 초당 1씩 자연 회복, 싱클레어 '피냐타 파티'로 회복.
@@ -193,6 +196,10 @@ func _physics_process(delta: float) -> void:
 	guard_t = maxf(0.0, guard_t - delta)
 	_invuln_t = maxf(0.0, _invuln_t - delta)
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
+	if slow_t > 0.0:
+		slow_t = maxf(0.0, slow_t - delta)
+		if slow_t <= 0.0:
+			slow_amt = 0.0
 	if frozen_t > 0.0:  # 얼어붙음: 움직이지도, 공격·회피도 못 한다
 		frozen_t = maxf(0.0, frozen_t - delta)
 		velocity = Vector2.ZERO
@@ -219,7 +226,7 @@ func _physics_process(delta: float) -> void:
 		_dodge_t -= delta
 		velocity = _dodge_dir * DODGE_SPEED
 	else:
-		velocity = input * SPEED * (1.0 + Gifts.total(gifts, "speed_mult")) * screw_mult("speed_up")
+		velocity = input * SPEED * (1.0 + Gifts.total(gifts, "speed_mult")) * screw_mult("speed_up") * (1.0 - slow_amt)
 		if input.length() > 0.15:
 			facing = input.normalized()
 	move_and_slide()
@@ -1406,6 +1413,9 @@ func clear_status() -> void:
 	damage_down = 0.0
 	freeze_hits = 0
 	frozen_t = 0.0
+	slow_amt = 0.0
+	slow_t = 0.0
+	ampoule = 0
 	stagger = 0.0
 	stagger_t = 0.0
 
@@ -1555,6 +1565,36 @@ func add_stage_clear_hp() -> void:
 	hp = mini(max_hp, hp + STAGE_CLEAR_HP) if alive else hp
 	hp_changed.emit(hp, max_hp)
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -48), "최대 체력 +%d" % STAGE_CLEAR_HP, Color("#ff7a6a"))
+
+
+## 붕괴 앰플 (사용자 지정: 수치가 5 이상이면 수치 × 최대 체력의 2% 고정 피해).
+## 발동 시점은 게임 오리지널 해석: 쌓여서 5 이상이 되는 순간 터지고 수치는 0으로. 회피·가드와 상관없는 고정 피해.
+const AMPOULE_BURST := 5
+const AMPOULE_PCT := 0.02
+func add_ampoule(n: int) -> void:
+	if not alive or n <= 0:
+		return
+	ampoule += n
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "붕괴 앰플 %d" % ampoule, Color("#6aff3a"))
+	if ampoule < AMPOULE_BURST:
+		return
+	var dmg := maxi(1, int(round(ampoule * max_hp * AMPOULE_PCT)))
+	ampoule = 0
+	hp = maxi(0, hp - dmg)
+	unhurt = false
+	_hurt_flash = 0.12
+	hp_changed.emit(hp, max_hp)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -28), str(dmg), Color("#6aff3a"))
+	Gfx.burst(get_parent(), global_position + Vector2(0, -12), Color("#6aff3a"), 14, 70.0, 0.5, 2.0)
+	GameAudio.play("player_hurt", 0.1)
+	if hp == 0:
+		_die()
+
+
+## 이동 속도 감소 (겹치지 않고 더 센 쪽·더 긴 시간으로 갱신). 게임 오리지널 규칙.
+func apply_slow(v: float, duration: float) -> void:
+	slow_amt = maxf(slow_amt, clampf(v, 0.0, 0.9))
+	slow_t = maxf(slow_t, duration)
 
 
 ## 도서관에서 쓰러짐: 지금 모습이 노란 빛 조각으로 흩어진다 (되살아나면 다시 보인다)

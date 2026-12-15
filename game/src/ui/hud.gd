@@ -901,6 +901,10 @@ func status_entries() -> Array:
 	for k: String in Dante.STATUS_KINDS:
 		if player.status.has(k):
 			out.append(["%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)], Dante.STATUS_COLORS[k]])
+	if player.ampoule > 0:
+		out.append(["붕괴 앰플 %d/%d" % [player.ampoule, Dante.AMPOULE_BURST], Color("#6aff3a")])
+	if player.slow_t > 0.0:
+		out.append(["이동 속도 -%d%%" % int(round(player.slow_amt * 100.0)), Color("#5aff3a")])
 	if player.damage_down > 0.0:
 		out.append(["피해량 -%d%%" % int(round(player.damage_down * 100.0)), Color("#e8a040")])
 	if player.chain_t > 0.0:

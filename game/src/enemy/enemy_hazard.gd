@@ -93,6 +93,15 @@ func _draw() -> void:
 					var ang := TAU * i / 5.0 + 0.4
 					draw_line(Vector2.RIGHT.rotated(ang) * radius * 0.3, Vector2.RIGHT.rotated(ang) * radius * 0.2 + Vector2(0, -radius * 1.2), Color("#2a2420", a), 2.0)
 		return
+	if fx_kind == "syringe":  # 던진 주사: 예고 끝 0.3초 동안 드론 쪽에서 포물선으로 날아와, 꽂히는 순간 판정
+		var fly := 1.0 - clampf((telegraph - _t) / 0.3, 0.0, 1.0)
+		if fly > 0.0:
+			var from := dir * length
+			var q := from.lerp(Vector2.ZERO, fly) + Vector2(0, -sin(fly * PI) * 22.0)
+			var tang := (-from).normalized()
+			draw_line(q - tang * 7.0, q, Color("#d8f0e8"), 3.0)
+			draw_line(q - tang * 6.0, q - tang * 1.0, color, 1.6)
+			draw_line(q, q + tang * 3.0, Color.WHITE, 1.0)
 	var fill := Color(color.r, color.g, color.b, 0.12 + 0.18 * k)
 	var edge := Color(color.r, color.g, color.b, 0.5 + 0.4 * k)
 	match kind:

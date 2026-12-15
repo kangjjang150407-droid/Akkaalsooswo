@@ -31,11 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
 	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
-	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64)}
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64)}
 
 
 static func has(key: String) -> bool:
@@ -71,6 +71,10 @@ static func painter(key: String) -> Callable:
 		return _pierre
 	if key == "jack":
 		return _jack
+	if key == "k_drone":
+		return _k_drone
+	if key == "k_regen_drone":
+		return _k_regen_drone
 	if key == "kromer2":
 		return _kromer2
 	if key == "n_mid_hammer":
@@ -1069,3 +1073,195 @@ static func _jack(img: Image, pose: String) -> void:
 	EnemyArt._ln(img, Vector2(cx + 9, top + 14), hand, CHEF, 2)
 	_blade(img, hand + dir * 2, dir, 4, 13, 7, Color("#a8a8a8"), Color("#e0e0e0"))
 	_r(img, int(hand.x) - 2, int(hand.y) - 1, 4, 3, Color("#5a3424"))
+
+
+# ───────────────────────── K사 드론 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 짙은 청록 장갑 몸통, 앞쪽 초록 렌즈, 위쪽 초록 표시등,
+# 네 개의 회전날개(돌아가는 흐린 원판), 아래로 휜 네 개의 갈고리 다리. 오른쪽을 본다.
+
+const DR_DK := Color("#0e1a20")
+const DR_BODY := Color("#1e3a44")
+const DR_MID := Color("#2e5866")
+const DR_HI := Color("#4f8494")
+const DR_GREEN := Color("#5aff3a")
+const DR_GREEN_DK := Color("#2a9a1a")
+
+
+## 반투명 타원 (회전날개의 흐린 원판)
+static func _blend_ellipse(img: Image, cx: float, cy: float, rx: float, ry: float, c: Color, phase: float) -> void:
+	for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+		for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+			if x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
+				continue
+			var d := Vector2((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry)
+			if d.length() > 1.0:
+				continue
+			# 돌아가는 날개의 결: 각도에 따라 진하고 옅은 띠
+			var band := 0.55 + 0.45 * sin(d.angle() * 2.0 + phase)
+			var cc := Color(c, c.a * band * (0.6 + 0.4 * d.length()))
+			img.set_pixel(x, y, img.get_pixel(x, y).blend(cc))
+
+
+static func _drone_claw(img: Image, root: Vector2, tip: Vector2, bend: float) -> void:
+	var mid := (root + tip) * 0.5 + Vector2(bend, 0)
+	for pass_i in 2:  # 먼저 어두운 외곽, 그 위에 몸 색
+		for i in 24:
+			var t := i / 23.0
+			var q := _bez(root, mid, tip, t)
+			var r := lerpf(2.0, 0.5, t) + (0.7 if pass_i == 0 else 0.0)
+			EnemyArt._ellipse(img, q.x, q.y, r, r, DR_DK if pass_i == 0 else (DR_MID if t < 0.35 else DR_BODY))
+	_p(img, int(tip.x), int(tip.y), DR_DK)
+
+
+static func _k_drone(img: Image, pose: String) -> void:
+	var bob := {"rest1": 1, "walk1": -1, "raised": -1, "hurt": 2}.get(pose, 0) as int
+	var hurt := pose == "hurt"
+	var top := 14 + bob
+	var phase := {"rest0": 0.0, "rest1": 1.6, "walk1": 0.8, "raised": 2.4, "swing": 3.2, "swung": 4.0, "hurt": 4.8}.get(pose, 0.0) as float
+	var tilt := 1 if hurt else 0  # 맞으면 앞이 살짝 들림
+	# 뒤쪽 회전날개 둘 (기둥 + 흐린 원판)
+	for rx: int in [16, 42]:
+		_r(img, rx - 1, top - 5, 3, 6, DR_DK)
+		_r(img, rx, top - 5, 1, 6, DR_MID)
+	_blend_ellipse(img, 16, top - 6, 13, 3.2, Color("#2a3234", 0.85), phase)
+	_blend_ellipse(img, 42, top - 7, 13, 3.2, Color("#b8b8b8", 0.7), phase + 1.0)
+	# 갈고리 다리 넷 (뒤 둘은 어둡게)
+	_drone_claw(img, Vector2(16, top + 11), Vector2(14, top + 27), -5)
+	_drone_claw(img, Vector2(37, top + 11), Vector2(36, top + 28), -5)
+	_drone_claw(img, Vector2(23, top + 12), Vector2(20, top + 31), -6)
+	_drone_claw(img, Vector2(44, top + 12 - tilt), Vector2(42, top + 32 - tilt), -6)
+	# 몸통: 각진 상자 (아래 어둡고 위 밝은 판)
+	_r(img, 9, top + 1, 38, 12, DR_BODY)
+	_r(img, 9, top + 1, 38, 1, DR_DK)
+	_r(img, 9, top + 12, 38, 1, DR_DK)
+	_r(img, 9, top + 1, 1, 12, DR_DK)
+	_r(img, 11, top + 2, 34, 3, DR_MID)
+	_r(img, 12, top + 2, 30, 1, DR_HI)
+	_r(img, 12, top + 8, 32, 1, DR_DK)  # 장갑판 이음새
+	for x in [18, 27, 36]:
+		_r(img, x, top + 6, 1, 6, DR_DK)
+	# 위 판의 초록 표시등
+	_r(img, 22, top + 2, 8, 1, DR_GREEN)
+	_r(img, 32, top + 2, 4, 1, DR_GREEN_DK)
+	# 앞머리 (둥근 렌즈 덮개)
+	EnemyArt._ellipse(img, 48.5, top + 7.0 - tilt, 6.0, 6.5, DR_BODY)
+	EnemyArt._ellipse(img, 49.0, top + 6.0 - tilt, 4.5, 4.0, DR_MID)
+	_r(img, 44, top + 1 - tilt, 2, 12, DR_DK)
+	# 렌즈: 예고·공격 때 더 밝게
+	var lit := pose in ["raised", "swing", "swung"]
+	var lens := Color("#3a8a2a") if hurt else DR_GREEN
+	EnemyArt._ellipse(img, 50.5, top + 7.0 - tilt, 3.0, 3.0, DR_DK)
+	EnemyArt._ellipse(img, 50.5, top + 7.0 - tilt, 2.2, 2.2, lens)
+	_p(img, 50, top + 6 - tilt, Color("#e8ffd8") if not hurt else lens)
+	if lit:
+		_blend(img, 47, top + 4 - tilt, 8, 7, Color(DR_GREEN, 0.35))
+		_p(img, 54, top + 7 - tilt, Color("#d8ffc8"))
+		if pose == "swing":
+			_blend(img, 55, top + 5 - tilt, 8, 5, Color(DR_GREEN, 0.45))
+	# 옆의 작은 초록 점등
+	_p(img, 11, top + 4, DR_GREEN)
+	_p(img, 42, top + 10, DR_GREEN)
+	# 앞쪽 회전날개 둘 (몸통 위에 겹침)
+	for rx: int in [24, 50]:
+		_r(img, rx - 1, top - 3, 3, 4, DR_DK)
+	_blend_ellipse(img, 24, top - 3, 14, 3.6, Color("#c8c8c8", 0.8), phase + 2.0)
+	_blend_ellipse(img, 50, top - 4, 13, 3.4, Color("#232a2c", 0.85), phase + 3.0)
+	if hurt:  # 맞음: 장갑에 흰 섬광
+		_r(img, 20, top + 4, 6, 1, Color("#ffffff"))
+
+
+# ───────────────────────── 해킹당한 K사 재생 드론 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 둥근 짙은 청록 몸통 + 뒤의 네모난 등짐, 앞의 초록 고리 렌즈, 'K' 표시,
+# 몸 곳곳의 초록 세모 표시등, 아래로 늘어진 팔 끝의 집게, 등짐에서 팔로 이어진 검은 줄. 오른쪽을 본다.
+
+## 초록 세모 표시등 (위를 가리킴)
+static func _tri_up(img: Image, x: int, y: int) -> void:
+	_p(img, x, y, DR_GREEN)
+	_r(img, x - 1, y + 1, 3, 1, DR_GREEN)
+
+
+static func _syringe(img: Image, base: Vector2, d: Vector2) -> void:
+	var n := Vector2(-d.y, d.x)
+	for i in 8:  # 통 (초록 액체)
+		var q := base + d * i
+		_p(img, int(q.x), int(q.y), Color("#d8e8e0") if i in [0, 7] else DR_GREEN)
+		var q2 := q + n
+		_p(img, int(q2.x), int(q2.y), Color("#a8c0b8") if i in [0, 7] else DR_GREEN_DK)
+	for i in 3:  # 바늘
+		var q := base + d * (8 + i)
+		_p(img, int(q.x), int(q.y), Color("#e8f0f0"))
+
+
+static func _k_regen_drone(img: Image, pose: String) -> void:
+	var bob := {"rest1": 1, "walk1": -1, "raised": -1, "hurt": 1}.get(pose, 0) as int
+	var hurt := pose == "hurt"
+	var cx := 22
+	var cy := 26 + bob
+	# 뒤의 등짐 (네모 상자) + 세모 표시등
+	_r(img, cx + 1, cy - 22, 15, 22, DR_DK)
+	_r(img, cx + 2, cy - 21, 13, 20, DR_BODY)
+	_r(img, cx + 2, cy - 21, 13, 2, DR_MID)
+	_r(img, cx + 13, cy - 19, 2, 18, DR_DK)
+	_tri_up(img, cx + 8, cy - 16)
+	# 등짐에서 오른팔로 이어지는 검은 줄
+	for i in 48:
+		var t := i / 47.0
+		var q := _bez(Vector2(cx + 15, cy - 4), Vector2(cx + 24, cy + 8), Vector2(cx + 18, cy + 20), t)
+		_p(img, int(q.x), int(q.y), Color("#121618"))
+		_p(img, int(q.x) + 1, int(q.y), Color("#121618"))
+	# 둥근 몸통 (외곽 → 몸 → 위쪽 빛)
+	EnemyArt._ellipse(img, cx + 0.5, cy + 0.5, 14.5, 14.0, DR_DK)
+	EnemyArt._ellipse(img, cx + 0.5, cy + 0.5, 13.3, 12.8, DR_BODY)
+	EnemyArt._ellipse(img, cx - 2.0, cy - 4.0, 8.0, 6.0, DR_MID)
+	EnemyArt._ellipse(img, cx - 4.0, cy - 7.0, 3.0, 2.0, DR_HI)
+	_r(img, cx - 12, cy + 3, 26, 1, DR_DK)  # 몸통 이음새
+	# 오른쪽 어깨 둥근 덮개
+	EnemyArt._ellipse(img, cx + 11.5, cy - 6.5, 5.0, 4.5, DR_DK)
+	EnemyArt._ellipse(img, cx + 11.5, cy - 7.0, 4.0, 3.5, DR_MID)
+	# 'K' 표시 (작은 연두 획) + 밑줄
+	var kx := cx - 7
+	var ky := cy - 10
+	_r(img, kx, ky, 1, 5, LIME)
+	_p(img, kx + 1, ky + 2, LIME)
+	_p(img, kx + 2, ky + 1, LIME)
+	_p(img, kx + 3, ky, LIME)
+	_p(img, kx + 2, ky + 3, LIME)
+	_p(img, kx + 3, ky + 4, LIME)
+	_r(img, kx - 1, ky + 6, 6, 1, LIME_DK)
+	# 초록 고리 렌즈
+	var lc := Vector2(cx + 1, cy + 4)
+	var lens := Color("#3a8a2a") if hurt else DR_GREEN
+	EnemyArt._ellipse(img, lc.x + 0.5, lc.y + 0.5, 5.0, 5.0, DR_DK)
+	EnemyArt._ellipse(img, lc.x + 0.5, lc.y + 0.5, 4.0, 4.0, lens)
+	EnemyArt._ellipse(img, lc.x + 0.5, lc.y + 0.5, 2.6, 2.6, DR_DK)
+	_r(img, int(lc.x) - 1, int(lc.y) - 1, 2, 2, lens)
+	if pose in ["raised", "swing"]:
+		_blend(img, int(lc.x) - 5, int(lc.y) - 5, 11, 11, Color(DR_GREEN, 0.25))
+	_tri_up(img, cx + 1, cy - 4)
+	_tri_up(img, cx + 9, cy + 1)
+	_tri_up(img, cx + 1, cy + 11)
+	# 왼팔: 아래로 늘어진 관절 팔 + 집게
+	_r(img, cx - 9, cy + 12, 4, 10, DR_DK)
+	_r(img, cx - 8, cy + 12, 2, 10, DR_BODY)
+	_r(img, cx - 8, cy + 18, 2, 1, DR_GREEN)
+	var gp := Vector2(cx - 9, cy + 26)
+	EnemyArt._ellipse(img, gp.x, gp.y, 3.0, 3.0, DR_DK)
+	EnemyArt._ellipse(img, gp.x, gp.y - 0.5, 2.0, 2.0, DR_MID)
+	for k in 4:  # 집게 발가락
+		var a := PI * (0.15 + 0.23 * k)
+		var e := gp + Vector2(cos(a), sin(a)) * 6.0 + Vector2(0, 1)
+		EnemyArt._ln(img, gp + Vector2(cos(a), sin(a)) * 2.5, e, Color("#121618"), 2)
+	# 오른팔 (던지는 팔): 자세에 따라 각도가 바뀐다
+	var sh := Vector2(cx + 14, cy + 6)
+	var arm_d: Vector2 = ({"raised": Vector2(0.3, -1), "swing": Vector2(1, -0.1), "swung": Vector2(0.8, 0.7)}.get(pose, Vector2(0.15, 1)) as Vector2).normalized()
+	var hand := sh + arm_d * 12.0
+	EnemyArt._ln(img, sh, hand, DR_DK, 2)
+	EnemyArt._ln(img, sh + Vector2(1, 0), hand + Vector2(1, 0), DR_BODY)
+	EnemyArt._ln(img, sh + Vector2(2, 0), hand + Vector2(2, 0), DR_DK)
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 4, 3, DR_DK)
+	_r(img, int(hand.x), int(hand.y), 2, 1, DR_GREEN)
+	if pose in ["rest0", "rest1", "walk1", "raised"]:  # 주사를 쥐고 있다 (던진 뒤엔 빈손)
+		var sd := arm_d if pose == "raised" else Vector2(0.2, 1).normalized()
+		_syringe(img, hand + sd * 2.0, sd)
+	if hurt:
+		_r(img, cx - 5, cy - 2, 6, 1, Color("#ffffff"))

@@ -283,6 +283,22 @@ const DEFS := {
 		"radius": 10.0, "knock_resist": 0.6,
 		"inflict": ["bleed", 3, 2], "grieve": ["pierre", 10],
 	},
+	# K사 드론 (사용자 지정, 아직 어느 스테이지에도 넣지 않음): 렌즈로 스캔, 적중 시 대상 이동 속도 10% 감소 + 파열 3.
+	# 체력·사거리·속도 감소 지속 시간(3초)·파열 횟수 등 수치는 게임 오리지널.
+	"k_drone": {
+		"name": "K사 드론", "art": "k_drone", "hp": 150, "speed": 62.0, "damage": 10,
+		"attack": "scan", "range": 80.0, "hit_range": 104.0, "windup": 0.7, "recover": 0.9,
+		"radius": 9.0, "faction": "k_corp", "knock_resist": 0.2,
+		"inflict": ["rupture", 3, 2], "slow_on_hit": [0.1, 3.0],
+	},
+	# 해킹당한 K사 재생 드론 (사용자 지정, 아직 어느 스테이지에도 넣지 않음): 팔에서 초록 액체 주사를 던진다.
+	# 적중 시 대상 피해량 -10%, 붕괴 앰플 2. 체력·사거리·투척 범위 등 수치는 게임 오리지널.
+	"k_regen_drone": {
+		"name": "해킹당한 K사 재생 드론", "art": "k_regen_drone", "hp": 200, "speed": 46.0, "damage": 12,
+		"attack": "syringe", "range": 90.0, "hit_range": 110.0, "windup": 0.8, "recover": 1.0,
+		"radius": 9.0, "faction": "k_corp", "knock_resist": 0.3,
+		"target_dmg_down": 0.1, "ampoule_on_hit": 2,
+	},
 }
 
 

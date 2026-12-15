@@ -382,6 +382,21 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			player._show_strike("gregor", "id_gr_souschef", true)
 			GregorButcherVfx.spawn(fx, at, Vector2.RIGHT)
 		"contempt": player.try_ego_id("contempt_awe")
+		"scan", "syringe":  # K사 드론 / 해킹당한 K사 재생 드론 공격
+			var dk := "k_drone" if name == "scan" else "k_regen_drone"
+			var dr := Enemy.create(dk, 7)
+			player.get_parent().add_child(dr)
+			dr.global_position = player.global_position + Vector2(80, -10)
+			dr.set_physics_process(false)
+			player._invuln_t = 9999.0
+			dr._begin_windup(player, player.global_position - dr.global_position)
+			var h0: EnemyHazard = null
+			for n: Node in dr._hazard_parent().get_children():
+				if n is EnemyHazard:
+					h0 = n
+			if h0:
+				h0.telegraph = 0.2
+				h0._t = 0.0
 		"libdeath":  # 도서관 사망 (노란 빛 조각)
 			for e: Node in get_nodes_in_group("enemies"):
 				(e as Enemy).library_death = true
@@ -414,8 +429,10 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			player.try_rewind()
 	# 느린 화면(시간 0.12배)으로 정해진 게임 시각마다 찍는다 (렌더가 느려도 순간이 고르게 잡히게)
 	var marks := [0.03, 0.09, 0.16, 0.26, 0.4, 0.55, 0.75, 0.95]
-	if name in ["contempt", "match2", "libdeath"]:  # 긴 연출은 끝까지
+	if name in ["contempt", "match2", "libdeath"]:
 		marks = [0.05, 0.2, 0.45, 0.8, 0.99, 1.15, 1.25, 1.5]
+	if name in ["scan", "syringe"]:
+		marks = [0.03, 0.08, 0.13, 0.18, 0.22, 0.3, 0.45, 0.65]
 	Engine.time_scale = 0.12
 	var t0 := Time.get_ticks_usec()
 	for i in marks.size():
