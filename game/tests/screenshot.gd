@@ -327,7 +327,7 @@ func _run() -> void:
 
 
 func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
-	main.start_stage(0)
+	main.start_stage(int(OS.get_environment("VFX_STAGE")) if OS.has_environment("VFX_STAGE") else 0)  # 홍보 이미지용 배경 선택
 	for i in 3:
 		await physics_frame
 	main.hud.visible = false
