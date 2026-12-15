@@ -104,6 +104,11 @@ var frozen_t := 0.0
 var slow_amt := 0.0  ## 이동 속도 감소 비율 (K사 드론 스캔)
 var ampoule := 0  ## 붕괴 앰플 수치 (해킹당한 K사 재생 드론)
 var curse_tag := 0  ## 붙여진 저주 부적 수치 (홍적 - 마리르)
+var interlock := 0  ## 맞물리는 피해 수치 (T사 징수직)
+var interlock_store := 0.0  ## 맞물리는 피해로 깎아 저장해 둔 피해량
+const INTERLOCK_CUT := 0.3  ## 사용자 지정: 최종 피해의 30% 감소·저장
+const INTERLOCK_AT := 3  ## 사용자 지정: 수치 3 이 되면
+const INTERLOCK_MULT := 8.0  ## 사용자 지정: 쌓인 피해량의 8배
 const CURSE_TAG_TAKEN := 0.1  ## 사용자 지정: 수치당 받는 피해량 +10%
 const CURSE_TAG_CAP := 10  ## 게임 오리지널 상한
 var slow_t := 0.0
@@ -1315,6 +1320,10 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 		amount = int(round(amount * STAGGER_TAKEN))
 	if curse_tag > 0:  # 붙여진 저주 부적: 수치당 받는 피해량 +10%
 		amount = int(round(amount * (1.0 + curse_tag * CURSE_TAG_TAKEN)))
+	if interlock > 0:  # 맞물리는 피해: 최종 피해의 30% 를 깎아 저장
+		var cut := amount * INTERLOCK_CUT
+		interlock_store += cut
+		amount = maxi(1, int(round(amount - cut)))
 	unhurt = false
 	if Crafting.wear(inventory, "armor"):
 		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "방어구 부서짐!", Color("#e8a040"))
@@ -1434,6 +1443,8 @@ func clear_status() -> void:
 	slow_t = 0.0
 	ampoule = 0
 	curse_tag = 0
+	interlock = 0
+	interlock_store = 0.0
 	stagger = 0.0
 	stagger_t = 0.0
 
@@ -1607,6 +1618,41 @@ func add_ampoule(n: int) -> void:
 	GameAudio.play("player_hurt", 0.1)
 	if hp == 0:
 		_die()
+
+
+## 맞물리는 피해: 수치 +n. 3 이 되면 저장해 둔 피해의 8배를 한 번에 받고(고정 피해) 수치·저장량은 0.
+func add_interlock(n: int) -> void:
+	if not alive or n <= 0:
+		return
+	interlock += n
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "맞물림 %d" % mini(interlock, INTERLOCK_AT), Color("#f0b040"))
+	if interlock < INTERLOCK_AT:
+		return
+	var dmg := int(round(interlock_store * INTERLOCK_MULT))
+	interlock = 0
+	interlock_store = 0.0
+	if dmg <= 0:
+		return
+	hp = maxi(0, hp - dmg)
+	unhurt = false
+	_hurt_flash = 0.15
+	hp_changed.emit(hp, max_hp)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -28), str(dmg), Color("#f0b040"))
+	if Gfx.high:
+		Shockwave.spawn(get_parent(), global_position + Vector2(0, -10), 34.0, 0.016, 0.35)
+	Gfx.burst(get_parent(), global_position + Vector2(0, -12), Color("#f0b040"), 16, 90.0, 0.5, 2.0)
+	GameAudio.play("player_hurt", 0.0)
+	if hp == 0:
+		_die()
+
+
+## 상태 효과 위력 감소 (0 이하가 되면 사라짐)
+func reduce_status(kind: String, v: int) -> void:
+	if not status.has(kind):
+		return
+	status[kind]["potency"] = int(status[kind]["potency"]) - v
+	if int(status[kind]["potency"]) <= 0:
+		status.erase(kind)
 
 
 func add_curse_tag(n: int) -> void:

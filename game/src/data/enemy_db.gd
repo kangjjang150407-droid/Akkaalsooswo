@@ -365,6 +365,15 @@ const DEFS := {
 		"radius": 8.0, "knock_resist": 0.4,
 		"curse_tag_on_hit": 1, "curse_tag_dmg": 0.1,
 	},
+	# T사 징수직 3등급 직원 (사용자 지정, 배치 지시 없음 → 미배치): 무기를 내려쳐 맞물리는 피해 1,
+	# 대상 진동이 10 이상이면 진동 -10 하고 맞물리는 피해 1 더, 진동 3 부여, 충전을 얻음.
+	# 진동 검사를 진동 3 부여보다 먼저 하는 순서·충전 1(효과는 지정 없음)·진동 횟수 2, 체력 등 수치는 게임 오리지널.
+	"t_collector3": {
+		"name": "T사 징수직 3등급 직원", "art": "t_collector3", "hp": 380, "speed": 40.0, "damage": 20,
+		"attack": "smash", "range": 34.0, "hit_range": 22.0, "windup": 0.85, "recover": 0.9,
+		"radius": 9.0, "faction": "t_corp", "knock_resist": 0.6,
+		"interlock_on_hit": 1, "interlock_tremor": [10, 10, 1], "inflict": ["tremor", 3, 2], "charge_on_hit": 1,
+	},
 }
 
 

@@ -460,6 +460,14 @@ func deal_damage(target: Node, base: int) -> bool:
 		st_col = STATUS_COLORS.get(st_kind, st_col)
 	var tp := (target as Node2D).global_position
 	EnemyAttackVfx.hit_player(get_parent(), key, tp + Vector2(0, -10), (tp - global_position).normalized(), is_boss(), st_col)
+	if def.has("interlock_on_hit") and target.has_method("add_interlock"):  # T사 징수직: 맞물리는 피해
+		var extra_lock := 0
+		if def.has("interlock_tremor") and int(target.status_potency("tremor")) >= int(def["interlock_tremor"][0]):
+			target.reduce_status("tremor", int(def["interlock_tremor"][1]))  # 진동 10 이상: 진동 -10, 맞물리는 피해 1 더
+			extra_lock = int(def["interlock_tremor"][2])
+		target.add_interlock(int(def["interlock_on_hit"]) + extra_lock)
+	if def.has("charge_on_hit"):
+		charge = mini(CHARGE_CAP, charge + int(def["charge_on_hit"]))
 	if def.has("inflict") and target.has_method("apply_status"):  # 적중 시 상태 효과 부여 (사용자 지정)
 		var inf: Array = def["inflict"]
 		target.apply_status(inf[0], int(inf[1]), int(inf[2]))

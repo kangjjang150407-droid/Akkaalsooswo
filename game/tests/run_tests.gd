@@ -99,7 +99,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 52, "적 52종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치 10) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 53, "적 53종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치 11) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1375,6 +1375,38 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	mr.queue_free()
 	player.clear_status()
 	_ok(player.curse_tag == 0, "정화(상태 해제)하면 저주 부적도 사라짐")
+	# T사 징수직 3등급: 맞물리는 피해 (30% 감소·저장, 3 이 되면 저장량 ×8), 진동 10 이상이면 -10 하고 1 더
+	var tc := Enemy.create("t_collector3", 7)
+	en.get_parent().add_child(tc)
+	tc.set_physics_process(false)
+	var unplaced_t := not (str(mscript.STAGES).contains("t_collector3") or str(mscript.LIBRARY).contains("t_collector3")) and EnemyArt.frames("t_collector3") != null
+	player.clear_status()
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	tc.deal_damage(player, 20)  # 첫 타: 맞물림 0 이라 감소 없음 → 맞물림 1, 진동 3, 충전 1
+	var first := player.interlock == 1 and player.status_potency("tremor") == 3 and tc.charge == 1 and player.interlock_store == 0.0
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	var h1 := player.hp
+	player.take_damage(50)  # 맞물림 1: 최종 피해의 30% 감소·저장
+	var cut_ok := player.hp == h1 - 35 or player.hp == h1 - int(round(player.interlock_store / 0.3 * 0.7))
+	var stored := player.interlock_store
+	player.apply_status("tremor", 9, 1)  # 진동 3 + 9 = 12 ≥ 10
+	var keep_max := player.max_hp
+	player.max_hp = 2000
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	var h2 := player.hp
+	tc.deal_damage(player, 20)  # 진동 12 → 2, 맞물림 1+1 → 3 → 터짐
+	var hit_cut := player.interlock_store  # 터진 뒤엔 0
+	var lost := h2 - player.hp
+	player.max_hp = keep_max
+	_ok(unplaced_t and first and cut_ok and stored > 0.0 and player.interlock == 0 and hit_cut == 0.0 and player.status_potency("tremor") == 2 + 3 and player.alive and lost > int(stored * 8.0), "T사 징수직 3등급: 맞물림 1 → 받는 피해 30%% 저장(%.1f) → 진동 10 이상 적중으로 맞물림 3 → 저장량×8 피해 (총 %d)" % [stored, lost])
+	tc.queue_free()
+	player.clear_status()
+	player.hp = player.max_hp
 	player.clear_status()
 	player.hp = player.max_hp
 

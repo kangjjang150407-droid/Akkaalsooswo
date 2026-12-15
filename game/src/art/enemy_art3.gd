@@ -31,11 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
 	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
-	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70)}
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92)}
 
 
 static func has(key: String) -> bool:
@@ -91,6 +91,8 @@ static func painter(key: String) -> Callable:
 		return _ego_hongjeok
 	if key == "ego_hongjeok_marir":
 		return _ego_marir
+	if key == "t_collector3":
+		return _t_collector
 	if key == "kromer2":
 		return _kromer2
 	if key == "n_mid_hammer":
@@ -1975,3 +1977,106 @@ static func _ego_marir(img: Image, pose: String) -> void:
 	for k in range(-18, 22, 6):  # 몽둥이에 빼곡한 부적
 		var q := grip + d * k
 		_hj_tag(img, int(q.x) - 1, int(q.y) - 1)
+
+
+# ───────────────────────── T사 징수직 3등급 직원 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 황동빛 전신 갑옷(짙은 판 사이 금테), 주황 글자가 빛나는 네모난 투구,
+# 등 뒤의 원통 장비와 검은 관, 톱니바퀴가 달린 긴 자루 끝의 넓은 판 날(가장자리가 주황으로 빛남)과 반대쪽 창끝.
+
+const TC_GOLD := Color("#c8a040")
+const TC_GOLD_HI := Color("#f0d070")
+const TC_DARK := Color("#2a2018")
+const TC_GLOW := Color("#ff8a2a")
+
+
+static func _tc_weapon(img: Image, grip: Vector2, d: Vector2) -> void:
+	var n := Vector2(-d.y, d.x)
+	for i in range(-22, 20):  # 자루 (뒤쪽 끝은 창끝)
+		var q := grip + d * i
+		_p(img, int(round(q.x)), int(round(q.y)), TC_DARK)
+		var q2 := q + n
+		_p(img, int(round(q2.x)), int(round(q2.y)), TC_GOLD if i % 6 != 0 else TC_GOLD_HI)
+	var tip := grip - d * 24  # 창끝
+	EnemyArt._ln(img, tip + n * 1.5, tip - d * 4, TC_GOLD_HI)
+	EnemyArt._ln(img, tip - n * 1.0, tip - d * 4, TC_DARK)
+	for g: int in [8, 12]:  # 자루의 톱니바퀴
+		var gc := grip + d * g + n * 3
+		EnemyArt._ellipse(img, gc.x, gc.y, 2.8, 2.8, TC_DARK)
+		EnemyArt._ellipse(img, gc.x, gc.y, 1.8, 1.8, TC_GOLD)
+		_p(img, int(gc.x), int(gc.y), TC_DARK)
+	# 넓은 판 날: 자루 끝에서 자루와 거의 나란히 길게 (주황 테두리 빛)
+	var bc := grip + d * 30
+	for a in range(-16, 17):
+		var hw := 4 - int(absf(a) / 6.0)
+		for b in range(-hw - 1, hw + 2):
+			var q := bc + d * a + n * b
+			var c := TC_GOLD
+			if absi(b) == hw + 1 or absi(a) == 16:
+				c = TC_GLOW
+			elif absi(b) == hw:
+				c = TC_DARK
+			elif b == 0:
+				c = TC_GOLD_HI if a % 4 != 0 else TC_DARK
+			_p(img, int(round(q.x)), int(round(q.y)), c)
+
+
+static func _t_collector(img: Image, pose: String) -> void:
+	var gy := 90
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var hurt := pose == "hurt"
+	var top := 30 + bob
+	var cx := 54 + (-1 if hurt else 0)
+	# 등 뒤 원통 장비 + 검은 관
+	_r(img, cx - 14, top + 16, 6, 18, TC_DARK)
+	_r(img, cx - 13, top + 17, 4, 16, TC_GOLD)
+	_r(img, cx - 13, top + 17, 1, 16, TC_GOLD_HI)
+	for i in 10:
+		var q := _bez(Vector2(cx + 9, top + 14), Vector2(cx + 16, top + 22), Vector2(cx + 9, top + 30), i / 9.0)
+		_p(img, int(q.x), int(q.y), Color("#121010"))
+	# 다리: 짙은 판 + 금테, 금빛 장화
+	for lx in [cx - 8, cx + 1]:
+		var l := lift if lx == cx - 8 else 0
+		_r(img, lx, top + 33, 7, gy - top - 36 - l, TC_DARK)
+		_r(img, lx, top + 33, 1, gy - top - 36 - l, TC_GOLD)
+		_r(img, lx + 6, top + 33, 1, gy - top - 36 - l, TC_GOLD)
+		_r(img, lx, top + 42, 7, 1, TC_GOLD)
+		_r(img, lx - 1, gy - 4 - l, 9, 4, TC_GOLD)
+		_r(img, lx - 1, gy - 4 - l, 9, 1, TC_GOLD_HI)
+	# 몸통: 가슴판 겹 + 허리
+	_r(img, cx - 9, top + 13, 18, 21, TC_DARK)
+	for k in 4:
+		_r(img, cx - 8 + k, top + 15 + k * 4, 16 - k * 2, 3, TC_GOLD)
+		_r(img, cx - 8 + k, top + 15 + k * 4, 16 - k * 2, 1, TC_GOLD_HI)
+	_r(img, cx - 10, top + 12, 5, 5, TC_GOLD)  # 어깨 판
+	_r(img, cx + 5, top + 12, 5, 5, TC_GOLD)
+	# 네모난 투구 + 주황 글자
+	_r(img, cx - 7, top - 4, 15, 16, TC_DARK)
+	_r(img, cx - 6, top - 3, 13, 14, TC_GOLD)
+	_r(img, cx - 6, top - 3, 13, 1, TC_GOLD_HI)
+	_r(img, cx - 4, top - 1, 9, 10, TC_DARK)
+	var glow := TC_GLOW if not hurt else Color("#a85a1a")
+	_r(img, cx - 2, top, 5, 1, glow)
+	_r(img, cx, top + 1, 1, 6, glow)
+	_r(img, cx - 2, top + 7, 5, 1, glow)
+	for y in range(top + 1, top + 8, 2):  # 글자 옆 회로 줄
+		_p(img, cx - 3, y, TC_GOLD)
+		_p(img, cx + 3, y, TC_GOLD)
+	if hurt:
+		_r(img, cx - 5, top + 3, 4, 1, Color("#ffffff"))
+	# 무기: 평소 판 날을 뒤쪽 위로 세워 든다 → 예고 때 머리 위 → 앞으로 내려친다
+	var tab := {
+		"raised": [Vector2(cx - 2, top + 16), Vector2(-1, -0.95)],
+		"swing": [Vector2(cx + 10, top + 16), Vector2(1, -0.35)],
+		"swung": [Vector2(cx + 10, top + 22), Vector2(1, 0.5)],
+	}
+	var sp: Array = tab.get(pose, [Vector2(cx + 2, top + 24), Vector2(-0.85, -1)])
+	var grip: Vector2 = sp[0]
+	var d: Vector2 = (sp[1] as Vector2).normalized()
+	EnemyArt._ln(img, Vector2(cx + 8, top + 15), grip, TC_DARK, 2)
+	EnemyArt._ln(img, Vector2(cx - 8, top + 15), grip - d * 6, TC_DARK, 2)
+	_tc_weapon(img, grip, d)
+	_r(img, int(grip.x) - 1, int(grip.y) - 1, 3, 3, TC_GOLD_HI)
+	if pose == "swung":
+		var bc := grip + d * 40
+		_blend(img, int(bc.x) - 10, int(bc.y) + 2, 20, 3, Color(1.0, 0.6, 0.2, 0.5))
