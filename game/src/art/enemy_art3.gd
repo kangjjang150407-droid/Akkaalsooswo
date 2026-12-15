@@ -31,11 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
 	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
-	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106)}
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106), "dongrang_twist": Vector2i(116, 86), "withering_dongrang": Vector2i(120, 100)}
 
 
 static func has(key: String) -> bool:
@@ -103,6 +103,10 @@ static func painter(key: String) -> Callable:
 		return _gentleman_fairy
 	if key == "no_one_cries":
 		return _no_one_cries
+	if key == "dongrang_twist":
+		return _dongrang_twist
+	if key == "withering_dongrang":
+		return _withering_dongrang
 	if key == "kromer2":
 		return _kromer2
 	if key == "n_mid_hammer":
@@ -2658,3 +2662,198 @@ static func _no_one_cries(img: Image, pose: String) -> void:
 		EnemyArt._ellipse(img, hd.x + 0.5, hd.y + 0.5, 4.5, 4.5, NC_WOOD_DK)
 		EnemyArt._ellipse(img, hd.x, hd.y, 3.6, 3.6, Color("#8a1a10"))
 		_p(img, int(hd.x) - 1, int(hd.y) - 1, NC_TAG)
+
+
+# ───────────────────────── 동랑 1페이즈: 뒤틀림 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 네 발 짐승 — 겨자빛 네모 머리(흰 뿔, 붉은 송곳니 입)와 흰 털 갈기·짙은 잎,
+# 녹 얼룩 겨자색 망토를 두른 몸, 덩굴 감긴 앞다리, 얼룩 박힌 나무 같은 뒷다리, 술 달린 가는 꼬리,
+# 머리에서 휘날리는 짙은 초록 띠, 앞발에 묶은 밧줄 끝의 흰 꽃 덩이 철퇴(덩굴·잎·아래로 휜 낫 날). 오른쪽을 본다.
+
+const DR_MUST := Color("#b07a2a")
+const DR_MUST_DK := Color("#7a4e1a")
+const DR_RUST := Color("#8a3a1a")
+const DR_FUR := Color("#d8d4c8")
+const DR_FUR_DK := Color("#a8a498")
+const DR_VINE := Color("#2a3a1e")
+const DR_WOOD := Color("#6a3018")
+
+
+static func _dr_spots(img: Image, x: int, y: int, w: int, h: int, seed_v: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v * 977 + w * 31 + h
+	for k in maxi(2, w * h / 45):  # 불규칙한 녹 얼룩 덩어리
+		var cx := x + rng.randi_range(0, maxi(0, w - 1))
+		var cy := y + rng.randi_range(0, maxi(0, h - 1))
+		var c := DR_RUST if k % 3 else Color("#4a2410")
+		for j in rng.randi_range(2, 5):
+			var px := cx + rng.randi_range(-1, 1)
+			var py := cy + rng.randi_range(-1, 1)
+			if px >= 0 and py >= 0 and px < img.get_width() and py < img.get_height() and img.get_pixel(px, py).a > 0.5:
+				_p(img, px, py, c)
+
+
+static func _dr_flail(img: Image, c: Vector2) -> void:
+	# 흰 꽃 덩이 + 덩굴 + 잎, 아래로 휜 낫 날
+	for i in 14:
+		var t := i / 13.0
+		var q := c + Vector2(2 + t * 3, 5 + t * 9)
+		_r(img, int(q.x) - 1, int(q.y), 3 - int(t * 2), 1, Color("#3a3a3e"))
+		_p(img, int(q.x) + 1, int(q.y), Color("#8a2a1a") if i > 8 else Color("#5a5a60"))
+	for k in 8:  # 잎
+		var a := TAU * k / 8.0
+		EnemyArt._ln(img, c + Vector2.from_angle(a) * 4.0, c + Vector2.from_angle(a + 0.2) * 8.0, DR_VINE, 2)
+	EnemyArt._ellipse(img, c.x, c.y, 5.5, 5.0, DR_FUR)
+	EnemyArt._ellipse(img, c.x + 1, c.y + 1, 3.0, 2.5, DR_FUR_DK)
+	EnemyArt._ln(img, c + Vector2(-5, -1), c + Vector2(4, 3), DR_VINE)
+	EnemyArt._ln(img, c + Vector2(-2, -5), c + Vector2(1, 5), DR_VINE)
+
+
+static func _dongrang_twist(img: Image, pose: String) -> void:
+	var gy := 82
+	var bob := 1 if pose == "rest1" else 0
+	var hurt := pose == "hurt"
+	var dx := {"raised": -3, "swing": 4, "swung": 3, "hurt": -1}.get(pose, 0) as int
+	var step := 2 if pose == "walk1" else 0
+	var bx := 50 + dx
+	var by := 50 + bob
+	# 꼬리 (뒤로 길게, 끝에 술)
+	for i in 30:
+		var q := _bez(Vector2(bx - 22, by - 6), Vector2(bx - 34, by - 26), Vector2(bx - 42, by - 10), i / 29.0)
+		_r(img, int(q.x), int(q.y), 2, 1, Color("#3a2010"))
+	_r(img, bx - 44, by - 10, 3, 6, Color("#5a3018"))
+	# 뒷다리 (나무 같은 다리, 얼룩)
+	for lx: int in [bx - 18, bx - 10]:
+		var s := step if lx == bx - 18 else -step
+		_r(img, lx + s, by + 2, 5, gy - by - 4, DR_WOOD)
+		_r(img, lx + s + 3, by + 2, 2, gy - by - 4, Color("#4a200e"))
+		_r(img, lx + s - 1, gy - 3, 7, 3, Color("#3a1a0a"))
+		_dr_spots(img, lx + s, by + 2, 5, gy - by - 4, lx)
+	# 앞다리 (덩굴 감김)
+	for lx: int in [bx + 10, bx + 17]:
+		var s := -step if lx == bx + 10 else step
+		_r(img, lx + s, by + 4, 4, gy - by - 6, DR_VINE)
+		for k in range(by + 6, gy - 3, 4):
+			_r(img, lx + s - 1, k, 6, 1, Color("#3e5228"))
+		_r(img, lx + s - 1, gy - 3, 6, 3, Color("#1a2210"))
+	# 몸통 + 망토 (겨자색, 녹 얼룩, 짙은 테두리)
+	_r(img, bx - 22, by - 12, 42, 16, DR_MUST)
+	_r(img, bx - 22, by + 2, 42, 3, DR_MUST_DK)
+	_r(img, bx - 22, by - 12, 42, 1, Color("#c8963a"))
+	for x in range(bx - 22, bx + 20, 6):  # 망토 아랫단 뾰족
+		_r(img, x, by + 5, 4, 2, DR_MUST_DK)
+		_p(img, x + 1, by + 7, DR_MUST_DK)
+	_dr_spots(img, bx - 22, by - 12, 42, 16, 5)
+	# 가슴의 베이지 천 + 리본
+	_r(img, bx + 8, by - 14, 10, 16, Color("#8a6a50"))
+	_r(img, bx + 11, by - 12, 4, 2, Color("#c8b098"))
+	_r(img, bx + 12, by - 10, 2, 8, Color("#a8886a"))
+	# 휘날리는 초록 띠 (머리 뒤로)
+	for i in 26:
+		var q := _bez(Vector2(bx + 10, by - 30), Vector2(bx - 4, by - 42), Vector2(bx - 18, by - 30), i / 25.0)
+		_r(img, int(q.x), int(q.y) + int(sin(i * 0.6) * 1.5), 2, 2, DR_VINE)
+	# 머리: 흰 갈기 + 기울어진 겨자색 네모 머리 + 뿔 + 송곳니 입
+	var hx := bx + 16
+	var hy := by - 26 + (2 if hurt else 0)
+	for k in 10:  # 짙은 잎이 섞인 갈기
+		var a := TAU * k / 10.0
+		EnemyArt._ln(img, Vector2(hx, hy), Vector2(hx, hy) + Vector2.from_angle(a) * 13.0, DR_VINE, 2)
+	EnemyArt._ellipse(img, hx, hy + 2, 11.0, 11.0, DR_FUR)
+	EnemyArt._ellipse(img, hx + 2, hy + 6, 7.0, 5.0, DR_FUR_DK)
+	for y in range(-8, 7):
+		for x in range(-7, 10):
+			var q := Vector2(x, y).rotated(-0.25)
+			_p(img, hx + int(round(q.x)), hy - 2 + int(round(q.y)), DR_MUST if x < 8 else DR_MUST_DK)
+	_dr_spots(img, hx - 7, hy - 10, 17, 15, 9)
+	_r(img, hx - 1, hy - 6, 2, 3, Color("#f0ece4"))  # 뿔
+	_p(img, hx, hy - 7, Color("#f0ece4"))
+	_r(img, hx + 3, hy + 6, 7, 3, Color("#5a0a0a"))  # 벌린 입
+	for k in 3:
+		_p(img, hx + 4 + k * 2, hy + 6, Color("#f0ece4"))
+	if hurt:
+		_r(img, hx + 2, hy - 3, 3, 1, Color("#ffffff"))
+	# 밧줄 + 꽃 덩이 철퇴: 평소 앞쪽 바닥에 → 예고 때 뒤로 끌어당김 → 돌진하며 앞으로 휘두름
+	var paw := Vector2(bx + 12, by + 8)
+	var fc: Vector2 = {"raised": Vector2(bx - 8, gy - 8), "swing": Vector2(bx + 44, by - 4), "swung": Vector2(bx + 42, by + 10)}.get(pose, Vector2(bx + 36, gy - 12))
+	for i in 20:
+		var q := _bez(paw, (paw + fc) * 0.5 + Vector2(0, 8), fc, i / 19.0)
+		_p(img, int(q.x), int(q.y), Color("#c8b898") if i % 2 else Color("#8a7a5a"))
+	_dr_flail(img, fc)
+
+
+# ───────────────────────── 동랑 2페이즈: 개화 E.G.O::마름 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 겨자빛 네모 머리(흰 뿔 둘), 녹 얼룩 겨자색 겉옷, 흰 앞치마와 검은 리본, 꼬인 밧줄,
+# 검은 장화, 밧줄을 감은 커다란 나무 쟁기(검은 쇠 보습). 오른쪽을 본다.
+
+static func _dr_plough(img: Image, grip: Vector2, d: Vector2) -> void:
+	var n := Vector2(-d.y, d.x)
+	for i in range(-12, 40):  # 굵은 나무 자루
+		var q := grip + d * i
+		_r(img, int(round(q.x)), int(round(q.y)), 2, 2, Color("#4a3428") if i % 7 else Color("#2a1a12"))
+	var head := grip + d * 40.0
+	for i in range(-8, 10):  # 가로 나무 틀
+		var q := head + n * i
+		_r(img, int(round(q.x)), int(round(q.y)), 2, 2, Color("#5a4030"))
+	for i in 3:  # 틀의 세로 살
+		var a := head + n * (-5 + i * 5)
+		EnemyArt._ln(img, a, a - d * 5.0, Color("#3a2a20"), 2)
+	# 검은 쇠 보습 (넓적하고 끝이 휜 날)
+	for i in 20:
+		var t := i / 19.0
+		var c := head + d * (2 + i) + n * (-7 + t * 9)
+		var hw := int(round(lerpf(8.0, 0.0, t * t)))
+		for s in range(-hw, hw + 1):
+			var q := c + n * s
+			_p(img, int(round(q.x)), int(round(q.y)), Color("#3a3a3e") if s > -hw else Color("#6a6a70"))
+	for i in 10:  # 감긴 밧줄
+		var q := grip + d * (6 + i) + n * (1 if i % 2 else -1)
+		_p(img, int(round(q.x)), int(round(q.y)), Color("#c8b898"))
+
+
+static func _withering_dongrang(img: Image, pose: String) -> void:
+	var gy := 96
+	var bob := 1 if pose == "rest1" else 0
+	var lift := 1 if pose == "walk1" else 0
+	var hurt := pose == "hurt"
+	var cx := 40 + (-1 if hurt else 0)
+	var top := 40 + bob
+	# 장화 + 다리
+	for lx: int in [cx - 7, cx + 1]:
+		var l := lift if lx == cx - 7 else 0
+		_r(img, lx, top + 38, 6, gy - top - 38 - l, Color("#2a2a2e"))
+		_r(img, lx, gy - 3 - l, 7, 3, Color("#141418"))
+	# 겉옷 + 흰 앞치마
+	_r(img, cx - 11, top + 12, 22, 26, DR_MUST)
+	_r(img, cx + 8, top + 12, 3, 26, DR_MUST_DK)
+	_r(img, cx - 11, top + 12, 22, 1, Color("#c8963a"))
+	_dr_spots(img, cx - 11, top + 12, 22, 26, 3)
+	_r(img, cx - 5, top + 16, 10, 25, Color("#e8e4dc"))
+	_r(img, cx + 3, top + 16, 2, 25, Color("#c0bcb4"))
+	_r(img, cx - 2, top + 13, 4, 3, Color("#1a1210"))  # 검은 리본
+	_r(img, cx, top + 16, 1, 6, Color("#1a1210"))
+	for k in 12:  # 꼬인 밧줄 (양쪽)
+		_p(img, cx - 8 + (k % 2), top + 13 + k * 2, Color("#c8b898"))
+		_p(img, cx + 7 - (k % 2), top + 13 + k * 2, Color("#c8b898"))
+	# 머리: 기울어진 겨자색 네모 + 흰 뿔 둘
+	for y in range(-9, 8):
+		for x in range(-8, 9):
+			var q := Vector2(x, y).rotated(0.12)
+			_p(img, cx + int(round(q.x)), top + 2 + int(round(q.y)), DR_MUST if x < 6 else DR_MUST_DK)
+	_dr_spots(img, cx - 8, top - 7, 17, 17, 7)
+	for hx: int in [cx - 3, cx + 4]:
+		_r(img, hx, top - 2, 2, 3, Color("#f0ece4"))
+		_p(img, hx + 1, top - 3, Color("#f0ece4"))
+	if hurt:
+		_r(img, cx - 2, top + 3, 5, 1, Color("#ffffff"))
+	# 왼팔 (뒤)
+	_r(img, cx - 14, top + 14, 4, 14, DR_MUST)
+	# 쟁기: 평소 앞쪽으로 비스듬히 세워 듦 → 예고 때 머리 위로 → 앞으로 내리찍음
+	var tab := {
+		"raised": [Vector2(cx + 4, top + 8), Vector2(-0.2, -1)],
+		"swing": [Vector2(cx + 12, top + 14), Vector2(1, -0.15)],
+		"swung": [Vector2(cx + 12, top + 18), Vector2(1, 0.55)],
+	}
+	var sp: Array = tab.get(pose, [Vector2(cx + 12, top + 20), Vector2(0.95, -0.3)])
+	var grip: Vector2 = sp[0]
+	EnemyArt._ln(img, Vector2(cx + 9, top + 14), grip, DR_MUST, 3)
+	_dr_plough(img, grip, (sp[1] as Vector2).normalized())
+	_r(img, int(grip.x) - 1, int(grip.y) - 1, 3, 3, Color("#3a2a20"))

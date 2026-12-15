@@ -525,6 +525,9 @@ func deal_damage(target: Node, base: int) -> bool:
 		heal_self(dmg)
 	if def.has("curse_tag_on_hit") and target.has_method("add_curse_tag"):  # 마리르: 붙여진 저주 부적
 		target.add_curse_tag(int(def["curse_tag_on_hit"]))
+	if def.has("mark_on_hit") and target.has_method("add_mark"):  # 동랑: 텅 빈 징표 / 씨앗 (효과 미정, 수치만)
+		var mk: Array = def["mark_on_hit"]
+		target.add_mark(str(mk[0]), int(mk[1]))
 	if def.has("bloom_on_hit") and target.has_method("add_bloom"):  # 개화 E.G.O::동백: 개화 (5 이상이면 사망)
 		target.add_bloom(int(def["bloom_on_hit"]))
 	if def.has("ampoule_on_hit") and target.has_method("add_ampoule"):  # 재생 드론: 붕괴 앰플
@@ -799,7 +802,7 @@ func take_hit(amount: int, dir: Vector2) -> void:
 			DamageNumber.spawn(fx, global_position + Vector2(0, -42), "받는 피해 +100%", Color("#ff6a5a"))
 		GameAudio.play("heal", 0.0)
 		return
-	if hp == 0:
+	if hp == 0 or _phase_due():
 		if def.has("transform_into") and not transformed:
 			_begin_transform()
 		else:
@@ -895,7 +898,9 @@ func _trigger_status_dmg(dmg: int, col: Color) -> void:
 		return
 	hp = maxi(0, hp - _absorb(dmg))
 	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-5, 5), -24), str(dmg), col)
-	if hp == 0:
+	if _phase_due():
+		_begin_transform()
+	elif hp == 0:
 		if def.has("endure") and endure_used < int(def["endure"]):
 			hp = 1
 		elif def.has("transform_into") and not transformed:
@@ -1010,12 +1015,17 @@ func _try_spawn_minion() -> void:
 
 # ───────────────── 황금빛의 사과 → 거짓 사과 ─────────────────
 
+## 동랑 뒤틀림: 체력이 phase_at 이하가 되면 그 아래로 내려가지 않고 페이즈 변경 (사용자 지정)
+func _phase_due() -> bool:
+	return def.has("phase_at") and def.has("transform_into") and not transformed and hp <= int(def["phase_at"])
+
+
 func _begin_transform() -> void:
 	state = State.TRANSFORM
 	_t = 0.6
 	GameAudio.play("transform", 0.0)
 	_alert.visible = false
-	hp = 1
+	hp = int(def.get("phase_at", 1))  # 여우비 등: 1 / 동랑: 100 에서 멈춘다
 
 
 func _finish_transform() -> void:

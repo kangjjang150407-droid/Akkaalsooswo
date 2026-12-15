@@ -104,7 +104,8 @@ var frozen_t := 0.0
 var slow_amt := 0.0  ## 이동 속도 감소 비율 (K사 드론 스캔)
 var ampoule := 0  ## 붕괴 앰플 수치 (해킹당한 K사 재생 드론)
 var bloom := 0  ## 개화 수치 (개화 E.G.O::동백). 5 이상이면 사망
-var bloom_dead := false  ## 마지막 사망이 개화였는가 (도서관에서 빛 조각 연출과 겹치지 않게)
+var marks := {}  ## 동랑이 거는 표식 수치: empty_mark 텅 빈 징표(수치당 받는 피해 +1%), seed 씨앗(5 이상이면 사망)
+var bloom_dead := false  ## 마지막 사망이 개화·씨앗이었는가 (도서관에서 빛 조각 연출과 겹치지 않게)
 var curse_tag := 0  ## 붙여진 저주 부적 수치 (홍적 - 마리르)
 var interlock := 0  ## 맞물리는 피해 수치 (T사 징수직)
 var interlock_store := 0.0  ## 맞물리는 피해로 깎아 저장해 둔 피해량
@@ -1320,6 +1321,8 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * (1.0 - guard_amount if guard_t > 0.0 else 1.0)) * screw_mult("taken_up")))
 	if stagger_t > 0.0:
 		amount = int(round(amount * STAGGER_TAKEN))
+	if int(marks.get("empty_mark", 0)) > 0:  # 텅 빈 징표: 수치당 받는 피해량 +1%
+		amount = int(round(amount * (1.0 + int(marks["empty_mark"]) * EMPTY_MARK_TAKEN)))
 	if curse_tag > 0:  # 붙여진 저주 부적: 수치당 받는 피해량 +10%
 		amount = int(round(amount * (1.0 + curse_tag * CURSE_TAG_TAKEN)))
 	if interlock > 0:  # 맞물리는 피해: 최종 피해의 30% 를 깎아 저장
@@ -1470,6 +1473,7 @@ func clear_status() -> void:
 	slow_t = 0.0
 	ampoule = 0
 	bloom = 0
+	marks.clear()
 	curse_tag = 0
 	interlock = 0
 	interlock_store = 0.0
@@ -1629,6 +1633,38 @@ func add_stage_clear_hp() -> void:
 ## 개화 (사용자 지정): 수치가 5 이상이면 사망, 동백꽃들로 뒤덮인다.
 ## 수치가 줄어들거나 사라지는 규칙은 지정되지 않아 상태 초기화·부활 때만 0 이 된다 (게임 오리지널 처리).
 const BLOOM_DEATH := 5
+const MARK_NAMES := {"empty_mark": "텅 빈 징표", "seed": "씨앗"}
+const MARK_COLORS := {"empty_mark": Color("#c8c0d8"), "seed": Color("#8ac84a")}
+
+
+const EMPTY_MARK_TAKEN := 0.01  ## 텅 빈 징표: 수치당 받는 피해량 +1% (사용자 지정)
+const SEED_DEATH := 5  ## 씨앗: 수치가 5 이상이면 사망 (사용자 지정)
+
+
+## 텅 빈 징표 / 씨앗 (동랑, 사용자 지정). 줄어드는 규칙은 지정되지 않아 상태 초기화·부활 때만 0 (게임 오리지널 처리)
+func add_mark(kind: String, n: int) -> void:
+	if not alive or n <= 0 or not MARK_NAMES.has(kind):
+		return
+	marks[kind] = int(marks.get(kind, 0)) + n
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "%s %d" % [MARK_NAMES[kind], marks[kind]], MARK_COLORS[kind])
+	if kind == "seed" and int(marks["seed"]) >= SEED_DEATH:
+		_special_death("tree")
+
+
+## 개화·씨앗 사망: 서 있던 모습 위로 동백꽃이 덮이거나 나무가 자라난다
+func _special_death(kind: String) -> void:
+	var tex := _sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame) if _sprite.sprite_frames != null else null
+	if kind == "tree":
+		TreeDeathVfx.spawn(get_parent(), global_position, tex, _sprite.position + _sprite.offset, _sprite.flip_h)
+	else:
+		BloomDeathVfx.spawn(get_parent(), global_position, tex, _sprite.position + _sprite.offset, _sprite.flip_h)
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -52), "만개", BloomDeathVfx.PETAL)
+	bloom_dead = true
+	hp = 0
+	unhurt = false
+	hp_changed.emit(hp, max_hp)
+	_die()
+	_sprite.visible = false  # 쓰러지는 모습 대신, 연출이 서 있던 모습을 그대로 그린다
 
 
 func add_bloom(n: int) -> void:
@@ -1639,16 +1675,7 @@ func add_bloom(n: int) -> void:
 	if bloom < BLOOM_DEATH:
 		return
 	bloom = 0
-	var tex := _sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame) if _sprite.sprite_frames != null else null
-	BloomDeathVfx.spawn(get_parent(), global_position, tex, _sprite.position + _sprite.offset, _sprite.flip_h)
-	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -52), "만개", BloomDeathVfx.PETAL)
-	bloom_dead = true
-	hp = 0
-	unhurt = false
-	hp_changed.emit(hp, max_hp)
-	_die()
-	# 쓰러지는 모습 대신, 연출이 서 있던 모습을 그대로 그리다가 꽃으로 덮는다
-	_sprite.visible = false
+	_special_death("bloom")
 
 
 const AMPOULE_BURST := 5
@@ -1733,6 +1760,7 @@ func revive() -> void:
 	alive = true
 	_sprite.visible = true
 	bloom = 0
+	marks.clear()
 	bloom_dead = false
 	hp = max_hp
 	status.clear()

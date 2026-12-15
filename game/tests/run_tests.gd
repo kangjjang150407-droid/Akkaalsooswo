@@ -99,7 +99,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 58, "적 58종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치 16) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 60, "적 60종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치 18) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1442,7 +1442,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	for th: String in ["fairy_grotto", "talisman_hall"]:
 		_ok(Stage3Art.has(th) and StageArt.tileset(th) != null and StageArt.prop_kinds(th).size() > 0 and not str(mscript.STAGES).contains(th) and not str(mscript.LIBRARY).contains(th), "배경 %s (이름 미정): 그림 준비, 스테이지에 연결 안 함" % th)
 	var unplaced_new := true
-	for k: String in ["ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries"]:
+	for k: String in ["ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang"]:
 		if str(mscript.STAGES).contains(k) or str(mscript.LIBRARY).contains(k) or EnemyArt.frames(k) == null:
 			unplaced_new = false
 	_ok(unplaced_new, "동백(여우비·동백)·신사 요정·누구도 울지 않도록: 그림 있음, 어느 스테이지에도 안 들어감")
@@ -1520,6 +1520,62 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	nc.deal_damage(player, 1)
 	_ok(player.curse_tag == 1 and player.status_potency("rupture") == 3 and EnemyDB.get_def("no_one_cries")["attack"] == "smash", "누구도 울지 않도록: 내리치기 적중 → 저주 부적 1 + 파열 3")
 	nc.queue_free()
+	player.clear_status()
+	player.hp = player.max_hp
+	# 동랑 뒤틀림: 돌진 적중 → 텅 빈 징표 1 + 출혈 3. 체력 100 이하면 100 에서 멈추고 개화 E.G.O::마름으로
+	var dgr := Enemy.create("dongrang_twist", 13)
+	en.get_parent().add_child(dgr)
+	dgr.set_physics_process(false)
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	dgr.deal_damage(player, 1)
+	var mark_ok := int(player.marks.get("empty_mark", 0)) == 1 and player.status_potency("bleed") == 3
+	dgr.take_hit(dgr.max_hp - 150, Vector2.RIGHT)
+	var still := dgr.state != Enemy.State.TRANSFORM and dgr.hp == 150
+	dgr.take_hit(9999, Vector2.RIGHT)
+	var held_dr := dgr.hp == 100 and dgr.state == Enemy.State.TRANSFORM
+	dgr._finish_transform()
+	_ok(mark_ok and still and held_dr and dgr.key == "withering_dongrang" and dgr.hp == dgr.max_hp, "동랑 뒤틀림: 적중 → 텅 빈 징표 1 + 출혈 3, 체력 100 이하 피해는 100 에서 멈추고 개화 E.G.O::마름으로")
+	# 텅 빈 징표: 수치당 받는 피해량 +1%
+	player.clear_status()
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	var hp_a := player.hp
+	player.take_damage(50)
+	var base_loss := hp_a - player.hp
+	player.hp = player.max_hp
+	player.marks["empty_mark"] = 10
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	player.take_damage(50)
+	var marked_loss := player.max_hp - player.hp
+	_ok(marked_loss == int(round(base_loss * 1.1)) and marked_loss > base_loss, "텅 빈 징표 10: 받는 피해 +10%% (%d → %d)" % [base_loss, marked_loss])
+	# 마름: 적중 → 씨앗 1 + 출혈, 씨앗 5 면 사망 (나무 연출)
+	player.clear_status()
+	player.hp = player.max_hp
+	var seed_ok := true
+	for i in 4:
+		player._invuln_t = 0.0
+		player.stagger = 0.0
+		dgr.deal_damage(player, 1)
+		seed_ok = seed_ok and int(player.marks.get("seed", 0)) == i + 1 and player.alive
+	var bleed_ok := player.status.has("bleed")
+	var trees0 := 0
+	for c: Node in player.get_parent().get_children():
+		if c is TreeDeathVfx:
+			trees0 += 1
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	dgr.deal_damage(player, 1)
+	var trees1 := 0
+	for c: Node in player.get_parent().get_children():
+		if c is TreeDeathVfx:
+			trees1 += 1
+	_ok(seed_ok and bleed_ok and not player.alive and trees1 == trees0 + 1 and player.bloom_dead, "개화 E.G.O::마름: 적중마다 씨앗 +1·출혈, 씨앗 5 에 사망 + 나무가 자라나는 연출")
+	player.revive()
+	_ok(player.alive and player.marks.is_empty() and player._sprite.visible, "씨앗 사망 후 되살아나면 씨앗·징표 0")
+	dgr.queue_free()
 	player.clear_status()
 	player.hp = player.max_hp
 	player.clear_status()

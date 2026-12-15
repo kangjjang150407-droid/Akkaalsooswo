@@ -905,6 +905,8 @@ func status_entries() -> Array:
 		out.append(["맞물림 %d/%d" % [player.interlock, Dante.INTERLOCK_AT], Color("#f0b040")])
 	if player.curse_tag > 0:
 		out.append(["저주 부적 %d" % player.curse_tag, Color("#f0a03a")])
+	for mk: String in player.marks:
+		out.append(["%s %d" % [Dante.MARK_NAMES[mk], player.marks[mk]] + ("/%d" % Dante.SEED_DEATH if mk == "seed" else " (받는 피해 +%d%%)" % player.marks[mk]), Dante.MARK_COLORS[mk]])
 	if player.bloom > 0:
 		out.append(["개화 %d/%d" % [player.bloom, Dante.BLOOM_DEATH], BloomDeathVfx.PETAL])
 	if player.ampoule > 0:
