@@ -993,6 +993,169 @@ def song_holy_corrupt():
     return soft_limit(normalize(y, 1.0), 1.3), L
 
 
+# ------------------------------------------------------------------ 스테이지 4 보스 전용 곡
+def gayageum(m, dur, vel=1.0, bend=0.0, vib=0.0):
+    """뜯는 현 (가야금 느낌): 밝게 뜯고 빨리 사그라든다. bend = 끝에서 반음 단위로 밀어 올림, vib = 떨림(농현)."""
+    n = int(dur * SR)
+    tt = np.arange(n) / SR
+    f = mtof(m) * 2 ** ((bend * np.clip((tt - 0.12) / max(dur - 0.12, 0.01), 0, 1)) / 12)
+    f = f * (1 + vib * np.sin(2 * np.pi * 5.5 * tt) * np.clip(tt / 0.3, 0, 1))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    s = np.zeros(n)
+    for h, a, tau in ((1, 1.0, 1.2), (2, 0.55, 0.5), (3, 0.3, 0.3), (4, 0.18, 0.2), (5, 0.1, 0.12)):
+        s += a * np.sin(h * ph) * env_exp(n, tau)
+    s += fft_filter(noise(n), lo=2000, hi=7000) * env_exp(n, 0.006) * 0.25
+    return s * env_adsr(n, a=0.002, d=0.05, s=1.0, r=0.05) * vel
+
+
+def flute(m, dur, vel=1.0, bend_in=0.0, vib=0.012, breath=0.12):
+    """대나무 피리 (대금 느낌): 숨소리 섞인 사인, 늦게 들어오는 떨림, 음 머리에서 아래→제자리로 꺾어 올림."""
+    n = int(dur * SR)
+    tt = np.arange(n) / SR
+    f = mtof(m) * 2 ** ((-bend_in * np.exp(-tt / 0.08)) / 12) * (1 + vib * np.sin(2 * np.pi * 5.0 * tt) * np.clip((tt - 0.2) / 0.4, 0, 1))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    s = np.sin(ph) + 0.22 * np.sin(2 * ph) + 0.06 * np.sin(3 * ph)
+    s += fft_filter(noise(n), lo=mtof(m) * 0.8, hi=mtof(m) * 4) * breath
+    return s * env_adsr(n, a=0.06, d=0.1, s=0.85, r=min(0.25, dur * 0.3)) * vel
+
+
+def janggu(kind="deong", vel=1.0):
+    """장구 느낌 북: deong = 양편(낮게 둥), kung = 북편, deok = 채편(딱)."""
+    n = int(0.4 * SR)
+    tt = np.arange(n) / SR
+    if kind == "deok":
+        s = fft_filter(noise(n), lo=1800, hi=6000) * env_exp(n, 0.02) + np.sin(2 * np.pi * 420 * tt) * env_exp(n, 0.03) * 0.5
+    else:
+        f0 = 95 if kind == "kung" else 120
+        f = f0 * (1 + 0.4 * np.exp(-tt / 0.02))
+        s = np.sin(2 * np.pi * np.cumsum(f) / SR) * env_exp(n, 0.16)
+        if kind == "deong":
+            s += fft_filter(noise(n), lo=1800, hi=6000) * env_exp(n, 0.02) * 0.6
+    return s * vel
+
+
+def strings(ms, dur, vel=1.0, cutoff=2600, trem=0.0):
+    """현악 합주: 여러 겹 톱니파, 천천히 부풀고, trem>0 이면 활을 빠르게 떠는 트레몰로(퍼덕임)."""
+    s = pad(ms, dur, cutoff=cutoff, vel=vel, detune=0.08)
+    if trem > 0:
+        tt = np.arange(len(s)) / SR
+        s *= 0.55 + 0.45 * np.abs(np.sin(np.pi * trem * tt))
+    return s
+
+
+def song_camellia():
+    """4-18 동백 (결투 → 알싸한 꽃향기): '알싸한 꽃향기가 느껴지는' 곡 (사용자 요청, 작곡은 게임 오리지널).
+    E 단조 5음 음계, 느린 12/8 (72 BPM, 굿거리 장단 느낌의 장구), 뜯는 현 아르페지오와 꺾이는 피리 선율이 달큰하게,
+    그 위에 장2도로 부딪히는 현(알싸하게 톡 쏘는 맛)과 여우비처럼 떨어지는 높은 방울 소리."""
+    bpm = 72
+    beat = 60 / bpm  # 점4분 = 1박, 한 박을 셋으로 쪼갬
+    sub = beat / 3
+    bars = 16
+    L = bars * 4 * beat
+    buf = np.zeros(int((L + 5) * SR))
+    # 마디마다 (베이스, 화음) — Em - D - C - Bm / Em - Am - C - B(sus)
+    prog = [(40, [64, 67, 71, 74]), (38, [62, 66, 69, 74]), (36, [60, 64, 67, 71]), (35, [62, 66, 71, 74]),
+            (40, [64, 67, 71, 76]), (45, [64, 69, 72, 76]), (36, [64, 67, 71, 74]), (35, [63, 66, 71, 73])]
+    # 굿거리 느낌 장구 (12 쪼갬 중 자리, 종류, 세기)
+    gut = [(0, "deong", 0.55), (3, "deok", 0.3), (5, "deok", 0.2), (6, "kung", 0.4), (8, "deok", 0.25), (9, "deok", 0.3), (10, "deok", 0.18), (11, "deok", 0.15)]
+    for b in range(bars):
+        t0 = b * 4 * beat
+        r, ch = prog[b % 8]
+        intro = b < 2
+        if not intro:
+            for st, k, v in gut:  # 한 마디 = 12 쪼갬 = 굿거리 한 장단
+                place(buf, janggu(k, v), t0 + st * sub)
+        # 낮은 현 베이스 (길게)
+        place(buf, bass(r - 12, 4 * beat, kind="saw", cutoff=500, vel=0.32), t0)
+        # 현 화음 + 장2도 부딪힘 (알싸함): 맨 위 음 위로 온음
+        place(buf, strings(ch[:3] + [ch[2] + 2], 4 * beat + 0.4, vel=0.22, cutoff=2000), t0)
+        # 뜯는 현 아르페지오 (셋잇단, 위아래로)
+        order = [0, 1, 2, 3, 2, 1]
+        for q in range(12):
+            m = ch[order[q % 6]] + (12 if q % 6 == 3 else 0)
+            place(buf, gayageum(m, sub * 3, vel=0.2 if q % 3 == 0 else 0.12, vib=0.004 if q % 6 == 3 else 0.0), t0 + q * sub)
+        # 여우비 방울: 높고 맑게, 드문드문 (무작위 아닌 고정 자리)
+        if b >= 2:
+            for q, m in ((1, 88), (4, 91), (7, 86), (10, 93)) if b % 2 else ((2, 91), (8, 88)):
+                place(buf, bell(m, beat * 1.2, ratio=3.0, index=1.0, tau=0.4, vel=0.05), t0 + q * sub)
+    # 피리 선율 (E 단조 5음: E G A B D), 음 머리를 아래에서 꺾어 올리고 길게 떤다
+    mel = [(0, 76, 3, 1.0), (3, 74, 1.5, 0), (4.5, 71, 1.5, 0), (6, 74, 2, 1.0), (8, 76, 1, 0), (9, 79, 3, 1.5), (12, 76, 4, 0.5),
+           (16, 81, 3, 1.0), (19, 79, 1, 0), (20, 76, 2, 0), (22, 74, 2, 0.5), (24, 71, 3, 1.0), (27, 74, 1, 0), (28, 76, 4, 1.0)]
+    for rep in range(2):  # 앞 8마디 한 번, 뒤 8마디는 뜯는 현이 한 옥타브 아래에서 같은 선율을 따라간다
+        base_t = rep * 32 * beat
+        for st, m, d, bi in mel:
+            place(buf, flute(m, d * beat + 0.15, vel=0.24 + 0.04 * rep, bend_in=bi, vib=0.016), base_t + st * beat)
+            if rep == 1:
+                place(buf, gayageum(m - 12, d * beat, vel=0.14, bend=0.0, vib=0.006), base_t + st * beat)
+    y = finish_loop(buf, L, tail_wet=0.38, decay=2.6, bright=7500)
+    return soft_limit(normalize(y, 1.0), 1.2), L
+
+
+def song_dongrang():
+    """4-21 동랑 (자아심도): '새가 날아가려고 애쓰다 자유를 찾는 것 같은' 곡 (사용자 요청, 작곡은 게임 오리지널).
+    앞 16마디: D 단조, 퍼덕이는 현 트레몰로가 위로 치솟다 다시 떨어지고, 피리가 오르려다 꺾여 내려오며, 북이 머뭇거린다.
+    뒤 16마디: D 장조로 열리며 넓은 현과 종, 힘찬 북, 피리 선율이 높이 날아올라 길게 뻗는다. (100 BPM)"""
+    bpm = 100
+    beat = 60 / bpm
+    bars = 32
+    L = bars * 4 * beat
+    buf = np.zeros(int((L + 5) * SR))
+    strug = [(38, [62, 65, 69]), (34, [62, 65, 70]), (36, [60, 64, 67]), (33, [61, 64, 69])]
+    free = [(38, [62, 66, 69, 74]), (35, [62, 66, 71, 74]), (31, [62, 67, 71, 74]), (33, [61, 64, 69, 76])]
+    for b in range(bars):
+        t0 = b * 4 * beat
+        freed = b >= 16
+        r, ch = (free if freed else strug)[b % 4]
+        k = b % 16
+        if not freed:
+            # 날갯짓: 16분 현 스타카토가 화음을 타고 올라가다 (마디 끝에서) 아래로 떨어진다
+            climb = ch + [m + 12 for m in ch] + [ch[0] + 24]
+            reach = 3 + min(k // 2, 4)  # 갈수록 조금 더 높이 오른다
+            for q in range(16):
+                idx = q % (reach * 2)
+                idx = idx if idx < reach else reach * 2 - idx - 1
+                m = climb[min(idx, len(climb) - 1)] - (12 if q >= 12 else 0)
+                place(buf, pluck(m, beat * 0.2, bright=3400, vel=0.12 + 0.01 * (k % 4), tau=0.07), t0 + q * beat / 4)
+            place(buf, strings([r, r + 7], 4 * beat + 0.3, vel=0.2, cutoff=900, trem=8.0), t0)
+            place(buf, strings(ch, 4 * beat + 0.3, vel=0.16, cutoff=1500, trem=6.0 if k >= 8 else 0.0), t0)
+            # 머뭇거리는 북: 1박, 그리고 엇박에 두 번 (끝 4마디는 점점 잦아진다)
+            hits = (0, 1.5, 2.75) if k < 12 else (0, 1, 1.5, 2, 2.5, 3, 3.25, 3.5, 3.75)
+            for q in hits:
+                place(buf, timpani(r if r >= 33 else r + 12, vel=0.25 + (0.1 if k >= 12 else 0)), t0 + q * beat)
+            # 오르려다 꺾이는 피리: 2마디마다 위로 뻗다 반음 아래로 처진다
+            if k % 2 == 0 and k >= 2:
+                top = 74 + min(k, 12) // 2
+                for j, (st, m, d) in enumerate(((0, 69, 0.5), (0.5, 72, 0.5), (1, top, 1.5), (2.5, top - 1, 1.5))):
+                    place(buf, flute(m, d * beat + 0.1, vel=0.2, bend_in=1.5 if j == 2 else 0.0, vib=0.02), t0 + st * beat)
+        else:
+            # 자유: 힘찬 북과 넓게 열린 현, 높은 종, 날아오르는 피리
+            for q in (0, 1.5, 2, 3.5):
+                place(buf, kick(0.75, tone=50), t0 + q * beat)
+            place(buf, snare(0.42), t0 + beat)
+            place(buf, snare(0.42), t0 + 3 * beat)
+            for q in range(8):
+                place(buf, hat(0.06, tau=0.04), t0 + q * beat / 2)
+            place(buf, bass(r - 12, beat * 1.9, kind="saw", cutoff=650, vel=0.42), t0)
+            place(buf, bass(r - 12, beat * 1.9, kind="saw", cutoff=650, vel=0.36), t0 + 2 * beat)
+            place(buf, strings(ch + [ch[0] + 12], 4 * beat + 0.4, vel=0.26, cutoff=3200), t0)
+            # 위로 퍼지는 8분 아르페지오 (날갯짓이 이제 가볍다)
+            for q in range(8):
+                m = (ch + [m2 + 12 for m2 in ch])[q % 8] + 12
+                place(buf, bell(m, beat * 0.9, ratio=2.0, index=0.7, tau=0.5, vel=0.06), t0 + q * beat / 2)
+            if k == 0:  # 풀려나는 순간: 큰 종
+                place(buf, church_bell(62, 6.0, vel=0.35), t0)
+                place(buf, timpani(38, vel=0.5), t0)
+    # 자유 부분의 피리 선율 (D 장조, 높이 뻗어 나간다)
+    mel = [(0, 78, 2), (2, 81, 2), (4, 86, 4), (8, 85, 1), (9, 83, 1), (10, 81, 2), (12, 78, 1), (13, 81, 1), (14, 83, 2),
+           (16, 86, 3), (19, 88, 1), (20, 90, 4), (24, 88, 2), (26, 86, 2), (28, 85, 2), (30, 81, 2),
+           (32, 83, 2), (34, 86, 2), (36, 88, 4), (40, 90, 2), (42, 88, 1), (43, 86, 1), (44, 85, 4),
+           (48, 86, 2), (50, 88, 2), (52, 90, 3), (55, 93, 1), (56, 90, 8)]
+    for st, m, d in mel:
+        place(buf, flute(m - 12, d * beat + 0.15, vel=0.3, bend_in=1.0 if d >= 3 else 0.3, vib=0.014), 64 * beat + st * beat)
+    y = finish_loop(buf, L, tail_wet=0.35, decay=2.4, bright=8000)
+    return soft_limit(normalize(y, 1.0), 1.2), L
+
+
 def main():
     bgm_dir = os.path.join(ROOT, "bgm")
     sfx_dir = os.path.join(ROOT, "sfx")
@@ -1002,6 +1165,7 @@ def main():
         "bus": song_bus, "backstreet": song_backstreet, "facility": song_facility,
         "abnormality": song_abnormality, "boss": song_boss,
         "stage2": song_stage2, "frozen": song_frozen, "holy": song_holy, "holy_corrupt": song_holy_corrupt, "city": song_city,
+        "camellia": song_camellia, "dongrang": song_dongrang,
     }
     only = sys.argv[1:]
     for name, fn in songs.items():

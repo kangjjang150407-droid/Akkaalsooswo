@@ -23,15 +23,15 @@ const THEME_TRACK := {
 	# 크로머가 변신하면 enemy_db 의 phase_music("holy_corrupt": 약간 타락한 성스러운 곡)으로 바뀐다
 	"kcorp_gate": "backstreet", "kalf_road": "backstreet", "kalf_village": "backstreet", "kalf_manor": "backstreet",
 	"underground": "abnormality", "last_battle": "holy",
-	# 스테이지 4 (게임 오리지널 배정): 연구소는 시설 곡, 로보토미 지부·환상체 방은 환상체 곡, 과거는 도시 곡,
-	# 보스(4-18 동백, 4-21 동랑)는 보스 곡
+	# 스테이지 4 (게임 오리지널 배정): 연구소는 시설 곡, 로보토미 지부·환상체 방은 환상체 곡, 과거는 도시 곡.
+	# 4-18 동백은 '알싸한 꽃향기가 느껴지는' 곡, 4-21 동랑은 '새가 날아가려고 애쓰다 자유를 찾는 것 같은' 곡 (사용자 요청 전용 곡)
 	"kcorp_lab": "facility", "kcorp_lab_dark": "facility", "kcorp_lab_ruined": "facility",
 	"lobotomy_branch": "abnormality", "brazen_altar": "abnormality", "fairy_grotto": "abnormality", "talisman_hall": "abnormality",
-	"the_past": "city", "duel_plaza": "boss", "spicy_flowers": "boss", "ego_depth_dusk": "boss", "ego_depth_sunset": "boss",
+	"the_past": "city", "duel_plaza": "camellia", "spicy_flowers": "camellia", "ego_depth_dusk": "dongrang", "ego_depth_sunset": "dongrang",
 	# 도서관 스테이지 1 (다리 위 네온 도시): 도시적인 곡 (사용자 요청)
 	"library_bridge": "city",
 }
-const TRACKS := ["bus", "backstreet", "facility", "abnormality", "boss", "stage2", "frozen", "holy", "holy_corrupt", "city"]
+const TRACKS := ["bus", "backstreet", "facility", "abnormality", "boss", "stage2", "frozen", "holy", "holy_corrupt", "city", "camellia", "dongrang"]
 ## 효과음별 음량(dB)
 const SFX := {
 	"summon": -8.0, "swing": -6.0, "swing_heavy": -5.0, "hit": -5.0, "enemy_die": -6.0,

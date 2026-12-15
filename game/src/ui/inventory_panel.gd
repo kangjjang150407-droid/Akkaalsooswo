@@ -240,7 +240,7 @@ func _show_detail() -> void:
 		_icon.texture = null
 		_name.text = "E.G.O " + Ego.label_of(_ego_sel)
 		_meta.text = "%s · 대기 %d초 · %s" % [Ego.SINNER_NAMES.get(str(d["sinner"]), ""), int(d["cooldown"]), ("%d번 칸 장착 중" % (slot + 1)) if slot >= 0 else "미장착"]
-		_desc.text = str(d["desc"]) + "\n\n장착은 최대 %d개 (이 버튼을 한 번 더 눌러도 장착·해제). 장착한 E.G.O 만 화면 버튼과 키(E·R·T)로 쓸 수 있습니다." % Ego.EQUIP_MAX
+		_desc.text = Ego.desc_of(_ego_sel) + "\n\n장착은 최대 %d개 (이 버튼을 한 번 더 눌러도 장착·해제). 장착한 E.G.O 만 화면 버튼과 키(E·R·T)로 쓸 수 있습니다." % Ego.EQUIP_MAX
 		_use_btn.text = "해제" if slot >= 0 else "장착"
 		_use_btn.disabled = slot < 0 and player.inventory.ego_equipped_count() >= Ego.EQUIP_MAX
 		return

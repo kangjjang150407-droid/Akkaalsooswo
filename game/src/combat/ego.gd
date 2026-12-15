@@ -2,6 +2,8 @@ class_name Ego
 extends RefCounted
 ## E.G.O 스킬 정의. 이름·소유 수감자는 원작, 효과·수치는 게임 오리지널.
 ## 오감도: 이상의 E.G.O (원작 이름). "광역 디버프" 는 사용자 지정, 세부 수치는 게임 오리지널.
+##   강화 (사용자 지정: 스테이지 4 클리어 시, 오감도가 피해를 입힘): 디버프를 건 뒤 같은 적들에게 피해.
+##   피해 배율(기본 공격의 200%, 받는 피해 +20% 디버프가 먼저 걸린 상태로 계산)은 게임 오리지널.
 ## 라 샹그레 데 산초: 돈키호테의 E.G.O (사용자 제공 이름). "단일 딜링, 적중 시 피해의 50% 회복" 은 사용자 지정,
 ##   사거리·피해 배율·대기 시간은 게임 오리지널.
 ## 삼라염상: 료슈의 E.G.O (사용자 제공 이름·일러스트). "단일 대상, 적중 시 화상 부여" 는 사용자 지정,
@@ -47,6 +49,8 @@ const DEFS := {
 		"desc": "주변 적 전체에 오감도: 이동 속도 -35%, 주는 피해 -25%, 받는 피해 +20% (6초)",
 		"cooldown": 18.0, "radius": 120.0, "duration": 6.0,
 		"slow": 0.35, "weaken": 0.25, "expose": 0.20,
+		"upgrade_chapter": "4", "upgrade_mult": 2.0,
+		"upgrade_desc": "[강화] 주변 적 전체에 오감도: 이동 속도 -35%, 주는 피해 -25%, 받는 피해 +20% (6초), 그리고 피해 (기본 공격의 200%)",
 	},
 	"representation_emitter": {
 		"name": "표상 방출기", "sinner": "faust",
@@ -206,6 +210,27 @@ static func label_of(id: String) -> String:
 ## 4번째 성냥불 (료슈): 화상을 건 뒤의 화상 수치로 고정 피해
 static func burn_fixed_damage(burn_potency: int, d: Dictionary) -> int:
 	return int(round(burn_potency * float(d.get("burn_fixed", 0.0))))
+
+
+## 큰 스테이지 클리어로 강화된 E.G.O 인지 (upgrade_chapter 를 깼는지)
+static func is_upgraded(id: String) -> bool:
+	var ch := str(DEFS.get(id, {}).get("upgrade_chapter", ""))
+	return ch != "" and Checkpoint.cleared.has(ch)
+
+
+## 이 큰 스테이지를 깨면 강화되는 E.G.O 목록
+static func upgrades_for_chapter(ch: String) -> Array:
+	var out: Array = []
+	for id: String in DEFS:
+		if str(DEFS[id].get("upgrade_chapter", "")) == ch:
+			out.append(id)
+	return out
+
+
+## 설명: 강화됐으면 강화 설명
+static func desc_of(id: String) -> String:
+	var d: Dictionary = DEFS.get(id, {})
+	return str(d.get("upgrade_desc", d.get("desc", ""))) if is_upgraded(id) else str(d.get("desc", ""))
 
 
 static func get_def(id: String) -> Dictionary:

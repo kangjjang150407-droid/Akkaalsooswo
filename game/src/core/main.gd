@@ -413,6 +413,9 @@ func _on_enemy_died(_e: Enemy) -> void:
 		var last_of_chapter := stage_index + 1 >= STAGES.size() or chapter_of(stage_index + 1) != chapter_of(stage_index)
 		if last_of_chapter and Checkpoint.mark_cleared(chapter_of(stage_index)):  # 큰 스테이지 클리어: 최대 체력 +50 (사용자 지정)
 			player.add_stage_clear_hp()
+			for eid: String in Ego.upgrades_for_chapter(chapter_of(stage_index)):  # 스테이지 4: 오감도 강화 (사용자 지정)
+				DamageNumber.spawn(world, player.global_position + Vector2(0, -60), "E.G.O %s 강화!" % Ego.name_of(eid), Color("#d8d8e0"))
+				hud.show_toast("E.G.O %s 강화 — %s" % [Ego.name_of(eid), Ego.desc_of(eid)])
 		if stage_index + 1 < STAGES.size():
 			_spawn_bus_on_field(extra)
 		else:

@@ -2313,7 +2313,8 @@ func _chapter4_tests(main: Node, player: Dante, hud: Hud) -> void:
 		boss4._finish_transform()
 		await _frames(3)
 		var on_floor: bool = main.map.is_floor(main.map.cell_at(player.global_position)) and main.map.is_floor(main.map.cell_at(boss4.global_position))
-		_ok(boss4.key == pair[3] and boss4.is_alive() and th0 != main.map.theme and main.map.theme == pair[2] and on_floor and main.stage_id() == pair[0], "%s: 페이즈 변경 → 배경 %s → %s, 단테·보스는 바닥 위 (지역 %s)" % [pair[0], th0, main.map.theme, hud.area_name])
+		var song4 := "camellia" if pair[0] == "4-18" else "dongrang"
+		_ok(boss4.key == pair[3] and GameAudio.instance().current_track == song4 and boss4.is_alive() and th0 != main.map.theme and main.map.theme == pair[2] and on_floor and main.stage_id() == pair[0], "%s: 페이즈 변경 → 배경 %s → %s, 단테·보스는 바닥 위 (지역 %s), 전용 곡 %s 유지" % [pair[0], th0, main.map.theme, hud.area_name, GameAudio.instance().current_track])
 	player._invuln_t = 0.0
 	_ok(main.chapter_of(base4 - 1) == "3" and main.chapter_of(base4) == "4" and hud.stage_buttons.size() == main.STAGES.size(), "3-15 클리어 → 스테이지 4로, 스테이지 선택 %d칸" % hud.stage_buttons.size())
 
@@ -2511,6 +2512,25 @@ func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _frames(3)
 	_ok(hud.is_clear_shown() and _clear_title(hud) == "스테이지 4 클리어" and hud._clear_stats.text == "4-1 ~ 4-21 돌파", "4-21 처치 → 스테이지 4 클리어 화면 (%s / %s)" % [_clear_title(hud), hud._clear_stats.text])
 	_ok(player.max_hp == 300 and Checkpoint.cleared.has("4"), "스테이지 4 클리어 → 최대 체력 +50 (%d)" % player.max_hp)
+	# 스테이지 4 클리어 → 오감도 강화: 피해도 입힘 (사용자 지정)
+	var crow_toast_ok: bool = hud._toast.text.contains("오감도 강화")
+	hud._clear_panel.visible = false
+	get_root().get_tree().paused = false
+	main.start_stage(main.STAGES.map(func(x: Dictionary) -> String: return str(x["id"])).find("4-16"))
+	await _frames(2)
+	var bull: Enemy = _first("brazen_bull")
+	bull.global_position = player.global_position + Vector2(50, 0)
+	var bull_hp0 := bull.hp
+	player.ego_cd.clear()
+	var crow_hits := player.try_ego_id("crow_eye_view")
+	_ok(crow_toast_ok and Ego.is_upgraded("crow_eye_view") and crow_hits >= 1 and bull.has_crow_view() and bull.hp < bull_hp0 and Ego.desc_of("crow_eye_view").begins_with("[강화]"), "스테이지 4 클리어 → 오감도 강화: 디버프 + 피해 (%d → %d)" % [bull_hp0, bull.hp])
+	Checkpoint.cleared.erase("4")
+	var bull_hp1 := bull.hp
+	player.ego_cd.clear()
+	player.try_ego_id("crow_eye_view")
+	_ok(not Ego.is_upgraded("crow_eye_view") and bull.hp == bull_hp1 and not Ego.desc_of("crow_eye_view").begins_with("[강화]"), "스테이지 4 를 안 깼으면 오감도는 디버프만 (피해 없음)")
+	Checkpoint.cleared.append("4")
+	hud.close_dialog()
 	hud._clear_panel.visible = false
 	get_root().get_tree().paused = false
 	# 도서관: 스테이지와 따로 도는 창 (카론 → 도서관)

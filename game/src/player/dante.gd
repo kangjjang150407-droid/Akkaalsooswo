@@ -768,7 +768,13 @@ func try_ego_id(id: String) -> int:
 			if e is Enemy and (e as Enemy).is_alive() and (e as Node2D).global_position.distance_to(global_position) <= r:
 				(e as Enemy).apply_crow_view(d)
 				n += 1
-		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "E.G.O 오감도", Color("#d8d8e0"))
+				if Ego.is_upgraded(id):  # 강화 (스테이지 4 클리어): 디버프를 건 뒤 피해
+					var en := e as Enemy
+					var to := en.global_position - global_position
+					var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+					en.take_hit(maxi(1, int(round(base * float(d["upgrade_mult"]) * attack_mult()))), to.normalized() if to.length() > 0.01 else facing)
+					Gfx.burst(get_parent(), en.global_position + Vector2(0, -8), Color("#c8ccd8"), 8, 60.0, 0.4, 1.4)
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "E.G.O 오감도" + (" (강화)" if Ego.is_upgraded(id) else ""), Color("#d8d8e0"))
 		shake_requested.emit(2.0)
 	elif id == "representation_emitter":
 		# 표상 방출기: 둘레로 퍼지는 궤도 고리 + 반경 안의 적 전체에 피해 (가까울수록 강함)
