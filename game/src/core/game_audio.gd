@@ -23,8 +23,10 @@ const THEME_TRACK := {
 	# 크로머가 변신하면 enemy_db 의 phase_music("holy_corrupt": 약간 타락한 성스러운 곡)으로 바뀐다
 	"kcorp_gate": "backstreet", "kalf_road": "backstreet", "kalf_village": "backstreet", "kalf_manor": "backstreet",
 	"underground": "abnormality", "last_battle": "holy",
+	# 도서관 스테이지 1 (다리 위 네온 도시): 도시적인 곡 (사용자 요청)
+	"library_bridge": "city",
 }
-const TRACKS := ["bus", "backstreet", "facility", "abnormality", "boss", "stage2", "frozen", "holy", "holy_corrupt"]
+const TRACKS := ["bus", "backstreet", "facility", "abnormality", "boss", "stage2", "frozen", "holy", "holy_corrupt", "city"]
 ## 효과음별 음량(dB)
 const SFX := {
 	"summon": -8.0, "swing": -6.0, "swing_heavy": -5.0, "hit": -5.0, "enemy_die": -6.0,

@@ -38,7 +38,7 @@ extends RefCounted
 ## 눈속임: 그레고르의 E.G.O (사용자 제공 이름·일러스트·영상). "적중 시 진동 6 부여, 진동 폭발 1회, 스테이지 1 클리어 보상" 은 사용자 지정.
 ##   대상 1명·사거리·피해 배율·진동 횟수 3·대기 시간은 게임 오리지널. 진동을 건 뒤에 터뜨린다.
 ## 경멸, 경외: 료슈의 E.G.O (사용자 제공 이름·일러스트·영상). "광역 딜링기, 적중한 적에게 출혈 15를 균등하게 나눠서 부여,
-##   도서관 스테이지 1 보상" 은 사용자 지정 (아직 넣지 않은 미리보기). 반경·피해 배율·출혈 횟수 3·대기 시간,
+##   도서관 스테이지 1 보상" 은 사용자 지정 (4-1 클리어 시 획득). 반경·피해 배율·출혈 횟수 3·대기 시간,
 ##   나누고 남는 출혈을 가까운 적부터 1씩 더 주는 것은 게임 오리지널.
 
 const DEFS := {
@@ -131,7 +131,7 @@ const DEFS := {
 		"desc": "가장 가까운 적 둘레 바닥에서 날카로운 검은 줄기가 솟아 범위 안의 적 전부에 피해 (기본 공격의 250%), 파열 3·출혈 3 (각 3회)",
 		"cooldown": 20.0, "range": 130.0, "area": 55.0, "mult": 2.5, "rupture": [3, 3], "bleed": [3, 3],
 	},
-	# 도서관 스테이지 1 보상 미리보기 (SLOTS 에 넣지 않아 아직 얻을 수 없음)
+	# 도서관 스테이지 1 (4-1) 클리어 보상 (사용자 지정)
 	"contempt_awe": {
 		"name": "경멸, 경외", "sinner": "ryoshu",
 		"desc": "둘레를 금빛·핏빛 칼날로 크게 휩쓸어 반경 안의 적 전체에 피해 (기본 공격의 300%), 맞은 적들에게 출혈 15를 고르게 나눠 부여 (3회)",
@@ -147,9 +147,9 @@ const DEFS := {
 ## 장착한 것만 화면 오른쪽 E.G.O 버튼 3칸·키(E/R/T)에 나온다.
 const EQUIP_MAX := 3
 const SINNER_NAMES := {"yi_sang": "이상", "faust": "파우스트", "don_quixote": "돈키호테", "ryoshu": "료슈", "meursault": "뫼르소", "hong_lu": "홍루", "heathcliff": "히스클리프", "ishmael": "이스마엘", "rodya": "로쟈", "sinclair": "싱클레어", "outis": "오티스", "gregor": "그레고르"}
-const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho", "samra_yeomsang", "chains_of_others", "heohwangyeong", "bodysack", "snagharpoon", "what_is_cast", "branch_of_knowledge", "to_pathos_mathos", "suddenly_one_day", "fourth_match_flame", "fourth_match_flame_ryoshu", "screwloose_wallop", "rime_shank", "ebony_stem", "legerdemain"]
+const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho", "samra_yeomsang", "chains_of_others", "heohwangyeong", "bodysack", "snagharpoon", "what_is_cast", "branch_of_knowledge", "to_pathos_mathos", "suddenly_one_day", "fourth_match_flame", "fourth_match_flame_ryoshu", "screwloose_wallop", "rime_shank", "ebony_stem", "legerdemain", "contempt_awe"]
 ## 큰 스테이지 클리어 보상으로 얻는 E.G.O (사용자 지정): id → 스테이지 번호. 그 외는 처음부터 가진다.
-const REWARD_CHAPTER := {"fourth_match_flame": "1", "screwloose_wallop": "2", "legerdemain": "1"}
+const REWARD_CHAPTER := {"fourth_match_flame": "1", "screwloose_wallop": "2", "legerdemain": "1", "contempt_awe": "4"}
 ## 도전 보상 E.G.O (사용자 지정): 정해진 스테이지를 조건대로 클리어하면 얻는다.
 ## flag: 그 스테이지 중에 이 일이 한 번이라도 일어나면 실패 ("bleed" = 단테가 출혈 피해를 받음, "freeze" = 단테가 빙결됨,
 ##   "hit_by_<적 key>" = 그 적의 공격에 맞음)
@@ -160,10 +160,6 @@ const CHALLENGES := {
 }
 
 
-## 아직 게임에 넣지 않은 미리보기 E.G.O (사용자 지정 "아직 넣지 마"): 가방·관리자 지급에 나오지 않는다.
-const PREVIEW := ["contempt_awe"]
-## 미리보기 E.G.O 를 얻게 될 보상 (아직 연결하지 않음): 도서관 스테이지 1
-const PREVIEW_REWARD := {"contempt_awe": "library1"}
 
 
 ## 경멸, 경외: 출혈 total 을 n명에게 고르게 나눈다 (나머지는 가까운 적부터 1씩). 예: 15를 4명 → 4·4·4·3

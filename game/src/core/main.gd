@@ -1,6 +1,7 @@
 extends Node2D
 ## 진입점: 맵·단테·적·카메라·HUD를 만들고 스테이지 진행을 관리한다.
-## 스테이지 구성은 사용자 지정(스테이지 1: 1-1 ~ 1-5, 스테이지 2: 2-1 ~ 2-12, 스테이지 3: 3-1 ~ 3-15).
+## 스테이지 구성은 사용자 지정(스테이지 1: 1-1 ~ 1-5, 스테이지 2: 2-1 ~ 2-12, 스테이지 3: 3-1 ~ 3-15, 도서관 스테이지 1: 4-1).
+## 도서관 스테이지 1 을 "4-1"(네 번째 큰 스테이지)로 둔 것과 피에르·잭 각 1명 구성은 게임 오리지널 배정.
 
 const ENEMY_MIN_DIST := 140.0
 const BOSS_MIN_DIST := 170.0
@@ -39,6 +40,7 @@ const STAGES := [
 	{"id": "3-13", "area": "지하", "short": "지하", "theme": "underground", "regions": ["kalf_underground"], "enemies": [["writhing_beast", 1], ["four_beast", 1]]},
 	{"id": "3-14", "area": "지하", "short": "지하", "theme": "underground", "regions": ["kalf_underground"], "enemies": [["heretic_inquisitor", 2]]},
 	{"id": "3-15", "area": "최후의 전투", "short": "최후의 전투", "theme": "last_battle", "regions": ["kalf_last_battle"], "enemies": [["kromer", 1]]},
+	{"id": "4-1", "area": "도서관 스테이지 1", "short": "도서관 1", "theme": "library_bridge", "regions": ["library_stage1"], "enemies": [["pierre", 1], ["jack", 1]]},
 ]
 
 var map: BackstreetMap
@@ -137,12 +139,20 @@ func _ready() -> void:
 			player.inventory.grant_ego(eid)
 	enter_bus(first)
 
-	if Tutorial.auto_open:
-		hud.open_tutorial(Tutorial.pending())  # 첫 실행: 전부 / 업데이트 뒤: 새 페이지만
+	if SeizureWarning.auto_show:  # 게임을 켤 때마다 광과민성 발작 경고부터 (닫으면 튜토리얼)
+		hud.seizure_warning.closed.connect(_after_seizure_warning, CONNECT_ONE_SHOT)
+		hud.seizure_warning.open()
+	else:
+		_after_seizure_warning()
 
 	updater = UpdateChecker.new()
 	updater.update_available.connect(_on_update_available)
 	add_child(updater)
+
+
+func _after_seizure_warning() -> void:
+	if Tutorial.auto_open:
+		hud.open_tutorial(Tutorial.pending())  # 첫 실행: 전부 / 업데이트 뒤: 새 페이지만
 
 
 func _enemy_count() -> int:
@@ -349,7 +359,8 @@ func _on_enemy_died(_e: Enemy) -> void:
 		else:
 			var ch := chapter_of(stage_index)
 			grant_identities(ch, extra)
-			hud.show_stage_clear("스테이지 %s 클리어" % ch, "%s ~ %s 돌파" % [STAGES[first_of_chapter(ch)]["id"], stage_id()])
+			var first_id: String = STAGES[first_of_chapter(ch)]["id"]
+			hud.show_stage_clear("스테이지 %s 클리어" % ch, ("%s 돌파" % first_id) if first_id == stage_id() else ("%s ~ %s 돌파" % [first_id, stage_id()]))
 
 
 ## 스테이지 클리어: 단테 가까운 곳에 메피스토펠레스가 도착한다. 타면 버스 거점으로.

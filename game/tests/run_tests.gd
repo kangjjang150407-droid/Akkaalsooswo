@@ -58,6 +58,7 @@ func _run() -> void:
 	GameAudio.music_on = true
 	GameAudio.sfx_on = true
 	Tutorial.auto_open = false
+	SeizureWarning.auto_show = false
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await _frames(5)
@@ -1224,13 +1225,10 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 ## 스테이지 3 미리 만든 배경·적 (아직 스테이지에 넣지 않음)
 ## 도서관 스테이지 1 미리보기 적: 피에르·잭 (스테이지에는 아직 넣지 않음)
 func _library_preview_tests(en: Enemy, player: Dante) -> void:
-	print("== 도서관 미리보기: 피에르 · 잭")
-	var in_stage := false
-	for st: Dictionary in preload("res://src/core/main.gd").STAGES:
-		var s := str(st)
-		if s.contains("pierre") or s.contains("jack"):
-			in_stage = true
-	_ok(not in_stage and EnemyArt.frames("pierre") != null and EnemyArt.frames("jack") != null, "피에르·잭 그림 있음 + 어느 스테이지에도 아직 없음")
+	print("== 도서관 스테이지 1: 피에르 · 잭")
+	var stages: Array = preload("res://src/core/main.gd").STAGES
+	var lib: Dictionary = stages[stages.size() - 1]
+	_ok(lib["id"] == "4-1" and lib["theme"] == "library_bridge" and str(lib["enemies"]) == str([["pierre", 1], ["jack", 1]]) and EnemyArt.frames("pierre") != null and EnemyArt.frames("jack") != null and GameAudio.THEME_TRACK["library_bridge"] == "city", "도서관 스테이지 1 = 4-1 (다리 위 네온 도시 배경, 도시적인 곡, 피에르·잭)")
 	var pi := Enemy.create("pierre", 7)
 	en.get_parent().add_child(pi)
 	pi.global_position = player.global_position + Vector2(20, 0)
@@ -1273,16 +1271,12 @@ func _library_preview_tests(en: Enemy, player: Dante) -> void:
 	await _library_reward_tests(en, player)
 
 
-## 도서관 스테이지 1 보상 미리보기: 인격 카드 2종 + E.G.O 경멸, 경외 (아직 얻을 수 없음)
+## 도서관 스테이지 1 (4-1) 클리어 보상: 인격 카드 2종 + E.G.O 경멸, 경외
 func _library_reward_tests(en: Enemy, player: Dante) -> void:
-	print("== 도서관 보상 미리보기: 주방장 료슈 · 조수 그레고르 · 경멸, 경외")
+	print("== 도서관 보상: 주방장 료슈 · 조수 그레고르 · 경멸, 경외")
 	var fx := en.get_parent()
-	var hidden := Cards.PREVIEW_IDENTITY.all(func(id: String) -> bool: return not Cards.IDENTITY_ORDER.has(id) and not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "strike") != null)
-	for ch in ["1", "2", "3"]:
-		for id: String in Cards.PREVIEW_IDENTITY:
-			hidden = hidden and not Cards.identities_for_chapter(ch).has(id)
-	hidden = hidden and not Ego.SLOTS.has("contempt_awe") and not Ego.starter_owned().has("contempt_awe") and Ego.get_def("contempt_awe")["sinner"] == "ryoshu"
-	_ok(hidden and Cards.sinner_of("id_ry_chef") == "료.고.파. 주방장 료슈" and Cards.sinner_of("id_gr_souschef") == "료.고.파. 조수 그레고르", "료.고.파. 카드 2종·경멸, 경외: 그림·정의 있음, 아직 얻을 수 없음 (스테이지·가방·관리자 지급에 없음)")
+	var ok_reward := Cards.identities_for_chapter("4") == ["id_ry_chef", "id_gr_souschef"] and Ego.rewards_for_chapter("4") == ["contempt_awe"] and not Ego.starter_owned().has("contempt_awe") and IdentityArt.pose_texture("id_ry_chef", "strike") != null and IdentityArt.pose_texture("id_gr_souschef", "strike") != null
+	_ok(ok_reward and Cards.sinner_of("id_ry_chef") == "료.고.파. 주방장 료슈" and Cards.sinner_of("id_gr_souschef") == "료.고.파. 조수 그레고르", "4-1 클리어 보상: 료.고.파. 주방장 료슈·조수 그레고르 카드 + 료슈 E.G.O 경멸, 경외 (처음엔 없음)")
 	var t := Enemy.create("backstreet_rat", 7)
 	fx.add_child(t)
 	t.global_position = player.global_position + Vector2(30, 0)
@@ -1548,7 +1542,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 7 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 7종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 9 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 9종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득
@@ -1788,6 +1782,15 @@ func _tutorial_tests(hud: Hud) -> void:
 	hud.tutorial_panel.finish()
 	Tutorial.save_seen(keep)
 	_ok(not paused, "튜토리얼: 건너뛰기로 닫힘")
+	# 광과민성 발작 경고: 켤 때마다 맨 위에 뜨고, 열린 동안 일시정지, 확인하면 닫힘
+	var sw := hud.seizure_warning
+	var got_closed := [false]
+	sw.closed.connect(func() -> void: got_closed[0] = true, CONNECT_ONE_SHOT)
+	sw.open()
+	var on_top := sw.get_index() == hud.get_child_count() - 1
+	var paused_now := paused
+	sw.dismiss()
+	_ok(on_top and paused_now and not sw.visible and not paused and got_closed[0] and SeizureWarning.BODY.contains("발작") and SeizureWarning.TITLE == "광과민성 발작 경고", "광과민성 발작 경고: HUD 맨 위, 열린 동안 일시정지, 확인하면 닫힘")
 
 
 func _gfx_tests(main: Node, player: Dante, hud: Hud) -> void:
@@ -2057,13 +2060,23 @@ func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 	Checkpoint.load_file()
 	_ok(Checkpoint.cleared == ["1", "2"], "이전 버전 저장(3-1 체크포인트) → 스테이지 1·2 깬 것으로 (최대 체력 200)")
 	hud.close_dialog()
-	# 마지막 스테이지 3-15 처치 → 스테이지 3 클리어 화면
-	main.start_stage(main.STAGES.size() - 1)
+	# 3-15 처치 → 클리어 화면 대신 메피스토펠레스 (도서관 스테이지 1 = 4-1 로)
+	main.start_stage(main.STAGES.size() - 2)
 	await _frames(2)
 	_kill_all()
 	await _frames(2)
-	_ok(hud.is_clear_shown() and _clear_title(hud) == "스테이지 3 클리어" and hud._clear_stats.text == "3-1 ~ 3-15 돌파", "3-15 처치 → 스테이지 3 클리어 화면 (%s / %s)" % [_clear_title(hud), hud._clear_stats.text])
-	_ok(player.max_hp == 250 and Checkpoint.cleared.has("3"), "스테이지 3 클리어 → 최대 체력 +50 (%d)" % player.max_hp)
+	_ok(not hud.is_clear_shown() and main.stage_cleared and player.max_hp == 250 and Checkpoint.cleared.has("3"), "3-15 처치 → 메피스토펠레스 도착 (도서관 4-1로), 최대 체력 +50 (%d)" % player.max_hp)
+	hud.close_dialog()
+	# 마지막 스테이지 4-1 처치 → 스테이지 4 클리어 화면 + 보상
+	player.inventory.cards_owned.erase("id_ry_chef")
+	main.start_stage(main.STAGES.size() - 1)
+	await _frames(2)
+	var lib_en: Array = get_nodes_in_group("enemies").map(func(e: Node) -> String: return (e as Enemy).key)
+	lib_en.sort()
+	_kill_all()
+	await _frames(2)
+	_ok(lib_en == ["jack", "pierre"] and hud.is_clear_shown() and _clear_title(hud) == "스테이지 4 클리어" and hud._clear_stats.text == "4-1 돌파", "4-1 (피에르·잭) 처치 → 스테이지 4 클리어 화면 (%s / %s)" % [_clear_title(hud), hud._clear_stats.text])
+	_ok(player.max_hp == 300 and int(player.inventory.cards_owned.get("id_ry_chef", 0)) == Cards.COPY_MAX and player.inventory.owns_ego("contempt_awe"), "4-1 클리어 → 최대 체력 +50 (%d), 주방장 료슈 카드·경멸, 경외 획득" % player.max_hp)
 	Checkpoint.clear()
 	player.set_cleared_stages(0)
 	_ok(player.max_hp == 100 and player.hp == 100, "처음부터 다시: 최대 체력 100으로")

@@ -72,21 +72,19 @@ const IDENTITY := {
 	"id_fa_grip": {"name": "처단", "sinner": "faust", "identity": "쥐는 자", "chapter": "3", "cost": 2, "kind": "line", "range": 84.0, "width": 12.0, "mult": 1.0, "hits": 2, "dash": 16.0,
 		"inflict": ["bleed", 4], "bleed_bonus": [15, 0.7], "zealot_bonus": [5, 1.0], "zealot": true,
 		"desc": "멀리 찌르는 일직선 피해 100% x2, 출혈 4, 대상 출혈 15 이상이면 +70%, 덱의 N사 광신도 카드 5장당 +100%. 덱에 있으면 자멸적 정화가 바뀜"},
-	# ── 도서관 스테이지 1 보상 미리보기 (아직 얻을 수 없음: chapter "library1" 은 어느 스테이지에도 연결되지 않음) ──
+	# ── 도서관 스테이지 1 (4-1) 클리어 보상 (사용자 지정) ──
 	# 사용자 지정: 대상의 잃은 체력 5%당 피해량 +10%, 적중 시 출혈, 적 처치 시 체력 15 회복.
 	# 돌진 일직선 2타(영상 흐름 참고)·배율·빛 비용·출혈 위력 3(횟수 +1) — 게임 오리지널.
-	"id_ry_chef": {"name": "무엇이든 요리할 수 있지", "sinner": "ryoshu", "identity": "료.고.파. 주방장", "chapter": "library1", "cost": 2, "kind": "line", "range": 72.0, "width": 14.0, "mult": 0.9, "hits": 2, "dash": 34.0,
+	"id_ry_chef": {"name": "무엇이든 요리할 수 있지", "sinner": "ryoshu", "identity": "료.고.파. 주방장", "chapter": "4", "cost": 2, "kind": "line", "range": 72.0, "width": 14.0, "mult": 0.9, "hits": 2, "dash": 34.0,
 		"inflict": ["bleed", 3, 1], "lost_hp_bonus": [0.05, 0.1], "kill_heal": 15,
 		"desc": "돌진 일직선 피해 90% x2, 대상의 잃은 체력 5%당 +10%, 출혈 3, 적을 처치하면 체력 15 회복"},
 	# 사용자 지정: 대상의 출혈 횟수가 3 이상이면 피해량 +50%, 출혈 부여.
 	# 클리버 3연타(영상 흐름 참고)·배율·빛 비용·출혈 위력 2(타마다 횟수 +1) — 게임 오리지널.
-	"id_gr_souschef": {"name": "재료 해체", "sinner": "gregor", "identity": "료.고.파. 조수", "chapter": "library1", "cost": 2, "kind": "arc", "range": 38.0, "arc": 90.0, "mult": 0.8, "hits": 3,
+	"id_gr_souschef": {"name": "재료 해체", "sinner": "gregor", "identity": "료.고.파. 조수", "chapter": "4", "cost": 2, "kind": "arc", "range": 38.0, "arc": 90.0, "mult": 0.8, "hits": 3,
 		"inflict": ["bleed", 2, 1], "bleed_count_bonus": [3, 0.5],
 		"desc": "클리버로 세 번 내리친다 (피해 80% x3), 출혈 2 (타마다 횟수 +1), 대상의 출혈 횟수가 3 이상이면 +50%"},
 }
-const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip", "id_fa_grip"]
-## 아직 게임에 넣지 않은 미리보기 인격 카드 (사용자 지정 "아직 넣지 마"): 가방·덱·관리자 지급에 나오지 않는다.
-const PREVIEW_IDENTITY := ["id_ry_chef", "id_gr_souschef"]
+const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip", "id_fa_grip", "id_ry_chef", "id_gr_souschef"]
 ## 인격 카드 손패 칸 색 (참고 이미지의 옷 색)
 const IDENTITY_COLORS := {"id_hl_kkk": "#3f86bd", "id_si_mariachi": "#b8902a", "id_gr_gcorp": "#4a5262", "id_ou_gcorp": "#5c4d6b", "id_fa_lobotomy": "#a02848", "id_si_grip": "#9a3a28", "id_fa_grip": "#4a3a5a",
 	"id_ry_chef": "#b83a3a", "id_gr_souschef": "#6a5040"}

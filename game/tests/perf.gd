@@ -12,6 +12,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	Tutorial.auto_open = false
+	SeizureWarning.auto_show = false
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	for i in 10:

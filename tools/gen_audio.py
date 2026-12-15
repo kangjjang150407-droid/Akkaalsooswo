@@ -447,6 +447,65 @@ def song_stage2():
     return soft_limit(normalize(y, 1.0), 1.2), L
 
 
+def song_city():
+    """도서관 스테이지 1 (다리 위 네온 도시): 도시적인 밤 신스팝 E 단조 (102 BPM, 사용자 요청 '도시적인 음악').
+    둔탁한 킥·넓은 스네어·엇박 하이햇, 로즈 피아노 7·9화음, 16분 아르페지오, 옥타브로 튀는 베이스, 필터 낀 신스 리드."""
+    bpm = 102
+    beat = 60 / bpm
+    bars = 16
+    L = bars * 4 * beat
+    buf = np.zeros(int((L + 3) * SR))
+    # Em9 - Cmaj7 - Am9 - B7sus4 → B7 (마디마다)
+    prog = [(40, [64, 67, 71, 74, 78]), (36, [64, 67, 71, 72, 76]), (45, [64, 67, 69, 72, 71]), (47, [64, 66, 69, 71, 75]),
+            (40, [64, 67, 71, 74, 78]), (36, [64, 67, 71, 72, 76]), (45, [64, 67, 69, 72, 76]), (47, [63, 66, 69, 71, 75])]
+    arp_order = [0, 2, 1, 3, 2, 4, 3, 1]
+    for b in range(bars):
+        t0 = b * 4 * beat
+        root, ch = prog[b % 8]
+        intro = b < 2
+        # 드럼: 킥 1·3박 + 2.75 당김, 스네어 2·4, 엇박 열린 하이햇 + 16분 닫힌 하이햇
+        if not intro:
+            for st in (0, 2, 2.75):
+                place(buf, kick(0.8, tone=48), t0 + st * beat)
+            place(buf, snare(0.5, tone=200), t0 + beat)
+            place(buf, snare(0.5, tone=200), t0 + 3 * beat)
+        for q in range(16):
+            v = 0.09 if q % 4 == 2 else (0.04 if q % 2 else 0.025)
+            place(buf, hat(v, tau=0.06 if q % 4 == 2 else 0.02, lo=6500), t0 + q * beat / 4)
+        # 베이스: 8분 옥타브 튐 (뿌리 ↔ 옥타브)
+        if not intro:
+            for q in range(8):
+                iv = 12 if q % 2 else 0
+                place(buf, bass(root - 12 + iv, beat * 0.4, kind="saw", cutoff=700, vel=0.5, tau=0.16), t0 + q * beat / 2)
+        # 로즈 화음: 1박에 길게, 2.5박에 짧게
+        for st, d, v in ((0, 2.2, 0.22), (2.5, 1.2, 0.16)):
+            for j, m in enumerate(ch[:4]):
+                place(buf, rhodes(m, beat * d, vel=v), t0 + st * beat + j * 0.006)
+        # 16분 아르페지오 (높은 음, 짧게)
+        for q in range(16):
+            m = ch[arp_order[q % 8]] + 12
+            place(buf, pluck(m, beat * 0.22, bright=5200, vel=0.13 if q % 4 else 0.18, tau=0.09), t0 + q * beat / 4)
+        # 넓게 깔리는 패드 (낮게)
+        place(buf, pad([m - 12 for m in ch[:3]], 4 * beat, cutoff=900, vel=0.10, detune=0.15), t0)
+    # 신스 리드: 후반 8마디에만 (도시의 밤거리 느낌, 짧은 동기 반복 + 변주)
+    mel = [
+        (0, 79, 0.75), (0.75, 78, 0.75), (1.5, 76, 1), (3, 74, 0.5), (3.5, 76, 0.5),
+        (4, 72, 1.5), (5.5, 71, 0.5), (6, 72, 0.5), (6.5, 74, 1.5),
+        (8, 76, 0.75), (8.75, 74, 0.75), (9.5, 72, 1), (11, 71, 0.5), (11.5, 69, 0.5),
+        (12, 71, 1), (13, 74, 1), (14, 75, 2),
+    ]
+    for rep in range(2):
+        base_t = (16 + rep * 16) * beat
+        for st, m, d in mel:
+            n = int((d * beat) * SR)
+            s1 = osc("saw", mtof(m), n, harmonics=20) * 0.55 + osc("saw", mtof(m + 0.1), n, harmonics=20) * 0.45
+            s1 = fft_filter(s1, hi=2400 + 800 * rep)
+            s1 *= env_adsr(n, a=0.02, d=0.1, s=0.7, r=0.08)
+            place(buf, s1, base_t + st * beat, 0.12)
+    y = finish_loop(buf, L, tail_wet=0.28, decay=1.8, bright=6500)
+    return soft_limit(normalize(y, 1.0), 1.2), L
+
+
 def song_frozen():
     """2-12 얼어붙은 곳: 긴박한 C 단조 (146 BPM). 몰아치는 현 스타카토, 맥박 베이스, 얼음 같은 종소리."""
     bpm = 146
@@ -909,7 +968,7 @@ def main():
     songs = {
         "bus": song_bus, "backstreet": song_backstreet, "facility": song_facility,
         "abnormality": song_abnormality, "boss": song_boss,
-        "stage2": song_stage2, "frozen": song_frozen, "holy": song_holy, "holy_corrupt": song_holy_corrupt,
+        "stage2": song_stage2, "frozen": song_frozen, "holy": song_holy, "holy_corrupt": song_holy_corrupt, "city": song_city,
     }
     only = sys.argv[1:]
     for name, fn in songs.items():

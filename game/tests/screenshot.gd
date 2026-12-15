@@ -14,6 +14,7 @@ func _run() -> void:
 	var clean := mode.ends_with("_clean")  # 홍보 이미지용: HUD·피해 숫자 없이 장면만
 	mode = mode.trim_suffix("_clean")
 	Tutorial.auto_open = false
+	SeizureWarning.auto_show = false
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	for i in 10:

@@ -7,8 +7,8 @@ signal closed
 
 const COLS := 8
 const SLOT_SIZE := 30
-const EGO_BTN_H := 26     ## E.G.O 버튼 높이 (터치용)
-const EGO_ROWS_MAX := 9   ## 이 줄 수까지는 스크롤 없이 보인다 (18개). 더 늘면 스크롤
+const EGO_BTN_H := 24     ## E.G.O 버튼 높이 (터치용)
+const EGO_ROWS_MAX := 10  ## 이 줄 수까지는 스크롤 없이 보인다 (20개). 더 늘면 스크롤
 const TAB_H := 26
 
 var player: Dante
@@ -80,13 +80,13 @@ func _ready() -> void:
 	_ego_scroll = ScrollContainer.new()
 	_ego_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var rows := mini(EGO_ROWS_MAX, (Ego.SLOTS.size() + 1) / 2)
-	_ego_scroll.custom_minimum_size = Vector2(COLS * (SLOT_SIZE + 2) + 8, rows * (EGO_BTN_H + 3))
+	_ego_scroll.custom_minimum_size = Vector2(COLS * (SLOT_SIZE + 2) + 8, rows * (EGO_BTN_H + 2))
 	_ego_scroll.visible = false
 	left.add_child(_ego_scroll)
 	var eg := GridContainer.new()
 	eg.columns = 2
 	eg.add_theme_constant_override("h_separation", 2)
-	eg.add_theme_constant_override("v_separation", 3)
+	eg.add_theme_constant_override("v_separation", 2)
 	_ego_scroll.add_child(eg)
 	for eid: String in Ego.SLOTS:
 		var b := Button.new()

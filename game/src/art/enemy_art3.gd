@@ -18,7 +18,7 @@ extends RefCounted
 ##                  한쪽 팔이 뿔과 초록 눈, 이빨 둘레의 입을 단 거대한 살덩이 촉수, 허리 뒤의 짧은 검
 ##  writhing_beast: 꿈틀거리는 짐승 — 녹슨 초록빛 네모 투구와 판금, 붉은 망토와 봉인, 어깨의 작은 뱀 둘,
 ##                  망토 밑에서 뻗어 나온 거대한 초록 뱀(벌린 턱과 송곳니, 붉은 혀)
-##  pierre / jack: 도서관 스테이지 1 미리보기 적 (요리사 둘) — 아래 그림 함수 설명 참고
+##  pierre / jack: 도서관 스테이지 1 (4-1) 적 (요리사 둘) — 아래 그림 함수 설명 참고
 ##  n_mid_hammer:   N사 중간망치 — 같은 판금 + 붉은 망토, 세로 창살 투구, 봉인이 붙은 긴 자루의 큰 망치, 큰 못
 
 const W := 48
@@ -879,7 +879,7 @@ static func _writhing(img: Image, pose: String) -> void:
 		_r(img, cx - 4, top + 1, 9, 1, Color("#ffffff"))
 
 
-# ───────────── 도서관 (미리보기, 스테이지 미연결) ─────────────
+# ───────────── 도서관 스테이지 1 (4-1) ─────────────
 const CHEF := Color("#ece8e2")
 const CHEF_SH := Color("#bdb8b0")
 const CHEF_LN := Color("#7a7670")

@@ -8,6 +8,9 @@ extends RefCounted
 ##  kalf_manor:   칼프 마을 (저택 앞) — 불타는 저택, 벽돌 길, 눈, 돌담, 늘어선 말뚝
 ##  underground:  지하 — 아주 어두운 갈라진 돌바닥, 벽돌 벽, 촛불
 ##  last_battle:  최후의 전투 — 붉고 분홍빛 도는 울퉁불퉁한 언덕 지형, 빛나는 하늘
+##  library_bridge: 도서관 스테이지 1 — 사용자 제공 배경 그림(다리 위 도로, 아래·뒤로 보이는 보라·청록 네온 도시,
+##                  녹슨 철탑과 사슬, 톱니바퀴)을 위에서 내려다본 모습으로 옮김: 점선 차선이 있는 회색 아스팔트,
+##                  녹슨 강철 난간, 장애물은 네온 창이 빛나는 빌딩 옥상·녹슨 철탑, 소품은 사슬 기둥·네온 간판·톱니
 
 const T := 16
 const RISE := StageArt.RISE
@@ -15,6 +18,8 @@ const FACADE := StageArt.FACADE
 const TILE := BackstreetArt.Tile
 
 const THEMES := ["kcorp_gate", "kalf_road", "kalf_village", "kalf_manor", "underground", "last_battle"]
+## 도서관 테마 (같은 방식으로 그린다)
+const LIBRARY_THEMES := ["library_bridge"]
 
 ## 미리보기 화면에 쓰는 이름 (사용자가 정한 이름)
 const NAMES := {
@@ -24,6 +29,7 @@ const NAMES := {
 	"kalf_manor": "칼프 마을",
 	"underground": "지하",
 	"last_battle": "최후의 전투",
+	"library_bridge": "도서관",
 }
 
 const PROP_KINDS := {
@@ -33,13 +39,14 @@ const PROP_KINDS := {
 	"kalf_manor": ["stake", "stake", "stake", "debris", "snow_pile"],
 	"underground": ["candle", "candle", "rubble", "rubble"],
 	"last_battle": ["lump", "lump", "lump_tall"],
+	"library_bridge": ["chain_post", "chain_post", "neon_sign", "neon_lamp", "gear_scrap"],
 }
 
 static var _glows: Dictionary = {}
 
 
 static func has(theme: String) -> bool:
-	return theme in THEMES
+	return theme in THEMES or theme in LIBRARY_THEMES
 
 
 static func _px(img: Image, x: int, y: int, c: Color) -> void:
@@ -71,6 +78,7 @@ static func glow_color(theme: String) -> Color:
 		"kalf_manor": return Color("#ff7a2a")
 		"underground": return Color("#ffd070")
 		"last_battle": return Color("#ff6a8a")
+		"library_bridge": return Color("#c060ff")
 	return BackstreetArt.GLOW_TEAL
 
 
@@ -82,6 +90,7 @@ static func tint(theme: String) -> Color:
 		"kalf_manor": return Color(0.92, 0.78, 0.74)
 		"underground": return Color(0.74, 0.70, 0.64)
 		"last_battle": return Color(1.04, 0.70, 0.82)
+		"library_bridge": return Color(0.90, 0.84, 1.06)
 	return Color(0.8, 0.8, 0.8)
 
 
@@ -93,6 +102,7 @@ static func fog_color(theme: String) -> Color:
 		"kalf_manor": return Color(0.5, 0.3, 0.25, 0.10)
 		"underground": return Color(0.2, 0.18, 0.15, 0.14)
 		"last_battle": return Color(1.0, 0.45, 0.65, 0.10)
+		"library_bridge": return Color(0.75, 0.4, 1.0, 0.08)
 	return Color(0.75, 0.82, 0.86, 0.10)
 
 
@@ -103,6 +113,7 @@ static func mote_color(theme: String, i: int) -> Color:
 		"kalf_village", "kalf_manor": return Color(1.0, 0.6, 0.2, 0.55) if i % 2 == 0 else Color(1.0, 0.95, 0.9, 0.45)
 		"underground": return Color(1.0, 0.85, 0.5, 0.25)
 		"last_battle": return Color(1.0, 0.7, 0.8, 0.5)
+		"library_bridge": return Color(0.85, 0.5, 1.0, 0.45) if i % 2 == 0 else Color(0.4, 0.9, 1.0, 0.4)
 	return Color(1, 1, 1, 0.6)
 
 
@@ -114,6 +125,7 @@ static func block_limit(theme: String) -> int:
 		"kalf_manor": return 12
 		"underground": return 13
 		"last_battle": return 15
+		"library_bridge": return 12
 	return 15
 
 
@@ -127,6 +139,7 @@ static func _palette(theme: String) -> Dictionary:
 		"kalf_manor": return {"base": Color("#5a2a22"), "lt": Color("#6a342a"), "dk": Color("#46201a"), "line": Color("#2e1410")}
 		"underground": return {"base": Color("#2a2824"), "lt": Color("#34302a"), "dk": Color("#201e1a"), "line": Color("#121110")}
 		"last_battle": return {"base": Color("#6a2a34"), "lt": Color("#8a3a44"), "dk": Color("#4e1e28"), "line": Color("#3a141c")}
+		"library_bridge": return {"base": Color("#4a4a50"), "lt": Color("#56565c"), "dk": Color("#3c3c42"), "line": Color("#d8d4cc")}
 	return {"base": Color("#333"), "lt": Color("#3a3a3a"), "dk": Color("#2a2a2a"), "line": Color("#222")}
 
 
@@ -179,6 +192,18 @@ static func _floor_base(img: Image, ox: int, theme: String, rng: RandomNumberGen
 				var cy := rng.randi_range(1, 14)
 				_disc(img, cx, cy, rng.randf_range(1.2, 2.2), p["lt"] if k % 2 else p["base"].lightened(0.06))
 				_px(img, cx, cy + 2, p["line"])
+		"library_bridge":  # 거친 아스팔트 (보랏빛이 비침)
+			_speckle(img, Rect2i(ox, 0, T, T), rng, 14, [p["lt"], p["dk"], Color("#4e4858")])
+			if variant == 2:
+				_rect(img, ox, 0, T, T, p["base"].lerp(Color("#8a5ab8"), 0.12))
+				_speckle(img, Rect2i(ox, 0, T, T), rng, 10, [p["lt"], p["dk"]])
+			if variant == 3:  # 녹슨 강철 다리 상판 (가장자리) — 볼트 줄
+				_rect(img, ox, 0, T, T, Color("#4a3a30"))
+				_speckle(img, Rect2i(ox, 0, T, T), rng, 12, [Color("#5a4636"), Color("#3a2c24"), Color("#6a4a30")])
+				_rect(img, ox, 7, T, 2, Color("#2e241e"))
+				for x in range(ox + 2, ox + T, 5):
+					_px(img, x, 3, Color("#8a7a6a"))
+					_px(img, x, 12, Color("#8a7a6a"))
 
 
 ## 구역마다 정해 깔 바닥 (-1 이면 무작위 바탕). 맵 크기 w x h 칸.
@@ -201,6 +226,12 @@ static func floor_override(theme: String, c: Vector2i, w: int, h: int, top_row: 
 			var d := Vector2((c.x - w * 0.5) / (w * 0.42), (c.y - h * 0.45) / (h * 0.3))
 			if d.length() < 1.0:
 				return TILE.PUDDLE
+		"library_bridge":  # 위·아래 가장자리는 강철 상판, 차선은 가로 점선 (3줄)
+			if c.y <= top_row + 1 or c.y >= h - 3:
+				return TILE.PUDDLE
+			var lanes := [top_row + 6, (top_row + h) / 2, h - 8]
+			if c.y in lanes:
+				return TILE.ROAD_LINE if c.x % 4 < 2 else -1
 	return -1
 
 
@@ -216,6 +247,9 @@ static func tileset(theme: String) -> ImageTexture:
 		if theme == "kcorp_gate":  # 주황 유도선 (두 줄)
 			_rect(img, ox, 5, T, 2, p["line"])
 			_rect(img, ox, 9, T, 2, p["line"])
+		if theme == "library_bridge":  # 흰 점선 차선 한 토막
+			_rect(img, ox + 1, 7, T - 2, 2, p["line"])
+			_rect(img, ox + 1, 7, T - 2, 1, p["line"].lightened(0.2))
 		ox = TILE.CRACK * T  # 드물게 나오는 자국
 		match theme:
 			"kcorp_gate":  # 바퀴 자국
@@ -250,6 +284,9 @@ static func tileset(theme: String) -> ImageTexture:
 			"last_battle":
 				_disc(img, ox + 8, 8, 4.0, p["lt"])
 				_disc(img, ox + 7, 7, 2.0, Color("#c06a74"))
+			"library_bridge":  # 기름 얼룩 + 타이어 자국
+				_disc(img, ox + 7, 8, 2.5, Color("#403e46"))
+				_rect(img, ox + 1, 12, 14, 1, p["dk"])
 		ox = TILE.MANHOLE * T
 		match theme:
 			"kcorp_gate":  # 주황 화살표 (>>>)
@@ -267,6 +304,9 @@ static func tileset(theme: String) -> ImageTexture:
 				_disc(img, ox + 8, 8, 4.0, Color("#4a4234"))
 			"last_battle":
 				_disc(img, ox + 8, 8, 4.5, Color("#c04a64"))
+			"library_bridge":  # 네온 빛이 비친 자리
+				_disc(img, ox + 8, 8, 5.0, p["base"].lerp(Color("#c060ff"), 0.22))
+				_disc(img, ox + 9, 9, 2.5, p["base"].lerp(Color("#40d8ff"), 0.2))
 		# 막힌 칸
 		ox = TILE.RUBBLE * T
 		_rect(img, ox, 0, T, T, p["dk"])
@@ -293,6 +333,14 @@ static func tileset(theme: String) -> ImageTexture:
 				_rect(img, ox, 0, T, 3, Color("#d8c8c0"))
 			"last_battle":  # 언덕 사이 빈틈이 바닥처럼 보이게
 				_floor_base(img, ox, theme, rng, 0)
+			"library_bridge":  # 녹슨 강철 트러스 난간 + 아래로 비치는 보라 네온
+				_rect(img, ox, 0, T, T, Color("#1a1420"))
+				_rect(img, ox, 0, T, 2, Color("#6a4a34"))
+				_rect(img, ox, 14, T, 2, Color("#6a4a34"))
+				_line(img, Vector2(ox, 2), Vector2(ox + 15, 13), Color("#5a3e2c"))
+				_line(img, Vector2(ox, 13), Vector2(ox + 15, 2), Color("#5a3e2c"))
+				_px(img, ox + 7, 7, Color("#c060ff"))
+				_px(img, ox + 3, 10, Color("#40d8ff"))
 			_:
 				_rect(img, ox, 0, T, T, p["dk"].darkened(0.4))
 				_speckle(img, Rect2i(ox, 0, T, T), rng, 14, [p["dk"], p["base"].darkened(0.3)])
@@ -320,6 +368,11 @@ static func block(theme: String, wc: int, hc: int, seed_value: int) -> ImageText
 			"kalf_manor": _manor_wall(img, w, h, rng, glows)
 			"underground": _brick_wall(img, w, h, rng, glows)
 			"last_battle": _mound(img, w, h, rng, glows)
+			"library_bridge":
+				if wc <= 2 and hc <= 2:
+					_pylon(img, w, h, rng, glows)
+				else:
+					_neon_tower(img, w, h, rng, glows)
 		_glows[key] = glows
 	)
 
@@ -506,6 +559,54 @@ static func _mound(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows
 	glows.append([Vector2(peak, 4), Color("#ff6a8a"), 1.2])
 
 
+## 도서관: 네온 빌딩 — 윗면은 어두운 보라 옥상(실외기·안테나·네온 테두리), 앞면은 분홍·청록·주황 창이 빽빽한 벽.
+static func _neon_tower(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#2a2234"), Color("#1c1828"))
+	var trim: Color = [Color("#e060ff"), Color("#40d8ff"), Color("#ff60a0")][rng.randi_range(0, 2)]
+	_rect(img, 0, 0, w, 1, trim)  # 옥상 네온 테두리
+	_rect(img, 0, 0, 1, fy, trim.darkened(0.3))
+	_rect(img, w - 1, 0, 1, fy, trim.darkened(0.3))
+	for k in maxi(1, w * fy / 300):  # 옥상 실외기
+		var ux := rng.randi_range(2, maxi(3, w - 10))
+		var uy := rng.randi_range(2, maxi(3, fy - 8))
+		_rect(img, ux, uy, 7, 5, Color("#3e3648"))
+		_rect(img, ux + 1, uy + 1, 5, 1, Color("#56506a"))
+		_disc(img, ux + 3.5, uy + 3, 1.5, Color("#241e2c"))
+	if fy > 8:  # 안테나
+		var ax := rng.randi_range(4, w - 4)
+		_rect(img, ax, 2, 1, fy - 4, Color("#6a6478"))
+		_px(img, ax, 2, Color("#ff4a5a"))
+		glows.append([Vector2(ax, 2), Color("#ff4a5a"), 0.4])
+	var cols := [Color("#ff60c0"), Color("#40d8ff"), Color("#ffa040"), Color("#a070ff"), Color("#2a2438")]
+	for y in range(fy + 4, h - 4, 4):  # 앞면 창
+		for x in range(2, w - 3, 4):
+			var c: Color = cols[rng.randi_range(0, 4)] if rng.randf() < 0.75 else cols[4]
+			_rect(img, x, y, 2, 2, c)
+	_rect(img, 0, fy + 2, w, 1, trim)  # 앞면 네온 띠
+	glows.append([Vector2(w / 2, fy + 2), trim, 1.0])
+	if w >= 48:
+		glows.append([Vector2(w / 4, fy + 10), Color("#40d8ff"), 0.6])
+		glows.append([Vector2(w * 3 / 4, fy + 10), Color("#ff60c0"), 0.6])
+
+
+## 도서관: 다리를 잡아 매는 녹슨 철탑 (격자 기둥 + 위에서 뻗는 사슬)
+static func _pylon(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#4a3426"), Color("#3a2a20"))
+	for y in range(0, fy, 4):  # 윗면 격자
+		_rect(img, 0, y, w, 1, Color("#2a1e16"))
+	_rect(img, 0, 0, w, 1, Color("#7a5a3e"))
+	for y in range(fy + 2, h - 2, 6):  # 앞면 X 트러스
+		_line(img, Vector2(1, y), Vector2(w - 2, y + 5), Color("#6a4a32"))
+		_line(img, Vector2(1, y + 5), Vector2(w - 2, y), Color("#6a4a32"))
+	_rect(img, 0, fy, 2, FACADE, Color("#5a4030"))
+	_rect(img, w - 2, fy, 2, FACADE, Color("#2a1e16"))
+	for k in 2:  # 위로 뻗은 사슬 고리
+		var x0 := 3 + k * (w - 8)
+		for y in range(1, fy - 1, 3):
+			_rect(img, x0, y, 2, 2, Color("#8a8a90") if y % 2 else Color("#5a5a62"))
+	glows.append([Vector2(w / 2, h - 2), Color("#c060ff"), 0.4])
+
+
 # ───────────────────────── 소품 ─────────────────────────
 
 static func prop(theme: String, kind: String, variant: int = 0) -> ImageTexture:
@@ -626,5 +727,43 @@ static func prop(theme: String, kind: String, variant: int = 0) -> ImageTexture:
 					var y := rng.randf_range(2, hh - 2)
 					var spread := 7.0 * (y / hh)
 					_disc(img, 8 + rng.randf_range(-spread, spread), y, rng.randf_range(1.2, 2.2), Color("#4a1622").lerp(Color("#d86a7a"), 1.0 - y / hh))
+			)
+		"chain_post":  # 녹슨 쇠기둥 + 늘어진 사슬
+			return PlaceholderArt._make(key, 16, 18, func(img: Image) -> void:
+				_rect(img, 1, 4, 4, 14, Color("#5a4030"))
+				_rect(img, 1, 4, 1, 14, Color("#7a5a3e"))
+				_rect(img, 0, 2, 6, 3, Color("#3a2a20"))
+				for k in 6:
+					var x := 5 + k * 2
+					var y := 6 + int(round(3.0 * sin(PI * k / 5.0)))
+					_rect(img, x, y, 2, 2, Color("#8a8a92") if k % 2 else Color("#5e5e66"))
+			)
+		"neon_sign":  # 글씨 없는 네온 간판 (분홍 테 + 청록 줄)
+			return PlaceholderArt._make(key, 16, 20, func(img: Image) -> void:
+				var c: Color = [Color("#ff60c0"), Color("#40d8ff"), Color("#a070ff")][variant % 3]
+				_rect(img, 7, 10, 2, 10, Color("#2a2430"))
+				_rect(img, 1, 1, 14, 9, Color("#1a1422"))
+				_rect(img, 1, 1, 14, 1, c)
+				_rect(img, 1, 9, 14, 1, c)
+				_rect(img, 1, 1, 1, 9, c)
+				_rect(img, 14, 1, 1, 9, c)
+				_rect(img, 4, 4, 8, 1, c.lightened(0.3))
+				_rect(img, 4, 6, 5, 1, Color("#40d8ff") if variant % 3 != 1 else Color("#ff60c0"))
+			)
+		"neon_lamp":  # 보랏빛 가로등
+			return PlaceholderArt._make(key, 10, 30, func(img: Image) -> void:
+				_rect(img, 4, 4, 2, 26, Color("#2a2430"))
+				_rect(img, 1, 1, 8, 4, Color("#1a1620"))
+				_rect(img, 2, 3, 6, 2, Color("#e0a0ff"))
+				_rect(img, 2, 28, 6, 2, Color("#2a2430"))
+			)
+		"gear_scrap":  # 바닥에 떨어진 녹슨 톱니바퀴 조각
+			return PlaceholderArt._make(key, 16, 12, func(img: Image) -> void:
+				_disc(img, 8, 7, 5.0, Color("#6a4a30"))
+				for k in 8:
+					var a := TAU * k / 8.0
+					_disc(img, 8 + cos(a) * 5.5, 7 + sin(a) * 4.0, 1.3, Color("#5a3e28"))
+				_disc(img, 8, 7, 2.0, Color("#2a1e16"))
+				_px(img, 6, 5, Color("#8a6a48"))
 			)
 	return PlaceholderArt._make("st3_none", 1, 1, func(_img: Image) -> void: pass)

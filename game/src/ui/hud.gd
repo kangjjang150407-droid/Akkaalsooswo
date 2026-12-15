@@ -44,6 +44,7 @@ var _toast_t := 0.0
 var inventory_panel: InventoryPanel
 var deck_panel: DeckPanel
 var tutorial_panel: TutorialPanel
+var seizure_warning: SeizureWarning
 var _pause_panel: Control
 var _over_panel: Control
 var _over_stats: Label
@@ -96,6 +97,9 @@ func _ready() -> void:
 	tutorial_panel.visible = false
 	tutorial_panel.closed.connect(_on_tutorial_closed)
 	add_child(tutorial_panel)
+	seizure_warning = SeizureWarning.new()  # 맨 위에 덮이도록 튜토리얼 뒤에 붙인다
+	seizure_warning.visible = false
+	add_child(seizure_warning)
 	var ver := Label.new()
 	ver.text = "버전 " + UpdateChecker.VERSION_NAME
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
