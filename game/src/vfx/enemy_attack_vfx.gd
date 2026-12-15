@@ -25,7 +25,7 @@ const STYLE := {
 	"n_small_hammer": ["blunt", "#ff4a3a"], "n_mid_hammer": ["heavy", "#ff3a3a"], "guido": ["thrust", "#ff2a3a"],
 	"kromer": ["thrust", "#f0d060"], "kromer2": ["claw", "#ff3a3a"],
 	"four_beast": ["claw", "#ff3a3a"], "heretic_inquisitor": ["heavy", "#ff5a7a"], "writhing_beast": ["claw", "#9ae04a"],
-	"pierre": ["slash", "#ff3a4a"], "jack": ["heavy", "#c81a24"], "k_drone": ["thrust", "#5aff3a"], "k_regen_drone": ["thrust", "#6aff3a"],
+	"pierre": ["slash", "#ff3a4a"], "jack": ["heavy", "#c81a24"], "k_drone": ["thrust", "#5aff3a"], "k_regen_drone": ["thrust", "#6aff3a"], "iron_machine": ["blunt", "#ffa83a"], "saw_machine": ["slash", "#e8c070"],
 }
 
 var style := "slash"

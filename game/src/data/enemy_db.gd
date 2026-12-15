@@ -299,6 +299,22 @@ const DEFS := {
 		"radius": 9.0, "faction": "k_corp", "knock_resist": 0.3,
 		"target_dmg_down": 0.1, "ampoule_on_hit": 2,
 	},
+	# 완성된 철공 기계 로봇 (사용자 지정, 아직 어느 스테이지에도 넣지 않음): 머리로 내려찍고 진동 부여.
+	# 진동 위력 4·횟수 2, 체력·범위 등 수치는 게임 오리지널. 소속(철공회 여부)은 자료에 없어 지정하지 않음.
+	"iron_machine": {
+		"name": "완성된 철공 기계 로봇", "art": "iron_machine", "hp": 380, "speed": 36.0, "damage": 24,
+		"attack": "smash", "range": 30.0, "hit_range": 20.0, "windup": 0.95, "recover": 1.0,
+		"radius": 11.0, "knock_resist": 0.7,
+		"inflict": ["tremor", 4, 2],
+	},
+	# 완성된 톱니 기계 로봇 (사용자 지정, 아직 어느 스테이지에도 넣지 않음): 톱으로 갈아 공격, 파열 부여.
+	# 파열 위력 3·횟수 2, 체력·사거리 등 수치는 게임 오리지널. 소속은 자료에 없어 지정하지 않음.
+	"saw_machine": {
+		"name": "완성된 톱니 기계 로봇", "art": "saw_machine", "hp": 340, "speed": 34.0, "damage": 20,
+		"attack": "melee", "range": 32.0, "hit_range": 42.0, "windup": 0.7, "recover": 0.8,
+		"radius": 12.0, "knock_resist": 0.7,
+		"inflict": ["rupture", 3, 2],
+	},
 }
 
 

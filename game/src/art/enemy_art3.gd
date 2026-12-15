@@ -31,11 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
 	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
-	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64)}
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74)}
 
 
 static func has(key: String) -> bool:
@@ -75,6 +75,10 @@ static func painter(key: String) -> Callable:
 		return _k_drone
 	if key == "k_regen_drone":
 		return _k_regen_drone
+	if key == "iron_machine":
+		return _iron_machine
+	if key == "saw_machine":
+		return _saw_machine
 	if key == "kromer2":
 		return _kromer2
 	if key == "n_mid_hammer":
@@ -1265,3 +1269,195 @@ static func _k_regen_drone(img: Image, pose: String) -> void:
 		_syringe(img, hand + sd * 2.0, sd)
 	if hurt:
 		_r(img, cx - 5, cy - 2, 6, 1, Color("#ffffff"))
+
+
+# ───────────────────────── 완성된 철공 기계 로봇 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 녹슨 황동빛 기둥 몸통, 가운데 주황으로 빛나는 창, 맨 위의 검은 쇠공 머리,
+# 아래의 드릴, 굵은 관절과 검은 줄이 달린 거미 다리 넷. 공격 때 기둥째 앞으로 숙여 머리로 내려찍는다.
+
+const IM_DK := Color("#16130e")
+const IM_METAL := Color("#5e5238")
+const IM_MID := Color("#7e6e4a")
+const IM_HI := Color("#a8966a")
+const IM_RUST := Color("#4a3622")
+const IM_ORANGE := Color("#ffa83a")
+const IM_BALL := Color("#2a2620")
+
+
+static func _im_box(img: Image, c: Vector2, d: Vector2, along: int, half: int, col: Color) -> void:
+	# 기울어진 기둥 토막: 중심선 c 에서 d 방향으로 along 만큼, 폭 2*half
+	var n := Vector2(-d.y, d.x)
+	for i in along:
+		for j in range(-half, half + 1):
+			var q := c + d * i + n * j
+			var cc := col
+			if absi(j) == half:
+				cc = IM_DK
+			elif j == -half + 1:
+				cc = col.lightened(0.18)
+			_p(img, int(round(q.x)), int(round(q.y)), cc)
+
+
+static func _im_leg(img: Image, hip: Vector2, knee: Vector2, foot: Vector2) -> void:
+	_im_box(img, hip, (knee - hip).normalized(), int((knee - hip).length()), 1, IM_METAL)
+	var d := (foot - knee).normalized()
+	var n := int((foot - knee).length())
+	for i in n:  # 정강이: 굵게 시작해 발끝으로 뾰족하게
+		var q := knee + d * i
+		var hw := 1 if i < n * 0.7 else 0
+		for jj in range(-hw - 1, hw + 2):
+			var c := IM_DK if absi(jj) == hw + 1 else (IM_MID if jj == -hw else IM_METAL)
+			_p(img, int(round(q.x + jj)), int(round(q.y)), c)
+	_r(img, int(knee.x) - 3, int(knee.y) - 3, 7, 6, IM_DK)  # 무릎 관절 상자
+	_r(img, int(knee.x) - 2, int(knee.y) - 2, 5, 4, IM_MID)
+	_r(img, int(knee.x) - 2, int(knee.y) - 2, 5, 1, IM_HI)
+	for i in 12:  # 검은 줄 (엉덩이 → 무릎 아래로 늘어짐)
+		var t := i / 11.0
+		var q := _bez(hip + Vector2(0, 3), (hip + knee) * 0.5 + Vector2(0, 7), knee + Vector2(0, 3), t)
+		_p(img, int(q.x), int(q.y), IM_DK)
+	_p(img, int(foot.x), int(foot.y), IM_HI)
+
+
+static func _iron_machine(img: Image, pose: String) -> void:
+	var hurt := pose == "hurt"
+	var bob := {"rest1": 1, "walk1": -1}.get(pose, 0) as int
+	var base := Vector2(50, 60 + bob)  # 다리가 모이는 몸통 아래쪽 (드릴 위)
+	var lift := 1 if pose == "walk1" else 0
+	# 다리 넷 (뒤 둘 먼저, 앞 둘 나중)
+	_im_leg(img, base + Vector2(-6, -4), base + Vector2(-14, -11), base + Vector2(-17, 21 - lift))
+	_im_leg(img, base + Vector2(6, -4), base + Vector2(14, -11), base + Vector2(17, 21))
+	_im_leg(img, base + Vector2(-8, -2), base + Vector2(-22, -5), base + Vector2(-30, 23))
+	_im_leg(img, base + Vector2(8, -2), base + Vector2(22, -5), base + Vector2(30, 23 - lift))
+	# 아래 몸통 상자 + 드릴
+	_r(img, int(base.x) - 7, int(base.y) - 7, 14, 9, IM_DK)
+	_r(img, int(base.x) - 6, int(base.y) - 6, 12, 7, IM_METAL)
+	_r(img, int(base.x) - 6, int(base.y) - 6, 12, 1, IM_HI)
+	_r(img, int(base.x) - 6, int(base.y) - 2, 12, 1, IM_RUST)
+	for k in 6:  # 드릴 (점점 가늘게, 나선 무늬)
+		var w := 6 - k
+		_r(img, int(base.x) - w / 2 - 1, int(base.y) + 2 + k * 2, w + 2, 2, IM_DK if k % 2 else IM_MID)
+	_p(img, int(base.x) - 1, int(base.y) + 14, IM_DK)
+	# 기둥 각도: 평소 곧게, 예고 때 뒤로 젖히고, 공격 때 앞으로 숙여 내려찍는다
+	var ang := {"raised": -0.45, "swing": 0.9, "swung": 1.35, "hurt": -0.15}.get(pose, 0.0) as float
+	var up := Vector2(sin(ang), -cos(ang))
+	var pivot := base + Vector2(0, -7)
+	# 목 (가는 축) → 주황 창 칸 → 위 기둥 → 쇠공 머리
+	_im_box(img, pivot, up, 4, 2, IM_METAL)
+	var c1 := pivot + up * 4
+	_im_box(img, c1, up, 9, 5, IM_METAL)
+	# 주황으로 빛나는 창 두 줄
+	var n := Vector2(-up.y, up.x)
+	for row in [2, 5]:
+		for j in range(-3, 4):
+			var q: Vector2 = c1 + up * row + n * j
+			_p(img, int(round(q.x)), int(round(q.y)), IM_ORANGE if not hurt else Color("#a86a2a"))
+			var q2: Vector2 = c1 + up * (row + 1) + n * j
+			_p(img, int(round(q2.x)), int(round(q2.y)), Color("#c86a1a"))
+	var c2 := c1 + up * 9
+	_im_box(img, c2, up, 14, 4, IM_MID)
+	for row in [4, 9]:  # 판 이음새
+		for j in range(-3, 4):
+			var q: Vector2 = c2 + up * row + n * j
+			_p(img, int(round(q.x)), int(round(q.y)), IM_RUST)
+	var c3 := c2 + up * 14
+	_im_box(img, c3, up, 2, 2, IM_DK)
+	var head := c3 + up * 9
+	EnemyArt._ellipse(img, head.x, head.y, 8.5, 8.5, IM_DK)
+	EnemyArt._ellipse(img, head.x, head.y, 7.5, 7.5, IM_BALL)
+	EnemyArt._ellipse(img, head.x - 2.0, head.y - 2.5, 3.5, 3.0, Color("#4a4232"))
+	_p(img, int(head.x) - 3, int(head.y) - 4, Color("#8a7a58"))
+	for k in 5:  # 긁힌 자국
+		_p(img, int(head.x) - 2 + k, int(head.y) + 1 + (k % 2), Color("#3a3428"))
+	if pose == "swung":  # 내려찍은 자리: 먼지
+		_blend(img, int(head.x) - 8, int(head.y) + 5, 16, 3, Color(0.7, 0.6, 0.45, 0.5))
+	if hurt:
+		_r(img, int(c2.x) - 2, int(c2.y) - 6, 5, 1, Color("#ffffff"))
+
+
+# ───────────────────────── 완성된 톱니 기계 로봇 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 녹슨 무한궤도 차체, 목 위의 네모 머리(주황 창, 안테나),
+# 관절 팔 끝의 둥근 톱날(검은 톱니). 오른쪽을 본다. 공격 때 팔을 뻗어 돌아가는 톱으로 간다.
+
+static func _saw_blade(img: Image, c: Vector2, r: float, phase: float) -> void:
+	for k in 12:  # 검은 톱니 (뒤로 휜 세모)
+		var a := TAU * k / 12.0 + phase
+		var tip := c + Vector2(cos(a + 0.12), sin(a + 0.12)) * (r + 4.0)
+		for m in 4:
+			var b := c + Vector2(cos(a - 0.1 + m * 0.07), sin(a - 0.1 + m * 0.07)) * r
+			EnemyArt._ln(img, b, tip, IM_DK)
+	EnemyArt._ellipse(img, c.x, c.y, r + 0.5, r + 0.5, IM_DK)
+	EnemyArt._ellipse(img, c.x, c.y, r - 0.5, r - 0.5, Color("#8a7a4a"))
+	EnemyArt._ellipse(img, c.x - 1.0, c.y - 1.0, r - 2.5, r - 2.5, Color("#a8965e"))
+	EnemyArt._ellipse(img, c.x, c.y, r - 4.5, r - 4.5, Color("#6e5e38"))
+	EnemyArt._ellipse(img, c.x, c.y, 2.2, 2.2, IM_DK)
+	for k in 3:  # 볼트
+		var a := TAU * k / 3.0 + phase * 0.5
+		_p(img, int(c.x + cos(a) * (r - 3.5)), int(c.y + sin(a) * (r - 3.5)), IM_DK)
+
+
+static func _saw_machine(img: Image, pose: String) -> void:
+	var hurt := pose == "hurt"
+	var bob := {"rest1": 1, "walk1": 1}.get(pose, 0) as int
+	var gy := 72
+	var tx := 46  # 차체 가운데 (그림 한가운데 근처: 발 위치 기준)
+	# 무한궤도 (좌우 두 줄이 겹쳐 보임)
+	_r(img, tx - 20, gy - 18, 40, 18, IM_DK)
+	_r(img, tx - 19, gy - 17, 38, 16, Color("#3a2e1e"))
+	var shift := 2 if pose in ["walk1", "swing"] else 0
+	for x in range(tx - 18 + shift, tx + 18, 4):  # 궤도 판
+		_r(img, x, gy - 17, 2, 16, IM_RUST)
+		_r(img, x, gy - 17, 2, 1, IM_MID)
+	_r(img, tx - 19, gy - 10, 38, 1, IM_DK)
+	for wx in [tx + 12, tx + 16]:  # 앞쪽 톱니바퀴
+		EnemyArt._ellipse(img, wx, gy - 5, 2.5, 2.5, IM_DK)
+		_p(img, wx, gy - 5, IM_HI)
+	# 차체 (사다리꼴 상자) + 배기관
+	_r(img, tx + 10, gy - 32 + bob, 3, 12, IM_DK)
+	for y in range(gy - 30 + bob, gy - 17):
+		var inset := (gy - 17 - y) / 3
+		_r(img, tx - 16 + inset, y, 32 - inset * 2, 1, IM_METAL)
+		_p(img, tx - 16 + inset, y, IM_DK)
+		_p(img, tx + 15 - inset, y, IM_DK)
+	_r(img, tx - 12, gy - 30 + bob, 24, 1, IM_DK)
+	for y in [gy - 27 + bob, gy - 23 + bob, gy - 19]:  # 판 줄무늬·녹
+		_r(img, tx - 12, y, 24, 1, IM_RUST)
+	_r(img, tx - 4, gy - 24 + bob, 8, 7, IM_MID)
+	_r(img, tx - 4, gy - 24 + bob, 8, 1, IM_HI)
+	# 목 + 네모 머리 (주황 창, 안테나)
+	var hy := gy - 46 + bob
+	_r(img, tx - 2, hy + 12, 5, 6, IM_DK)
+	_r(img, tx - 1, hy + 12, 3, 6, IM_METAL)
+	_r(img, tx - 8, hy, 17, 13, IM_DK)
+	_r(img, tx - 7, hy + 1, 15, 11, IM_MID)
+	_r(img, tx - 7, hy + 1, 15, 1, IM_HI)
+	_r(img, tx + 6, hy + 1, 2, 11, IM_METAL)
+	_r(img, tx - 1, hy + 3, 4, 7, IM_DK)
+	for y in range(hy + 4, hy + 9, 2):
+		_r(img, tx, y, 2, 1, IM_ORANGE if not hurt else Color("#a86a2a"))
+	_r(img, tx - 5, hy + 12, 11, 1, IM_ORANGE if not hurt else Color("#a86a2a"))
+	_r(img, tx + 7, hy - 8, 1, 9, IM_DK)  # 안테나
+	_r(img, tx - 16, hy - 2, 9, 12, IM_DK)  # 뒤의 어깨 상자
+	_r(img, tx - 15, hy - 1, 7, 10, IM_METAL)
+	_r(img, tx - 15, hy - 1, 7, 1, IM_HI)
+	# 팔: 어깨 → 팔꿈치 → 톱날 (자세에 따라)
+	var sh := Vector2(tx + 8, hy + 8)
+	var tab := {
+		"raised": [Vector2(tx + 14, hy - 2), Vector2(tx + 22, hy - 10)],
+		"swing": [Vector2(tx + 22, hy + 6), Vector2(tx + 40, hy + 10)],
+		"swung": [Vector2(tx + 20, hy + 12), Vector2(tx + 36, hy + 22)],
+	}
+	var pts: Array = tab.get(pose, [Vector2(tx + 18, hy + 10), Vector2(tx + 32, hy + 16)])
+	var el: Vector2 = pts[0]
+	var hand: Vector2 = pts[1]
+	_im_box(img, sh, (el - sh).normalized(), int((el - sh).length()), 2, IM_METAL)
+	_im_box(img, el, (hand - el).normalized(), int((hand - el).length()), 2, IM_MID)
+	_r(img, int(el.x) - 2, int(el.y) - 2, 5, 5, IM_DK)
+	_r(img, int(el.x) - 1, int(el.y) - 1, 3, 3, IM_METAL)
+	var phase := {"rest0": 0.0, "rest1": 0.1, "walk1": 0.2, "raised": 0.3, "swing": 1.1, "swung": 1.9, "hurt": 0.0}.get(pose, 0.0) as float
+	var blade := hand + (hand - el).normalized() * 6.0
+	_saw_blade(img, blade, 9.0, phase)
+	if pose in ["swing", "swung"]:  # 갈리는 불꽃
+		for k in 4:
+			_p(img, int(blade.x) + 7 + k, int(blade.y) + 3 + (k % 2) * 2, Color("#ffd870"))
+	if hurt:
+		_r(img, tx - 6, hy + 4, 4, 1, Color("#ffffff"))

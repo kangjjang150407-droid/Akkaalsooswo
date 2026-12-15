@@ -99,7 +99,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 44, "적 44종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치: K사 드론·해킹당한 K사 재생 드론) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 46, "적 46종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치 4: K사 드론·재생 드론·철공 기계·톱니 기계) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1277,6 +1277,21 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	player.add_ampoule(2)  # 2+2+2 = 6 ≥ 5 → 6 × 2% 최대 체력
 	_ok(hp4 == 100 and player.hp == 100 - int(round(6 * mh * 0.02)) and player.ampoule == 0, "붕괴 앰플: 4 까지는 피해 없음, 6 이 되는 순간 6×최대 체력 2%% = %d 고정 피해 후 0" % int(round(6 * mh * 0.02)))
 	rd.queue_free()
+	player.clear_status()
+	player.hp = player.max_hp
+	# 완성된 철공 기계 로봇 (머리로 내려찍기 → 진동) · 완성된 톱니 기계 로봇 (톱 → 파열): 아직 미배치
+	for pair: Array in [["iron_machine", "tremor", "smash"], ["saw_machine", "rupture", "melee"]]:
+		var mk: String = pair[0]
+		var unplaced := not (str(mscript.STAGES).contains(mk) or str(mscript.LIBRARY).contains(mk))
+		var mm := Enemy.create(mk, 7)
+		en.get_parent().add_child(mm)
+		mm.global_position = player.global_position + Vector2(24, 0)
+		mm.set_physics_process(false)
+		player.clear_status()
+		player._invuln_t = 0.0
+		mm.deal_damage(player, 10)
+		_ok(unplaced and EnemyArt.frames(mk) != null and EnemyDB.get_def(mk)["attack"] == pair[2] and player.status_potency(pair[1]) > 0, "%s: 적중 → %s, 어느 스테이지에도 안 들어감" % [EnemyDB.display_name(mk), Dante.STATUS_NAMES[pair[1]]])
+		mm.queue_free()
 	player.clear_status()
 	player.hp = player.max_hp
 
