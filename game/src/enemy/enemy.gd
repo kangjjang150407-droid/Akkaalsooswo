@@ -76,6 +76,14 @@ const STATUS_COLORS := {"bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), 
 const STATUS_NAMES := {"bleed": "출혈", "rupture": "파열", "burn": "화상", "sinking": "침잠", "tremor": "진동"}
 const BURN_TICK := 1.0  ## 적 화상: 1초마다 위력만큼 피해, 횟수 -1 (게임 오리지널)
 var _burn_t := BURN_TICK
+## 못 (사용자 지정: 특수 출혈. 턴 시작 시 출혈 1을 주고 출혈 횟수가 수치만큼 증가, 턴 종료 시 수치가 절반(소수점 버림)).
+## 실시간 해석 (사용자 지정: "턴 시작 = 못을 얻고 5초 뒤"): 못이 박히고 NAIL_TURN 초 뒤 턴 시작 효과,
+## 곧이어 턴 종료로 수치 절반 (게임 오리지널: 시작과 종료를 같은 순간에 처리). 못이 남아 있으면 다시 5초 뒤 반복.
+const NAIL_TURN := 5.0
+const NAIL_CAP := 99
+const NAIL_COLOR := Color("#b8b4bc")
+var nail := 0
+var _nail_t := 0.0
 
 var _t := 0.0
 var _knock := Vector2.ZERO
@@ -228,6 +236,12 @@ func _physics_process(delta: float) -> void:
 		chain_t = maxf(0.0, chain_t - delta)
 		if chain_t == 0.0:
 			queue_redraw()
+	if nail > 0:  # 못: 얻고 NAIL_TURN 초 뒤 턴 시작(출혈 1, 출혈 횟수 +수치) → 턴 종료(수치 절반)
+		_nail_t -= delta
+		if _nail_t <= 0.0:
+			_nail_turn()
+			if not is_alive():
+				return
 	if status.has("burn"):  # 화상: 일정 시간마다 위력만큼 피해
 		_burn_t -= delta
 		if _burn_t <= 0.0:
@@ -836,6 +850,27 @@ func apply_status(kind: String, potency: int, count: int = 0) -> void:
 	queue_redraw()
 
 
+## 못 박기 (사용자 지정: 쥐는 자 파우스트·쥐어들 자 싱클레어 적중 시 1, 광적인 심판 적중 시).
+## 못이 없던 적은 이때부터 5초를 센다 (더 박아도 시계는 그대로).
+func add_nail(n: int) -> void:
+	if not is_alive() or n <= 0:
+		return
+	var fresh := nail <= 0
+	nail = mini(NAIL_CAP, nail + n)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -38), "못 %d" % nail, NAIL_COLOR)
+	if fresh:
+		_nail_t = NAIL_TURN
+	queue_redraw()
+
+
+## 한 턴: 시작(출혈 1, 출혈 횟수 +못 수치) → 종료(못 절반, 소수점 버림). 남으면 다음 턴을 센다.
+func _nail_turn() -> void:
+	apply_status("bleed", 1, nail)
+	nail = nail / 2
+	_nail_t = NAIL_TURN
+	queue_redraw()
+
+
 func status_potency(kind: String) -> int:
 	return int(status[kind]["potency"]) if status.has(kind) else 0
 
@@ -976,9 +1011,9 @@ func _draw() -> void:
 	if harpoon_t > 0.0:  # 작살이 꽂힘: 몸에 비스듬한 작살대 + 청록 물빛
 		draw_line(Vector2(-radius - 6.0, -radius - 2.0), Vector2(radius * 0.4, -radius * 0.2), Color(0.25, 0.2, 0.15), 1.5)
 		draw_arc(Vector2(0, 2), radius + 3.0, 0, TAU, 16, Color(0.3, 0.85, 0.8, 0.6), 1.0)
-	if status.is_empty():
+	if status.is_empty() and nail <= 0:
 		return
-	var x := -float(status.size()) * 7.0 + 1.0
+	var x := -float(status.size() + (1 if nail > 0 else 0)) * 7.0 + 1.0
 	var font := ThemeDB.fallback_font
 	for k: String in ["bleed", "rupture", "burn", "sinking", "tremor"]:
 		if not status.has(k):
@@ -988,6 +1023,12 @@ func _draw() -> void:
 		draw_rect(Rect2(pos + Vector2(1, 1), Vector2(3, 6)), STATUS_COLORS[k])
 		draw_string(font, pos + Vector2(5, 7), str(status_potency(k)), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1))
 		x += 14.0
+	if nail > 0:  # 못: 회색 칸에 못 모양 (머리 + 몸대)
+		var npos := Vector2(x, -radius * 2.0 - 26.0)
+		draw_rect(Rect2(npos, Vector2(12, 8)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(npos + Vector2(1, 1), Vector2(3, 1)), NAIL_COLOR)
+		draw_rect(Rect2(npos + Vector2(2, 2), Vector2(1, 5)), NAIL_COLOR)
+		draw_string(font, npos + Vector2(5, 7), str(nail), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1))
 
 
 # ───────────────── 종말 달력: 종말 토우 생성 ─────────────────

@@ -18,10 +18,31 @@ extends RefCounted
 ##     한쪽이 검은 흰 바지, 흰 신발, 등에 붕대 감은 대태도 / 무기: 피 묻은 셰프 나이프
 ##   료.고.파. 조수 그레고르: 헝클어진 갈색 머리, 안경, 담배, 수염 자국, 흰 터틀넥, 멜빵 달린 갈색 가죽 앞치마(바느질·주머니),
 ##     두꺼운 가죽 장갑, 검은 바지와 장화 / 무기: 피 묻은 큰 클리버
+##   N사 중간망치 돈키호테: 헝클어진 금발(주황 얼룩), 호박색 눈, 웃는 입, 얼굴의 피, 창살 달린 투구 깃(턱 아래),
+##     회갈색 판금 갑옷과 흰 망치·못 문장, 붉은 밀랍 봉인과 늘어진 흰 부적 띠, 검붉은 망토 안감, 판금 장화
+##     / 무기: 어깨에 멘 긴 자루의 큰 망치(검붉은 상자 모양 머리, 쇠 띠, 피 묻음)
+##   N사 큰 망치 뫼르소: 짧은 검은 머리에 이마를 덮은 은빛 투구 조각, 흉터 진 얼굴 오른쪽 아래의 초록빛 방독 마스크,
+##     목을 감은 붉은 사슬 목도리, 은빛 판금 갑옷(팔짱 낀 건틀릿), 붉은 봉인·부적 띠, 바닥까지 퍼지는 검붉은 큰 망토
+##     / 무기: 붉은 천을 감은 거대한 못 (서 있을 땐 끝을 바닥에 박아 세우고 못대가리를 짚는다, 공격 땐 창처럼 내지른다)
+##   N사 작은 망치 히스클리프: 끝이 붉은 헝클어진 갈색 머리, 찡그린 얼굴, 흰 누빔 옷과 사슬 무늬 소매, 망치·못 문장의
+##     흰 가슴판, 붉은 봉인과 부적 띠 하나, 피 묻은 흰 바지, 검은 장화 / 무기: 어깨에 멘 작은 망치(상자 머리, 쇠 띠), 왼손의 못
+##   N사 중간 망치 로쟈: 허리까지 오는 붉은 기 도는 갈색 긴 머리, 졸린 푸른 눈, 목을 감은 누빔 천,
+##     어깨·등에 못이 박힌 검회색 판금, 사슬 무늬 소매·다리, 무릎 보호대, 붉은 봉인과 부적 띠, 갈색 장화
+##     / 무기: 오른손에 낮게 든 기계식 망치(길쭉한 상자 머리, 앞쪽 집게 모양 돌기, 피 묻음)
 ##   살아남은 로보토미 직원 파우스트: 어깨 길이 은발, 뺨의 반창고, 붉은 테두리 남색 재킷(높은 깃·밝은 회색 앞판),
 ##     하늘색 벨트, 붉은 신발, 한 손은 주머니 / 무기: 붉게 빛나는 가는 칼
 
 const POSES := ["ready", "strike", "follow", "idle"]
+## 수감자 기본 몸놀림과 다른 인격 (큰 망치는 휘두른다)
+const MOTION := {"id_dq_mittel": "swing"}
+## 수감자 기본 캔버스보다 넓게 그리는 인격 (긴 무기). 몸통 중심은 캔버스 가운데.
+const CANVAS := {"id_me_gross": Vector2i(88, 48)}
+
+
+static func canvas_size(id: String) -> Vector2i:
+	if CANVAS.has(id):
+		return CANVAS[id]
+	return SinnerArt.canvas_size(str(Cards.get_def(id).get("sinner", "yi_sang")))
 
 static var _cache := {}
 
@@ -52,10 +73,10 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 	if _cache.has(ck):
 		return _cache[ck]
 	var key := str(Cards.get_def(id).get("sinner", "yi_sang"))
-	var cs := SinnerArt.canvas_size(key)
+	var cs := canvas_size(id)
 	var img := Image.create(cs.x, cs.y, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	var ox := _ox(key)
+	var ox := cs.x / 2 - 11 if CANVAS.has(id) else _ox(key)
 	var oy := cs.y - 34  # 발이 캔버스 맨 아래
 	match id:
 		"id_hl_kkk":
@@ -74,6 +95,14 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 			_faust(img, ox, oy, pose)
 		"id_ry_chef":
 			_ryoshu_chef(img, ox, oy, pose)
+		"id_dq_mittel":
+			_dq_mittel(img, ox, oy, pose)
+		"id_me_gross":
+			_me_gross(img, ox, oy, pose)
+		"id_hc_klein":
+			_hc_klein(img, ox, oy, pose)
+		"id_ro_mittel":
+			_ro_mittel(img, ox, oy, pose)
 		"id_gr_souschef":
 			_gregor_souschef(img, ox, oy, pose)
 	var tex := ImageTexture.create_from_image(img)
@@ -95,6 +124,12 @@ static func _ox(key: String) -> int:
 			return SinnerArt.FA_OX
 		"ryoshu":
 			return SinnerArt.RY_OX
+		"don_quixote":
+			return SinnerArt.DQ_OX
+		"heathcliff":
+			return SinnerArt.HC_OX
+		"rodya":
+			return SinnerArt.RO_OX
 	return 10
 
 
@@ -116,7 +151,8 @@ static func strike_frames(id: String) -> SpriteFrames:
 ## 인격 카드 스킬 동작 SpriteFrames (수감자 몸놀림 종류를 따른다).
 static func skill_frames(id: String) -> SpriteFrames:
 	var sinner := str(Cards.get_def(id).get("sinner", ""))
-	return CharFrames.skill_frames("skill_" + id, str(CharFrames.SKILL_MOTION.get(sinner, "thrust")), func(pose: String) -> Texture2D: return pose_texture(id, pose))
+	var motion := str(MOTION.get(id, CharFrames.SKILL_MOTION.get(sinner, "thrust")))
+	return CharFrames.skill_frames("skill_" + id, motion, func(pose: String) -> Texture2D: return pose_texture(id, pose))
 
 
 ## 오른손 위치와 무기 방향: [hand, dir]
@@ -1004,3 +1040,429 @@ static func _gregor_souschef(img: Image, ox: int, oy: int, pose: String) -> void
 	_arm(img, Vector2(cx + 5, oy + 11), hand, CH_COAT, glove, glove.darkened(0.3))
 	_cleaver(img, hand, hd[1])
 	_r(img, int(hand.x) - 1, int(hand.y) - 1, 3, 3, glove)
+
+
+# ───────────────── N사 중간망치 돈키호테 ─────────────────
+
+const MH_PLATE := Color("#8a8070")
+const MH_PLATE_DK := Color("#5a5248")
+const MH_PLATE_HI := Color("#b0a898")
+const MH_CAPE := Color("#4a1014")
+const MH_CAPE_DK := Color("#2a080a")
+const MH_SEAL := Color("#b82028")
+const MH_TAG := Color("#ddd0c0")
+const MH_HAIR := Color("#f0c440")
+const MH_HAIR_DK := Color("#d0882a")
+const MH_SKIN := Color("#f2dcc8")
+const MH_BLOOD := Color("#8a1418")
+
+
+## 큰 망치: 긴 검은 자루 + 검붉은 상자 머리(쇠 띠 두 줄, 피 얼룩)
+static func _big_hammer(img: Image, hand: Vector2, dir: Vector2) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	_ln(img, hand - dir * 4.0, hand + dir * 20.0, Color("#241e22"))
+	_ln(img, hand - dir * 4.0 + perp * 0.6, hand + dir * 20.0 + perp * 0.6, Color("#3a3236"))
+	_px(img, int(round((hand - dir * 5.0).x)), int(round((hand - dir * 5.0).y)), Color("#6a6468"))  # 자루 끝 쇠
+	var c := hand + dir * 24.0
+	var u := -4.0
+	while u <= 4.0:
+		var v := -6.5
+		while v <= 6.5:
+			var p := c + dir * u + perp * v
+			var col := Color("#3a1a1c")
+			if absf(v) > 5.9 or absf(u) > 3.5:
+				col = Color("#1a0c0e")
+			elif absf(v - 2.5) < 0.5 or absf(v + 2.5) < 0.5:
+				col = Color("#6a6468")  # 쇠 띠
+			elif int(absf(u * 3.0 + v * 5.0)) % 7 == 0:
+				col = Color("#8a1418")
+			_px(img, int(round(p.x)), int(round(p.y)), col)
+			v += 0.5
+		u += 0.5
+
+
+static func _dq_mittel(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	var hd := _hand(pose, cx, oy, {"idle": [6, 11, -0.75, -1.0], "ready": [3, 4, -0.45, -1.0], "strike": [8, 14, 1.0, 0.55], "follow": [9, 13, 1.0, 0.1]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	var behind := pose == "idle" or pose == "ready"
+	if behind:  # 어깨 너머로 멘 망치는 몸 뒤에
+		_big_hammer(img, hand, dir)
+	# 검붉은 망토 (뒤, 무릎 아래까지)
+	for y in range(oy + 9, oy + 31):
+		var f := float(y - oy - 9) / 22.0
+		var half := int(6 + f * 4)
+		_r(img, cx - half - 1, y, half * 2, 1, MH_CAPE if (y + int(f * 3.0)) % 5 != 0 else MH_CAPE_DK)
+	# 판금 다리 + 장화
+	_r(img, ox + 7, oy + 21, 3, 9, MH_PLATE)
+	_r(img, ox + 12, oy + 21, 3, 9, MH_PLATE)
+	_r(img, ox + 7, oy + 25, 3, 1, MH_PLATE_DK)
+	_r(img, ox + 12, oy + 25, 3, 1, MH_PLATE_DK)
+	_r(img, ox + 6, oy + 30, 4, 4, MH_PLATE_DK)
+	_r(img, ox + 12, oy + 30, 5, 4, MH_PLATE_DK)
+	_r(img, ox + 6, oy + 30, 4, 1, MH_PLATE_HI)
+	_r(img, ox + 12, oy + 30, 5, 1, MH_PLATE_HI)
+	# 몸통: 회갈색 판금 + 흰 망치·못 문장
+	_r(img, ox + 6, oy + 9, 10, 12, MH_PLATE)
+	_r(img, ox + 6, oy + 9, 1, 12, MH_PLATE_DK)
+	_r(img, ox + 15, oy + 9, 1, 12, MH_PLATE_DK)
+	_r(img, ox + 6, oy + 15, 10, 1, MH_PLATE_DK)
+	_r(img, ox + 9, oy + 10, 4, 1, Color("#e8e4dc"))
+	_r(img, ox + 10, oy + 10, 1, 6, Color("#e8e4dc"))
+	_r(img, ox + 9, oy + 13, 3, 1, Color("#e8e4dc"))
+	_r(img, ox + 6, oy + 19, 10, 2, MH_PLATE_DK)  # 허리
+	# 붉은 밀랍 봉인 + 늘어진 흰 부적 띠 (어깨·가슴·허리)
+	for sp: Array in [[6, 9, 6], [9, 16, 7], [13, 15, 6], [15, 9, 5], [8, 22, 6]]:
+		_r(img, ox + sp[0], oy + sp[1] + 2, 1, sp[2], MH_TAG)
+		_px(img, ox + sp[0], oy + sp[1] + 4, MH_BLOOD)
+		_r(img, ox + sp[0] - 1, oy + sp[1], 3, 2, MH_SEAL)
+		_px(img, ox + sp[0], oy + sp[1], Color("#e04048"))
+	for p: Array in [[7, 12], [14, 18], [12, 11], [8, 26]]:  # 피
+		_px(img, ox + p[0], oy + p[1], MH_BLOOD)
+	# 왼팔 (판금, 옆구리)
+	_r(img, ox + 4, oy + 10, 2, 8, MH_PLATE)
+	_r(img, ox + 4, oy + 17, 2, 2, MH_PLATE_DK)
+	# 창살 달린 투구 깃 (턱 아래)
+	_r(img, ox + 7, oy + 7, 8, 3, Color("#9a9aa0"))
+	for x in range(ox + 8, ox + 15, 2):
+		_px(img, x, oy + 8, Color("#1a1618"))
+	# 얼굴: 호박색 눈, 웃는 입, 피
+	_r(img, ox + 8, oy + 2, 6, 5, MH_SKIN)
+	_px(img, ox + 9, oy + 4, Color("#c08a28"))
+	_px(img, ox + 12, oy + 4, Color("#c08a28"))
+	_px(img, ox + 9, oy + 3, Color("#2a2028"))
+	_px(img, ox + 12, oy + 3, Color("#2a2028"))
+	_r(img, ox + 10, oy + 6, 2, 1, Color("#a03038"))
+	_px(img, ox + 8, oy + 5, Color(0.6, 0.1, 0.1, 0.85))
+	_px(img, ox + 13, oy + 6, Color(0.6, 0.1, 0.1, 0.85))
+	# 헝클어진 금발 (주황 얼룩)
+	_r(img, ox + 7, oy - 1, 8, 3, MH_HAIR)
+	_r(img, ox + 6, oy + 1, 2, 6, MH_HAIR)
+	_r(img, ox + 14, oy + 1, 2, 5, MH_HAIR)
+	_px(img, ox + 8, oy + 2, MH_HAIR)
+	_px(img, ox + 11, oy + 2, MH_HAIR)
+	_px(img, ox + 5, oy + 3, MH_HAIR)
+	_px(img, ox + 16, oy + 2, MH_HAIR)
+	for p: Array in [[9, -1], [13, 0], [6, 4], [15, 3], [11, 0]]:
+		_px(img, ox + p[0], oy + p[1], MH_HAIR_DK)
+	_px(img, ox + 7, oy + 0, Color("#a01c20"))
+	# 오른팔 (판금) + 망치
+	_arm(img, Vector2(ox + 15, oy + 10), hand, MH_PLATE, MH_PLATE_HI, MH_PLATE_DK)
+	if not behind:
+		_big_hammer(img, hand, dir)
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, MH_PLATE_DK)  # 건틀릿
+
+
+# ───────────────── N사 큰 망치 뫼르소 ─────────────────
+
+const GH_PLATE := Color("#c8c8cc")
+const GH_PLATE_DK := Color("#7a7a84")
+const GH_CAPE := Color("#9a1a1e")
+const GH_CAPE_DK := Color("#4a0a0c")
+const GH_INNER := Color("#141012")
+const GH_MAIL := Color("#8a2a28")
+const GH_SKIN := Color("#d8b0a0")
+const GH_GREEN := Color("#5af060")
+
+
+## 거대한 못: 손 쪽 끝에 넓적한 못대가리, 붉은 천을 감은 굵은 쇠 몸대, 반대쪽 끝은 뾰족하게 좁아진다
+static func _giant_nail(img: Image, hand: Vector2, dir: Vector2, length: float) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	# 못대가리 (손 뒤쪽, 몸대에 직각인 넓은 판)
+	var hc := hand - dir * 4.0
+	var v := -4.5
+	while v <= 4.5:
+		for u: float in [-1.0, -0.5, 0.0, 0.5]:
+			var p := hc + dir * u + perp * v
+			_px(img, int(round(p.x)), int(round(p.y)), Color("#2a2a30") if absf(v) > 3.8 or u < -0.6 else Color("#7a7a84"))
+		v += 0.5
+	# 몸대: 굵기 3 → 끝으로 갈수록 좁아짐, 가운데 붉은 천 감김
+	var t := -3.0
+	while t <= length:
+		var k := clampf((t - length * 0.7) / (length * 0.3), 0.0, 1.0)
+		var half := 1.5 * (1.0 - k) + 0.2
+		var w := -half
+		while w <= half:
+			var p := hand + dir * t + perp * w
+			var col := Color("#4a4a52")
+			if w > half - 0.6:
+				col = Color("#9a9aa4")
+			elif w < -half + 0.6:
+				col = Color("#1e1c22")
+			if t > length * 0.15 and t < length * 0.6 and int(t) % 3 != 2:
+				col = Color("#b01c24") if w > -half + 0.6 else Color("#5a0c10")
+			_px(img, int(round(p.x)), int(round(p.y)), col)
+			w += 0.5
+		t += 0.5
+	var tip := hand + dir * (length + 1.0)
+	_px(img, int(round(tip.x)), int(round(tip.y)), Color("#c8c8d0"))
+
+
+static func _me_gross(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	# 손 위치·망치 방향·자루 길이
+	var tbl := {"idle": [0, 14, 0.0, 1.0, 18.0], "ready": [-6, 11, -1.0, 0.15, 24.0], "strike": [9, 12, 1.0, 0.0, 30.0], "follow": [8, 14, 1.0, 0.3, 28.0]}
+	var row: Array = tbl.get(pose, tbl["idle"])
+	var hand := Vector2(cx + int(row[0]), oy + int(row[1]))
+	var dir := Vector2(float(row[2]), float(row[3])).normalized()
+	var length := float(row[4])
+	# 바닥까지 퍼지는 큰 망토 (붉은 겉, 검은 안)
+	for y in range(oy + 8, oy + 34):
+		var f := float(y - oy - 8) / 26.0
+		var half := int(8 + f * 5 + (3.0 if y > oy + 30 else 0.0))
+		_r(img, cx - half, y, half * 2 + 1, 1, GH_CAPE if (y % 6) != 0 else GH_CAPE_DK)
+		_r(img, cx - half + 3, y, half * 2 - 5, 1, GH_INNER)
+	if pose == "ready":
+		_giant_nail(img, hand, dir, length)
+	# 판금 다리 (망토 안)
+	_r(img, ox + 7, oy + 21, 3, 11, GH_PLATE)
+	_r(img, ox + 12, oy + 21, 3, 11, GH_PLATE)
+	_r(img, ox + 7, oy + 26, 3, 1, GH_PLATE_DK)
+	_r(img, ox + 12, oy + 26, 3, 1, GH_PLATE_DK)
+	_r(img, ox + 6, oy + 31, 4, 3, GH_PLATE_DK)
+	_r(img, ox + 12, oy + 31, 4, 3, GH_PLATE_DK)
+	_px(img, ox + 8, oy + 28, GH_CAPE)
+	_px(img, ox + 13, oy + 29, GH_CAPE)
+	# 몸통: 은빛 판금, 어깨 갑옷, 붉은 봉인·부적 띠
+	_r(img, ox + 5, oy + 10, 12, 11, GH_PLATE)
+	_r(img, ox + 5, oy + 10, 12, 1, Color("#e8e8ec"))
+	_r(img, ox + 10, oy + 11, 2, 10, GH_PLATE_DK)
+	_r(img, ox + 3, oy + 9, 4, 4, GH_PLATE)
+	_r(img, ox + 15, oy + 9, 4, 4, GH_PLATE)
+	_r(img, ox + 3, oy + 12, 4, 1, GH_PLATE_DK)
+	_r(img, ox + 15, oy + 12, 4, 1, GH_PLATE_DK)
+	for sp: Array in [[2, 13, 6], [19, 13, 6], [7, 21, 5], [14, 22, 5]]:
+		_r(img, ox + sp[0], oy + sp[1] + 2, 1, sp[2], Color("#ddd0c0"))
+		_px(img, ox + sp[0], oy + sp[1] + 4, Color("#8a1418"))
+		_r(img, ox + sp[0] - 1, oy + sp[1], 3, 2, Color("#b82028"))
+	# 붉은 사슬 목도리
+	_r(img, ox + 6, oy + 7, 10, 3, GH_MAIL)
+	for x in range(ox + 6, ox + 16, 2):
+		_px(img, x, oy + 8, Color("#5a1418"))
+	_r(img, ox + 10, oy + 10, 2, 3, GH_MAIL)
+	# 얼굴: 흉터, 오른쪽 아래 초록빛 방독 마스크
+	_r(img, ox + 8, oy + 2, 6, 5, GH_SKIN)
+	_px(img, ox + 9, oy + 4, Color("#2a2028"))
+	_px(img, ox + 9, oy + 3, Color("#a06a60"))
+	_px(img, ox + 11, oy + 2, Color("#a06a60"))
+	_r(img, ox + 11, oy + 4, 3, 3, Color("#3a3a40"))
+	_px(img, ox + 12, oy + 5, GH_GREEN)
+	_px(img, ox + 11, oy + 4, GH_GREEN)
+	_px(img, ox + 13, oy + 6, Color("#2ab040"))
+	# 짧은 검은 머리 + 이마를 덮은 은빛 투구 조각
+	_r(img, ox + 7, oy - 1, 8, 3, Color("#1a1618"))
+	_r(img, ox + 7, oy + 1, 1, 5, Color("#1a1618"))
+	_r(img, ox + 14, oy + 1, 1, 4, Color("#1a1618"))
+	_r(img, ox + 10, oy - 1, 4, 3, GH_PLATE)
+	_px(img, ox + 11, oy, Color("#8a1418"))
+	# 팔·건틀릿 + 망치
+	if pose == "idle":  # 팔짱 끼고 거꾸로 세운 거대한 못의 대가리를 짚는다 (끝은 바닥에)
+		_giant_nail(img, hand, dir, length)
+		_r(img, ox + 5, oy + 13, 12, 3, GH_PLATE)
+		_r(img, ox + 5, oy + 15, 12, 1, GH_PLATE_DK)
+		_r(img, ox + 9, oy + 12, 4, 2, Color("#e8e8ec"))
+	else:
+		_arm(img, Vector2(ox + 16, oy + 11), hand, GH_PLATE, GH_PLATE, GH_PLATE_DK)
+		_arm(img, Vector2(ox + 6, oy + 11), hand - dir * 4.0, GH_PLATE, GH_PLATE, GH_PLATE_DK)
+		if pose != "ready":
+			_giant_nail(img, hand, dir, length)
+		_r(img, int(hand.x) - 1, int(hand.y) - 1, 3, 2, GH_PLATE_DK)
+
+
+# ───────────────── N사 작은 망치 히스클리프 ─────────────────
+
+const KH_WHITE := Color("#e4e0d8")
+const KH_WHITE_DK := Color("#a8a49c")
+const KH_MAIL := Color("#8a8a90")
+const KH_HAIR := Color("#5a3420")
+const KH_HAIR_RED := Color("#a02a20")
+const KH_SKIN := Color("#ecd2c0")
+const KH_BLOOD := Color("#8a2418")
+
+
+## 작은 망치: 검은 자루 + 피 묻은 상자 머리(쇠 띠)
+static func _small_hammer(img: Image, hand: Vector2, dir: Vector2) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	_ln(img, hand - dir * 3.0, hand + dir * 14.0, Color("#241e22"))
+	var c := hand + dir * 17.0
+	var u := -3.0
+	while u <= 3.0:
+		var v := -4.5
+		while v <= 4.5:
+			var p := c + dir * u + perp * v
+			var col := Color("#4a2a26")
+			if absf(v) > 3.9 or absf(u) > 2.5:
+				col = Color("#1a1012")
+			elif absf(v - 1.5) < 0.5:
+				col = Color("#6a6468")
+			elif int(absf(u * 3.0 + v * 4.0)) % 5 == 0:
+				col = KH_BLOOD
+			_px(img, int(round(p.x)), int(round(p.y)), col)
+			v += 0.5
+		u += 0.5
+
+
+static func _hc_klein(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	var hd := _hand(pose, cx, oy, {"idle": [5, 9, -0.8, -0.7], "ready": [2, 3, -0.5, -1.0], "strike": [8, 14, 1.0, 0.6], "follow": [9, 13, 1.0, 0.15]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	var behind := pose == "idle" or pose == "ready"
+	if behind:
+		_small_hammer(img, hand, dir)
+	# 검은 장화 + 피 묻은 흰 바지
+	_r(img, ox + 6, oy + 28, 4, 6, Color("#2a2426"))
+	_r(img, ox + 12, oy + 28, 4, 6, Color("#2a2426"))
+	_r(img, ox + 6, oy + 29, 4, 1, Color("#4a4044"))
+	_r(img, ox + 12, oy + 30, 4, 1, Color("#4a4044"))
+	_r(img, ox + 7, oy + 20, 3, 8, KH_WHITE)
+	_r(img, ox + 12, oy + 20, 3, 8, KH_WHITE)
+	_r(img, ox + 9, oy + 20, 1, 8, KH_WHITE_DK)
+	for p: Array in [[7, 23], [13, 25], [8, 26], [14, 21]]:
+		_px(img, ox + p[0], oy + p[1], KH_BLOOD)
+	# 몸통: 흰 누빔 옷 + 흰 가슴판(망치·못 문장) + 허리띠
+	_r(img, ox + 5, oy + 9, 12, 12, KH_WHITE)
+	_r(img, ox + 6, oy + 10, 10, 8, Color("#d0ccc2"))
+	_r(img, ox + 6, oy + 10, 10, 1, KH_WHITE_DK)
+	_ln(img, Vector2(ox + 9, oy + 12), Vector2(ox + 13, oy + 16), Color("#3a3438"))
+	_ln(img, Vector2(ox + 13, oy + 12), Vector2(ox + 9, oy + 16), Color("#3a3438"))
+	_r(img, ox + 12, oy + 11, 3, 1, Color("#3a3438"))
+	_r(img, ox + 5, oy + 18, 12, 2, Color("#3a3438"))
+	_px(img, ox + 9, oy + 19, Color("#8a8a90"))
+	# 붉은 봉인 + 부적 띠 (가슴 왼쪽)
+	_r(img, ox + 7, oy + 11, 1, 7, Color("#ddd0c0"))
+	_r(img, ox + 6, oy + 10, 3, 2, Color("#b82028"))
+	_px(img, ox + 7, oy + 14, KH_BLOOD)
+	_px(img, ox + 11, oy + 17, KH_BLOOD)
+	_px(img, ox + 15, oy + 13, KH_BLOOD)
+	# 사슬 무늬 소매 (왼팔) + 왼손의 못
+	_r(img, ox + 3, oy + 10, 2, 8, KH_MAIL)
+	for y in range(oy + 10, oy + 18, 2):
+		_px(img, ox + 3, y, Color("#c8c8cc"))
+	_r(img, ox + 3, oy + 18, 2, 2, KH_WHITE)
+	_ln(img, Vector2(ox + 4, oy + 19), Vector2(ox - 3, oy + 15), Color("#2a2628"))
+	_px(img, ox - 4, oy + 15, Color("#8a8a90"))
+	# 목깃 + 얼굴 (찡그림)
+	_r(img, ox + 7, oy + 7, 8, 2, KH_WHITE)
+	_r(img, ox + 8, oy + 2, 6, 5, KH_SKIN)
+	_r(img, ox + 9, oy + 4, 1, 1, Color("#2a2028"))
+	_r(img, ox + 12, oy + 4, 1, 1, Color("#2a2028"))
+	_px(img, ox + 9, oy + 3, Color("#3a2418"))
+	_px(img, ox + 12, oy + 3, Color("#3a2418"))
+	_px(img, ox + 11, oy + 6, Color("#8a5a50"))
+	_px(img, ox + 13, oy + 5, Color(0.6, 0.12, 0.1, 0.8))
+	# 헝클어진 갈색 머리 (끝이 붉다)
+	_r(img, ox + 7, oy - 1, 8, 3, KH_HAIR)
+	_r(img, ox + 6, oy + 1, 2, 5, KH_HAIR)
+	_r(img, ox + 14, oy + 1, 2, 5, KH_HAIR)
+	_r(img, ox + 9, oy + 1, 3, 1, KH_HAIR)
+	for p: Array in [[6, 5], [7, 6], [14, 5], [15, 4], [10, 2]]:
+		_px(img, ox + p[0], oy + p[1], KH_HAIR_RED)
+	_px(img, ox + 8, oy - 1, Color("#7a4a30"))
+	# 오른팔(사슬 소매) + 망치
+	_arm(img, Vector2(ox + 16, oy + 10), hand, KH_MAIL, KH_WHITE, KH_WHITE_DK)
+	if not behind:
+		_small_hammer(img, hand, dir)
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, KH_WHITE)
+
+
+# ───────────────── N사 중간 망치 로쟈 ─────────────────
+
+const RM_PLATE := Color("#5a5458")
+const RM_PLATE_HI := Color("#8a8288")
+const RM_MAIL := Color("#c8c0b8")
+const RM_HAIR := Color("#8a5a3a")
+const RM_HAIR_RED := Color("#9a2a22")
+const RM_SKIN := Color("#f2dcd0")
+
+
+## 기계식 망치: 검은 자루 + 길쭉한 상자 머리(앞쪽에 집게 모양 돌기)
+static func _mech_hammer(img: Image, hand: Vector2, dir: Vector2) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	_ln(img, hand - dir * 3.0, hand + dir * 12.0, Color("#241e22"))
+	var c := hand + dir * 17.0
+	var u := -5.0
+	while u <= 5.0:
+		var v := -3.5
+		while v <= 3.5:
+			var p := c + dir * u + perp * v
+			var col := Color("#3a2224")
+			if absf(v) > 2.9 or absf(u) > 4.5:
+				col = Color("#140c0e")
+			elif absf(u) < 0.6 or absf(u - 3.0) < 0.5:
+				col = Color("#6a6468")
+			elif int(absf(u * 3.0 + v * 4.0)) % 4 == 0:
+				col = Color("#8a1418")
+			_px(img, int(round(p.x)), int(round(p.y)), col)
+			v += 0.5
+		u += 0.5
+	# 머리 끝의 집게 돌기 (자루와 같은 방향으로 두 갈래)
+	for side: float in [-2.5, 2.5]:
+		_ln(img, c + dir * 5.0 + perp * side, c + dir * 8.0 + perp * side, Color("#1a1416"))
+	_ln(img, c + dir * 8.0 + perp * 2.5, c + dir * 8.0 + perp * 0.5, Color("#1a1416"))
+
+
+static func _ro_mittel(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	var hd := _hand(pose, cx, oy, {"idle": [6, 19, 0.6, 1.0], "ready": [2, 4, -0.5, -1.0], "strike": [8, 14, 1.0, 0.6], "follow": [9, 13, 1.0, 0.1]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	if pose == "ready":
+		_mech_hammer(img, hand, dir)
+	# 긴 머리 (뒤, 허리까지)
+	_r(img, ox + 5, oy + 2, 12, 16, RM_HAIR)
+	for y in range(oy + 8, oy + 18, 3):
+		_px(img, ox + 5, y, RM_HAIR_RED)
+		_px(img, ox + 16, y + 1, RM_HAIR_RED)
+	# 장화 + 사슬 무늬 다리 + 무릎 보호대
+	_r(img, ox + 6, oy + 29, 4, 5, Color("#5a3a2a"))
+	_r(img, ox + 12, oy + 29, 4, 5, Color("#5a3a2a"))
+	_r(img, ox + 6, oy + 31, 4, 1, Color("#3a2418"))
+	_r(img, ox + 12, oy + 31, 4, 1, Color("#3a2418"))
+	_r(img, ox + 7, oy + 20, 3, 9, RM_MAIL)
+	_r(img, ox + 12, oy + 20, 3, 9, RM_MAIL)
+	for y in range(oy + 20, oy + 29, 2):
+		_px(img, ox + 8, y, Color("#6a6260"))
+		_px(img, ox + 13, y + 1, Color("#6a6260"))
+	_r(img, ox + 7, oy + 23, 3, 3, RM_PLATE)
+	_r(img, ox + 12, oy + 23, 3, 3, RM_PLATE)
+	_px(img, ox + 8, oy + 24, RM_PLATE_HI)
+	_px(img, ox + 13, oy + 24, RM_PLATE_HI)
+	# 몸통: 검회색 판금 + 어깨에 박힌 못
+	_r(img, ox + 5, oy + 9, 12, 11, RM_PLATE)
+	_r(img, ox + 6, oy + 10, 10, 1, RM_PLATE_HI)
+	_r(img, ox + 6, oy + 18, 10, 2, Color("#3a3438"))
+	_r(img, ox + 3, oy + 8, 4, 4, RM_PLATE)
+	_r(img, ox + 15, oy + 8, 4, 4, RM_PLATE)
+	for nl: Array in [[3, 7], [18, 7], [2, 13], [19, 14]]:  # 못: 머리 + 몸대
+		_r(img, ox + nl[0] - 1, oy + nl[1] - 2, 3, 1, Color("#2a2628"))
+		_r(img, ox + nl[0], oy + nl[1] - 1, 1, 4, Color("#4a4448"))
+	# 붉은 봉인 + 부적 띠
+	for sp: Array in [[8, 11, 7], [13, 10, 6], [11, 17, 6]]:
+		_r(img, ox + sp[0], oy + sp[1] + 2, 1, sp[2], Color("#ddd0c0"))
+		_px(img, ox + sp[0], oy + sp[1] + 4, Color("#8a1418"))
+		_r(img, ox + sp[0] - 1, oy + sp[1], 3, 2, Color("#b82028"))
+	# 왼팔 (사슬 소매)
+	_r(img, ox + 3, oy + 12, 2, 7, RM_MAIL)
+	_r(img, ox + 3, oy + 19, 2, 2, RM_PLATE)
+	# 목 누빔 천 + 얼굴 (졸린 푸른 눈)
+	_r(img, ox + 7, oy + 7, 8, 2, Color("#d8d0c4"))
+	_r(img, ox + 8, oy + 2, 6, 5, RM_SKIN)
+	_r(img, ox + 9, oy + 4, 1, 1, Color("#4a7ac8"))
+	_r(img, ox + 12, oy + 4, 1, 1, Color("#4a7ac8"))
+	_r(img, ox + 9, oy + 3, 1, 1, Color("#6a4a3a"))
+	_r(img, ox + 12, oy + 3, 1, 1, Color("#6a4a3a"))
+	_px(img, ox + 10, oy + 6, Color(0.6, 0.15, 0.15, 0.7))
+	# 앞머리 (가운데 가르마) + 얼굴 옆으로 흘러내리는 머리
+	_r(img, ox + 7, oy - 1, 8, 3, RM_HAIR)
+	_px(img, ox + 11, oy, Color("#6a3a24"))
+	_r(img, ox + 6, oy + 1, 2, 12, RM_HAIR)
+	_r(img, ox + 14, oy + 1, 2, 9, RM_HAIR)
+	_px(img, ox + 6, oy + 11, RM_HAIR_RED)
+	_px(img, ox + 7, oy + 9, RM_HAIR_RED)
+	# 오른팔 (판금) + 망치
+	_arm(img, Vector2(ox + 16, oy + 10), hand, RM_PLATE, RM_MAIL, RM_PLATE)
+	if pose != "ready":
+		_mech_hammer(img, hand, dir)
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, RM_PLATE_HI)

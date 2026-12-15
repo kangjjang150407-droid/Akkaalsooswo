@@ -1917,8 +1917,8 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 9 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 9종 정의 + 옷차림")
-	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트")
+	_ok(Cards.IDENTITY_ORDER.size() == 13 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 13종 정의 + 옷차림")
+	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득
 	player.inventory.cards_owned = Cards.starter_owned()
@@ -2094,13 +2094,81 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var fm3 := player.identity_mult(fd, en, main)
 	_ok(Cards.zealot_count({"id_si_grip": 3, "id_fa_grip": 2}) == 5 and is_equal_approx(fm1, 2.0) and is_equal_approx(fm2, 2.7) and is_equal_approx(fm3, 1.7), "처단: 광신도 카드 5장당 +100%%, 대상 출혈 15 이상 +70%% (%.1f / %.1f / %.1f)" % [fm1, fm2, fm3])
 	en.status.clear()
+	en.nail = 0
 	en.global_position = player.global_position + player.facing * 40.0
 	h.hand[0] = "id_fa_grip"
 	h.light = 5.0
 	var fn := player.try_card(0)
 	_ok(fn == 1 and int(en.status.get("bleed", {}).get("potency", 0)) == 8, "처단: 적중마다 출혈 4 (2타 → 출혈 %d)" % int(en.status.get("bleed", {}).get("potency", 0)))
+	_ok(en.nail == 1, "처단: 적중 시 못 1 자동 부여 (%d)" % en.nail)
 	en.status.clear()
+	en.nail = 0
 	player.inventory.deck = deck0
+	# 못 (사용자 지정: 특수 출혈. 턴 시작 = 못을 얻고 5초 뒤 → 출혈 1, 출혈 횟수 +수치 → 턴 종료: 수치 절반)
+	en.add_nail(3)
+	var nail_wait := en.nail == 3 and not en.status.has("bleed") and is_equal_approx(en._nail_t, Enemy.NAIL_TURN) and Enemy.NAIL_TURN == 5.0
+	en._nail_t = 0.01
+	await _frames(3)
+	var nb1 := [int(en.status.get("bleed", {}).get("potency", 0)), int(en.status.get("bleed", {}).get("count", 0)), en.nail]
+	en._nail_t = 0.01
+	await _frames(3)
+	var nb2 := [int(en.status.get("bleed", {}).get("potency", 0)), int(en.status.get("bleed", {}).get("count", 0)), en.nail]
+	_ok(nail_wait and nb1 == [1, 3, 1] and nb2 == [2, 4, 0], "못 3: 얻자마자는 그대로, 5초 뒤 출혈 1·횟수 +3 → 못 1, 다음 턴 출혈 +1·횟수 +1 → 못 0 (%s → %s)" % [str(nb1), str(nb2)])
+	en.status.clear()
+	# 스테이지 3 클리어 보상 N사 인격 3종 (사용자 지정)
+	en.global_position = player.global_position + player.facing * 30.0
+	h.hand[0] = "id_dq_mittel"
+	h.light = 5.0
+	var dqn := player.try_card(0)
+	_ok(dqn == 1 and en.status_potency("bleed") == 3 and en.status_potency("tremor") == 3 and en.nail == 2 and Cards.sinner_of("id_dq_mittel") == "N사 중간망치 돈키호테", "광적인 심판: 출혈 3·진동 3·못 2 (못 %d)" % en.nail)
+	en.status.clear()
+	en.nail = 0
+	en.global_position = player.global_position + player.facing * 30.0
+	h.hand[0] = "id_me_gross"
+	h.light = 5.0
+	var men := player.try_card(0)
+	var mg_ok := men == 1 and en.nail == 3 and is_equal_approx(player.hammer_guard, 0.05) and is_equal_approx(player.hammer_guard_t, 4.0)
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	var mhp0 := player.hp
+	player.take_damage(40, Vector2.ZERO)
+	var mtaken := mhp0 - player.hp
+	_ok(mg_ok and mtaken < 40 and player.alive and hud.status_text().contains("받는 피해 -5%"), "이단 말살: 못 3, 4초간 받는 피해 -5%% (40 → %d)" % mtaken)
+	player.hammer_guard_t = 0.01
+	await _frames(3)
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	player.take_damage(40, Vector2.ZERO)
+	_ok(player.hammer_guard_t == 0.0 and player.max_hp - player.hp > mtaken, "이단 말살: 4초 뒤 감소 끝 (%d)" % (player.max_hp - player.hp))
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	player.stagger_t = 0.0
+	en.status.clear()
+	en.nail = 0
+	en.global_position = player.global_position + player.facing * 24.0
+	h.hand[0] = "id_hc_klein"
+	h.light = 5.0
+	var hcn := player.try_card(0)
+	_ok(hcn == 1 and en.status_potency("bleed") == 2 and en.nail == 1 and int(Cards.get_def("id_hc_klein")["cost"]) == 1, "미약한 단죄: 출혈 2·못 1")
+	# 철의 단죄: 덱의 N사 광신도(못을 부여하는 카드) 1장당 +5%, 출혈 3·못 2
+	var rd := Cards.get_def("id_ro_mittel")
+	var deck_r: Dictionary = player.inventory.deck.duplicate()
+	player.inventory.deck = {"id_ro_mittel": 2, "id_dq_mittel": 1, "id_si_grip": 1}
+	var rm := player.identity_mult(rd, en, main)
+	var zc := Cards.zealot_count({"id_si_grip": 1, "id_fa_grip": 1, "id_dq_mittel": 1, "id_me_gross": 1, "id_hc_klein": 1, "id_ro_mittel": 1, "ys_stab": 3})
+	player.inventory.deck = deck_r
+	en.status.clear()
+	en.nail = 0
+	en.global_position = player.global_position + player.facing * 30.0
+	h.hand[0] = "id_ro_mittel"
+	h.light = 5.0
+	var ron := player.try_card(0)
+	_ok(is_equal_approx(rm, 1.2) and zc == 6 and ron == 1 and en.status_potency("bleed") == 3 and en.nail == 2, "철의 단죄: 광신도 4장 → +20%% (%.2f), 못을 부여하는 카드 6종 모두 광신도, 출혈 3·못 2" % rm)
+	var n_art := ["id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"].all(func(k: String) -> bool: return IdentityArt.pose_texture(k, "strike") != null and IdentityArt.skill_frames(k).get_frame_count("strike") == 8)
+	_ok(n_art and IdentityArt.canvas_size("id_me_gross") == Vector2i(88, 48), "N사 인격 4종: 그림·스킬 동작 8프레임 (뫼르소 거대한 못은 넓은 캔버스)")
+	en.status.clear()
+	en.nail = 0
 	# 단테 흐트러짐
 	player.hp = player.max_hp
 	player.stagger = 0.0

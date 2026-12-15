@@ -375,6 +375,18 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		"purge":  # 자멸적 정화 (쥐어들 자 싱클레어)
 			player._show_strike("sinclair", "id_si_grip", true)
 			SinclairPurgeVfx.spawn(fx, at, Vector2.RIGHT)
+		"judge":  # 광적인 심판 (N사 중간망치 돈키호테)
+			player._show_strike("don_quixote", "id_dq_mittel", true)
+			DqJudgeVfx.spawn(fx, at, Vector2.RIGHT)
+		"purge_me":  # 이단 말살 (N사 큰 망치 뫼르소)
+			player._show_strike("meursault", "id_me_gross", true)
+			MeursaultPurgeVfx.spawn(fx, at, Vector2.RIGHT)
+		"condemn":  # 미약한 단죄 (N사 작은 망치 히스클리프)
+			player._show_strike("heathcliff", "id_hc_klein", true)
+			HeathcliffCondemnVfx.spawn(fx, at, Vector2.RIGHT)
+		"iron":  # 철의 단죄 (N사 중간 망치 로쟈)
+			player._show_strike("rodya", "id_ro_mittel", true)
+			RodyaJudgeVfx.spawn(fx, at, Vector2.RIGHT)
 		"chef":  # 무엇이든 요리할 수 있지 (료.고.파. 주방장 료슈, 미리보기)
 			player._show_strike("ryoshu", "id_ry_chef", true)
 			RyoshuChefVfx.spawn(fx, at, Vector2.RIGHT)
@@ -435,6 +447,14 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 	var marks := [0.03, 0.09, 0.16, 0.26, 0.4, 0.55, 0.75, 0.95]
 	if name in ["contempt", "match2", "libdeath", "bloom", "seed"]:
 		marks = [0.05, 0.2, 0.45, 0.8, 0.99, 1.15, 1.25, 1.5]
+	if name == "purge_me":
+		marks = [0.1, 0.2, 0.45, 0.6, 0.66, 0.82, 0.9, 1.05]
+	if name == "condemn":
+		marks = [0.08, 0.18, 0.3, 0.47, 0.52, 0.7, 0.92, 1.0]
+	if name == "iron":
+		marks = [0.14, 0.22, 0.4, 0.5, 0.6, 0.76, 1.0, 1.1]
+	if name == "judge":
+		marks = [0.08, 0.2, 0.3, 0.6, 0.7, 0.84, 0.95, 1.12]
 	if name in ["scan", "syringe"]:
 		marks = [0.03, 0.08, 0.13, 0.18, 0.22, 0.3, 0.45, 0.65]
 	Engine.time_scale = 0.12

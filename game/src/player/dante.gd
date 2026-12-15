@@ -50,6 +50,8 @@ var ego_cd := {}  ## E.G.O id → 남은 대기 시간
 var cards := CardHand.new()  ## 도상구축 손패 (덱은 inventory.deck)
 var guard_t := 0.0           ## 이스마엘 방패 막기 남은 시간
 var guard_amount := 0.0
+var hammer_guard_t := 0.0     ## 이단 말살(N사 큰 망치 뫼르소): 받는 피해 감소 남은 시간
+var hammer_guard := 0.0
 var _guard_drawn := false
 var last_lifesteal := 0
 ## 마지막으로 쓴 공격 기술 (나아가려 하는 이단 심문관이 모방한다): kind basic/card/ego, id, sinner, name, range, mult, t(ms)
@@ -205,6 +207,7 @@ func _physics_process(delta: float) -> void:
 	if guard_t > 0.0 or _guard_drawn:
 		queue_redraw()
 	guard_t = maxf(0.0, guard_t - delta)
+	hammer_guard_t = maxf(0.0, hammer_guard_t - delta)
 	_invuln_t = maxf(0.0, _invuln_t - delta)
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
 	if slow_t > 0.0:
@@ -472,6 +475,7 @@ func _show_strike(key: String, identity := "", skill := false) -> void:
 	_set_summon_frames(key)
 	if identity != "":  # 인격 카드: 인격 옷차림으로 나온다
 		_summon.sprite_frames = IdentityArt.skill_frames(identity)
+		_summon.offset = Vector2(0, -IdentityArt.canvas_size(identity).y / 2.0)
 	elif skill:  # 카드 스킬: 기본 공격보다 크게 움직이는 스킬 동작 (8프레임)
 		_summon.sprite_frames = SinnerArt.skill_frames(key)
 	# 돈키호테는 랜스를 내지르며 앞으로 크게 돌진한다
@@ -556,8 +560,14 @@ func try_card(i: int) -> int:
 		if d.has("inflicts") and en.is_alive():  # 여러 상태를 대상마다 한 번씩 (자멸적 정화: 화상 3, 출혈 3)
 			for inf: Array in d["inflicts"]:
 				en.apply_status(str(inf[0]), int(inf[1]))
+		if d.has("nail") and en.is_alive():  # 못 (쥐는 자 파우스트·쥐어들 자 싱클레어 1, 광적인 심판 2): 대상마다 한 번
+			en.add_nail(int(d["nail"]))
 		Gfx.burst(fx, en.global_position + Vector2(0, -8), tint, 10, 60.0, 0.35, 1.6)
 		hits += 1
+	if hits > 0 and d.has("self_guard"):  # 이단 말살: 적중하면 받는 피해 감소 (다시 맞히면 시간 갱신)
+		hammer_guard = float(d["self_guard"][0])
+		hammer_guard_t = float(d["self_guard"][1])
+		DamageNumber.spawn(fx, global_position + Vector2(0, -46), "받는 피해 -%d%%" % int(round(hammer_guard * 100.0)), Color("#d8c8b8"))
 	if hits > 0:
 		shake_requested.emit(2.5)
 		Gfx.flash(fx, global_position + facing * 20.0 + Vector2(0, -10), tint, 1.0, 1.0, 0.2)
@@ -592,7 +602,7 @@ func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
 		m += float(lb[1]) * float(lost_hp_steps(en, float(lb[0])))
 	if d.has("bleed_count_bonus") and en.status.has("bleed") and int(en.status["bleed"]["count"]) >= int(d["bleed_count_bonus"][0]):  # 재료 해체: 출혈 횟수 3 이상이면 +50%
 		m += float(d["bleed_count_bonus"][1])
-	if d.has("zealot_bonus"):  # 처단: 덱의 N사 광신도 카드 5장당 +100%
+	if d.has("zealot_bonus"):  # 처단: 덱의 N사 광신도 카드 5장당 +100%, 철의 단죄: 1장당 +5%
 		m += float(d["zealot_bonus"][1]) * float(Cards.zealot_count(inventory.deck) / int(d["zealot_bonus"][0]))
 	if d.get("crit_from_sp", false) and _rng.randf() < crit_chance(en):  # 싱클레어: 대상 정신력이 낮을수록
 		m *= Cards.CRIT_MULT
@@ -675,6 +685,14 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			SinclairPurgeVfx.spawn(fx, front, facing)
 		"id_fa_grip":  # 처단: 보라 잔상 돌진 → 주황 원형 베기 → 금빛 찌르기 광선 + 별 폭발 → 꿰뚫는 금빛 돌진 + 폭발 (FaustExecuteVfx)
 			FaustExecuteVfx.spawn(fx, front, facing)
+		"id_dq_mittel":  # 광적인 심판: 붉은 잔상 돌진 → 망치 내려찍기 주황 호 + 충격 고리 → 다시 돌진 금빛 불티 → 큰 붉은 폭발 구 + 흰 소용돌이 + 못 파편 (DqJudgeVfx)
+			DqJudgeVfx.spawn(fx, front, facing)
+		"id_me_gross":  # 이단 말살: 보랏빛 잔상 돌진 → 주황 충격 고리 → 거대한 못을 내지르며 다시 돌진, 금빛 꿰뚫는 빛줄기 + 세로로 선 흰 고리 + 흙먼지 + 회색 초승달 (MeursaultPurgeVfx)
+			MeursaultPurgeVfx.spawn(fx, front, facing)
+		"id_hc_klein":  # 미약한 단죄: 불꽃 잔상 돌진 → 주황 세로 초승달 + 조준 고리 → 망치 세 번: 금빛 낮은 초승달 + 비스듬한 회색 고리 + 금빛 가시 폭발·핏덩이 (HeathcliffCondemnVfx)
+			HeathcliffCondemnVfx.spawn(fx, front, facing)
+		"id_ro_mittel":  # 철의 단죄: 붉은 잔상 돌진 → 비스듬한 금빛 섬광 + 금빛 원 폭발 → 비스듬한 흰 빛 일격 + 핏방울 → 금빛 세로 기둥 바닥 찍기 → 금빛 초승달 + 회색 고리 + 폭발 (RodyaJudgeVfx)
+			RodyaJudgeVfx.spawn(fx, front, facing)
 		"id_ry_chef":  # 무엇이든 요리할 수 있지: 붉은 잔상 돌진 → 엇갈리는 붉은 칼선 → 마무리 긴 일섬 + 피 튐 (RyoshuChefVfx)
 			RyoshuChefVfx.spawn(fx, front, facing)
 		"id_gr_souschef":  # 재료 해체: 보랏빛 잔상 돌진 → 클리버 내려찍기 핏빛 호 셋 → 피 분수 (GregorButcherVfx)
@@ -1325,6 +1343,8 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 		return false
 	# 방어구: 받는 피해 감소(최소 1), 기프트 배율
 	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * (1.0 - guard_amount if guard_t > 0.0 else 1.0)) * screw_mult("taken_up")))
+	if hammer_guard_t > 0.0:  # 이단 말살: 받는 피해 -5%
+		amount = maxi(1, int(round(amount * (1.0 - hammer_guard))))
 	if stagger_t > 0.0:
 		amount = int(round(amount * STAGGER_TAKEN))
 	if int(marks.get("empty_mark", 0)) > 0:  # 텅 빈 징표: 수치당 받는 피해량 +1%
@@ -1471,6 +1491,7 @@ func status_count(kind: String) -> int:
 
 func clear_status() -> void:
 	status.clear()
+	hammer_guard_t = 0.0
 	_burn_t = BURN_TICK
 	damage_down = 0.0
 	freeze_hits = 0
