@@ -374,6 +374,14 @@ const DEFS := {
 		"radius": 9.0, "faction": "t_corp", "knock_resist": 0.6,
 		"interlock_on_hit": 1, "interlock_tremor": [10, 10, 1], "inflict": ["tremor", 3, 2], "charge_on_hit": 1,
 	},
+	# 놋쇠 황소 (사용자 지정, 배치 지시 없음 → 미배치): 몸통 박치기, 화상·침잠 부여, 정체 불명의 파란 액체를 흘리는 연출.
+	# 화상·침잠 위력 3·횟수 2, 체력·돌진 거리 등 수치는 게임 오리지널. 보스·소속은 지정되지 않음.
+	"brazen_bull": {
+		"name": "놋쇠 황소", "art": "brazen_bull", "hp": 520, "speed": 46.0, "damage": 24,
+		"attack": "lunge", "range": 80.0, "hit_range": 24.0, "windup": 0.75, "recover": 1.0,
+		"radius": 12.0, "knock_resist": 0.8,
+		"inflict": ["burn", 3, 2], "inflict_extra": [["sinking", 3, 2]], "blue_drip": true,
+	},
 }
 
 

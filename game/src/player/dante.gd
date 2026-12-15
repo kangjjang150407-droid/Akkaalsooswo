@@ -83,9 +83,9 @@ var _summon_tween: Tween
 ##   출혈: 단테가 공격(수감자 소환)할 때마다 위력만큼 피해, 횟수 -1
 ##   파열: 적의 공격에 맞을 때마다 위력만큼 추가 피해, 횟수 -1
 ## 부여할 때마다 위력·횟수가 더해진다(각각 STATUS_CAP 까지, 출혈은 BLEED_CAP 99 까지 — 사용자 지정). 횟수가 0이 되면 사라진다.
-const STATUS_KINDS := ["burn", "bleed", "rupture", "tremor"]
-const STATUS_NAMES := {"burn": "화상", "bleed": "출혈", "rupture": "파열", "tremor": "진동"}
-const STATUS_COLORS := {"burn": Color("#ff8a3a"), "bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "tremor": Color("#e8c84a")}
+const STATUS_KINDS := ["burn", "bleed", "rupture", "tremor", "sinking"]
+const STATUS_NAMES := {"burn": "화상", "bleed": "출혈", "rupture": "파열", "tremor": "진동", "sinking": "침잠"}
+const STATUS_COLORS := {"burn": Color("#ff8a3a"), "bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "tremor": Color("#e8c84a"), "sinking": Color("#5a7ae8")}
 ## 진동(단테가 받을 때, 게임 오리지널 효과): 맞을 때마다 횟수 -1, 위력 × 이만큼 흐트러짐이 더 쌓인다
 const TREMOR_STAGGER := 3.0
 const STATUS_CAP := 20
@@ -1344,6 +1344,8 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 		_trigger_status("rupture")
 	if status.has("tremor") and alive:  # 진동: 맞을 때마다 흐트러짐 추가 (피해는 없음)
 		_trigger_tremor()
+	if status.has("sinking") and alive:  # 침잠 (게임 오리지널 효과, 적과 같은 방식): 맞을 때마다 정신력 -위력, 최저면 그만큼 피해
+		_trigger_sinking()
 	return true
 
 
@@ -1357,6 +1359,29 @@ func tremor_burst() -> bool:
 	Gfx.burst(get_parent(), global_position + Vector2(0, -10), STATUS_COLORS["tremor"], 12, 80.0, 0.4, 1.8)
 	_trigger_tremor()
 	return true
+
+
+func _trigger_sinking() -> void:
+	var st: Dictionary = status["sinking"]
+	var pot := int(st["potency"])
+	st["count"] = int(st["count"]) - 1
+	if int(st["count"]) <= 0:
+		status.erase("sinking")
+	if sp > -SP_MAX:
+		set_sp(sp - pot)
+		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -30), "정신력 -%d" % pot, STATUS_COLORS["sinking"])
+		return
+	_sinking_damage(pot)
+
+
+func _sinking_damage(pot: int) -> void:
+	hp = maxi(0, hp - pot)
+	unhurt = false
+	_hurt_flash = 0.08
+	hp_changed.emit(hp, max_hp)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -28), str(pot), STATUS_COLORS["sinking"])
+	if hp == 0:
+		_die()
 
 
 func _trigger_tremor() -> void:

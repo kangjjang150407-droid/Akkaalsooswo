@@ -31,11 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
 	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
-	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92)}
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62)}
 
 
 static func has(key: String) -> bool:
@@ -93,6 +93,8 @@ static func painter(key: String) -> Callable:
 		return _ego_marir
 	if key == "t_collector3":
 		return _t_collector
+	if key == "brazen_bull":
+		return _brazen_bull
 	if key == "kromer2":
 		return _kromer2
 	if key == "n_mid_hammer":
@@ -2080,3 +2082,117 @@ static func _t_collector(img: Image, pose: String) -> void:
 	if pose == "swung":
 		var bc := grip + d * 40
 		_blend(img, int(bc.x) - 10, int(bc.y) + 2, 20, 3, Color(1.0, 0.6, 0.2, 0.5))
+
+
+# ───────────────────────── 놋쇠 황소 (사용자 지정, 아직 미연결) ─────────────────────────
+# 참고 그림을 보고 새로 그림: 검붉은 몸(아래로 갈수록 불붙은 듯한 주황·빨강), 검은 뿔, 주황 눈,
+# 벌린 붉은 입, 굵은 다리와 술 달린 꼬리, 몸과 다리를 타고 흐르는 정체 불명의 파란 액체. 오른쪽을 본다.
+
+const BB_DK := Color("#140a08")
+const BB_BODY := Color("#4a1e14")
+const BB_MID := Color("#7a2a16")
+const BB_HOT := Color("#d8461a")
+const BB_HI := Color("#ff7a2a")
+const BB_BLUE := Color("#40c8ff")
+const BB_BLUE_HI := Color("#b8f0ff")
+
+
+static func _bb_leg(img: Image, top: Vector2, foot: Vector2, front: bool) -> void:
+	var d := foot - top
+	for i in int(d.length()) + 1:
+		var q := top + d.normalized() * i
+		var hw := 3 if i < d.length() * 0.5 else 2
+		for j in range(-hw, hw + 1):
+			var c := BB_BODY if front else BB_DK.lightened(0.05)
+			if absi(j) == hw:
+				c = BB_DK
+			elif front and i < d.length() * 0.5 and j < 0:
+				c = BB_MID
+			_p(img, int(q.x) + j, int(q.y), c)
+	_r(img, int(foot.x) - 3, int(foot.y) - 2, 7, 3, BB_DK)  # 발굽
+	_p(img, int(foot.x) - 2, int(foot.y), BB_BLUE)  # 발굽에 고인 파란 액체
+	_p(img, int(foot.x) + 2, int(foot.y), BB_BLUE)
+
+
+static func _bb_streak(img: Image, x: int, y: int, ln: int, seed_v: int) -> void:
+	# 몸을 타고 흐르는 파란 액체 줄기 (구불구불, 끝에 방울)
+	var xx := x
+	for k in ln:
+		_p(img, xx, y + k, BB_BLUE if k % 3 else BB_BLUE_HI)
+		if (k + seed_v) % 4 == 0:
+			xx += 1 if (seed_v + k) % 2 == 0 else -1
+	_p(img, xx, y + ln, BB_BLUE_HI)
+	_p(img, xx, y + ln + 2, BB_BLUE)
+
+
+static func _brazen_bull(img: Image, pose: String) -> void:
+	var gy := 60
+	var hurt := pose == "hurt"
+	var dx := {"raised": -3, "swing": 4, "swung": 3, "hurt": -1}.get(pose, 0) as int
+	var crouch := {"raised": 3, "swing": -1, "rest1": 1}.get(pose, 0) as int
+	var bx := 44 + dx
+	var by := 30 + crouch
+	var step := 3 if pose == "walk1" else (5 if pose == "swing" else 0)
+	# 꼬리 (뒤로 휘어 술이 달림)
+	for i in 30:
+		var q := _bez(Vector2(bx - 24, by - 6), Vector2(bx - 34, by - 2), Vector2(bx - 32, by + 14), i / 29.0)
+		_r(img, int(q.x), int(q.y), 2, 2, BB_DK)
+	for k in 4:
+		EnemyArt._ln(img, Vector2(bx - 32, by + 13), Vector2(bx - 36 + k * 2, by + 19), BB_DK)
+	# 뒷다리 둘 (뒤쪽 것 먼저, 어둡게)
+	_bb_leg(img, Vector2(bx - 14, by + 6), Vector2(bx - 18 - step, gy - 2), false)
+	_bb_leg(img, Vector2(bx + 12, by + 6), Vector2(bx + 14 + step, gy - 2), false)
+	# 몸통: 큰 덩어리 + 어깨 혹, 아래쪽은 불붙은 듯 주황·빨강
+	EnemyArt._ellipse(img, bx, by, 25.0, 13.5, BB_DK)
+	EnemyArt._ellipse(img, bx, by, 24.0, 12.5, BB_BODY)
+	EnemyArt._ellipse(img, bx + 12.0, by - 6.0, 11.0, 9.0, BB_DK)
+	EnemyArt._ellipse(img, bx + 12.0, by - 6.0, 10.0, 8.0, BB_BODY)
+	for y in range(by - 2, by + 13):
+		var heat := float(y - (by - 2)) / 14.0
+		for x in range(bx - 22, bx + 22):
+			if img.get_pixel(clampi(x, 0, img.get_width() - 1), clampi(y, 0, img.get_height() - 1)) == BB_BODY:
+				var n := sin(x * 0.7 + y * 1.3) * 0.5 + 0.5
+				var c := BB_BODY.lerp(BB_MID, heat).lerp(BB_HOT, maxf(0.0, heat - 0.45) * n)
+				_p(img, x, y, c)
+	_r(img, bx + 4, by - 13, 10, 2, BB_MID)  # 어깨 혹 위의 빛
+	_r(img, bx - 6, by + 4, 8, 2, BB_HI)  # 옆구리 달아오른 자리
+	# 앞다리 둘
+	_bb_leg(img, Vector2(bx - 10, by + 8), Vector2(bx - 12 + step, gy - 1), true)
+	_bb_leg(img, Vector2(bx + 16, by + 8), Vector2(bx + 20 - step, gy - 1), true)
+	# 머리: 낮게 숙인 머리, 검은 뿔, 주황 눈, 벌린 붉은 입
+	var hx := bx + 26
+	var hy := by + 2 + (3 if pose == "raised" else 0) - (2 if pose == "swung" else 0)
+	EnemyArt._ellipse(img, hx, hy, 9.0, 8.0, BB_DK)
+	EnemyArt._ellipse(img, hx, hy, 8.0, 7.0, BB_BODY)
+	EnemyArt._ellipse(img, hx + 5.0, hy + 4.0, 5.0, 4.0, BB_DK)
+	EnemyArt._ellipse(img, hx + 5.0, hy + 4.0, 4.0, 3.0, BB_MID)  # 주둥이
+	_r(img, hx + 2, hy + 5, 7, 4, Color("#8a1a1a"))  # 벌린 입
+	_r(img, hx + 3, hy + 6, 5, 2, Color("#c8303a"))
+	_r(img, hx - 3, hy - 3, 3, 2, BB_HI if not hurt else Color("#ffffff"))  # 주황 눈
+	_p(img, hx - 2, hy - 3, Color("#ffe080"))
+	_r(img, hx - 5, hy - 9, 3, 4, BB_BODY)  # 귀
+	for side in 2:  # 큰 검은 뿔: 뒤로 휘어 올라갔다가 끝이 앞으로 (뒤쪽 뿔은 작게)
+		var root := Vector2(hx - 3 + side * 5, hy - 6)
+		var sc := 1.0 if side == 1 else 0.75
+		var tip := root + Vector2(4, -14) * sc
+		for i in 16:
+			var t := i / 15.0
+			var q := _bez(root, root + Vector2(-8, -8) * sc, tip, t)
+			var r := lerpf(2.4, 0.6, t) * sc
+			EnemyArt._ellipse(img, q.x, q.y, r + 0.5, r + 0.5, BB_DK)
+		var hi := _bez(root, root + Vector2(-8, -8) * sc, tip, 0.35)
+		_p(img, int(hi.x), int(hi.y) - 1, Color("#3a2a26"))
+	# 정체 불명의 파란 액체: 입에서 흘러내리고, 몸·다리를 타고 흐른다
+	_bb_streak(img, hx + 4, hy + 9, 6, 1)
+	_bb_streak(img, hx + 7, hy + 8, 4, 2)
+	_bb_streak(img, bx + 6, by - 10, 14, 3)
+	_bb_streak(img, bx - 4, by - 4, 12, 5)
+	_bb_streak(img, bx - 16, by - 2, 10, 7)
+	_bb_streak(img, bx + 16, by + 10, 10, 2)
+	_bb_streak(img, bx - 10, by + 12, 9, 4)
+	if pose == "swing":  # 박치기 충격: 머리 앞의 불꽃 호
+		for k in 3:
+			for i in 9:
+				var a := -0.9 + i * 0.22
+				var q := Vector2(hx + 4, hy) + Vector2(cos(a), sin(a)) * (9.0 + k * 2.5)
+				_p(img, int(q.x), int(q.y), BB_HI if k < 2 else Color("#ffd080"))

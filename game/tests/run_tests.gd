@@ -99,7 +99,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 53, "적 53종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치 11) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 54, "적 54종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 미배치 12) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1407,6 +1407,38 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	tc.queue_free()
 	player.clear_status()
 	player.hp = player.max_hp
+	# 놋쇠 황소: 몸통 박치기 → 화상 3 + 침잠 3, 파란 액체 방울
+	var bb := Enemy.create("brazen_bull", 7)
+	en.get_parent().add_child(bb)
+	bb.set_physics_process(false)
+	var unplaced_b := not (str(mscript.STAGES).contains("brazen_bull") or str(mscript.LIBRARY).contains("brazen_bull")) and EnemyArt.frames("brazen_bull") != null
+	player.set_sp(0)
+	player._invuln_t = 0.0
+	bb.deal_damage(player, 10)
+	var inflicted := player.status_potency("burn") == 3 and player.status_potency("sinking") == 3
+	var n0 := en.get_parent().get_child_count()
+	bb._physics_process(0.2)
+	var dripped := en.get_parent().get_child_count() > n0
+	_ok(unplaced_b and inflicted and dripped and EnemyDB.get_def("brazen_bull")["attack"] == "lunge", "놋쇠 황소: 박치기 → 화상 3 + 침잠 3, 파란 액체 방울, 어느 스테이지에도 안 들어감")
+	# 단테가 받는 침잠: 맞을 때마다 정신력 -위력, 정신력 최저면 그만큼 피해
+	player.status.erase("burn")
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	var sp0 := player.sp
+	var hp0 := player.hp
+	player.take_damage(5)
+	var sp_ok := player.sp == sp0 - 2 - 3 and player.status_count("sinking") == 1
+	player.set_sp(-Dante.SP_MAX)
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	var hp1 := player.hp
+	player.take_damage(5)
+	_ok(sp_ok and hp0 > 0 and hp1 - player.hp > 5 and not player.status.has("sinking"), "단테 침잠: 맞으면 정신력 -3 (피격 -2 와 별도), 정신력 최저면 침잠만큼 추가 피해")
+	player.set_sp(0)
+	bb.queue_free()
+	player.clear_status()
+	player.hp = player.max_hp
+	_ok(Stage3Art.has("brazen_altar") and StageArt.tileset("brazen_altar") != null and StageArt.prop_kinds("brazen_altar").size() > 0 and not str(mscript.STAGES).contains("brazen_altar") and not str(mscript.LIBRARY).contains("brazen_altar"), "놋쇠 황소 배경(이름 미정): 그림 준비, 스테이지에 연결 안 함")
 	player.clear_status()
 	player.hp = player.max_hp
 

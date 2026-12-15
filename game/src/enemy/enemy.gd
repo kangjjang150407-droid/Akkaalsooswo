@@ -49,6 +49,7 @@ var transformed := false
 var always_aggro := false
 var dmg_bonus := 0.0   ## 피해량 증가 비율 (콩콩이파 적중 누적, 아이드 지원)
 var sp := 0            ## 적 정신력 (철공회 보스 연기 지원)
+var _drip_t := 0.0  ## 놋쇠 황소: 파란 액체 방울 간격
 var charge := 0  ## 충전 (니코: 진동을 바꿔 쌓음, 1당 피해량 +1%)
 const CHARGE_CAP := 20  ## 게임 오리지널 상한
 var library_death := false  ## 도서관에서 쓰러지면 노란 빛 조각으로 변해 사라진다 (사용자 지정)
@@ -181,6 +182,12 @@ func _hazard_parent() -> Node:
 
 
 func _physics_process(delta: float) -> void:
+	if def.get("blue_drip", false) and is_alive():  # 놋쇠 황소: 몸 곳곳에서 정체 불명의 파란 액체가 떨어진다
+		_drip_t -= delta
+		if _drip_t <= 0.0:
+			_drip_t = 0.12 if Gfx.high else 0.3
+			var spot := Vector2(rng.randf_range(-radius * 1.6, radius * 1.6), rng.randf_range(-radius * 2.0, -4.0))
+			Sparks.burst(get_parent(), global_position + spot, Color("#40c8ff"), 1, 6.0, 18.0, 0.7, Vector2.DOWN, 0.3, 1.2, Vector2(0, 160))
 	if state == State.DEAD:
 		return
 	_flash = maxf(0.0, _flash - delta)
