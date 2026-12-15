@@ -49,6 +49,7 @@ var transformed := false
 var always_aggro := false
 var dmg_bonus := 0.0   ## 피해량 증가 비율 (콩콩이파 적중 누적, 아이드 지원)
 var sp := 0            ## 적 정신력 (철공회 보스 연기 지원)
+var library_death := false  ## 도서관에서 쓰러지면 노란 빛 조각으로 변해 사라진다 (사용자 지정)
 var endure_used := 0   ## 버티기 발동 횟수
 var _smoke_t := 2.0
 var crow_t := 0.0  ## 오감도 남은 시간
@@ -979,6 +980,12 @@ func _die(silent: bool = false) -> void:
 			m._die(true)
 	_notify_grieve()
 	died.emit(self)
+	if library_death:  # 도서관: 지금 모습 그대로 노란 빛 조각이 되어 흩어진다
+		var tex := _sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame) if _sprite.sprite_frames != null else null
+		LibraryDeathVfx.spawn(parent, global_position, tex, _sprite.position + _sprite.offset, _sprite.flip_h)
+		_sprite.visible = false
+		create_tween().tween_interval(0.2).finished.connect(queue_free)
+		return
 	_sprite.play("hurt")
 	var fall := -90.0 if not _sprite.flip_h else 90.0
 	var tw := create_tween()

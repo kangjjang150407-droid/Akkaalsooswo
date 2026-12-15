@@ -382,6 +382,12 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			player._show_strike("gregor", "id_gr_souschef", true)
 			GregorButcherVfx.spawn(fx, at, Vector2.RIGHT)
 		"contempt": player.try_ego_id("contempt_awe")
+		"libdeath":  # 도서관 사망 (노란 빛 조각)
+			for e: Node in get_nodes_in_group("enemies"):
+				(e as Enemy).library_death = true
+				(e as Enemy).take_hit(999999, Vector2.RIGHT)
+			LibraryDeathVfx.spawn(fx, player.global_position, player._sprite.sprite_frames.get_frame_texture(player._sprite.animation, player._sprite.frame), player._sprite.position + player._sprite.offset, player._sprite.flip_h)
+			player._sprite.visible = false
 		"crow": player.try_ego_id("crow_eye_view")
 		"emitter": player.try_ego_id("representation_emitter")
 		"sancho": player.try_ego_id("la_sangre_de_sancho")
@@ -408,7 +414,7 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			player.try_rewind()
 	# 느린 화면(시간 0.12배)으로 정해진 게임 시각마다 찍는다 (렌더가 느려도 순간이 고르게 잡히게)
 	var marks := [0.03, 0.09, 0.16, 0.26, 0.4, 0.55, 0.75, 0.95]
-	if name in ["contempt", "match2"]:  # 긴 연출은 끝까지
+	if name in ["contempt", "match2", "libdeath"]:  # 긴 연출은 끝까지
 		marks = [0.05, 0.2, 0.45, 0.8, 0.99, 1.15, 1.25, 1.5]
 	Engine.time_scale = 0.12
 	var t0 := Time.get_ticks_usec()

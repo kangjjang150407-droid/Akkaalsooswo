@@ -1557,8 +1557,16 @@ func add_stage_clear_hp() -> void:
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -48), "최대 체력 +%d" % STAGE_CLEAR_HP, Color("#ff7a6a"))
 
 
+## 도서관에서 쓰러짐: 지금 모습이 노란 빛 조각으로 흩어진다 (되살아나면 다시 보인다)
+func library_vanish() -> void:
+	var tex := _sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame) if _sprite.sprite_frames != null else null
+	LibraryDeathVfx.spawn(get_parent(), global_position, tex, _sprite.position + _sprite.offset, _sprite.flip_h)
+	_sprite.visible = false
+
+
 func revive() -> void:
 	alive = true
+	_sprite.visible = true
 	hp = max_hp
 	status.clear()
 	frozen_t = 0.0

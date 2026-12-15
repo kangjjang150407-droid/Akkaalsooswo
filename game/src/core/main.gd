@@ -1,7 +1,7 @@
 extends Node2D
 ## 진입점: 맵·단테·적·카메라·HUD를 만들고 스테이지 진행을 관리한다.
-## 스테이지 구성은 사용자 지정(스테이지 1: 1-1 ~ 1-5, 스테이지 2: 2-1 ~ 2-12, 스테이지 3: 3-1 ~ 3-15, 도서관 스테이지 1: 4-1).
-## 도서관 스테이지 1 을 "4-1"(네 번째 큰 스테이지)로 둔 것과 피에르·잭 각 1명 구성은 게임 오리지널 배정.
+## 스테이지 구성은 사용자 지정(스테이지 1: 1-1 ~ 1-5, 스테이지 2: 2-1 ~ 2-12, 스테이지 3: 3-1 ~ 3-15).
+## 도서관은 스테이지와 따로 도는 모드 (사용자 지정: 따로 창). 카론에게 '도서관'을 고르면 도서관 창이 열린다.
 
 const ENEMY_MIN_DIST := 140.0
 const BOSS_MIN_DIST := 170.0
@@ -40,7 +40,12 @@ const STAGES := [
 	{"id": "3-13", "area": "지하", "short": "지하", "theme": "underground", "regions": ["kalf_underground"], "enemies": [["writhing_beast", 1], ["four_beast", 1]]},
 	{"id": "3-14", "area": "지하", "short": "지하", "theme": "underground", "regions": ["kalf_underground"], "enemies": [["heretic_inquisitor", 2]]},
 	{"id": "3-15", "area": "최후의 전투", "short": "최후의 전투", "theme": "last_battle", "regions": ["kalf_last_battle"], "enemies": [["kromer", 1]]},
-	{"id": "4-1", "area": "기술과학의 층", "short": "기술과학의 층", "theme": "library_bridge", "regions": ["library_stage1"], "enemies": [["pierre", 1], ["jack", 1]]},
+]
+
+## 도서관 스테이지 (사용자 지정: 스테이지와 따로). key = 보상 키 (Cards/Ego 의 chapter·REWARD_CHAPTER 값).
+## 피에르·잭 각 1명 구성은 게임 오리지널 배정.
+const LIBRARY := [
+	{"id": "도서관 1", "key": "library1", "area": "기술과학의 층", "short": "기술과학의 층", "theme": "library_bridge", "regions": ["library_stage1"], "enemies": [["pierre", 1], ["jack", 1]]},
 ]
 
 var map: BackstreetMap
@@ -60,6 +65,8 @@ var rng := RandomNumberGenerator.new()
 var _next_wave_t := -1.0
 var updater: UpdateChecker
 var in_dungeon := false
+var in_library := false   ## 도서관 스테이지 안 (스테이지 진행·체크포인트와 따로)
+var library_index := 0
 var dungeon: MirrorDungeon
 var _pending_update: Array = []  ## [버전 이름, 링크]: 다른 창이 열려 있으면 닫힌 뒤에 띄운다
 
@@ -213,7 +220,7 @@ func _on_npc(npc: Npc) -> void:
 				GameAudio.play("bus_engine", 0.0)
 				start_stage(bus_next)], ["조금 더 있기", null], ["거울 던전", func() -> void:
 				GameAudio.play("bus_engine", 0.0)
-				start_dungeon()]])
+				start_dungeon()], ["도서관", open_library]])
 		"workbench":
 			open_workbench()
 		"deck_desk":
@@ -240,7 +247,7 @@ var stage_flags := {}
 
 
 func _on_challenge_event(flag: String) -> void:
-	if not in_bus and not in_dungeon:
+	if not in_bus and not in_dungeon and not in_library:
 		stage_flags[flag] = true
 
 
@@ -339,6 +346,7 @@ func _register(e: Enemy) -> void:
 
 func _on_enemy_summoned(m: Enemy) -> void:
 	_register(m)
+	m.library_death = in_library
 	hud.enemies_left = _enemy_count()
 
 
@@ -350,6 +358,9 @@ func _on_enemy_died(_e: Enemy) -> void:
 		if in_dungeon:
 			_dungeon_room_cleared()
 			return
+		if in_library:
+			_library_cleared()
+			return
 		var extra := grant_challenges()
 		var last_of_chapter := stage_index + 1 >= STAGES.size() or chapter_of(stage_index + 1) != chapter_of(stage_index)
 		if last_of_chapter and Checkpoint.mark_cleared(chapter_of(stage_index)):  # 큰 스테이지 클리어: 최대 체력 +50 (사용자 지정)
@@ -359,8 +370,7 @@ func _on_enemy_died(_e: Enemy) -> void:
 		else:
 			var ch := chapter_of(stage_index)
 			grant_identities(ch, extra)
-			var first_id: String = STAGES[first_of_chapter(ch)]["id"]
-			hud.show_stage_clear("스테이지 %s 클리어" % ch, ("%s 돌파" % first_id) if first_id == stage_id() else ("%s ~ %s 돌파" % [first_id, stage_id()]))
+			hud.show_stage_clear("스테이지 %s 클리어" % ch, "%s ~ %s 돌파" % [STAGES[first_of_chapter(ch)]["id"], stage_id()])
 
 
 ## 스테이지 클리어: 단테 가까운 곳에 메피스토펠레스가 도착한다. 타면 버스 거점으로.
@@ -711,11 +721,73 @@ func end_dungeon(success: bool) -> void:
 	hud.show_toast("거울 던전 돌파! 버스로 돌아왔다" if success else "거울 던전에서 물러나 버스로 돌아왔다")
 
 
-## 던전에서 쓰러지면 게임 오버 대신 버스로 (게임 오리지널 규칙).
+## 던전·도서관에서 쓰러지면 게임 오버 대신 버스로 (게임 오리지널 규칙).
 func _on_player_died_main() -> void:
-	if not in_dungeon:
+	if not in_dungeon and not in_library:
 		return
+	if in_library:  # 도서관: 단테도 노란 빛 조각으로 변해 사라진다
+		player.library_vanish()
 	await get_tree().create_timer(1.0).timeout
 	player.revive()
-	end_dungeon(false)
+	if in_library:
+		end_library(false)
+	else:
+		end_dungeon(false)
+
+
+# ───────────────────────── 도서관 (스테이지와 따로) ─────────────────────────
+
+## 도서관 창: 도서관 스테이지 목록. 고르면 그 층으로 간다. (사용자 지정: 따로 창)
+func open_library() -> void:
+	var opts: Array = []
+	for i in LIBRARY.size():
+		var st: Dictionary = LIBRARY[i]
+		var done := library_cleared(i)
+		opts.append(["%s — %s%s" % [st["id"], st["area"], "  (클리어)" if done else ""], start_library.bind(i)])
+	opts.append(["돌아가기", func() -> void: hud.close_menu()])
+	hud.show_menu("도서관", "도서관의 층을 고른다.\n처음 클리어하면 보상을 얻는다. 쓰러지면 버스로 돌아온다.", opts)
+
+
+## 이 도서관 스테이지의 보상을 이미 다 받았는가 (보상 카드·E.G.O 를 모두 가짐)
+func library_cleared(i: int) -> bool:
+	var key: String = LIBRARY[i]["key"]
+	for id: String in Cards.identities_for_chapter(key):
+		if int(player.inventory.cards_owned.get(id, 0)) == 0:
+			return false
+	for eid: String in Ego.rewards_for_chapter(key):
+		if not player.inventory.owns_ego(eid):
+			return false
+	return true
+
+
+func start_library(i: int) -> void:
+	hud.close_menu()
+	GameAudio.play("bus_engine", 0.0)
+	library_index = clampi(i, 0, LIBRARY.size() - 1)
+	in_library = true
+	hud.dungeon_mode = true  # 쓰러져도 게임 오버 화면 대신 버스로
+	var st: Dictionary = LIBRARY[library_index]
+	_spawn_fight(st, st["theme"] != map.theme)
+	for e: Node in get_tree().get_nodes_in_group("enemies"):  # 도서관 사망 연출 (노란 빛 조각)
+		(e as Enemy).library_death = true
+	player.reset_rewind(1)
+	hud.show_toast("%s — %s" % [st["id"], st["area"]])
+
+
+func _library_cleared() -> void:
+	GameAudio.play("stage_clear", 0.0)
+	var st: Dictionary = LIBRARY[library_index]
+	var got := grant_identities(str(st["key"]))
+	var msg := "%s — %s 를 돌파했다." % [st["id"], st["area"]]
+	if got.is_empty():
+		msg += "\n(보상은 이미 받았다)"
+	hud.show_menu("%s 클리어" % st["id"], msg, [["버스로", func() -> void: end_library(true)]])
+
+
+func end_library(success: bool) -> void:
+	in_library = false
+	hud.dungeon_mode = false
+	hud.close_menu()
+	enter_bus(bus_next)
+	hud.show_toast("도서관을 나와 버스로 돌아왔다" if success else "도서관에서 물러나 버스로 돌아왔다")
 	hud.show_toast("거울 던전에서 쓰러졌다 — 버스로 돌아왔다 (기프트 잃음)")

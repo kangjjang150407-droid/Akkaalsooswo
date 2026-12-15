@@ -99,7 +99,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 42, "적 42종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관 미리보기: 2) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 42, "적 42종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -1226,9 +1226,10 @@ func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
 ## 도서관 스테이지 1 미리보기 적: 피에르·잭 (스테이지에는 아직 넣지 않음)
 func _library_preview_tests(en: Enemy, player: Dante) -> void:
 	print("== 도서관 스테이지 1: 피에르 · 잭")
-	var stages: Array = preload("res://src/core/main.gd").STAGES
-	var lib: Dictionary = stages[stages.size() - 1]
-	_ok(lib["id"] == "4-1" and lib["theme"] == "library_bridge" and str(lib["enemies"]) == str([["pierre", 1], ["jack", 1]]) and EnemyArt.frames("pierre") != null and EnemyArt.frames("jack") != null and GameAudio.THEME_TRACK["library_bridge"] == "city", "도서관 스테이지 1 = 4-1 (다리 위 네온 도시 배경, 도시적인 곡, 피에르·잭)")
+	var mscript := preload("res://src/core/main.gd")
+	var lib: Dictionary = mscript.LIBRARY[0]
+	var not_in_stages := mscript.STAGES.all(func(st: Dictionary) -> bool: return not str(st).contains("pierre") and str(st["theme"]) != "library_bridge")
+	_ok(not_in_stages and lib["area"] == "기술과학의 층" and lib["theme"] == "library_bridge" and str(lib["enemies"]) == str([["pierre", 1], ["jack", 1]]) and EnemyArt.frames("pierre") != null and EnemyArt.frames("jack") != null and GameAudio.THEME_TRACK["library_bridge"] == "city", "도서관 스테이지 1 = 기술과학의 층 (스테이지와 따로, 네온 도시 배경, 도시적인 곡, 피에르·잭)")
 	var pi := Enemy.create("pierre", 7)
 	en.get_parent().add_child(pi)
 	pi.global_position = player.global_position + Vector2(20, 0)
@@ -1271,12 +1272,12 @@ func _library_preview_tests(en: Enemy, player: Dante) -> void:
 	await _library_reward_tests(en, player)
 
 
-## 도서관 스테이지 1 (4-1) 클리어 보상: 인격 카드 2종 + E.G.O 경멸, 경외
+## 도서관 스테이지 1 (기술과학의 층) 클리어 보상: 인격 카드 2종 + E.G.O 경멸, 경외
 func _library_reward_tests(en: Enemy, player: Dante) -> void:
 	print("== 도서관 보상: 주방장 료슈 · 조수 그레고르 · 경멸, 경외")
 	var fx := en.get_parent()
-	var ok_reward := Cards.identities_for_chapter("4") == ["id_ry_chef", "id_gr_souschef"] and Ego.rewards_for_chapter("4") == ["contempt_awe"] and not Ego.starter_owned().has("contempt_awe") and IdentityArt.pose_texture("id_ry_chef", "strike") != null and IdentityArt.pose_texture("id_gr_souschef", "strike") != null
-	_ok(ok_reward and Cards.sinner_of("id_ry_chef") == "료.고.파. 주방장 료슈" and Cards.sinner_of("id_gr_souschef") == "료.고.파. 조수 그레고르", "4-1 클리어 보상: 료.고.파. 주방장 료슈·조수 그레고르 카드 + 료슈 E.G.O 경멸, 경외 (처음엔 없음)")
+	var ok_reward := Cards.identities_for_chapter("library1") == ["id_ry_chef", "id_gr_souschef"] and Ego.rewards_for_chapter("library1") == ["contempt_awe"] and not Ego.starter_owned().has("contempt_awe") and IdentityArt.pose_texture("id_ry_chef", "strike") != null and IdentityArt.pose_texture("id_gr_souschef", "strike") != null
+	_ok(ok_reward and Cards.sinner_of("id_ry_chef") == "료.고.파. 주방장 료슈" and Cards.sinner_of("id_gr_souschef") == "료.고.파. 조수 그레고르", "도서관 스테이지 1 클리어 보상: 료.고.파. 주방장 료슈·조수 그레고르 카드 + 료슈 E.G.O 경멸, 경외 (처음엔 없음)")
 	var t := Enemy.create("backstreet_rat", 7)
 	fx.add_child(t)
 	t.global_position = player.global_position + Vector2(30, 0)
@@ -2060,23 +2061,50 @@ func _stage2_tests(main: Node, player: Dante, hud: Hud) -> void:
 	Checkpoint.load_file()
 	_ok(Checkpoint.cleared == ["1", "2"], "이전 버전 저장(3-1 체크포인트) → 스테이지 1·2 깬 것으로 (최대 체력 200)")
 	hud.close_dialog()
-	# 3-15 처치 → 클리어 화면 대신 메피스토펠레스 (도서관 스테이지 1 = 4-1 로)
-	main.start_stage(main.STAGES.size() - 2)
+	# 마지막 스테이지 3-15 처치 → 스테이지 3 클리어 화면
+	main.start_stage(main.STAGES.size() - 1)
 	await _frames(2)
 	_kill_all()
 	await _frames(2)
-	_ok(not hud.is_clear_shown() and main.stage_cleared and player.max_hp == 250 and Checkpoint.cleared.has("3"), "3-15 처치 → 메피스토펠레스 도착 (도서관 4-1로), 최대 체력 +50 (%d)" % player.max_hp)
-	hud.close_dialog()
-	# 마지막 스테이지 4-1 처치 → 스테이지 4 클리어 화면 + 보상
+	_ok(hud.is_clear_shown() and _clear_title(hud) == "스테이지 3 클리어" and hud._clear_stats.text == "3-1 ~ 3-15 돌파", "3-15 처치 → 스테이지 3 클리어 화면 (%s / %s)" % [_clear_title(hud), hud._clear_stats.text])
+	_ok(player.max_hp == 250 and Checkpoint.cleared.has("3"), "스테이지 3 클리어 → 최대 체력 +50 (%d)" % player.max_hp)
+	hud._clear_panel.visible = false
+	get_root().get_tree().paused = false
+	# 도서관: 스테이지와 따로 도는 창 (카론 → 도서관)
+	main.enter_bus(5)
+	main.open_library()
+	var lib_menu_ok: bool = hud.is_menu_open() and hud.menu_title() == "도서관"
 	player.inventory.cards_owned.erase("id_ry_chef")
-	main.start_stage(main.STAGES.size() - 1)
+	player.inventory.cards_owned.erase("id_gr_souschef")
+	player.inventory.ego_owned.erase("contempt_awe")
+	var si: int = main.stage_index
+	var cp_idx: int = Checkpoint.stage_index
+	main.start_library(0)
 	await _frames(2)
 	var lib_en: Array = get_nodes_in_group("enemies").map(func(e: Node) -> String: return (e as Enemy).key)
 	lib_en.sort()
+	_ok(lib_menu_ok and main.in_library and not main.in_bus and lib_en == ["jack", "pierre"] and main.map.theme == "library_bridge" and hud.area_name == "기술과학의 층", "도서관 창 → 기술과학의 층 입장 (피에르·잭, 네온 도시 배경)")
+	var flags_ok := get_nodes_in_group("enemies").all(func(e: Node) -> bool: return (e as Enemy).library_death)
 	_kill_all()
 	await _frames(2)
-	_ok(lib_en == ["jack", "pierre"] and hud.is_clear_shown() and _clear_title(hud) == "스테이지 4 클리어" and hud._clear_stats.text == "4-1 돌파", "4-1 (피에르·잭) 처치 → 스테이지 4 클리어 화면 (%s / %s)" % [_clear_title(hud), hud._clear_stats.text])
-	_ok(player.max_hp == 300 and int(player.inventory.cards_owned.get("id_ry_chef", 0)) == Cards.COPY_MAX and player.inventory.owns_ego("contempt_awe"), "4-1 클리어 → 최대 체력 +50 (%d), 주방장 료슈 카드·경멸, 경외 획득" % player.max_hp)
+	var bits := 0
+	for ld: Node in main.get_tree().root.find_children("*", "LibraryDeathVfx", true, false):
+		bits += (ld as LibraryDeathVfx)._bits.size()
+	_ok(flags_ok and bits > 40, "도서관 사망: 적이 노란 빛 조각으로 변해 사라짐 (조각 %d)" % bits)
+	_ok(hud.is_menu_open() and hud.menu_title() == "도서관 1 클리어" and not hud.is_clear_shown() and int(player.inventory.cards_owned.get("id_ry_chef", 0)) == Cards.COPY_MAX and player.inventory.owns_ego("contempt_awe") and main.library_cleared(0), "도서관 1 클리어 → 주방장 료슈·조수 그레고르 카드, 경멸, 경외 획득")
+	_ok(player.max_hp == 250 and main.stage_index == si and Checkpoint.stage_index == cp_idx, "도서관은 스테이지 진행·체크포인트·최대 체력과 따로")
+	hud.close_dialog()
+	main.end_library(true)
+	_ok(main.in_bus and not main.in_library and not hud.dungeon_mode, "도서관에서 버스로 돌아옴")
+	# 도서관에서 단테가 쓰러지면: 빛 조각으로 흩어진 뒤 버스로 (다시 보임)
+	main.start_library(0)
+	await _frames(2)
+	player._die()
+	await _frames(1)
+	var vanished: bool = not player._sprite.visible
+	await main.get_tree().create_timer(1.2).timeout
+	await _frames(2)
+	_ok(vanished and main.in_bus and not main.in_library and player.alive and player._sprite.visible, "도서관에서 쓰러짐 → 단테가 빛 조각으로 흩어진 뒤 버스로")
 	Checkpoint.clear()
 	player.set_cleared_stages(0)
 	_ok(player.max_hp == 100 and player.hp == 100, "처음부터 다시: 최대 체력 100으로")

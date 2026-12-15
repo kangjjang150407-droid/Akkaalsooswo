@@ -36,7 +36,7 @@ static func used_content() -> Dictionary:
 		else:
 			enemies.append(k)
 	var regions: Array = []
-	for st: Dictionary in preload("res://src/core/main.gd").STAGES:
+	for st: Dictionary in preload("res://src/core/main.gd").STAGES + preload("res://src/core/main.gd").LIBRARY:
 		for r: String in st["regions"]:
 			if not regions.has(r):
 				regions.append(r)
