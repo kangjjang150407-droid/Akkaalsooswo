@@ -1242,16 +1242,20 @@ func _library_preview_tests(en: Enemy, player: Dante) -> void:
 	pi.deal_damage(player, 10)
 	var healed := pi.hp
 	_ok(healed == 100 + int(round(pi.max_hp * 0.02)) and player.status_potency("bleed") == 2, "피에르: 적중 시 최대 체력 2%% 회복 (+%d) + 출혈 2" % (healed - 100))
+	player.clear_status()
+	for k in 6:
+		player.apply_status("bleed", 20, 20)
+	_ok(player.status_potency("bleed") == 99 and player.status_count("bleed") == 99 and Dante.status_cap("burn") == 20, "출혈 최댓값 99 (위력·횟수), 다른 상태는 20")
 	var dd: Array = []
-	for b: int in [Dante.STATUS_CAP, 25]:  # 상한(20)일 때와, 상한을 넘겨 25로 직접 넣었을 때
+	for b: int in [24, 25]:  # 출혈 24 (보너스 없음) vs 25 (+20%)
 		player.clear_status()
-		player.status["bleed"] = {"potency": b, "count": 1}
+		player.apply_status("bleed", b, 1)
 		player.hp = player.max_hp
 		player._invuln_t = 0.0
 		var h0 := player.hp
 		pi.deal_damage(player, 40)
 		dd.append(h0 - player.hp)
-	_ok(int(dd[0]) > 0 and absf(float(dd[1]) / float(dd[0]) - 1.2) < 0.06, "피에르: 대상 출혈 25당 피해량 +20%% (출혈 %d: %d → 출혈 25: %d)" % [Dante.STATUS_CAP, dd[0], dd[1]])
+	_ok(int(dd[0]) > 0 and absf(float(dd[1]) / float(dd[0]) - 1.2) < 0.06, "피에르: 대상 출혈 25당 피해량 +20%% (출혈 24: %d → 출혈 25: %d)" % [dd[0], dd[1]])
 	var jk := Enemy.create("jack", 7)
 	en.get_parent().add_child(jk)
 	jk.global_position = player.global_position + Vector2(40, 0)
@@ -1266,6 +1270,71 @@ func _library_preview_tests(en: Enemy, player: Dante) -> void:
 	jk.queue_free()
 	pi.queue_free()
 	player.clear_status()
+	await _library_reward_tests(en, player)
+
+
+## 도서관 스테이지 1 보상 미리보기: 인격 카드 2종 + E.G.O 경멸, 경외 (아직 얻을 수 없음)
+func _library_reward_tests(en: Enemy, player: Dante) -> void:
+	print("== 도서관 보상 미리보기: 주방장 료슈 · 조수 그레고르 · 경멸, 경외")
+	var fx := en.get_parent()
+	var hidden := Cards.PREVIEW_IDENTITY.all(func(id: String) -> bool: return not Cards.IDENTITY_ORDER.has(id) and not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "strike") != null)
+	for ch in ["1", "2", "3"]:
+		for id: String in Cards.PREVIEW_IDENTITY:
+			hidden = hidden and not Cards.identities_for_chapter(ch).has(id)
+	hidden = hidden and not Ego.SLOTS.has("contempt_awe") and not Ego.starter_owned().has("contempt_awe") and Ego.get_def("contempt_awe")["sinner"] == "ryoshu"
+	_ok(hidden and Cards.sinner_of("id_ry_chef") == "료.고.파. 주방장 료슈" and Cards.sinner_of("id_gr_souschef") == "료.고.파. 조수 그레고르", "료.고.파. 카드 2종·경멸, 경외: 그림·정의 있음, 아직 얻을 수 없음 (스테이지·가방·관리자 지급에 없음)")
+	var t := Enemy.create("backstreet_rat", 7)
+	fx.add_child(t)
+	t.global_position = player.global_position + Vector2(30, 0)
+	t.set_physics_process(false)
+	t.max_hp = 1000
+	t.hp = 500  # 잃은 체력 50% → 5%당 +10% × 10 = +100%
+	var chef := Cards.get_def("id_ry_chef")
+	var m_half := player.identity_mult(chef, t, fx)
+	t.hp = 1000
+	var m_full := player.identity_mult(chef, t, fx)
+	t.hp = 960  # 4% → 0칸
+	var m_4 := player.identity_mult(chef, t, fx)
+	_ok(is_equal_approx(m_half, 2.0) and is_equal_approx(m_full, 1.0) and is_equal_approx(m_4, 1.0), "무엇이든 요리할 수 있지: 대상 잃은 체력 5%%당 +10%% (50%% → ×%.1f, 4%% → ×%.1f)" % [m_half, m_4])
+	t.status.clear()
+	player._identity_after_hit(chef, t, 10, fx)
+	var bl := t.status_potency("bleed")
+	player.hp = player.max_hp - 40
+	var hp0 := player.hp
+	t.hp = 1
+	t.take_hit(5, Vector2.RIGHT)
+	player._identity_after_hit(chef, t, 5, fx)
+	_ok(bl == 3 and not t.is_alive() and player.hp == hp0 + 15, "무엇이든 요리할 수 있지: 적중 출혈 3, 적 처치 시 체력 +15 (%d → %d)" % [hp0, player.hp])
+	var t2 := Enemy.create("backstreet_rat", 7)
+	fx.add_child(t2)
+	t2.global_position = player.global_position + Vector2(30, 0)
+	t2.set_physics_process(false)
+	var gr := Cards.get_def("id_gr_souschef")
+	var ms: Array = []
+	for k in 3:
+		ms.append(player.identity_mult(gr, t2, fx))
+		player._identity_after_hit(gr, t2, 1, fx)
+	var cnt := int(t2.status["bleed"]["count"]) if t2.status.has("bleed") else 0
+	var m_after := player.identity_mult(gr, t2, fx)
+	_ok(is_equal_approx(float(ms[0]), 1.0) and is_equal_approx(float(ms[2]), 1.0) and cnt == 3 and is_equal_approx(m_after, 1.5) and t2.status_potency("bleed") == 6, "재료 해체: 타마다 출혈 2·횟수 +1, 대상 출혈 횟수 3 이상이면 +50%% (횟수 %d → ×%.1f)" % [cnt, m_after])
+	t2.queue_free()
+	# 경멸, 경외: 반경 안 적 전체 피해 + 출혈 15를 고르게 나눔
+	_ok(Ego.split_evenly(15, 4) == [4, 4, 4, 3] and Ego.split_evenly(15, 1) == [15] and Ego.split_evenly(15, 20).reduce(func(a: int, b: int) -> int: return a + b, 0) == 15, "경멸, 경외: 출혈 15 나누기 (4명 → 4·4·4·3, 1명 → 15, 20명 → 합 15)")
+	for e: Node in get_nodes_in_group("enemies"):
+		var ee := e as Enemy
+		ee.max_hp = 99999
+		ee.hp = 99999
+		ee.status.clear()
+	player.ego_cd.erase("contempt_awe")
+	var n := player.try_ego_id("contempt_awe")
+	var total := 0
+	var hit_n := 0
+	for e: Node in get_nodes_in_group("enemies"):
+		var pb := (e as Enemy).status_potency("bleed")
+		total += pb
+		if pb > 0:
+			hit_n += 1
+	_ok(n > 0 and total == 15 and hit_n == mini(n, 15), "경멸, 경외: %d명 적중, 출혈 합계 %d (15를 고르게)" % [n, total])
 
 
 func _stage3_preview_tests(main: Node, player: Dante) -> void:
@@ -1344,7 +1413,7 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	var hp_k := player.hp
 	kr.deal_damage(player, 50)
 	var dealt := hp_k - player.hp
-	_ok(dealt >= int(round(50 * kr.damage_mult() * 1.2)) - Crafting.defense_bonus(player.inventory) - 1 and player.status_potency("bleed") == 20, "크로머: 출혈 18 → 피해량 +20%%, 적중 시 출혈 3 (최대 20) (%d)" % dealt)
+	_ok(dealt >= int(round(50 * kr.damage_mult() * 1.2)) - Crafting.defense_bonus(player.inventory) - 1 and player.status_potency("bleed") == 21, "크로머: 출혈 18 → 피해량 +20%%, 적중 시 출혈 3 (18 → 21) (%d)" % dealt)
 	# 1페이즈 공격: 못 박기 ↔ 못 던지기
 	var moves: Array = []
 	for k in 3:

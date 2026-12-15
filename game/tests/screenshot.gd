@@ -374,6 +374,13 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		"purge":  # 자멸적 정화 (쥐어들 자 싱클레어)
 			player._show_strike("sinclair", "id_si_grip", true)
 			SinclairPurgeVfx.spawn(fx, at, Vector2.RIGHT)
+		"chef":  # 무엇이든 요리할 수 있지 (료.고.파. 주방장 료슈, 미리보기)
+			player._show_strike("ryoshu", "id_ry_chef", true)
+			RyoshuChefVfx.spawn(fx, at, Vector2.RIGHT)
+		"butcher":  # 재료 해체 (료.고.파. 조수 그레고르, 미리보기)
+			player._show_strike("gregor", "id_gr_souschef", true)
+			GregorButcherVfx.spawn(fx, at, Vector2.RIGHT)
+		"contempt": player.try_ego_id("contempt_awe")
 		"crow": player.try_ego_id("crow_eye_view")
 		"emitter": player.try_ego_id("representation_emitter")
 		"sancho": player.try_ego_id("la_sangre_de_sancho")
@@ -400,6 +407,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			player.try_rewind()
 	# 느린 화면(시간 0.12배)으로 정해진 게임 시각마다 찍는다 (렌더가 느려도 순간이 고르게 잡히게)
 	var marks := [0.03, 0.09, 0.16, 0.26, 0.4, 0.55, 0.75, 0.95]
+	if name in ["contempt", "match2"]:  # 긴 연출은 끝까지
+		marks = [0.05, 0.2, 0.45, 0.8, 0.99, 1.15, 1.25, 1.5]
 	Engine.time_scale = 0.12
 	var t0 := Time.get_ticks_usec()
 	for i in marks.size():

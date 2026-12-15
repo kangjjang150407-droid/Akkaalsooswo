@@ -1044,6 +1044,16 @@ func _draw_ego_icon(id: String, c: Vector2, r: float, ready: bool) -> void:
 		"rime_shank": _draw_rime_icon(c, r, ready)
 		"ebony_stem": _draw_ebony_icon(c, r, ready)
 		"legerdemain": _draw_leger_icon(c, r, ready)
+		"contempt_awe": _draw_contempt_icon(c, r, ready)
+
+
+## 경멸, 경외 버튼 아이콘: 금빛 초승달 칼날 둘이 엇갈리고, 가운데 붉은 핏방울.
+func _draw_contempt_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_arc(c, r * 0.8, PI * 0.15, PI * 1.15, 16, Color(1.0, 0.75, 0.2, a), 2.5)
+	draw_arc(c, r * 0.55, PI * 1.2, PI * 2.1, 12, Color(1.0, 0.45, 0.15, a), 2.0)
+	draw_line(c + Vector2(-r * 0.7, r * 0.6), c + Vector2(r * 0.7, -r * 0.6), Color(0.95, 0.9, 0.8, a), 1.5)
+	draw_circle(c + Vector2(0, r * 0.05), r * 0.22, Color(0.85, 0.08, 0.1, a))
 
 
 ## 눈속임 버튼 아이콘: 갈색 나무껍질 팔 끝의 빛나는 노란 열매 + 금빛 호.

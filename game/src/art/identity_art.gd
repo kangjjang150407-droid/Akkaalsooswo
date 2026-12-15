@@ -14,6 +14,10 @@ extends RefCounted
 ##     검은 바지와 갈색 장화 / 무기: 끝에 창날이 달린 긴 자루의 검은 도끼창(초승달 도끼날, 피 묻음)
 ##   쥐는 자 파우스트: 흰 단발에 금빛 가닥, 피 범벅 얼굴, 금빛 망치 문장의 흰 가슴판, 노란 꼰 끈 허리띠, 판금 팔·다리,
 ##     바닥까지 끌리는 검은 망토, 붉은 봉인과 부적 띠 / 무기: 피 묻은 가늘고 긴 검
+##   료.고.파. 주방장 료슈: 검은 단발, 붉은 눈, 얼굴의 피, 피 범벅 흰 이중 단추 요리사 옷(가슴 주머니·갈색 소매 테),
+##     한쪽이 검은 흰 바지, 흰 신발, 등에 붕대 감은 대태도 / 무기: 피 묻은 셰프 나이프
+##   료.고.파. 조수 그레고르: 헝클어진 갈색 머리, 안경, 담배, 수염 자국, 흰 터틀넥, 멜빵 달린 갈색 가죽 앞치마(바느질·주머니),
+##     두꺼운 가죽 장갑, 검은 바지와 장화 / 무기: 피 묻은 큰 클리버
 ##   살아남은 로보토미 직원 파우스트: 어깨 길이 은발, 뺨의 반창고, 붉은 테두리 남색 재킷(높은 깃·밝은 회색 앞판),
 ##     하늘색 벨트, 붉은 신발, 한 손은 주머니 / 무기: 붉게 빛나는 가는 칼
 
@@ -68,6 +72,10 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 			_outis(img, ox, oy, pose)
 		"id_fa_lobotomy":
 			_faust(img, ox, oy, pose)
+		"id_ry_chef":
+			_ryoshu_chef(img, ox, oy, pose)
+		"id_gr_souschef":
+			_gregor_souschef(img, ox, oy, pose)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[ck] = tex
 	return tex
@@ -85,6 +93,8 @@ static func _ox(key: String) -> int:
 			return SinnerArt.OU_OX
 		"faust":
 			return SinnerArt.FA_OX
+		"ryoshu":
+			return SinnerArt.RY_OX
 	return 10
 
 
@@ -810,3 +820,187 @@ static func _faust_grip(img: Image, ox: int, oy: int, pose: String) -> void:
 	for k in [6, 11, 15, 19]:  # 칼날의 피
 		var p: Vector2 = hand + dir * float(k)
 		_px(img, int(round(p.x)), int(round(p.y)), Color("#9a1a20"))
+
+
+# ───────────────── 료.고.파. 주방장 료슈 / 조수 그레고르 (도서관 보상 미리보기) ─────────────────
+
+const CH_COAT := Color("#eeeae4")
+const CH_COAT_DK := Color("#bab4ac")
+const CH_BLOOD := Color("#b0141c")
+const CH_BLOOD_DK := Color("#6a0a10")
+const RY_HAIR := Color("#141218")
+const RY_HAIR_HI := Color("#2e2a36")
+const RY_SKIN := Color("#f2dccc")
+
+
+## 흰 옷 위의 큰 핏자국 (원 덩이 + 흘러내림)
+static func _blood_blot(img: Image, x: int, y: int, w: int, h: int) -> void:
+	_r(img, x, y, w, h, CH_BLOOD)
+	_px(img, x + w, y + 1, CH_BLOOD)
+	_px(img, x - 1, y + h - 1, CH_BLOOD_DK)
+	_r(img, x + w / 2, y + h, 1, 2, CH_BLOOD_DK)
+
+
+## 셰프 나이프: 검은 손잡이 + 넓적한 날 (끝이 뾰족), 날에 피
+static func _chef_knife(img: Image, hand: Vector2, dir: Vector2, length: float) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	if perp.y > 0:
+		perp = -perp
+	_ln(img, hand - dir * 3.0, hand, Color("#1a1618"))
+	var t := 0.0
+	while t <= length:
+		var k := t / length
+		var wdt := 2.6 * (1.0 - pow(k, 3.0))
+		var s := 0.0
+		while s <= wdt:
+			var p := hand + dir * t + perp * s
+			var col := Color("#d8dce2") if s < wdt - 0.7 else Color("#ffffff")
+			if s < 0.6:
+				col = Color("#9aa0a8")
+			if k > 0.45 and int(t * 2.0 + s * 3.0) % 4 == 0:
+				col = CH_BLOOD
+			_px(img, int(round(p.x)), int(round(p.y)), col)
+			s += 0.5
+		t += 0.5
+
+
+static func _ryoshu_chef(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	# 등에 멘 붕대 감은 대태도 (칼집, 비스듬히)
+	for i in 22:
+		var p := Vector2(ox + 3, oy + 31).lerp(Vector2(ox + 17, oy + 4), float(i) / 21.0)
+		_px(img, int(p.x), int(p.y), Color("#1a1618") if i % 3 != 0 else Color("#d8d0c4"))
+		_px(img, int(p.x) + 1, int(p.y), Color("#2a2428") if i % 3 != 1 else CH_BLOOD)
+	_r(img, ox + 16, oy + 3, 3, 2, CH_BLOOD)  # 칼자루 끝의 붉은 끈
+	# 흰 신발 + 바지 (한쪽 다리는 검다)
+	_r(img, ox + 6, oy + 31, 4, 3, Color("#e8e4dc"))
+	_r(img, ox + 12, oy + 31, 4, 3, Color("#e8e4dc"))
+	_r(img, ox + 6, oy + 33, 4, 1, Color("#8a7a5a"))
+	_r(img, ox + 12, oy + 33, 4, 1, Color("#8a7a5a"))
+	_r(img, ox + 7, oy + 21, 3, 10, CH_COAT)
+	_r(img, ox + 12, oy + 21, 3, 10, Color("#16141a"))
+	_r(img, ox + 7, oy + 24, 1, 3, CH_BLOOD)
+	_r(img, ox + 8, oy + 28, 2, 1, CH_BLOOD_DK)
+	# 이중 단추 흰 요리사 옷 (엉덩이까지), 가슴 주머니, 갈색 밑단 테
+	_r(img, ox + 5, oy + 10, 12, 12, CH_COAT)
+	_r(img, ox + 16, oy + 10, 1, 12, CH_COAT_DK)
+	_r(img, ox + 5, oy + 21, 12, 1, Color("#8a6a3a"))
+	_r(img, ox + 6, oy + 12, 3, 2, CH_COAT_DK)  # 가슴 주머니
+	for y: int in [13, 16, 19]:
+		_px(img, ox + 10, oy + y, Color("#6a6460"))
+		_px(img, ox + 13, oy + y, Color("#6a6460"))
+	_r(img, ox + 8, oy + 9, 6, 2, CH_COAT)  # 높은 깃
+	_blood_blot(img, ox + 6, oy + 15, 3, 2)
+	_px(img, ox + 12, oy + 11, CH_BLOOD)
+	_blood_blot(img, ox + 14, oy + 17, 2, 3)
+	# 왼팔 (흰 소매, 갈색 소매 테)
+	_r(img, ox + 3, oy + 11, 2, 8, CH_COAT)
+	_r(img, ox + 3, oy + 17, 2, 1, Color("#8a6a3a"))
+	_px(img, ox + 3, oy + 13, CH_BLOOD)
+	_r(img, ox + 3, oy + 19, 2, 1, RY_SKIN)
+	# 얼굴: 붉은 눈, 웃는 입, 뺨의 피
+	_r(img, ox + 8, oy + 3, 6, 6, RY_SKIN)
+	_px(img, ox + 9, oy + 5, Color("#c01818"))
+	_px(img, ox + 12, oy + 5, Color("#c01818"))
+	_r(img, ox + 10, oy + 7, 2, 1, Color("#7a3a3a"))
+	_r(img, ox + 8, oy + 6, 1, 3, CH_BLOOD)  # 얼굴의 피
+	_px(img, ox + 9, oy + 7, CH_BLOOD_DK)
+	# 검은 단발 (앞머리 + 턱선까지)
+	_r(img, ox + 7, oy + 0, 8, 3, RY_HAIR)
+	_r(img, ox + 7, oy + 3, 1, 6, RY_HAIR)
+	_r(img, ox + 14, oy + 3, 1, 6, RY_HAIR)
+	_px(img, ox + 9, oy + 3, RY_HAIR)
+	_px(img, ox + 12, oy + 3, RY_HAIR)
+	_px(img, ox + 10, oy + 1, RY_HAIR_HI)
+	_px(img, ox + 13, oy + 0, RY_HAIR_HI)
+	_px(img, ox + 6, oy + 2, RY_HAIR)
+	# 오른팔 + 셰프 나이프
+	var hd := _hand(pose, cx, oy, {"idle": [6, 15, 1.0, -0.6], "ready": [3, 6, -0.4, -1.0], "strike": [10, 12, 1.0, 0.05], "follow": [8, 17, 1.0, 0.55]})
+	var hand: Vector2 = hd[0]
+	_arm(img, Vector2(cx + 5, oy + 11), hand, CH_COAT, CH_COAT, CH_COAT_DK)
+	_chef_knife(img, hand + (hd[1] as Vector2) * 1.0, hd[1], 10.0)
+	_px(img, int(hand.x), int(hand.y), RY_SKIN)
+
+
+## 큰 클리버: 짧은 검은 손잡이 + 넓은 네모 날 (피 묻음)
+static func _cleaver(img: Image, hand: Vector2, dir: Vector2) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	if perp.y < 0:
+		perp = -perp  # 날은 아래쪽으로
+	_ln(img, hand - dir * 3.0, hand, Color("#1a1618"))
+	for t in range(0, 11):
+		for s in range(0, 7):
+			var p := hand + dir * (t + 1.0) + perp * (s - 1.0)
+			var col := Color("#9a9ea4")
+			if s == 6:
+				col = Color("#e0e2e6")
+			elif s == 0:
+				col = Color("#5a5e64")
+			if t > 6 and s > 2 and (t + s) % 3 == 0:
+				col = CH_BLOOD
+			_px(img, int(round(p.x)), int(round(p.y)), col)
+
+
+static func _gregor_souschef(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	var apron := Color("#5e4a3c")
+	var apron_dk := Color("#3e3028")
+	var glove := Color("#4a3426")
+	# 검은 장화 + 검은 바지
+	_r(img, ox + 6, oy + 27, 4, 7, Color("#1e1c1e"))
+	_r(img, ox + 12, oy + 27, 4, 7, Color("#1e1c1e"))
+	_r(img, ox + 6, oy + 27, 4, 1, Color("#3a3638"))
+	_r(img, ox + 12, oy + 27, 4, 1, Color("#3a3638"))
+	_r(img, ox + 7, oy + 21, 8, 6, Color("#2a282c"))
+	for y in range(oy + 23, oy + 27):
+		img.set_pixel(ox + 10, y, Color(0, 0, 0, 0))
+		img.set_pixel(ox + 11, y, Color(0, 0, 0, 0))
+	# 흰 터틀넥 셔츠 (팔·어깨)
+	_r(img, ox + 5, oy + 10, 12, 10, CH_COAT)
+	_r(img, ox + 9, oy + 8, 4, 2, CH_COAT)
+	# 갈색 가죽 앞치마 (가슴 ~ 무릎), 멜빵, 점선 바느질, 주머니, 피
+	_r(img, ox + 7, oy + 12, 8, 14, apron)
+	_r(img, ox + 14, oy + 12, 1, 14, apron_dk)
+	_px(img, ox + 6, oy + 10, apron_dk)
+	_px(img, ox + 7, oy + 11, apron_dk)
+	_px(img, ox + 15, oy + 10, apron_dk)
+	_px(img, ox + 14, oy + 11, apron_dk)
+	for y in range(oy + 13, oy + 25, 2):
+		_px(img, ox + 7, y, Color("#b8ac98"))
+		_px(img, ox + 14, y, Color("#b8ac98"))
+	_r(img, ox + 9, oy + 19, 4, 1, Color("#b8ac98"))
+	_r(img, ox + 9, oy + 22, 4, 1, apron_dk)
+	for p: Array in [[8, 14], [11, 16], [12, 13], [9, 21], [13, 24], [8, 25]]:
+		_px(img, ox + p[0], oy + p[1], CH_BLOOD_DK)
+	_r(img, ox + 10, oy + 16, 1, 3, CH_BLOOD)
+	# 왼팔: 두꺼운 가죽 장갑 (허리에)
+	_r(img, ox + 3, oy + 11, 2, 5, CH_COAT)
+	_r(img, ox + 2, oy + 16, 4, 4, glove)
+	_px(img, ox + 3, oy + 17, CH_BLOOD_DK)
+	# 얼굴: 안경, 수염 자국, 담배
+	_r(img, ox + 8, oy + 3, 6, 6, GR_SKIN)
+	_r(img, ox + 8, oy + 7, 6, 2, Color("#c8a488"))
+	_r(img, ox + 9, oy + 5, 2, 1, Color("#8a8e96"))  # 안경테
+	_r(img, ox + 12, oy + 5, 2, 1, Color("#8a8e96"))
+	_px(img, ox + 11, oy + 5, Color("#5a5e66"))
+	_px(img, ox + 10, oy + 5, Color("#3a2a20"))
+	_px(img, ox + 13, oy + 5, Color("#3a2a20"))
+	_r(img, ox + 13, oy + 8, 3, 1, Color("#f0ece4"))  # 담배
+	_px(img, ox + 16, oy + 8, Color("#ff8a3a"))
+	_px(img, ox + 9, oy + 7, CH_BLOOD)
+	# 헝클어진 갈색 머리 (뒤로 짧게 묶음)
+	_r(img, ox + 7, oy + 0, 8, 3, GR_HAIR)
+	_r(img, ox + 7, oy + 3, 1, 4, GR_HAIR)
+	_r(img, ox + 5, oy + 4, 2, 4, GR_HAIR)
+	_px(img, ox + 6, oy + 1, GR_HAIR)
+	_px(img, ox + 15, oy + 2, GR_HAIR)
+	_px(img, ox + 9, oy + 3, GR_HAIR)
+	_px(img, ox + 13, oy + 3, GR_HAIR)
+	_px(img, ox + 10, oy + 0, GR_HAIR_HI)
+	_px(img, ox + 12, oy + 1, CH_BLOOD_DK)
+	# 오른팔 (흰 소매 + 가죽 장갑) + 클리버
+	var hd := _hand(pose, cx, oy, {"idle": [4, 18, 0.7, 0.9], "ready": [4, 3, 0.2, -1.0], "strike": [10, 13, 1.0, 0.5], "follow": [8, 18, 0.5, 1.0]})
+	var hand: Vector2 = hd[0]
+	_arm(img, Vector2(cx + 5, oy + 11), hand, CH_COAT, glove, glove.darkened(0.3))
+	_cleaver(img, hand, hd[1])
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 3, 3, glove)

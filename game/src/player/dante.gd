@@ -82,13 +82,14 @@ var _summon_tween: Tween
 ##   화상: BURN_TICK 초마다 위력만큼 피해, 횟수 -1
 ##   출혈: 단테가 공격(수감자 소환)할 때마다 위력만큼 피해, 횟수 -1
 ##   파열: 적의 공격에 맞을 때마다 위력만큼 추가 피해, 횟수 -1
-## 부여할 때마다 위력·횟수가 더해진다(각각 STATUS_CAP 까지). 횟수가 0이 되면 사라진다.
+## 부여할 때마다 위력·횟수가 더해진다(각각 STATUS_CAP 까지, 출혈은 BLEED_CAP 99 까지 — 사용자 지정). 횟수가 0이 되면 사라진다.
 const STATUS_KINDS := ["burn", "bleed", "rupture", "tremor"]
 const STATUS_NAMES := {"burn": "화상", "bleed": "출혈", "rupture": "파열", "tremor": "진동"}
 const STATUS_COLORS := {"burn": Color("#ff8a3a"), "bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "tremor": Color("#e8c84a")}
 ## 진동(단테가 받을 때, 게임 오리지널 효과): 맞을 때마다 횟수 -1, 위력 × 이만큼 흐트러짐이 더 쌓인다
 const TREMOR_STAGGER := 3.0
 const STATUS_CAP := 20
+const BLEED_CAP := 99  ## 사용자 지정: 출혈 최댓값 99
 const BURN_TICK := 2.0
 var status := {}  ## kind → {"potency": int, "count": int}
 ## 스테이지 2 적 능력 (사용자 지정, 수치 상한은 게임 오리지널)
@@ -568,12 +569,24 @@ func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
 		m += float(d["sp_positive_bonus"])
 	if d.has("bleed_bonus") and en.status.has("bleed") and int(en.status["bleed"]["potency"]) >= int(d["bleed_bonus"][0]):  # 처단: 대상 출혈 15 이상이면 +70%
 		m += float(d["bleed_bonus"][1])
+	if d.has("lost_hp_bonus"):  # 무엇이든 요리할 수 있지: 대상의 잃은 체력 5%당 +10%
+		var lb: Array = d["lost_hp_bonus"]
+		m += float(lb[1]) * float(lost_hp_steps(en, float(lb[0])))
+	if d.has("bleed_count_bonus") and en.status.has("bleed") and int(en.status["bleed"]["count"]) >= int(d["bleed_count_bonus"][0]):  # 재료 해체: 출혈 횟수 3 이상이면 +50%
+		m += float(d["bleed_count_bonus"][1])
 	if d.has("zealot_bonus"):  # 처단: 덱의 N사 광신도 카드 5장당 +100%
 		m += float(d["zealot_bonus"][1]) * float(Cards.zealot_count(inventory.deck) / int(d["zealot_bonus"][0]))
 	if d.get("crit_from_sp", false) and _rng.randf() < crit_chance(en):  # 싱클레어: 대상 정신력이 낮을수록
 		m *= Cards.CRIT_MULT
 		DamageNumber.spawn(fx, en.global_position + Vector2(0, -34), "크리티컬!", Color("#ffd04a"))
 	return m
+
+
+## 대상이 잃은 체력이 최대 체력의 step(예: 5%) 몇 칸인지 (맞히기 전 체력 기준)
+static func lost_hp_steps(en: Enemy, step: float) -> int:
+	if en.max_hp <= 0 or step <= 0.0:
+		return 0
+	return floori(float(en.max_hp - en.hp) / float(en.max_hp) / step + 0.0001)
 
 
 ## 피냐타 파티 크리티컬 확률: 대상 정신력이 0 미만이면 정신력에 비례 (-45 → 100%, 게임 오리지널 비율).
@@ -593,7 +606,11 @@ func _identity_after_hit(d: Dictionary, en: Enemy, dealt: int, fx: Node) -> void
 		DamageNumber.spawn(fx, en.global_position + Vector2(0, -30), "피해량 -%d%%" % int(round(en.weaken * 100.0)), Color("#c0a0e0"))
 	if d.has("inflict") and en.is_alive():
 		var inf: Array = d["inflict"]
-		en.apply_status(str(inf[0]), int(inf[1]))
+		en.apply_status(str(inf[0]), int(inf[1]), int(inf[2]) if inf.size() > 2 else 0)
+	if d.has("kill_heal") and not en.is_alive() and dealt > 0:  # 무엇이든 요리할 수 있지: 적 처치 시 체력 회복
+		var kh := mini(int(d["kill_heal"]), max_hp - hp)
+		if kh > 0:
+			heal(kh)
 
 
 ## 방패 막기 중: 단테 둘레에 금빛 방패 고리 (6단계 VFX).
@@ -640,6 +657,10 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			SinclairPurgeVfx.spawn(fx, front, facing)
 		"id_fa_grip":  # 처단: 보라 잔상 돌진 → 주황 원형 베기 → 금빛 찌르기 광선 + 별 폭발 → 꿰뚫는 금빛 돌진 + 폭발 (FaustExecuteVfx)
 			FaustExecuteVfx.spawn(fx, front, facing)
+		"id_ry_chef":  # 무엇이든 요리할 수 있지: 붉은 잔상 돌진 → 엇갈리는 붉은 칼선 → 마무리 긴 일섬 + 피 튐 (RyoshuChefVfx)
+			RyoshuChefVfx.spawn(fx, front, facing)
+		"id_gr_souschef":  # 재료 해체: 보랏빛 잔상 돌진 → 클리버 내려찍기 핏빛 호 셋 → 피 분수 (GregorButcherVfx)
+			GregorButcherVfx.spawn(fx, front, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
 			Gfx.flash(fx, front, Color("#ff3a4a"), 1.0, 1.0, 0.3)
 			FaustChanceVfx.spawn(fx, front, facing)
@@ -792,6 +813,35 @@ func try_ego_id(id: String) -> int:
 		shake_requested.emit(3.5)
 		Gfx.hit_stop(get_tree(), 0.1)
 		n = 1
+	elif id == "contempt_awe":
+		# 경멸, 경외: 둘레를 크게 휩쓸어 반경 안 적 전체에 피해, 출혈 15를 맞은 적에게 고르게 나눔
+		var fx := get_parent()
+		var r: float = d["radius"]
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		var hits: Array = []
+		for e: Node in get_tree().get_nodes_in_group("enemies"):
+			if e is Enemy and (e as Enemy).is_alive() and (e as Enemy).global_position.distance_to(global_position) - (e as Enemy).radius <= r:
+				hits.append(e)
+		if hits.is_empty():  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		hits.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
+		ContemptAweVfx.spawn(fx, global_position + Vector2(0, -8), r, facing)
+		GameAudio.play("swing_heavy")
+		var shares := Ego.split_evenly(int(d["bleed_total"]), hits.size())
+		for i in hits.size():
+			var en: Enemy = hits[i]
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var to := en.global_position - global_position
+			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), to.normalized() * 1.2 if to.length() > 0.01 else facing)
+			if en.is_alive() and int(shares[i]) > 0:
+				en.apply_status("bleed", int(shares[i]), int(d["bleed_count"]))
+			n += 1
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 경멸, 경외", Color("#ffcf5a"))
+		shake_requested.emit(4.5)
+		Gfx.hit_stop(get_tree(), 0.09)
 	elif id == "heohwangyeong":
 		# 허환경: 단테 둘레를 크게 베어 반경 안의 적 전체에 피해 + 침잠
 		var fx := get_parent()
@@ -1330,10 +1380,16 @@ func apply_status(kind: String, potency: int, count: int) -> void:
 	var st: Dictionary = status.get(kind, {"potency": 0, "count": 0})
 	if kind == "burn" and not status.has("burn"):
 		_burn_t = BURN_TICK
-	st["potency"] = mini(STATUS_CAP, int(st["potency"]) + potency)
-	st["count"] = mini(STATUS_CAP, int(st["count"]) + count)
+	var cap := status_cap(kind)
+	st["potency"] = mini(cap, int(st["potency"]) + potency)
+	st["count"] = mini(cap, int(st["count"]) + count)
 	status[kind] = st
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), STATUS_NAMES[kind], STATUS_COLORS[kind])
+
+
+## 상태 효과 위력·횟수 최댓값 (출혈 99, 나머지 20)
+static func status_cap(kind: String) -> int:
+	return BLEED_CAP if kind == "bleed" else STATUS_CAP
 
 
 func status_potency(kind: String) -> int:
