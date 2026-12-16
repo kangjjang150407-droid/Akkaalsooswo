@@ -32,14 +32,17 @@ extends RefCounted
 ##   로보토미 E.G.O::여우비 히스클리프: 고깔 달린 해진 갈색 우비(밑단이 찢어짐), 그 아래 헝클어진 갈색 머리, 찡그린 얼굴,
 ##     왼뺨의 붉은 상처, 검은 셔츠와 흰 넥타이, 갈색 장화, 등 뒤에 펼친 찢어진 우산(검은 살, 청록·올리브 얼룩, 구멍)
 ##     / 무기: 창처럼 쥔 접은 우산(은빛·청록·올리브 얼룩, 검은 끝)
+##   장미스패너 공방 대표 로쟈: 허리 아래까지 오는 밝은 갈색 웨이브 머리, 졸린 푸른 눈과 홍조, 연보라 셔츠와 가죽 끈,
+##     어깨에 걸친 와인색 코트(분홍 안감, 장미 문양), 검붉은 바지와 검은 구두, 왼손의 휴대전화
+##     / 무기: 갈색 천을 감은 긴 자루 끝의 U자 집게 스패너 (바깥쪽 톱니, 초록 빛)
 ##   살아남은 로보토미 직원 파우스트: 어깨 길이 은발, 뺨의 반창고, 붉은 테두리 남색 재킷(높은 깃·밝은 회색 앞판),
 ##     하늘색 벨트, 붉은 신발, 한 손은 주머니 / 무기: 붉게 빛나는 가는 칼
 
 const POSES := ["ready", "strike", "follow", "idle"]
 ## 수감자 기본 몸놀림과 다른 인격 (큰 망치는 휘두른다)
-const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust"}
+const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust"}
 ## 수감자 기본 캔버스보다 넓게 그리는 인격 (긴 무기). 몸통 중심은 캔버스 가운데.
-const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58)}
+const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62)}
 
 
 static func canvas_size(id: String) -> Vector2i:
@@ -110,6 +113,8 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 			_hc_sunshower(img, ox, oy, pose)
 		"id_gr_souschef":
 			_gregor_souschef(img, ox, oy, pose)
+		"id_ro_rose":
+			_ro_rose(img, ox, oy, pose)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[ck] = tex
 	return tex
@@ -1604,3 +1609,110 @@ static func _hc_sunshower(img: Image, ox: int, oy: int, pose: String) -> void:
 	_umbrella_spear(img, hand, dir, 30.0)
 	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, SS_SKIN)
 
+
+
+# ───────────────── 장미스패너 공방 대표 로쟈 ─────────────────
+
+const RS_HAIR := Color("#9a7a4a")
+const RS_HAIR_DK := Color("#6a5232")
+const RS_SHIRT := Color("#b8a8c0")
+const RS_SHIRT_DK := Color("#8a7a94")
+const RS_COAT := Color("#6a1830")
+const RS_COAT_IN := Color("#c02a5a")
+const RS_PANTS := Color("#3a2224")
+const RS_METAL := Color("#4a4440")
+const RS_METAL_DK := Color("#1e1a18")
+const RS_GRIP := Color("#7a3a22")
+
+
+## 장미스패너: 갈색 천을 감은 긴 자루 + 끝의 U자 집게 (톱니 바깥 날, 가운데 초록 빛)
+static func _rose_spanner(img: Image, hand: Vector2, dir: Vector2, length: float) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	var t := -6.0
+	while t <= length:
+		var p := hand + dir * t
+		var band := int(absf(t)) % 4 == 0
+		_px(img, int(round(p.x)), int(round(p.y)), Color("#4a2014") if band else RS_GRIP)
+		_px(img, int(round(p.x + perp.x * 0.8)), int(round(p.y + perp.y * 0.8)), Color("#5a2a18"))
+		t += 0.5
+	var c := hand + dir * (length + 3.0)
+	# 집게 몸통 (사각) + 초록 빛
+	var u := -3.0
+	while u <= 3.0:
+		var v := -3.0
+		while v <= 3.0:
+			var q := c + dir * u + perp * v
+			_px(img, int(round(q.x)), int(round(q.y)), RS_METAL_DK if absf(v) > 2.5 or absf(u) > 2.5 else RS_METAL)
+			v += 0.5
+		u += 0.5
+	_px(img, int(round(c.x)), int(round(c.y)), Color("#c8f040"))
+	# 두 갈래 집게 + 바깥쪽 톱니
+	for side: float in [-1.0, 1.0]:
+		var k := 0.0
+		while k <= 8.0:
+			var q := c + dir * (3.0 + k) + perp * side * (2.6 + k * 0.25)
+			_px(img, int(round(q.x)), int(round(q.y)), RS_METAL)
+			_px(img, int(round(q.x - perp.x * side)), int(round(q.y - perp.y * side)), RS_METAL_DK)
+			if int(k * 2.0) % 3 == 0:  # 톱니
+				var tq := q + perp * side * 1.5
+				_px(img, int(round(tq.x)), int(round(tq.y)), RS_METAL_DK)
+			k += 0.5
+
+
+static func _ro_rose(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	var hd := _hand(pose, cx, oy, {"idle": [7, 17, 0.15, -1.0], "ready": [3, 13, 1.0, -0.6], "strike": [11, 13, 1.0, -0.05], "follow": [9, 11, 1.0, -0.8]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	# 긴 웨이브 머리 (뒤, 허리 아래까지)
+	for y in range(oy + 2, oy + 22):
+		var wv := int(round(sin(y * 0.8) * 1.0))
+		_r(img, ox + 4 + wv, y, 14, 1, RS_HAIR if y % 3 != 0 else RS_HAIR_DK)
+	# 어깨에 걸친 와인색 코트 (분홍 안감, 무릎까지)
+	for y in range(oy + 8, oy + 28):
+		var half := 7 + (y - oy - 8) / 5
+		_px(img, cx - half, y, RS_COAT)
+		_px(img, cx - half + 1, y, RS_COAT_IN if y > oy + 12 else RS_COAT)
+		_px(img, cx + half, y, RS_COAT)
+		_px(img, cx + half - 1, y, RS_COAT_IN if y > oy + 12 else RS_COAT)
+	_r(img, cx - 8, oy + 8, 17, 2, RS_COAT)
+	# 장미 문양 (코트 아랫자락)
+	_px(img, cx + 7, oy + 24, Color("#e0402a"))
+	_px(img, cx + 8, oy + 24, Color("#e0402a"))
+	_px(img, cx + 7, oy + 25, Color("#a02018"))
+	# 바지 + 검은 구두
+	_r(img, ox + 7, oy + 19, 3, 11, RS_PANTS)
+	_r(img, ox + 12, oy + 19, 3, 11, RS_PANTS)
+	_r(img, ox + 6, oy + 30, 4, 4, Color("#141014"))
+	_r(img, ox + 12, oy + 30, 4, 4, Color("#141014"))
+	_px(img, ox + 6, oy + 30, Color("#7a1a1a"))
+	# 연보라 셔츠 + 가죽 끈 + 허리띠
+	_r(img, ox + 6, oy + 8, 10, 11, RS_SHIRT)
+	for y in range(oy + 10, oy + 18, 3):
+		_px(img, ox + 8, y, RS_SHIRT_DK)
+		_px(img, ox + 13, y + 1, RS_SHIRT_DK)
+	_ln(img, Vector2(ox + 7, oy + 8), Vector2(ox + 14, oy + 17), Color("#4a2a1a"))
+	_r(img, ox + 6, oy + 18, 10, 1, Color("#3a2018"))
+	_px(img, ox + 10, oy + 18, Color("#d8a060"))
+	# 왼팔: 휴대전화를 든 손
+	_r(img, ox + 4, oy + 9, 2, 6, RS_SHIRT)
+	_r(img, ox + 4, oy + 6, 2, 3, Color("#a03040"))
+	_px(img, ox + 5, oy + 9, Color("#f2dcd0"))
+	# 얼굴 (졸린 푸른 눈, 뺨 홍조)
+	_r(img, ox + 8, oy + 2, 6, 5, RM_SKIN)
+	_px(img, ox + 9, oy + 4, Color("#4a7ac8"))
+	_px(img, ox + 12, oy + 4, Color("#4a7ac8"))
+	_r(img, ox + 9, oy + 3, 1, 1, Color("#6a4a3a"))
+	_r(img, ox + 12, oy + 3, 1, 1, Color("#6a4a3a"))
+	_px(img, ox + 8, oy + 5, Color(0.9, 0.5, 0.5, 0.6))
+	_px(img, ox + 13, oy + 5, Color(0.9, 0.5, 0.5, 0.6))
+	# 앞머리 (가운데 가르마) + 양옆으로 흘러내리는 머리
+	_r(img, ox + 7, oy - 1, 8, 3, RS_HAIR)
+	_px(img, ox + 11, oy, RS_HAIR_DK)
+	_r(img, ox + 6, oy + 1, 2, 14, RS_HAIR)
+	_r(img, ox + 14, oy + 1, 2, 12, RS_HAIR)
+	_px(img, ox + 6, oy + 9, RS_HAIR_DK)
+	# 오른팔 + 장미스패너
+	_arm(img, Vector2(ox + 15, oy + 10), hand, RS_SHIRT, RS_SHIRT, RS_SHIRT_DK)
+	_rose_spanner(img, hand, dir, 24.0)
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, RM_SKIN)

@@ -162,7 +162,7 @@ func _run() -> void:
 	for l: Node in loot:
 		(l as Node2D).global_position = player.global_position
 	await _frames(30)
-	_ok(player.inventory.count_of("ahn") > ahn_before, "전리품 자동 획득 (안 %d)" % player.inventory.count_of("ahn"))
+	_ok(player.inventory.count_of("ahn") > ahn_before, "전리품 자동 획득 (광기 %d)" % player.inventory.count_of("ahn"))
 
 	# 피해·무적·회피
 	var hp0 := player.hp
@@ -539,7 +539,7 @@ func _code_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(hud.is_code_panel_open() and paused, "일시정지 → 코드 입력 창")
 	var ahn := player.inventory.count_of("ahn")
 	var msg := hud.submit_code("I♡ICB")
-	_ok(player.inventory.count_of("ahn") == ahn + 100 and msg == "안 100개를 받았습니다.", "I♡ICB → 안 100개 (%d→%d)" % [ahn, player.inventory.count_of("ahn")])
+	_ok(player.inventory.count_of("ahn") == ahn + 100 and msg == "광기 100을(를) 받았습니다.", "I♡ICB → 광기 100 (%d→%d)" % [ahn, player.inventory.count_of("ahn")])
 	_ok(hud.submit_code("i♥icb") == "이미 사용한 코드입니다." and player.inventory.count_of("ahn") == ahn + 100, "같은 코드 두 번 → 거절 (♥·소문자도 같은 코드로 인식)")
 	_ok(hud.submit_code("HELLO") == "없는 코드입니다.", "없는 코드 → 거절")
 	var saved := Inventory.new(40)
@@ -1099,7 +1099,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(not MirrorShop.catalog().has("id_hc_sunshower") and MirrorShop.catalog().has("id_gr_gcorp") and MirrorShop.price_of("id_gr_gcorp") == 300 and MirrorShop.price_of("id_si_grip") == 500, "거울 상점: 인격 판매 목록(보류 카드 제외)·가격")
 	minv.add("ahn", 250)
 	var merr := MirrorShop.buy(minv, "id_gr_gcorp")
-	_ok(merr != "" and minv.count_of("ahn") == 250 and not MirrorShop.owns(minv, "id_gr_gcorp"), "거울 상점: 안이 모자라면 못 산다 (%s)" % merr)
+	_ok(merr != "" and minv.count_of("ahn") == 250 and not MirrorShop.owns(minv, "id_gr_gcorp"), "거울 상점: 광기가 모자라면 못 산다 (%s)" % merr)
 	minv.add("ahn", 100)
 	_ok(MirrorShop.buy(minv, "id_gr_gcorp") == "" and minv.count_of("ahn") == 50 and int(minv.cards_owned["id_gr_gcorp"]) == Cards.COPY_MAX, "거울 상점: 사면 안 300 소모, 인격 카드 3장")
 	minv.add("ahn", 500)
@@ -1116,6 +1116,52 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	if not had_ou:
 		player.inventory.cards_owned.erase("id_ou_gcorp")
 	mshop.queue_free()
+	# 광기 (사용자 지정: 안 대신 광기, 가방이 아닌 화면 위, 최댓값 10000, 단위 표시)
+	var linv := Inventory.new()
+	var lslots := linv.used_slots()
+	var lleft := linv.add("ahn", 9990)
+	var lleft2 := linv.add("ahn", 50)
+	_ok(lleft == 0 and lleft2 == 0 and linv.count_of("ahn") == 10040 and linv.used_slots() == lslots and ItemDB.display_name("ahn") == "광기", "광기: 가방 칸을 쓰지 않는 지갑, 최댓값 없음 (%d)" % linv.count_of("ahn"))
+	_ok(linv.remove("ahn", 1234) and linv.count_of("ahn") == 8806 and not linv.remove("ahn", 9000), "광기: 쓰기·모자라면 못 씀")
+	_ok(Inventory.short_num(1) == "1" and Inventory.short_num(10) == "10" and Inventory.short_num(100) == "100" and Inventory.short_num(1000) == "1k" and Inventory.short_num(1500) == "1.5k" and Inventory.short_num(9999) == "9.9k" and Inventory.short_num(10000) == "10k" and Inventory.short_num(12345) == "12k" and Inventory.short_num(150000) == "150k", "광기 단위 표시: 1·10·100·1k·10k (최댓값 없음)")
+	var old_inv := Inventory.new()
+	old_inv.load_dict({"size": 40, "slots": [{"id": "ahn", "count": 300}, {"id": "scrap_metal", "count": 2}, {"id": "ahn", "count": 9999}]})
+	_ok(old_inv.count_of("ahn") == 10299 and old_inv.used_slots() == 1, "광기: 예전 저장의 가방 속 안은 광기로 옮김")
+	_ok(hud.lunacy_text() == Inventory.short_num(player.inventory.count_of("ahn")), "광기: 화면 위 숫자 (%s)" % hud.lunacy_text())
+	# 장미스패너 공방 대표 로쟈 '한탕 해볼까' (미연결, 스테이지 4 클리어 후 거울 상점)
+	var rsd := Cards.get_def("id_ro_rose")
+	_ok(str(rsd["sinner"]) == "rodya" and Cards.identities_for_chapter("4").is_empty() == Cards.identities_for_chapter("4").is_empty() and not Cards.identities_for_chapter("4").has("id_ro_rose") and not MirrorShop.catalog([]).has("id_ro_rose") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_ro_rose") and Cards.inflicts_tremor(rsd), "한탕 해볼까: 클리어 보상 아님, 스테이지 4 클리어 뒤에만 거울 상점에 나옴")
+	var rcl := Checkpoint.cleared.duplicate()
+	Checkpoint.cleared = []
+	var rinv := Inventory.new()
+	rinv.add("ahn", 5000)
+	var rerr := MirrorShop.buy(rinv, "id_ro_rose")
+	Checkpoint.cleared = ["1", "2", "3", "4"]
+	_ok(rerr.contains("스테이지 4") and MirrorShop.buy(rinv, "id_ro_rose") == "" and rinv.count_of("ahn") == 5000 - MirrorShop.price_of("id_ro_rose"), "한탕 해볼까: 스테이지 4 를 깨야 살 수 있음 (%s)" % rerr)
+	Checkpoint.cleared = rcl
+	rt.hp = 9999
+	rt.status.clear()
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.charge_c = 0
+	rt.state = Enemy.State.CHASE
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ro_rose"
+	player.last_stagger_extra = 0
+	var rhp := rt.hp
+	var rhits := player.try_card(0)
+	_ok(rhits >= 1 and player.charge_c == 6 and rt.hp < rhp and player.last_tremor_burst >= 1, "한탕 해볼까: 사용 시 충전 +6, 적중 시 진동 6 → 진동 폭발 (맞힘 %d, 충전 %d, 폭발 %d, 추가 %d)" % [rhits, player.charge_c, player.last_tremor_burst, player.last_stagger_extra])
+	_ok(player.summon_stay > 1.0, "공격이 끝날 때까지 인격 잔상이 남음 (%.2f초)" % player.summon_stay)
+	rt.state = Enemy.State.STAGGER
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ro_rose"
+	player.try_card(0)
+	_ok(player.last_stagger_extra > 0, "한탕 해볼까: 흐트러진 대상에게 피해의 25%% 추가 피해 (%d)" % player.last_stagger_extra)
+	rt.state = Enemy.State.CHASE
+	player.charge_c = 18
+	player.add_charge(6)
+	_ok(player.charge_c == Dante.CHARGE_MAX, "충전: 최대 20")
+	player.charge_c = 0
+	rt.global_position = player.global_position + Vector2(600, 600)
 	# E.G.O 4번째 성냥불 (로쟈) + 4번째 성냥불 상태 + 시너지
 	_ok(str(Ego.get_def("fourth_match_flame_rodya")["sinner"]) == "rodya" and Ego.rewards_for_chapter("2").has("fourth_match_flame_rodya") and Ego.label_of("fourth_match_flame_rodya") == "4번째 성냥불·로쟈", "4번째 성냥불(로쟈): 로쟈의 E.G.O, 스테이지 2 보상")
 	rt.hp = 9999
@@ -2053,7 +2099,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 14 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 14종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 15 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 15종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

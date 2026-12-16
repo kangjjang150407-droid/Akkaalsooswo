@@ -1,7 +1,7 @@
 class_name Codes
 extends RefCounted
 ## 쿠폰 코드 (사용자 지정). 일시정지 메뉴의 '코드 입력'에서 쓴다.
-##   I♡ICB  → 안 100개 (한 번만)
+##   I♡ICB  → 광기 100 (한 번만)
 ##   MYCOCO → 관리자 권한: 스테이지를 깨지 않고도 일시정지 메뉴에서 골라 넘어갈 수 있다.
 ##            모든 아이템을 한 칸씩 가득 채워 준다 (버스·스테이지 시작 때마다 다시 채움).
 ## 사용 기록·관리자 권한은 user://codes.json 에 저장되어 '처음부터 다시'를 해도 유지된다.
@@ -62,7 +62,7 @@ static func redeem(code: String, player: Dante) -> String:
 			# 쓰러져도 잃지 않게 체크포인트 가방에도 반영한다
 			if Checkpoint.has():
 				Checkpoint.save(Checkpoint.stage_index, player.inventory)
-			return "안 %d개를 받았습니다." % (AHN_AMOUNT - left)
+			return "광기 %d을(를) 받았습니다." % (AHN_AMOUNT - left)
 		ADMIN_CODE:
 			if admin:
 				return "이미 관리자 권한이 있습니다."

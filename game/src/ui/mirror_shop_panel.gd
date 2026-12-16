@@ -1,6 +1,6 @@
 class_name MirrorShopPanel
 extends Control
-## 거울 상점 창: 안(Ahn)으로 인격을 산다. 열려 있는 동안 게임은 일시정지.
+## 거울 상점 창: 광기로 인격을 산다. 열려 있는 동안 게임은 일시정지.
 ## 사용자 지정 기능 — 아직 게임에 연결하지 않음 (여는 곳 없음). 창 구성·가격은 게임 오리지널.
 
 signal closed
@@ -113,7 +113,7 @@ func bind(p: Dante) -> void:
 
 func open() -> void:
 	visible = true
-	_msg.text = "거울 너머의 인격을 안으로 삽니다. 사면 카드 %d장을 얻습니다." % Cards.COPY_MAX
+	_msg.text = "거울 너머의 인격을 광기로 삽니다. 사면 카드 %d장을 얻습니다." % Cards.COPY_MAX
 	_refresh()
 
 
@@ -138,12 +138,12 @@ func buy(id: String) -> bool:
 
 func _refresh() -> void:
 	var inv := player.inventory
-	_ahn.text = "안 %d" % inv.count_of("ahn")
+	_ahn.text = "광기 %s" % Inventory.short_num(inv.count_of("ahn"))
 	for id: String in _rows:
 		var arr: Array = _rows[id]
 		var owned := MirrorShop.owns(inv, id)
 		var pl := arr[0] as Label
-		pl.text = "보유" if owned else "%d안" % MirrorShop.price_of(id)
+		pl.text = "보유" if owned else "광기 %s" % Inventory.short_num(MirrorShop.price_of(id))
 		pl.add_theme_color_override("font_color", UiTheme.COL_DIM if owned else (UiTheme.COL_ACCENT if inv.count_of("ahn") >= MirrorShop.price_of(id) else Color("#e07060")))
 		(arr[1] as Button).disabled = MirrorShop.check(inv, id) != ""
 

@@ -551,13 +551,13 @@ func craft_tier() -> int:
 
 func open_workbench(msg: String = "") -> void:
 	var inv := player.inventory
-	var body := "무기: %s\n방어구: %s\n안 %d · 고철 %d · 천 조각 %d" % [Crafting.describe(inv.equipment["weapon"]), Crafting.describe(inv.equipment["armor"]), inv.count_of("ahn"), inv.count_of("scrap_metal"), inv.count_of("cloth_scrap")]
+	var body := "무기: %s\n방어구: %s\n광기 %s · 고철 %d · 천 조각 %d" % [Crafting.describe(inv.equipment["weapon"]), Crafting.describe(inv.equipment["armor"]), Inventory.short_num(inv.count_of("ahn")), inv.count_of("scrap_metal"), inv.count_of("cloth_scrap")]
 	if msg != "":
 		body = msg + "\n\n" + body
 	hud.show_menu("제작대", body, [
 		["장비 제작", _workbench_craft],
 		["강화", _workbench_upgrade],
-		["수리 (안 %d)" % (Crafting.repair_cost(inv.equipment["weapon"]) + Crafting.repair_cost(inv.equipment["armor"])), func() -> void: open_workbench(Crafting.repair(player.inventory))],
+		["수리 (광기 %d)" % (Crafting.repair_cost(inv.equipment["weapon"]) + Crafting.repair_cost(inv.equipment["armor"])), func() -> void: open_workbench(Crafting.repair(player.inventory))],
 		["닫기", null],
 	])
 
@@ -673,21 +673,21 @@ func _dungeon_shop(msg: String = "") -> void:
 		var g := Gifts.pick(player.gifts, 1, dungeon.rng)
 		dungeon.shop_gift = g[0] if not g.is_empty() else "-"
 	var inv := player.inventory
-	var opts: Array = [["붕대 — 안 %d" % MirrorDungeon.SHOP_BANDAGE, func() -> void:
+	var opts: Array = [["붕대 — 광기 %d" % MirrorDungeon.SHOP_BANDAGE, func() -> void:
 		inv.remove("ahn", MirrorDungeon.SHOP_BANDAGE)
 		inv.add("bandage", 1)
 		_dungeon_shop("붕대를 샀다."), inv.count_of("ahn") >= MirrorDungeon.SHOP_BANDAGE]]
 	if dungeon.shop_gift != "-":
 		var gid := dungeon.shop_gift
-		opts.append(["기프트 %s(%s) — 안 %d" % [Gifts.name_of(gid), Gifts.desc_of(gid), MirrorDungeon.SHOP_GIFT], func() -> void:
+		opts.append(["기프트 %s(%s) — 광기 %d" % [Gifts.name_of(gid), Gifts.desc_of(gid), MirrorDungeon.SHOP_GIFT], func() -> void:
 			inv.remove("ahn", MirrorDungeon.SHOP_GIFT)
 			player.gifts.append(gid)
 			dungeon.shop_gift = "-"
 			_dungeon_shop("%s 을(를) 얻었다." % Gifts.name_of(gid)), inv.count_of("ahn") >= MirrorDungeon.SHOP_GIFT])
 	var rc := Crafting.repair_cost(inv.equipment["weapon"]) + Crafting.repair_cost(inv.equipment["armor"])
-	opts.append(["장비 수리 — 안 %d" % rc, func() -> void: _dungeon_shop(Crafting.repair(player.inventory)), rc > 0 and inv.count_of("ahn") >= rc])
+	opts.append(["장비 수리 — 광기 %d" % rc, func() -> void: _dungeon_shop(Crafting.repair(player.inventory)), rc > 0 and inv.count_of("ahn") >= rc])
 	opts.append(["나간다", _next_room])
-	hud.show_menu("상점", (msg + "\n" if msg != "" else "") + "안 %d" % inv.count_of("ahn"), opts)
+	hud.show_menu("상점", (msg + "\n" if msg != "" else "") + "광기 %s" % Inventory.short_num(inv.count_of("ahn")), opts)
 
 
 ## 기프트 n 개 중 하나 고르기 (정예 보상·이상한 기척).

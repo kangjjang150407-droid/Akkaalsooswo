@@ -28,6 +28,8 @@ var checkpoint_label := "1-1"
 var enemies_left := 0
 
 var _safe := Rect2()
+var _lunacy_pop := 0.0   ## 광기를 얻었을 때 숫자가 튀는 시간
+var _lunacy_gain := 0
 var _buttons: Array = []  # [{id, center, r, label, enabled}]
 var _qs_rects: Array[Rect2] = []
 var _joy_zone := Rect2()
@@ -127,6 +129,10 @@ func bind(p: Dante) -> void:
 	inventory_panel.bind(p)
 	deck_panel.bind(p)
 	p.item_picked.connect(func(id: String, n: int) -> void:
+		if id == Inventory.CURRENCY:  # 광기는 코인처럼 화면 위 숫자가 튄다 (알림 창 대신)
+			_lunacy_pop = 0.5
+			_lunacy_gain = n
+			return
 		show_toast("%s ×%d 획득" % [ItemDB.display_name(id), n]))
 	p.died.connect(_on_player_died)
 
@@ -795,6 +801,9 @@ func show_toast(text_value: String) -> void:
 # ---------------------------------------------------------------- 그리기
 
 func _process(delta: float) -> void:
+	if _lunacy_pop > 0.0:
+		_lunacy_pop = maxf(0.0, _lunacy_pop - delta)
+		queue_redraw()
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		if _toast_t < 0.4:
@@ -823,6 +832,7 @@ func _draw() -> void:
 	_draw_top_bar()
 	_draw_boss_bars()
 	_draw_gifts()
+	_draw_lunacy()
 	_draw_joystick()
 	_draw_buttons()
 	_draw_quickslots()
@@ -878,6 +888,23 @@ func _draw_top_bar() -> void:
 
 
 ## 거울 던전에서 가진 E.G.O 기프트 아이콘을 상단 바 아래 왼쪽에 한 줄로.
+## 광기 (사용자 지정: 가방이 아니라 코인처럼 화면에 떠 있다). 장미 아이콘 + 단위 표시 (1·10·100·1k·10k)
+func lunacy_text() -> String:
+	return Inventory.short_num(player.inventory.count_of(Inventory.CURRENCY))
+
+
+func _draw_lunacy() -> void:
+	var right := _safe.end.x if _safe.size.x > 0.0 else get_viewport_rect().size.x
+	var pos := Vector2(right - 58, _safe.position.y + TOP_H + 4)
+	var bump := sin(_lunacy_pop / 0.5 * PI) * 2.0 if _lunacy_pop > 0.0 else 0.0
+	draw_rect(Rect2(pos - Vector2(2, 1), Vector2(56, 18)), Color(0, 0, 0, 0.5))
+	draw_texture_rect(PlaceholderArt.lunacy_icon(16), Rect2(pos + Vector2(0, -bump), Vector2(16, 16)), false)
+	_text(pos + Vector2(19, 13 - bump), lunacy_text(), Color("#ff8a70") if _lunacy_pop > 0.0 else UiTheme.COL_TEXT)
+	if _lunacy_pop > 0.0:
+		var a := clampf(_lunacy_pop / 0.25, 0.0, 1.0)
+		_text(pos + Vector2(19, 26 + (0.5 - _lunacy_pop) * -12.0), "+%s" % Inventory.short_num(_lunacy_gain), Color(1.0, 0.55, 0.45, a))
+
+
 func _draw_gifts() -> void:
 	if not dungeon_mode or player.gifts.is_empty():
 		return
@@ -901,6 +928,8 @@ func status_entries() -> Array:
 	for k: String in Dante.STATUS_KINDS:
 		if player.status.has(k):
 			out.append(["%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)], Dante.STATUS_COLORS[k]])
+	if player.charge_c > 0:
+		out.append(["충전 %d" % player.charge_c, Color("#7ad8ff")])
 	if player.poise_c > 0:
 		out.append(["호흡 %d/%d" % [player.poise_p, player.poise_c], Color("#a8f0e0")])
 	if player.interlock > 0:

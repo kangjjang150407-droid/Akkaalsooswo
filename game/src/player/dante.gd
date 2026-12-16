@@ -78,6 +78,9 @@ var _summon: AnimatedSprite2D
 var _shadow: Sprite2D
 var _summon_index := 0
 var _summon_tween: Tween
+const SUMMON_FADE := 0.14
+var summon_stay := 0.0
+var last_stagger_extra := 0  ## 테스트용: 마지막 흐트러짐 추가 피해  ## 마지막 소환 잔상이 머문 시간 (테스트용)
 
 # ───────── 상태 효과 (사용자 지정: 파열·화상·출혈) ─────────
 ## 이름과 어느 적이 부여하는지는 사용자 지정. 원작은 턴제이므로 실시간 동작 방식은 게임 오리지널로 옮겼다.
@@ -138,6 +141,8 @@ var match_card_t := 0.0  ## 4번째 성냥불(로쟈): 화상을 거는 카드�
 var match_card_up := 0.0
 var last_match_split: Array = []  ## 마지막 시너지 위력 분배 (테스트용)
 var poise_p := 0  ## 호흡 위력 (위력×5% 확률로 치명타, 원작 규칙)
+var charge_c := 0  ## 충전 횟수 (장미스패너 공방 대표 로쟈: 사용 시 +6). 원작처럼 그 자체엔 효과 없고 소모하는 기술이 쓴다
+const CHARGE_MAX := 20
 var poise_c := 0  ## 호흡 횟수 (치명타마다 -1)
 var sun_tremor_t := 0.0  ## 여우비: 진동을 거는 카드의 피해량 증가 남은 시간
 var sun_tremor_up := 0.0
@@ -482,7 +487,8 @@ func _play_summon_strike() -> void:
 
 
 ## 수감자 key 가 단테 앞에 나타나 한 번 치고 사라지는 연출 (기본 공격·카드 공용).
-func _show_strike(key: String, identity := "", skill := false) -> void:
+## hold: 공격 연출이 끝날 때까지 남아 있을 시간 (사용자 지정: 공격이 끝나야 수감자·인격 잔상이 사라진다).
+func _show_strike(key: String, identity := "", skill := false, hold := -1.0) -> void:
 	_command_t = 0.22
 	_sprite.play("command")
 	_set_summon_frames(key)
@@ -505,8 +511,22 @@ func _show_strike(key: String, identity := "", skill := false) -> void:
 	var tw := create_tween()
 	_summon_tween = tw
 	tw.tween_property(_summon, "position", facing * reach, 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tw.tween_interval(0.3 if skill or identity != "" else 0.16)  # 스킬 동작은 8프레임이라 더 오래 보인다
-	tw.tween_property(_summon, "modulate:a", 0.0, 0.14)
+	var stay := 0.3 if skill or identity != "" else 0.16  # 스킬 동작은 8프레임이라 더 오래 보인다
+	if hold > 0.0:
+		stay = maxf(stay, hold - 0.1 - SUMMON_FADE)
+	summon_stay = stay
+	tw.tween_interval(stay)
+	tw.tween_property(_summon, "modulate:a", 0.0, SUMMON_FADE)
+
+
+## fx 의 before 번째 자식부터 새로 생긴 연출(FxNode) 중 가장 늦게 끝나는 것까지 남은 시간
+static func vfx_span(fx: Node, before: int) -> float:
+	var m := 0.0
+	for i in range(before, fx.get_child_count()):
+		var c := fx.get_child(i)
+		if c is FxNode:
+			m = maxf(m, (c as FxNode).life - (c as FxNode).t)
+	return m
 
 
 ## 도상구축 덱으로 손패를 새로 뽑는다 (스테이지·던전 방 시작, 덱 편집 후).
@@ -532,6 +552,10 @@ func try_card(i: int) -> int:
 		var spc := int(d["sp_cost"])
 		set_sp(sp - spc)
 		DamageNumber.spawn(fx, global_position + Vector2(14, -50), ("정신력 -%d" % spc) if spc > 0 else ("정신력 +%d" % -spc), Color("#8ab0e8"))
+	if d.has("tremor_burst"):
+		last_tremor_burst = 0
+	if d.has("self_charge"):  # 한탕 해볼까: 사용하자마자 자신의 충전 횟수 +6
+		add_charge(int(d["self_charge"]))
 	if d.has("self_status"):  # 퍼져라!: 사용하자마자 자신에게 침잠 6, 침잠 횟수 +3
 		var ss: Array = d["self_status"]
 		apply_status(str(ss[0]), int(ss[1]), int(ss[2]))
@@ -543,10 +567,10 @@ func try_card(i: int) -> int:
 		GameAudio.play("guard")
 		Gfx.flash(fx, global_position + Vector2(0, -10), Color("#e8c070"), 0.9, 0.8, 0.4)
 		return 0
-	_show_strike(key, id if Cards.is_identity(id) else "", true)
 	GameAudio.play("swing_heavy" if key in HEAVY_SWING else "swing")
 	var rng_: float = d["range"]
 	var origin := global_position
+	var fx_before := fx.get_child_count()
 	if not Cards.is_identity(id):  # 기본 수감자 카드: 수감자 전용 스킬 연출 (영상 흐름 참고)
 		if str(d["kind"]) == "line" and float(d.get("dash", 0.0)) > 0.0:
 			move_and_collide(facing * float(d["dash"]))
@@ -555,6 +579,8 @@ func try_card(i: int) -> int:
 		_identity_card_vfx(d, fx, origin, tint, rng_)
 	if Cards.is_identity(id):
 		_identity_flourish(id, origin, fx)
+	# 공격 연출이 끝날 때까지 수감자·인격 잔상을 남긴다
+	_show_strike(key, id if Cards.is_identity(id) else "", true, vfx_span(fx, fx_before))
 	var hits := 0
 	for e: Node in get_tree().get_nodes_in_group("enemies"):
 		if not (e is Enemy) or not (e as Enemy).is_alive():
@@ -571,11 +597,20 @@ func try_card(i: int) -> int:
 			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d) * burn_card_mult(d, en)
 			var dealt := maxi(1, int(round(base * mult * attack_mult() * poise_roll(en.global_position))))
 			var hp_before := en.hp
+			var was_staggered := en.is_staggered()
 			en.take_hit(dealt, dir * float(d.get("knock", 1.0)))
 			_identity_after_hit(d, en, maxi(0, hp_before - en.hp) if en.hp <= hp_before else dealt, fx)
+			if d.has("stagger_extra") and was_staggered and en.is_alive():  # 한탕 해볼까: 흐트러진 대상에게 피해의 25% 추가 피해
+				var extra := maxi(1, int(round(dealt * float(d["stagger_extra"]))))
+				last_stagger_extra = extra
+				en.take_hit(extra, Vector2.ZERO)
 		if d.has("inflicts") and en.is_alive():  # 여러 상태를 대상마다 한 번씩 (자멸적 정화: 화상 3, 출혈 3)
 			for inf: Array in d["inflicts"]:
 				en.apply_status(str(inf[0]), int(inf[1]))
+		if d.has("tremor_burst") and en.is_alive():  # 한탕 해볼까: 진동 6 뒤 진동 폭발
+			for k in int(d["tremor_burst"]):
+				if en.tremor_burst():
+					last_tremor_burst += 1
 		if d.has("timed_weaken") and en.is_alive():  # 퍼져라!: 맞은 적은 3초간 주는 피해 -10% (대상마다 한 번)
 			var tw: Array = d["timed_weaken"]
 			en.add_timed_weaken(float(tw[0]), float(tw[1]))
@@ -719,6 +754,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			RyoshuChefVfx.spawn(fx, front, facing)
 		"id_gr_souschef":  # 재료 해체: 보랏빛 잔상 돌진 → 클리버 내려찍기 핏빛 호 셋 → 피 분수 (GregorButcherVfx)
 			GregorButcherVfx.spawn(fx, front, facing)
+		"id_ro_rose":  # 한탕 해볼까: 분홍 찌르기 광선 + 주황 별 폭발 → 스패너 갈기 ×3 (자홍 톱니 고리·피) → 분홍 호 마무리 돌진 + 큰 톱니 고리 (RodyaRoseVfx)
+			RodyaRoseVfx.spawn(fx, origin + Vector2(0, -2) + facing * 10.0, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
 			Gfx.flash(fx, front, Color("#ff3a4a"), 1.0, 1.0, 0.3)
 			FaustChanceVfx.spawn(fx, front, facing)
@@ -1578,6 +1615,7 @@ func begin_fight() -> void:
 	match_card_t = 0.0
 	poise_p = 0
 	poise_c = 0
+	charge_c = 0
 	stagger = 0.0
 	stagger_t = 0.0
 	unhurt = true
@@ -1643,6 +1681,11 @@ const POISE_CAP := 20
 
 
 ## 호흡 얻기 (위력·횟수 최대 20)
+func add_charge(n: int) -> void:
+	charge_c = mini(CHARGE_MAX, charge_c + maxi(0, n))
+	DamageNumber.spawn(get_parent(), global_position + Vector2(-14, -52), "충전 %d" % charge_c, Color("#7ad8ff"))
+
+
 func add_poise(potency: int, count: int) -> void:
 	poise_p = mini(POISE_CAP, poise_p + potency)
 	poise_c = mini(POISE_CAP, poise_c + count)

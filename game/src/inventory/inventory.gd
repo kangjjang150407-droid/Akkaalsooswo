@@ -5,8 +5,22 @@ extends RefCounted
 
 signal changed
 
+## 화폐 광기 (사용자 지정: 안 대신 광기, 가방 칸이 아니라 지갑·코인처럼 화면에 따로 떠 있다, 최댓값 없음).
+## 예전 코드·저장과 맞추려고 안쪽 id 는 "ahn" 그대로 쓴다: add/count_of/remove("ahn") 은 가방이 아닌 lunacy 를 쓴다.
+const CURRENCY := "ahn"
+var lunacy := 0
 var size: int
 var slots: Array = []
+
+
+## 단위 표시 (사용자 지정): 1 · 10 · 100 · 1k · 10k. 1000 이상은 k (소수 한 자리, 내림, .0 은 생략)
+static func short_num(n: int) -> String:
+	if n < 1000:
+		return str(n)
+	var tenth := n / 100  # 1k 의 1/10 단위 (내림)
+	if tenth % 10 == 0 or tenth >= 100:
+		return "%dk" % (tenth / 10)
+	return "%d.%dk" % [tenth / 10, tenth % 10]
 
 
 func _init(slot_count: int = 40) -> void:
@@ -19,6 +33,10 @@ func _init(slot_count: int = 40) -> void:
 func add(id: String, count: int) -> int:
 	if count <= 0 or not ItemDB.has_item(id):
 		return count
+	if id == CURRENCY:  # 광기: 지갑에 (최댓값 없음)
+		lunacy += count
+		changed.emit()
+		return 0
 	var left := count
 	var cap := ItemDB.max_stack(id)
 	# 1) 같은 아이템이 있는 칸부터 채운다
@@ -33,6 +51,8 @@ func add(id: String, count: int) -> int:
 	# 2) 빈 칸에 새로 넣는다
 	if left > 0:
 		for i in size:
+			if left <= 0:
+				break
 			if slots[i] == null:
 				var put: int = min(cap, left)
 				slots[i] = {"id": id, "count": put}
@@ -45,6 +65,8 @@ func add(id: String, count: int) -> int:
 
 
 func count_of(id: String) -> int:
+	if id == CURRENCY:
+		return lunacy
 	var total := 0
 	for s: Variant in slots:
 		if s != null and s["id"] == id:
@@ -56,6 +78,10 @@ func count_of(id: String) -> int:
 func remove(id: String, count: int) -> bool:
 	if count <= 0 or count_of(id) < count:
 		return false
+	if id == CURRENCY:
+		lunacy -= count
+		changed.emit()
+		return true
 	var left := count
 	for i in range(size - 1, -1, -1):
 		var s: Variant = slots[i]
@@ -111,13 +137,21 @@ func ids_of_type(type: String) -> Array:
 
 func to_dict() -> Dictionary:
 	return {"size": size, "slots": slots.duplicate(true), "equipment": equipment.duplicate(true),
-		"cards_owned": cards_owned.duplicate(), "deck": deck.duplicate(), "ego_equipped": ego_equipped.duplicate(), "ego_owned": ego_owned.duplicate()}
+		"cards_owned": cards_owned.duplicate(), "deck": deck.duplicate(), "ego_equipped": ego_equipped.duplicate(), "ego_owned": ego_owned.duplicate(), "lunacy": lunacy}
 
 
 func load_dict(d: Dictionary) -> void:
 	size = int(d.get("size", size))
 	slots = (d.get("slots", []) as Array).duplicate(true)
 	slots.resize(size)
+	# 광기: 예전 저장의 가방 속 안은 광기로 옮긴다
+	var lu := int(d.get("lunacy", 0))
+	for i in size:
+		var sl: Variant = slots[i]
+		if sl is Dictionary and str((sl as Dictionary).get("id", "")) == CURRENCY:
+			lu += int((sl as Dictionary).get("count", 0))
+			slots[i] = null
+	lunacy = maxi(0, lu)
 	cards_owned = _int_dict(d.get("cards_owned", Cards.starter_owned()))
 	deck = _int_dict(d.get("deck", Cards.starter_deck()))
 	# 가진 E.G.O: 저장에 없으면(예전 저장) 처음 것만. 처음부터 가지는 E.G.O 는 늘 넣는다 (새로 추가된 것 포함).

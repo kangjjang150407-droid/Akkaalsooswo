@@ -135,11 +135,11 @@ static func repair(inv: Inventory, free := false) -> String:
 		return "수리할 장비가 없습니다."
 	if not free:
 		if inv.count_of("ahn") < total:
-			return "안이 부족합니다. (안 %d)" % total
+			return "광기가 부족합니다. (광기 %d)" % total
 		inv.remove("ahn", total)
 	for k: String in inv.equipment:
 		var e: Variant = inv.equipment[k]
 		if e != null:
 			e["dur"] = max_dur(e)
 	inv.changed.emit()
-	return "장비를 모두 수리했습니다." + ("" if free else " (안 %d)" % total)
+	return "장비를 모두 수리했습니다." + ("" if free else " (광기 %d)" % total)

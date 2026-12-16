@@ -111,11 +111,18 @@ const IDENTITY := {
 	"id_gr_souschef": {"name": "재료 해체", "sinner": "gregor", "identity": "료.고.파. 조수", "chapter": "library1", "cost": 2, "kind": "arc", "range": 38.0, "arc": 90.0, "mult": 0.8, "hits": 3,
 		"inflict": ["bleed", 2, 1], "bleed_count_bonus": [3, 0.5],
 		"desc": "클리버로 세 번 내리친다 (피해 80% x3), 출혈 2 (타마다 횟수 +1), 대상의 출혈 횟수가 3 이상이면 +50%"},
+	# ── 거울 상점 판매 (사용자 지정: 스테이지 4 클리어 후 거울 상점에서 구매). 아직 넣지 마 — 거울 상점 자체가 미연결.
+	# chapter "mirror_4" 는 어느 클리어 보상에도 없고, shop_after "4" 를 깬 뒤에만 거울 상점에 나온다.
+	# 사용자 지정: 사용 시 자신의 충전 횟수 6 증가, 적중 시 진동 6 부여, 진동 폭발, 대상이 흐트러짐 상태라면 피해량의 25%만큼 추가 피해.
+	# 돌진 일직선 3타(영상 흐름: 돌진 찌르기 → 스패너로 물어 갈기 → 마무리 돌진)·사거리·배율·빛 비용 — 게임 오리지널.
+	"id_ro_rose": {"name": "한탕 해볼까", "sinner": "rodya", "identity": "장미스패너 공방 대표", "chapter": "mirror_4", "shop_after": "4", "cost": 2, "kind": "line", "range": 74.0, "width": 16.0, "mult": 0.8, "hits": 3, "dash": 36.0,
+		"self_charge": 6, "inflicts": [["tremor", 6]], "tremor_burst": 1, "stagger_extra": 0.25,
+		"desc": "스패너를 들고 돌진해 세 번 물어뜯는다 (일직선 피해 80% x3), 사용 시 충전 +6, 진동 6·진동 폭발, 흐트러진 대상에게 피해의 25% 추가 피해"},
 }
-const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel", "id_hc_sunshower", "id_ry_chef", "id_gr_souschef"]
+const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel", "id_hc_sunshower", "id_ry_chef", "id_gr_souschef", "id_ro_rose"]
 ## 인격 카드 손패 칸 색 (참고 이미지의 옷 색)
 const IDENTITY_COLORS := {"id_hl_kkk": "#3f86bd", "id_si_mariachi": "#b8902a", "id_gr_gcorp": "#4a5262", "id_ou_gcorp": "#5c4d6b", "id_fa_lobotomy": "#a02848", "id_si_grip": "#9a3a28", "id_fa_grip": "#4a3a5a", "id_dq_mittel": "#7a2a24", "id_me_gross": "#8a1c20", "id_hc_klein": "#6a6058", "id_ro_mittel": "#7a4a3a", "id_hc_sunshower": "#6a5236",
-	"id_ry_chef": "#b83a3a", "id_gr_souschef": "#6a5040"}
+	"id_ry_chef": "#b83a3a", "id_gr_souschef": "#6a5040", "id_ro_rose": "#a02850"}
 const CRIT_MULT := 1.5          ## 크리티컬 피해 배율 (게임 오리지널)
 
 const ORDER := ["ys_stab", "fa_cleave", "dq_charge", "ry_slash", "me_smash", "hl_spin", "hc_swing", "is_guard", "ro_chop", "si_sweep", "ou_flurry", "gr_claw"]

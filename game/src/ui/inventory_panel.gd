@@ -200,7 +200,7 @@ func _refresh() -> void:
 			count.text = ""
 		else:
 			icon.texture = PlaceholderArt.item_icon(s["id"])
-			count.text = str(int(s["count"])) if int(s["count"]) > 1 else ""  # 저장에서 불러오면 실수(6.0)라 정수로
+			count.text = Inventory.short_num(int(s["count"])) if int(s["count"]) > 1 else ""  # 저장에서 불러오면 실수(6.0)라 정수로
 		b.modulate = Color(1.3, 1.2, 0.8) if i == _selected else Color(1, 1, 1)
 	_show_detail()
 

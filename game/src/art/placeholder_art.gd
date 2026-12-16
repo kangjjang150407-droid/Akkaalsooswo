@@ -177,14 +177,53 @@ static func tileset_texture() -> ImageTexture:
 	)
 
 
+## 광기 아이콘: 검은 테두리의 붉은 장미 송이 + 소용돌이 꽃잎 선 + 아래 초록 꽃받침 (n×n, 절차적으로 그림)
+static func _rose(img: Image, n: int) -> void:
+	var k := n / 12.0
+	var c := Vector2(6.4, 5.4) * k
+	var r := 4.9 * k
+	# 초록 꽃받침·줄기 (왼쪽 아래)
+	for y in n:
+		for x in n:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var q := p - Vector2(4.2, 10.0) * k
+			if q.length() < 1.9 * k and p.y > c.y + r * 0.55:
+				_px(img, x, y, Color("#4aa83a") if q.y < 0.3 * k else Color("#2e7a2a"))
+	# 송이: 검은 테두리 → 붉은 → 밝은 붉은 윗면
+	for y in n:
+		for x in n:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var d := (p - c) / Vector2(1.0, 0.92)
+			var wob := 1.0 + 0.08 * sin(atan2(d.y, d.x) * 5.0)
+			var l := d.length() / wob
+			if l < r:
+				var col := Color("#e0402a")
+				if l > r - 1.0 * k:
+					col = Color("#1a0c0a")
+				elif d.y < -r * 0.35:
+					col = Color("#f2603e")
+				_px(img, x, y, col)
+	# 소용돌이 꽃잎 선 (검은)
+	var a := 0.0
+	while a < TAU * 1.6:
+		var rr := (0.6 + a * 0.55) * k
+		var p := c + Vector2(cos(a), sin(a) * 0.9) * rr + Vector2(0.3, -0.4) * k
+		_px(img, int(p.x), int(p.y), Color("#1a0c0a"))
+		a += 0.35 / maxf(1.0, rr)
+	_px(img, int(c.x), int(c.y - 0.5 * k), Color("#1a0c0a"))
+
+
+## HUD 광기 아이콘 (크게)
+static func lunacy_icon(n: int = 16) -> ImageTexture:
+	return _make("lunacy_%d" % n, n, n, func(img: Image) -> void: _rose(img, n))
+
+
 ## 아이템 아이콘 (12x12).
 static func item_icon(id: String) -> ImageTexture:
 	return _make("item_" + id, 12, 12, func(img: Image) -> void:
 		match id:
-			"ahn":
-				_disc(img, 6, 6, 5, Color("#c9a227"))
-				_disc(img, 6, 6, 3.5, Color("#e2c044"))
-				_rect(img, 5, 3, 2, 6, Color("#9a7a18"))
+			"ahn":  # 광기: 붉은 장미 (사용자 제공 아이콘을 참고해 새로 그림)
+				_rose(img, 12)
 			"scrap_metal":
 				_rect(img, 2, 4, 8, 5, Color("#8a8f96"))
 				_rect(img, 3, 3, 4, 2, Color("#a9aeb5"))
