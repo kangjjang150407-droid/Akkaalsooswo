@@ -901,6 +901,8 @@ func status_entries() -> Array:
 	for k: String in Dante.STATUS_KINDS:
 		if player.status.has(k):
 			out.append(["%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)], Dante.STATUS_COLORS[k]])
+	if player.poise_c > 0:
+		out.append(["호흡 %d/%d" % [player.poise_p, player.poise_c], Color("#a8f0e0")])
 	if player.interlock > 0:
 		out.append(["맞물림 %d/%d" % [player.interlock, Dante.INTERLOCK_AT], Color("#f0b040")])
 	if player.curse_tag > 0:
@@ -1066,6 +1068,35 @@ func _draw_ego_icon(id: String, c: Vector2, r: float, ready: bool) -> void:
 		"ebony_stem": _draw_ebony_icon(c, r, ready)
 		"legerdemain": _draw_leger_icon(c, r, ready)
 		"contempt_awe": _draw_contempt_icon(c, r, ready)
+		"sunshower": _draw_sunshower_icon(c, r, ready)
+		"sunshower_outis": _draw_sunshower_spear_icon(c, r, ready)
+
+
+## 여우비 (오티스) 버튼 아이콘: 아래로 내리꽂히는 우산 창 + 바닥 청록 고리.
+func _draw_sunshower_spear_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_arc(c + Vector2(0, r * 0.55), r * 0.7, 0.0, TAU, 18, Color(0.35, 0.95, 0.75, a), 1.5)
+	draw_line(c + Vector2(r * 0.25, -r * 0.85), c + Vector2(0, r * 0.55), Color(0.85, 0.85, 0.8, a), 2.0)
+	var tip := c + Vector2(0, r * 0.55)
+	for k in 5:
+		var ang := -PI * 0.5 + (k - 2) * 0.45
+		draw_line(tip, tip + Vector2(cos(ang), sin(ang)) * r * 0.55, Color(0.15, 0.42, 0.36, a), 2.0)
+
+
+## 여우비 버튼 아이콘: 찢어진 짙은 청록 우산 + 청록 빗줄기.
+func _draw_sunshower_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	var pts := PackedVector2Array()
+	for i in 9:
+		var ang := PI + float(i) / 8.0 * PI
+		var rr := r * (0.78 if i % 2 == 1 else 0.9)
+		pts.append(c + Vector2(cos(ang) * rr, sin(ang) * rr * 0.7 - r * 0.05))
+	draw_colored_polygon(pts, Color(0.15, 0.42, 0.36, a))
+	draw_line(c + Vector2(0, -r * 0.05), c + Vector2(0, r * 0.75), Color(0.85, 0.85, 0.8, a), 1.5)
+	draw_arc(c + Vector2(-r * 0.12, r * 0.75), r * 0.12, 0.0, PI, 6, Color(0.85, 0.85, 0.8, a), 1.5)
+	for k in 3:
+		var x := (k - 1) * r * 0.5
+		draw_line(c + Vector2(x + r * 0.08, r * 0.15), c + Vector2(x, r * 0.55), Color(0.45, 1.0, 0.8, a), 1.0)
 
 
 ## 경멸, 경외 버튼 아이콘: 금빛 초승달 칼날 둘이 엇갈리고, 가운데 붉은 핏방울.

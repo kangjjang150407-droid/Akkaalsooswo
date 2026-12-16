@@ -454,6 +454,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		"rime": player.try_ego_id("rime_shank")
 		"ebony": player.try_ego_id("ebony_stem")
 		"leger": player.try_ego_id("legerdemain")
+		"sun_ego": player.try_ego_id("sunshower")
+		"sun_outis": player.try_ego_id("sunshower_outis")
 		"rewind":
 			player.reset_rewind(1)
 			player.try_rewind()
@@ -467,6 +469,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.08, 0.18, 0.3, 0.47, 0.52, 0.7, 0.92, 1.0]
 	if name == "iron":
 		marks = [0.14, 0.22, 0.4, 0.5, 0.6, 0.76, 1.0, 1.1]
+	if name in ["sun_ego", "sun_outis"]:
+		marks = [0.08, 0.2, 0.32, 0.45, 0.6, 0.8, 1.05, 1.3]
 	if name == "sunshower":
 		marks = [0.1, 0.2, 0.3, 0.6, 0.68, 0.75, 1.02, 1.3]
 	if name == "judge":

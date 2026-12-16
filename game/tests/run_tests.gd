@@ -1046,6 +1046,53 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 		en.global_position = player.global_position + Vector2(600, 600)
 	player.ego_cd.clear()
 	_ok(player.try_ego_id("legerdemain") == 0 and player.try_ego_id("ebony_stem") == 0, "눈속임·검은줄기: 대상 없으면 안 씀")
+	# E.G.O 여우비 (이상): 스테이지 4 보상, 진동 카드 +60% 10초, 받는 피해 -30% 3초, 맞히면 정신력 +15
+	_ok(str(Ego.get_def("sunshower")["sinner"]) == "yi_sang" and Ego.rewards_for_chapter("4").has("sunshower") and not Ego.starter_owned().has("sunshower"), "여우비: 이상의 E.G.O, 스테이지 4 보상")
+	player.set_sp(0)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("sunshower") == 0 and player.sp == 0 and is_equal_approx(player.sun_tremor_t, 10.0) and is_equal_approx(player.sun_guard_t, 3.0), "여우비: 맞힌 적 없으면 정신력 그대로, 버프는 걸림 (10초·3초)")
+	_ok(is_equal_approx(player.sun_card_mult(Cards.get_def("id_dq_mittel")), 1.6) and is_equal_approx(player.sun_card_mult(Cards.get_def("id_fa_grip")), 1.0), "여우비: 진동을 거는 카드만 피해량 +60%")
+	player._invuln_t = 0.0
+	player.hp = player.max_hp
+	var shp0 := player.hp
+	player.take_damage(20)
+	var sloss_on := shp0 - player.hp
+	player.sun_guard_t = 0.0
+	player._invuln_t = 0.0
+	player.hp = player.max_hp
+	player.take_damage(20)
+	var sloss_off := player.max_hp - player.hp
+	_ok(sloss_on > 0 and sloss_on < sloss_off and absf(float(sloss_on) / float(sloss_off) - 0.7) < 0.06, "여우비: 받는 피해 -30%% (%d vs %d)" % [sloss_on, sloss_off])
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	rt.global_position = player.global_position + Vector2(30, 0)
+	rt.hp = 9999
+	player.set_sp(0)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("sunshower") >= 1 and player.sp == 15 and rt.hp < 9999, "여우비: 반경 안 적 피해 + 정신력 +15 (한 번)")
+	player.sun_tremor_t = 0.0
+	player.sun_guard_t = 0.0
+	_ok(is_equal_approx(player.sun_card_mult(Cards.get_def("id_dq_mittel")), 1.0), "여우비: 시간이 끝나면 진동 카드 증가 없음")
+	rt.global_position = player.global_position + Vector2(600, 600)
+	player.set_sp(0)
+	# E.G.O 여우비 (오티스): 호흡 7 얻음, 적중 시 침잠 7 + 진동 폭발 1회, 스테이지 4 보상
+	_ok(str(Ego.get_def("sunshower_outis")["sinner"]) == "outis" and Ego.rewards_for_chapter("4").has("sunshower_outis") and Ego.label_of("sunshower_outis") == "여우비·오티스", "여우비(오티스): 오티스의 E.G.O, 스테이지 4 보상, 이름 구분")
+	player.ego_cd.clear()
+	player.poise_p = 0
+	player.poise_c = 0
+	_ok(player.try_ego_id("sunshower_outis") == 0 and player.poise_p == 0, "여우비(오티스): 대상 없으면 안 쓰고 호흡도 없음")
+	rt.global_position = player.global_position + Vector2(30, 0)
+	rt.hp = 9999
+	rt.status.clear()
+	rt.apply_status("tremor", 3, 3)
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("sunshower_outis") == 1 and player.poise_p == 7 and player.poise_c == 3 and rt.status_potency("sinking") == 7 and player.last_tremor_burst == 1 and rt.hp < 9999, "여우비(오티스): 호흡 7/3, 침잠 7, 진동 폭발 1회")
+	_ok(is_equal_approx(player.poise_roll(rt.global_position, 0.34), Dante.POISE_CRIT) and player.poise_c == 2 and is_equal_approx(player.poise_roll(rt.global_position, 0.36), 1.0) and player.poise_c == 2, "호흡: 위력 7 → 35% 미만이면 치명타 ×1.2·횟수 -1, 아니면 그대로")
+	player.poise_c = 1
+	player.poise_roll(rt.global_position, 0.0)
+	_ok(player.poise_p == 0 and player.poise_c == 0 and is_equal_approx(player.poise_roll(rt.global_position, 0.0), 1.0), "호흡: 횟수가 다 하면 사라짐")
+	rt.status.clear()
+	rt.global_position = player.global_position + Vector2(600, 600)
 	player.hp = player.max_hp
 	player.ego_cd.clear()
 	player.try_ego_id(Ego.SLOTS[1])

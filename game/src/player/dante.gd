@@ -133,6 +133,12 @@ var chain_t := 0.0      ## 타인의 사슬: 단테가 주는 피해 감소 남�
 var chain_down := 0.0
 var sack_t := 0.0       ## 시체자루: 단테가 주는 피해 증가 남은 시간
 var sack_up := 0.0
+var poise_p := 0  ## 호흡 위력 (위력×5% 확률로 치명타, 원작 규칙)
+var poise_c := 0  ## 호흡 횟수 (치명타마다 -1)
+var sun_tremor_t := 0.0  ## 여우비: 진동을 거는 카드의 피해량 증가 남은 시간
+var sun_tremor_up := 0.0
+var sun_guard_t := 0.0   ## 여우비: 받는 피해 감소 남은 시간
+var sun_guard := 0.0
 var screw_t := 0.0      ## 나사빠진 일격: 남은 시간 (피해량·이동·공격 속도 증가, 받는 피해 증가)
 var screw_def: Dictionary = {}
 var last_sudden_debuff := ""  ## 어느날 갑자기: 마지막에 건 무작위 디버프 (테스트·표시용)
@@ -198,6 +204,8 @@ func _physics_process(delta: float) -> void:
 	chain_t = maxf(0.0, chain_t - delta)
 	sack_t = maxf(0.0, sack_t - delta)
 	screw_t = maxf(0.0, screw_t - delta)
+	sun_tremor_t = maxf(0.0, sun_tremor_t - delta)
+	sun_guard_t = maxf(0.0, sun_guard_t - delta)
 	_snap_t -= delta
 	if _snap_t <= 0.0:
 		_snap_t = SNAP_EVERY
@@ -433,7 +441,7 @@ func try_attack() -> int:
 			continue
 		if dist > 6.0 and rad_to_deg(absf(facing.angle_to(to))) > ATTACK_ARC_DEG:
 			continue
-		var dmg := maxi(1, int(round((_rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)) * attack_mult())))
+		var dmg := maxi(1, int(round((_rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)) * attack_mult() * poise_roll((e as Node2D).global_position))))
 		e.take_hit(dmg, to.normalized() if dist > 0.01 else facing)
 		hits += 1
 	if hits > 0:
@@ -555,8 +563,8 @@ func try_card(i: int) -> int:
 			if not en.is_alive():
 				break
 			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
-			var mult := float(d["mult"]) * identity_mult(d, en, fx)
-			var dealt := maxi(1, int(round(base * mult * attack_mult())))
+			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d)
+			var dealt := maxi(1, int(round(base * mult * attack_mult() * poise_roll(en.global_position))))
 			var hp_before := en.hp
 			en.take_hit(dealt, dir * float(d.get("knock", 1.0)))
 			_identity_after_hit(d, en, maxi(0, hp_before - en.hp) if en.hp <= hp_before else dealt, fx)
@@ -1185,6 +1193,64 @@ func try_ego_id(id: String) -> int:
 		shake_requested.emit(5.0)
 		Gfx.hit_stop(get_tree(), 0.1)
 		n = 1
+	elif id == "sunshower":
+		# 여우비: 둘레에 비를 내려 반경 안 적 전체에 피해, 맞히면 정신력 +15 (한 번). 쓰자마자 진동 카드 피해량 증가·받는 피해 감소
+		var fx := get_parent()
+		var r: float = d["radius"]
+		SunshowerEgoVfx.spawn(fx, global_position, r)
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		sun_tremor_t = float(d["tremor_card_t"])
+		sun_tremor_up = float(d["tremor_card_up"])
+		sun_guard_t = float(d["guard_t"])
+		sun_guard = float(d["guard"])
+		for e: Node in get_tree().get_nodes_in_group("enemies"):
+			if not (e is Enemy) or not (e as Enemy).is_alive():
+				continue
+			var en := e as Enemy
+			var to := en.global_position - global_position
+			if to.length() - en.radius > r:
+				continue
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), to.normalized() if to.length() > 0.01 else facing)
+			Gfx.burst(fx, en.global_position + Vector2(0, -8), Color("#5ae0b8"), 8, 60.0, 0.4, 1.4)
+			n += 1
+		if n > 0:
+			set_sp(sp + int(d["sp_gain"]))
+			DamageNumber.spawn(fx, global_position + Vector2(14, -52), "정신력 +%d" % int(d["sp_gain"]), Color("#8ab0e8"))
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 여우비", Color("#7ae8c8"))
+		DamageNumber.spawn(fx, global_position + Vector2(0, -64), "진동 카드 +60%  받는 피해 -30%", Color("#e8c84a"))
+		shake_requested.emit(3.0)
+	elif id == "sunshower_outis":
+		# 여우비 (오티스): 호흡을 얻고, 뛰어올라 가장 가까운 적 하나에 우산 창을 내리꽂아 침잠 + 진동 폭발 1회
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다 (호흡도 얻지 않음)
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		var po: Array = d["poise"]
+		add_poise(int(po[0]), int(po[1]))
+		OutisSunshowerVfx.spawn(fx, target.global_position)
+		GameAudio.play("swing_heavy")
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
+		last_tremor_burst = 0
+		if target.is_alive():
+			var sk: Array = d["sinking"]
+			target.apply_status("sinking", int(sk[0]), int(sk[1]))
+			for i in int(d["tremor_burst"]):
+				if target.tremor_burst():
+					last_tremor_burst += 1
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 여우비", Color("#7ae8c8"))
+		shake_requested.emit(5.0)
+		Gfx.hit_stop(get_tree(), 0.09)
+		n = 1
 	elif id == "screwloose_wallop":
 		# 나사빠진 일격: 가장 가까운 적 하나를 후려치고, 맞히면 단테가 강해지는 대신 받는 피해가 크게 는다
 		var fx := get_parent()
@@ -1352,6 +1418,8 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 		return false
 	# 방어구: 받는 피해 감소(최소 1), 기프트 배율
 	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * (1.0 - guard_amount if guard_t > 0.0 else 1.0)) * screw_mult("taken_up")))
+	if sun_guard_t > 0.0:  # 여우비: 받는 피해 -30%
+		amount = maxi(1, int(round(amount * (1.0 - sun_guard))))
 	if hammer_guard_t > 0.0:  # 이단 말살: 받는 피해 -5%
 		amount = maxi(1, int(round(amount * (1.0 - hammer_guard))))
 	if stagger_t > 0.0:
@@ -1466,6 +1534,10 @@ func begin_fight() -> void:
 	chain_t = 0.0
 	sack_t = 0.0
 	screw_t = 0.0
+	sun_tremor_t = 0.0
+	sun_guard_t = 0.0
+	poise_p = 0
+	poise_c = 0
 	stagger = 0.0
 	stagger_t = 0.0
 	unhurt = true
@@ -1500,6 +1572,8 @@ func status_count(kind: String) -> int:
 
 func clear_status() -> void:
 	status.clear()
+	poise_p = 0
+	poise_c = 0
 	hammer_guard_t = 0.0
 	_burn_t = BURN_TICK
 	damage_down = 0.0
@@ -1522,6 +1596,37 @@ func attack_mult() -> float:
 	var chain := 1.0 - chain_down if chain_t > 0.0 else 1.0  # 타인의 사슬: 자신의 피해량 -20%
 	var sack := 1.0 + sack_up if sack_t > 0.0 else 1.0  # 시체자루: 자신의 피해량 +20%
 	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * chain * sack * screw_mult("self_up")
+
+
+const POISE_CRIT := 1.2  ## 호흡 치명타 피해 배율 (원작 규칙)
+const POISE_CAP := 20
+
+
+## 호흡 얻기 (위력·횟수 최대 20)
+func add_poise(potency: int, count: int) -> void:
+	poise_p = mini(POISE_CAP, poise_p + potency)
+	poise_c = mini(POISE_CAP, poise_c + count)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -52), "호흡 %d/%d" % [poise_p, poise_c], Color("#a8f0e0"))
+
+
+## 한 번 때릴 때의 호흡 배율: 위력×5% 확률로 치명타(×1.2), 치명타면 횟수 -1. roll 을 주면 그 값으로 판정 (테스트용)
+func poise_roll(at: Vector2, roll: float = -1.0) -> float:
+	if poise_p <= 0 or poise_c <= 0:
+		return 1.0
+	var r := roll if roll >= 0.0 else _rng.randf()
+	if r >= minf(1.0, poise_p * 0.05):
+		return 1.0
+	poise_c -= 1
+	if poise_c <= 0:
+		poise_p = 0
+		poise_c = 0
+	DamageNumber.spawn(get_parent(), at + Vector2(0, -34), "호흡 치명타!", Color("#a8f0e0"))
+	return POISE_CRIT
+
+
+## 여우비가 걸려 있고 진동을 거는 카드면 1 + 증가량, 아니면 1
+func sun_card_mult(d: Dictionary) -> float:
+	return 1.0 + sun_tremor_up if sun_tremor_t > 0.0 and Cards.inflicts_tremor(d) else 1.0
 
 
 ## 나사빠진 일격이 걸려 있으면 1 + 그 수치 (key: self_up / speed_up / attack_speed_up / taken_up), 아니면 1

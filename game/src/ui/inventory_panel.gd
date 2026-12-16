@@ -8,7 +8,8 @@ signal closed
 const COLS := 8
 const SLOT_SIZE := 30
 const EGO_BTN_H := 24     ## E.G.O 버튼 높이 (터치용)
-const EGO_ROWS_MAX := 10  ## 이 줄 수까지는 스크롤 없이 보인다 (20개). 더 늘면 스크롤
+const EGO_COLS := 3      ## E.G.O 버튼 열 수 (21개 → 7줄)
+const EGO_ROWS_MAX := 10  ## 이 줄 수까지는 스크롤 없이 보인다 (30개). 더 늘면 스크롤
 const TAB_H := 26
 
 var player: Dante
@@ -79,12 +80,12 @@ func _ready() -> void:
 	left.add_child(_ego_title)
 	_ego_scroll = ScrollContainer.new()
 	_ego_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var rows := mini(EGO_ROWS_MAX, (Ego.SLOTS.size() + 1) / 2)
+	var rows := mini(EGO_ROWS_MAX, (Ego.SLOTS.size() + EGO_COLS - 1) / EGO_COLS)
 	_ego_scroll.custom_minimum_size = Vector2(COLS * (SLOT_SIZE + 2) + 8, rows * (EGO_BTN_H + 2))
 	_ego_scroll.visible = false
 	left.add_child(_ego_scroll)
 	var eg := GridContainer.new()
-	eg.columns = 2
+	eg.columns = EGO_COLS
 	eg.add_theme_constant_override("h_separation", 2)
 	eg.add_theme_constant_override("v_separation", 2)
 	_ego_scroll.add_child(eg)
@@ -92,9 +93,9 @@ func _ready() -> void:
 		var b := Button.new()
 		b.name = "Ego_" + eid
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(COLS * (SLOT_SIZE + 2) / 2 - 2, EGO_BTN_H)
+		b.custom_minimum_size = Vector2(COLS * (SLOT_SIZE + 2) / EGO_COLS - 2, EGO_BTN_H)
 		b.clip_text = true
-		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_font_size_override("font_size", 10)
 		var eid2 := eid
 		b.pressed.connect(func() -> void: _select_ego(eid2))
 		eg.add_child(b)

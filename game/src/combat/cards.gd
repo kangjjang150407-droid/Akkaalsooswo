@@ -168,6 +168,16 @@ static func zealot_count(deck: Dictionary) -> int:
 	return n
 
 
+## 진동을 거는 카드인지 (여우비 E.G.O: 진동을 부여하는 카드의 피해량 증가)
+static func inflicts_tremor(d: Dictionary) -> bool:
+	if d.has("inflict") and str((d["inflict"] as Array)[0]) == "tremor":
+		return true
+	for inf: Array in d.get("inflicts", []):
+		if str(inf[0]) == "tremor":
+			return true
+	return false
+
+
 static func is_identity(id: String) -> bool:
 	return IDENTITY.has(id)
 
