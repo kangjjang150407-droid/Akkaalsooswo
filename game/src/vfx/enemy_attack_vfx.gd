@@ -8,6 +8,8 @@ extends FxNode
 ##  claw:   손톱·이빨 — 나란한 세 줄 할퀴기
 ##  gbrush: G사 패잔병 — 빛 없이 황토색 붓질로 크게 휘두른 뒤 가로로 찌르는 붓질 + 갈색 잔줄·핏방울 (사용자 제공 영상 흐름 참고)
 ##  redclaw: 종말 토우 — 빛 없이 붉은 갈퀴 줄 두 다발이 뒤에서 앞으로 모여 꽂힌 뒤 짧은 할퀸 자국만 남는다 (사용자 제공 영상 흐름 참고)
+##  goldsmear: 황금빛의 사과 — 금빛 돌진 잔상 줄무늬 + 흩어지는 벌레 알갱이 + 바닥 핏줄 (사용자 제공 영상 흐름 참고)
+##  maggot: 거짓 사과 — 섬유 고리가 열리고 구불구불한 섬유 다발 촉수가 뻗어 꽂힌다, 빛 없음 (사용자 제공 영상 흐름 참고)
 ##  smoke:  뒷골목 쥐 — 빛 없이 머리 위에서 앞으로 내리긋는 잿빛 붓질 초승달 (사용자 제공 영상 흐름 참고)
 ## 그 밖에 charge(예고 동안 무기 끝에 모이는 빛), 범위 공격 발동(ring/erupt/smash/line), 단테 적중 연출.
 
@@ -16,7 +18,7 @@ const STYLE := {
 	"backstreet_rat": ["smoke", "#8a8a8e"], "head_rat": ["blunt", "#e8d0a0"],
 	"g_remnant": ["gbrush", "#d8a468"], "g_remnant_keen": ["gbrush", "#e8b878"], "g_manager_old": ["blunt", "#f0a030"],
 	"ebony_apple": ["claw", "#7ad86a"], "doom_calendar": ["blunt", "#ff8a3a"],
-	"doom_clay": ["redclaw", "#d01414"], "golden_apple": ["claw", "#f0e060"], "false_apple": ["claw", "#f0e060"],
+	"doom_clay": ["redclaw", "#d01414"], "golden_apple": ["goldsmear", "#ffd23a"], "false_apple": ["maggot", "#c8b080"],
 	"kong_tough": ["slash", "#a8d8ff"], "kong_hater": ["heavy", "#ffe080"], "kong_boss": ["slash", "#80ff90"],
 	"guard_stern": ["blunt", "#ffd8a0"], "guard_resolve": ["blunt", "#ff9a7a"], "guard_chief": ["blunt", "#ffffff"],
 	"mariachi_joy": ["slash", "#40e8d0"], "mariachi_rhythm": ["thrust", "#f0e060"], "mariachi_aid": ["heavy", "#40e8d0"],
@@ -47,7 +49,7 @@ static func style_of(key: String) -> Array:
 static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: float, boss: bool, style_override: String = "") -> EnemyAttackVfx:
 	var st := style_of(key)
 	var v := _make(parent, style_override if style_override != "" else str(st[0]), Color(st[1]), pos, d, reach_v, boss)
-	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34, "nail": 0.7, "smoke": 0.45, "gbrush": 0.7, "redclaw": 0.65}.get(v.style, 0.38)
+	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34, "nail": 0.7, "smoke": 0.45, "gbrush": 0.7, "redclaw": 0.65, "goldsmear": 0.6, "maggot": 0.9}.get(v.style, 0.38)
 	var tip := pos + d * reach_v * 0.9 + Vector2(0, -8)
 	match v.style:
 		"blunt":
@@ -57,7 +59,7 @@ static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: 
 				Shockwave.spawn(parent, tip + Vector2(0, 8), reach_v * (1.2 if boss else 0.8), 0.01, 0.3)
 		"heavy":
 			Sparks.burst(parent, tip, v.color, 16 if boss else 11, 80.0, 200.0, 0.3, d, 0.7, 1.4, Vector2(0, 120))
-		"gbrush", "redclaw":
+		"gbrush", "redclaw", "goldsmear", "maggot":
 			pass  # 빛 불티 없음 (붓질·핏방울은 _draw_base 에서)
 		"thrust", "nail":
 			Sparks.burst(parent, tip + d * 6.0, v.color, 9, 80.0, 160.0, 0.2, d, 0.35, 1.2, Vector2.ZERO)
@@ -261,6 +263,76 @@ func _draw_base() -> void:
 				for i in 4:
 					var dq := tip + Vector2((sin(i * 2.1 + _seed) * 4.0) * flip, 2.0 + i + 8.0 * m * m)
 					draw_circle(dq, 0.9, Color(red.darkened(0.3), 0.8 * ma))
+		"goldsmear":  # 황금빛의 사과: 금빛 돌진 잔상 줄무늬가 앞으로 길게 번지고, 벌레 알갱이가 흩어지며 바닥에 핏줄이 남는다
+			var perp := dir.orthogonal()
+			var o := Vector2(0, -8)
+			var ext := reach * 1.6 * Fx.ease_out(minf(1.0, p * 3.0))
+			var x0 := -reach * 0.5 + reach * 1.3 * clampf((p - 0.3) / 0.55, 0.0, 1.0)
+			var sa := clampf(1.0 - (p - 0.45) / 0.5, 0.0, 1.0)
+			if ext > x0 and sa > 0.0:
+				for k in 7:
+					var off := perp * ((k - 3) * 1.7 + sin(k * 2.3 + _seed) * 0.5)
+					var l0 := x0 + absf(k - 3) * 2.5 + 3.0 * sin(k * 1.3 + _seed)
+					var l1 := ext - absf(k - 3) * 3.0
+					if l1 > l0:
+						var cc := Color("#ffd23a").lerp(Color("#fff2a8"), float(k % 3) / 2.0)
+						draw_line(o + off + dir * l0, o + off + dir * l1, Color(cc, 0.9 * sa), 2.0 if k % 2 == 0 else 1.4)
+			# 바닥 핏줄
+			var ba := minf(1.0, p * 4.0) * (1.0 - maxf(0.0, p - 0.6) / 0.4)
+			var foot := Vector2(0, 3)
+			draw_line(foot - dir * reach * 0.3, foot + dir * ext * 0.95, Color(0.55, 0.05, 0.05, 0.8 * ba), 1.2)
+			for i in 3:
+				draw_circle(foot + dir * ext * (0.3 + 0.25 * i) + perp * sin(i * 3.3 + _seed) * 1.5, 1.2, Color(0.5, 0.04, 0.04, 0.7 * ba))
+			# 흩어지는 벌레 알갱이
+			if p > 0.15:
+				var m := (p - 0.15) / 0.85
+				for i in 8:
+					var ang := -PI * 0.5 + (i - 3.5) * 0.35 + sin(i * 1.9 + _seed) * 0.2
+					var sp := 14.0 + 10.0 * fmod(i * 0.618 + _seed, 1.0)
+					var v := (dir * 0.8 + Vector2.RIGHT.rotated(ang) * 0.6).normalized() if i % 2 == 0 else Vector2.RIGHT.rotated(ang)
+					var q := o + dir * ext * 0.8 + v * sp * m + Vector2(0, 30.0 * m * m)
+					draw_circle(q, 1.3, Color(0.36, 0.26, 0.16, 0.95 * (1.0 - m)))
+					draw_circle(q + Vector2(-0.4, -0.4), 0.5, Color(0.6, 0.5, 0.36, 0.9 * (1.0 - m)))
+		"maggot":  # 거짓 사과: 입 앞에 섬유 고리가 열리고, 섬유 다발 촉수가 구불구불 뻗어 꽂힌 뒤 끝에 납작한 고리 → 거둬지며 바닥에 핏줄
+			var perp := dir.orthogonal()
+			var o := Vector2(0, -6)
+			var tan_c := color
+			var dark := Color(0.32, 0.24, 0.15)
+			var mouth := o + dir * 6.0
+			if p < 0.4:
+				var g := Fx.ease_out(minf(1.0, p * 5.0))
+				var ra := 1.0 - maxf(0.0, p - 0.25) / 0.15
+				for j in 3:
+					Fx.ring(self, mouth, (5.0 + j * 4.0) * g, 1.6, Color(tan_c.lerp(dark, j * 0.35), 0.9 * ra), 0.3, dir.angle() + PI * 0.5, 28)
+				for i in 10:
+					var ang := TAU * i / 10.0 + _seed
+					var rv := Vector2(cos(ang) * 0.3, sin(ang)).rotated(dir.angle())
+					draw_line(mouth + rv * 3.0 * g, mouth + rv * 14.0 * g, Color(dark, 0.7 * ra), 1.0)
+			var grow := Fx.ease_out(clampf((p - 0.1) * 4.0, 0.0, 1.0))
+			var ext := reach * 2.0 * grow
+			var x0 := 6.0 + reach * 1.9 * clampf((p - 0.6) / 0.35, 0.0, 1.0)
+			if ext > x0 + 1.0:
+				for k in 5:
+					var pts := PackedVector2Array()
+					for i in 17:
+						var f := float(i) / 16.0
+						var x := lerpf(x0, ext, f)
+						var wv := sin(x * 0.22 + k * 0.9 + _seed) * (3.5 + k * 0.4) * sin(f * PI)
+						pts.append(o + dir * x + perp * (wv + (k - 2) * 1.1))
+					draw_polyline(pts, Color(tan_c.lerp(dark, float(k % 3) * 0.3), 0.95), 2.2 if k == 2 else 1.4)
+				# 끝에서 튀는 섬유 조각
+				for i in 6:
+					var sp := dir * (ext + 2.0 + i * 1.5) + perp * sin(i * 2.7 + _seed) * 6.0
+					draw_line(o + sp, o + sp + (dir + perp * sin(i * 1.3) * 0.8).normalized() * 4.0, Color(tan_c, 0.8), 1.0)
+			# 대상 위 납작한 고리
+			if p > 0.3 and p < 0.85:
+				var tp := (p - 0.3) / 0.55
+				var tip := o + dir * reach * 2.0 + Vector2(0, 6)
+				for j in 3:
+					Fx.ring(self, tip, (5.0 + j * 4.0) * Fx.ease_out(minf(1.0, tp * 3.0)), 1.6, Color(tan_c.lerp(dark, j * 0.35), 0.85 * (1.0 - tp)), 0.32, 0.0, 28)
+			# 바닥 핏줄
+			var ba := clampf((p - 0.2) * 4.0, 0.0, 1.0) * (1.0 - maxf(0.0, p - 0.75) / 0.25)
+			draw_line(Vector2(0, 4), Vector2(0, 4) + dir * reach * 2.0 * grow, Color(0.55, 0.05, 0.05, 0.8 * ba), 1.3)
 		"nail", "hz_nail":  # 박힌 검은 못 (천천히 사라진다)
 			var at := dir * reach * (0.9 if style == "nail" else 1.0) + (Vector2(0, -6) if style == "nail" else Vector2.ZERO)
 			var shown := clampf((p - (0.25 if style == "nail" else 0.15)) * 6.0, 0.0, 1.0)
@@ -334,6 +406,15 @@ func draw_glow(ci: CanvasItem) -> void:
 			Fx.streak(ci, a0, a1, 2.8 * k * a, Color(1, 1, 1, a))
 			Fx.glow(ci, a1, 12.0 * k, Color(color, a))
 			Fx.star(ci, a1, 12.0 * k * a, Color(1, 1, 1, a))
+		"goldsmear":
+			var ext := reach * 1.6 * Fx.ease_out(minf(1.0, p * 3.0))
+			var x0 := -reach * 0.5 + reach * 1.3 * clampf((p - 0.3) / 0.55, 0.0, 1.0)
+			var sa := clampf(1.0 - (p - 0.45) / 0.5, 0.0, 1.0)
+			if ext > x0 and sa > 0.0:
+				var c0 := Vector2(0, -8) + dir * x0
+				var c1 := Vector2(0, -8) + dir * ext
+				Fx.streak(ci, c0, c1, 14.0 * sa, Color(1.0, 0.82, 0.2, 0.55 * sa))
+				Fx.glow(ci, c0.lerp(c1, 0.6), 18.0, Color(1.0, 0.8, 0.25, 0.5 * sa))
 		"claw":
 			var perp := Vector2(-dir.y, dir.x)
 			var q := Fx.ease_out(minf(1.0, p * 2.5))
