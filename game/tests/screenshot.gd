@@ -182,6 +182,15 @@ func _run() -> void:
 		main.enter_bus(5)
 		await physics_frame
 		hud.open_deck()
+	if mode == "mirror_shop":  # 거울 상점 창 (미연결 — 확인용으로만 띄움)
+		main.enter_bus(5)
+		await physics_frame
+		player.inventory.add("ahn", 900)
+		var shop := MirrorShopPanel.new()
+		hud.add_child(shop)
+		shop.bind(player)
+		shop.open()
+		shop.buy("id_ou_gcorp")
 	if mode == "cards":  # 전투 중 손패
 		main.start_stage(0)
 		for i in 3:
