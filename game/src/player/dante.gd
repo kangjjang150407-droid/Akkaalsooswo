@@ -403,6 +403,8 @@ func try_attack() -> int:
 		_attack_cd = ATTACK_COOLDOWN
 		npc.interact()
 		return 0
+	if IdentityLoadout.ENABLED:  # 새 공격 방식: 평타 없음 (카드로만 공격)
+		return -1
 	_attack_cd = ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult")) / screw_mult("attack_speed_up")
 	if status.has("bleed"):  # 출혈: 움직여 공격하면 상처가 벌어진다
 		_trigger_status("bleed")
@@ -531,7 +533,11 @@ static func vfx_span(fx: Node, before: int) -> float:
 
 ## 도상구축 덱으로 손패를 새로 뽑는다 (스테이지·던전 방 시작, 덱 편집 후).
 func reset_cards(seed_value: int = -1) -> void:
-	cards.setup(inventory.deck, seed_value)
+	if IdentityLoadout.ENABLED:  # 새 공격 방식: 고른 인격의 스킬 1·2·3 만
+		inventory.selected_identity = IdentityLoadout.valid_selection(inventory)
+		cards.setup(IdentityLoadout.deck_of(inventory.selected_identity), seed_value)
+	else:
+		cards.setup(inventory.deck, seed_value)
 	guard_t = 0.0
 
 
@@ -571,16 +577,20 @@ func try_card(i: int) -> int:
 	var rng_: float = d["range"]
 	var origin := global_position
 	var fx_before := fx.get_child_count()
-	if not Cards.is_identity(id):  # 기본 수감자 카드: 수감자 전용 스킬 연출 (영상 흐름 참고)
+	# 새 공격 방식의 스킬 1·2 (id@s1) 는 바탕 인격의 그림으로, 전용 연출 없이 공용 궤적만
+	var base_id := IdentityLoadout.base_of(id)
+	var ident := Cards.is_identity(base_id)
+	var rank := IdentityLoadout.rank_of(id)
+	if not ident and rank == 3:  # 기본 수감자 카드: 수감자 전용 스킬 연출 (영상 흐름 참고)
 		if str(d["kind"]) == "line" and float(d.get("dash", 0.0)) > 0.0:
 			move_and_collide(facing * float(d["dash"]))
 		SinnerSkillVfx.spawn(fx, key, origin, facing, rng_)
 	else:
 		_identity_card_vfx(d, fx, origin, tint, rng_)
-	if Cards.is_identity(id):
-		_identity_flourish(id, origin, fx)
+	if ident and rank == 3:
+		_identity_flourish(base_id, origin, fx)
 	# 공격 연출이 끝날 때까지 수감자·인격 잔상을 남긴다
-	_show_strike(key, id if Cards.is_identity(id) else "", true, vfx_span(fx, fx_before))
+	_show_strike(key, base_id if ident else "", true, vfx_span(fx, fx_before))
 	var hits := 0
 	for e: Node in get_tree().get_nodes_in_group("enemies"):
 		if not (e is Enemy) or not (e as Enemy).is_alive():
