@@ -141,7 +141,6 @@ static func short_of(id: String) -> String:
 
 
 static func color_of(id: String) -> Color:
-	id = IdentityLoadout.base_of(id)
 	if IDENTITY_COLORS.has(id):
 		return Color(str(IDENTITY_COLORS[id]))
 	return Color(str(COLORS.get(str(get_def(id).get("sinner", "")), "#555566")))
@@ -150,8 +149,6 @@ static func color_of(id: String) -> Color:
 static func get_def(id: String) -> Dictionary:
 	if IDENTITY.has(id):
 		return IDENTITY[id]
-	if IdentityLoadout.is_skill_id(id):  # 새 공격 방식: 인격의 스킬 1·2
-		return IdentityLoadout.skill_def(id)
 	return DEFS.get(id, {})
 
 

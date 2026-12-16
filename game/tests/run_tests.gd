@@ -1168,43 +1168,6 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(player.charge_c == Dante.CHARGE_MAX, "충전: 최대 20")
 	player.charge_c = 0
 	rt.global_position = player.global_position + Vector2(600, 600)
-	# 새 공격 방식: 인격 하나 선택 (미연결, IdentityLoadout.ENABLED = false)
-	var il_inv := Inventory.new()
-	var il_opts := IdentityLoadout.options(il_inv)
-	_ok(not IdentityLoadout.ENABLED and il_opts.size() == Cards.ORDER.size() and IdentityLoadout.valid_selection(il_inv) == str(Cards.ORDER[0]), "인격 선택: 아직 미연결, 처음엔 기본 인격 12 만 고를 수 있음 (%d)" % il_opts.size())
-	il_inv.cards_owned["id_ro_rose"] = 3
-	il_inv.selected_identity = "id_ro_rose"
-	var il_deck := IdentityLoadout.deck_of("id_ro_rose")
-	_ok(IdentityLoadout.options(il_inv).has("id_ro_rose") and IdentityLoadout.valid_selection(il_inv) == "id_ro_rose" and int(il_deck["id_ro_rose"]) == 2 and int(il_deck["id_ro_rose@s1"]) == 6 and int(il_deck["id_ro_rose@s2"]) == 4, "인격 선택: 얻은 인격을 고르면 스킬 1×6·2×4·3×2 손패")
-	var il_s1 := Cards.get_def("id_ro_rose@s1")
-	var il_s2 := Cards.get_def("id_ro_rose@s2")
-	_ok(int(il_s1["hits"]) == 1 and int(il_s1["cost"]) == 1 and not il_s1.has("inflicts") and int(il_s2["hits"]) == 2 and int((il_s2["inflicts"] as Array)[0][1]) == 3 and not il_s2.has("self_charge") and str(il_s1["sinner"]) == "rodya", "인격 선택: 스킬 1·2 는 스킬 3 을 바탕으로 만든 임시 기술")
-	_ok(IdentityLoadout.base_of("id_ro_rose@s2") == "id_ro_rose" and IdentityLoadout.rank_of("id_ro_rose@s2") == 2 and IdentityLoadout.rank_of("id_ro_rose") == 3 and Cards.color_of("id_ro_rose@s1") == Cards.color_of("id_ro_rose"), "인격 선택: 스킬 id → 바탕 인격·등급")
-	var il_guard := Cards.get_def(IdentityLoadout.base_card_of("ishmael") + "@s1")
-	_ok(str(il_guard["kind"]) == "arc" and str(il_guard["desc"]).contains("임시"), "인격 선택: 공격이 아닌 스킬 3 이면 스킬 1·2 는 부채꼴 베기")
-	var il_bad := Inventory.new()
-	il_bad.selected_identity = "id_ro_rose"
-	_ok(IdentityLoadout.valid_selection(il_bad) == str(Cards.ORDER[0]), "인격 선택: 얻지 못한 인격은 고를 수 없음")
-	var il_td := il_inv.to_dict()
-	var il_re := Inventory.new()
-	il_re.load_dict(il_td)
-	_ok(il_re.selected_identity == "id_ro_rose", "인격 선택: 저장·불러오기")
-	var il_panel := IdentitySelectPanel.new()
-	root.add_child(il_panel)
-	il_panel.bind(player)
-	il_panel.open()
-	var il_keep := player.inventory.selected_identity
-	_ok(not il_panel.select("id_ro_rose_none") and il_panel.select(str(Cards.ORDER[1])) and player.inventory.selected_identity == str(Cards.ORDER[1]), "인격 선택 창: 고르기 (%s)" % il_panel.message())
-	player.inventory.selected_identity = il_keep
-	il_panel.queue_free()
-	rt.global_position = player.global_position + player.facing * 30.0
-	rt.hp = 9999
-	rt.state = Enemy.State.CHASE
-	player.cards.light = 5.0
-	player.cards.hand[0] = "id_ro_rose@s1"
-	var il_hits := player.try_card(0)
-	_ok(il_hits >= 1, "인격 선택: 스킬 1 카드로 공격됨 (맞힘 %d)" % il_hits)
-	rt.global_position = player.global_position + Vector2(600, 600)
 	# E.G.O 4번째 성냥불 (로쟈) + 4번째 성냥불 상태 + 시너지
 	_ok(str(Ego.get_def("fourth_match_flame_rodya")["sinner"]) == "rodya" and Ego.rewards_for_chapter("2").has("fourth_match_flame_rodya") and Ego.label_of("fourth_match_flame_rodya") == "4번째 성냥불·로쟈", "4번째 성냥불(로쟈): 로쟈의 E.G.O, 스테이지 2 보상")
 	rt.hp = 9999

@@ -9,7 +9,6 @@ signal changed
 ## 예전 코드·저장과 맞추려고 안쪽 id 는 "ahn" 그대로 쓴다: add/count_of/remove("ahn") 은 가방이 아닌 lunacy 를 쓴다.
 const CURRENCY := "ahn"
 var lunacy := 0
-var selected_identity := ""  ## 새 공격 방식(미연결): 고른 인격 (스킬 3 카드 id)
 var size: int
 var slots: Array = []
 
@@ -138,7 +137,7 @@ func ids_of_type(type: String) -> Array:
 
 func to_dict() -> Dictionary:
 	return {"size": size, "slots": slots.duplicate(true), "equipment": equipment.duplicate(true),
-		"cards_owned": cards_owned.duplicate(), "deck": deck.duplicate(), "ego_equipped": ego_equipped.duplicate(), "ego_owned": ego_owned.duplicate(), "lunacy": lunacy, "selected_identity": selected_identity}
+		"cards_owned": cards_owned.duplicate(), "deck": deck.duplicate(), "ego_equipped": ego_equipped.duplicate(), "ego_owned": ego_owned.duplicate(), "lunacy": lunacy}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -153,7 +152,6 @@ func load_dict(d: Dictionary) -> void:
 			lu += int((sl as Dictionary).get("count", 0))
 			slots[i] = null
 	lunacy = maxi(0, lu)
-	selected_identity = str(d.get("selected_identity", ""))
 	cards_owned = _int_dict(d.get("cards_owned", Cards.starter_owned()))
 	deck = _int_dict(d.get("deck", Cards.starter_deck()))
 	# 가진 E.G.O: 저장에 없으면(예전 저장) 처음 것만. 처음부터 가지는 E.G.O 는 늘 넣는다 (새로 추가된 것 포함).
