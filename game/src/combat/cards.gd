@@ -93,6 +93,13 @@ const IDENTITY := {
 	"id_ro_mittel": {"name": "철의 단죄", "sinner": "rodya", "identity": "N사 중간 망치", "chapter": "3", "cost": 2, "kind": "line", "range": 58.0, "width": 18.0, "mult": 0.9, "hits": 3, "dash": 30.0,
 		"inflicts": [["bleed", 3]], "nail": 2, "zealot": true, "zealot_bonus": [1, 0.05],
 		"desc": "돌진해 망치로 세 번 내리친다 (일직선 피해 90% x3), 덱의 N사 광신도 카드 1장당 +5%, 출혈 3·못 2"},
+	# ── 스테이지 4 클리어 보상 (사용자 지정). 아직 넣지 마 (사용자 지정): chapter "4_hold" 는 어느 클리어에도 주지 않는다. 연결할 때 "4" 로. ──
+	# 사용자 지정: 사용 시 자신(단테) 침잠 6, 자신의 침잠 횟수 3 증가, 적중 시 대상이 3초간 주는 피해량 -10%.
+	# 우산 창 돌진 찌르기 → 우산 방패 → 청록 물보라 돌진 → 위로 찔러 올리기(영상 흐름 참고) 3타·사거리·배율·빛 비용,
+	# 피해량 감소는 겹치지 않고 다시 맞히면 3초로 갱신 — 게임 오리지널.
+	"id_hc_sunshower": {"name": "퍼져라!", "sinner": "heathcliff", "identity": "로보토미 E.G.O::여우비", "chapter": "4_hold", "cost": 2, "kind": "line", "range": 72.0, "width": 16.0, "mult": 0.8, "hits": 3, "dash": 34.0,
+		"self_status": ["sinking", 6, 3], "timed_weaken": [0.1, 3.0],
+		"desc": "우산 창으로 돌진해 세 번 찌른다 (일직선 피해 80% x3), 사용 시 자신 침잠 6·침잠 횟수 +3, 맞은 적은 3초간 주는 피해 -10%"},
 	# ── 도서관 스테이지 1 (기술과학의 층) 클리어 보상 (사용자 지정, 도서관은 스테이지와 따로) ──
 	# 사용자 지정: 대상의 잃은 체력 5%당 피해량 +10%, 적중 시 출혈, 적 처치 시 체력 15 회복.
 	# 돌진 일직선 2타(영상 흐름 참고)·배율·빛 비용·출혈 위력 3(횟수 +1) — 게임 오리지널.
@@ -105,9 +112,9 @@ const IDENTITY := {
 		"inflict": ["bleed", 2, 1], "bleed_count_bonus": [3, 0.5],
 		"desc": "클리버로 세 번 내리친다 (피해 80% x3), 출혈 2 (타마다 횟수 +1), 대상의 출혈 횟수가 3 이상이면 +50%"},
 }
-const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel", "id_ry_chef", "id_gr_souschef"]
+const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel", "id_hc_sunshower", "id_ry_chef", "id_gr_souschef"]
 ## 인격 카드 손패 칸 색 (참고 이미지의 옷 색)
-const IDENTITY_COLORS := {"id_hl_kkk": "#3f86bd", "id_si_mariachi": "#b8902a", "id_gr_gcorp": "#4a5262", "id_ou_gcorp": "#5c4d6b", "id_fa_lobotomy": "#a02848", "id_si_grip": "#9a3a28", "id_fa_grip": "#4a3a5a", "id_dq_mittel": "#7a2a24", "id_me_gross": "#8a1c20", "id_hc_klein": "#6a6058", "id_ro_mittel": "#7a4a3a",
+const IDENTITY_COLORS := {"id_hl_kkk": "#3f86bd", "id_si_mariachi": "#b8902a", "id_gr_gcorp": "#4a5262", "id_ou_gcorp": "#5c4d6b", "id_fa_lobotomy": "#a02848", "id_si_grip": "#9a3a28", "id_fa_grip": "#4a3a5a", "id_dq_mittel": "#7a2a24", "id_me_gross": "#8a1c20", "id_hc_klein": "#6a6058", "id_ro_mittel": "#7a4a3a", "id_hc_sunshower": "#6a5236",
 	"id_ry_chef": "#b83a3a", "id_gr_souschef": "#6a5040"}
 const CRIT_MULT := 1.5          ## 크리티컬 피해 배율 (게임 오리지널)
 

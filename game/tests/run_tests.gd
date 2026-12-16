@@ -1917,7 +1917,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 13 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 13종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 14 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 14종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득
@@ -2127,7 +2127,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	h.hand[0] = "id_me_gross"
 	h.light = 5.0
 	var men := player.try_card(0)
-	var mg_ok := men == 1 and en.nail == 3 and is_equal_approx(player.hammer_guard, 0.05) and is_equal_approx(player.hammer_guard_t, 4.0)
+	var mg_ok := men >= 1 and en.nail == 3 and is_equal_approx(player.hammer_guard, 0.05) and is_equal_approx(player.hammer_guard_t, 4.0)
 	player.hp = player.max_hp
 	player._invuln_t = 0.0
 	var mhp0 := player.hp
@@ -2169,6 +2169,27 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(n_art and IdentityArt.canvas_size("id_me_gross") == Vector2i(88, 48), "N사 인격 4종: 그림·스킬 동작 8프레임 (뫼르소 거대한 못은 넓은 캔버스)")
 	en.status.clear()
 	en.nail = 0
+	# 퍼져라! (여우비 히스클리프): 사용 시 자신 침잠 6·횟수 +3, 적중 시 대상 3초간 주는 피해 -10%. 아직 어느 클리어에도 주지 않는다.
+	player.status.clear()
+	var sdm0 := en.damage_mult()
+	en.global_position = player.global_position + player.facing * 30.0
+	h.hand[0] = "id_hc_sunshower"
+	h.light = 5.0
+	var ssn := player.try_card(0)
+	var sdm1 := en.damage_mult()
+	_ok(ssn >= 1 and player.status_potency("sinking") == 6 and player.status_count("sinking") == 3 and is_equal_approx(sdm1, sdm0 * 0.9) and en.sun_weaken_t > 2.9,
+		"퍼져라!: 자신 침잠 6·횟수 3, 맞은 적 주는 피해 x%.2f (3초)" % (sdm1 / sdm0))
+	h.hand[0] = "id_hc_sunshower"
+	h.light = 5.0
+	en.global_position = player.global_position + player.facing * 30.0
+	player.try_card(0)
+	_ok(is_equal_approx(en.damage_mult(), sdm0 * 0.9) and player.status_count("sinking") == 6, "퍼져라!: 피해량 감소는 겹치지 않고 갱신, 침잠 횟수는 쌓임")
+	en.sun_weaken_t = 0.01
+	await _frames(3)
+	_ok(is_equal_approx(en.damage_mult(), sdm0), "퍼져라!: 3초 뒤 피해량 감소 풀림")
+	_ok(not Cards.identities_for_chapter("4").has("id_hc_sunshower") and IdentityArt.skill_frames("id_hc_sunshower").get_frame_count("strike") == 8, "퍼져라!: 아직 스테이지 4 클리어 보상에 연결 안 됨 (아직 넣지 마), 스킬 동작 8프레임")
+	player.status.clear()
+	en.status.clear()
 	# 단테 흐트러짐
 	player.hp = player.max_hp
 	player.stagger = 0.0

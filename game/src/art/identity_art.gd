@@ -29,14 +29,17 @@ extends RefCounted
 ##   N사 중간 망치 로쟈: 허리까지 오는 붉은 기 도는 갈색 긴 머리, 졸린 푸른 눈, 목을 감은 누빔 천,
 ##     어깨·등에 못이 박힌 검회색 판금, 사슬 무늬 소매·다리, 무릎 보호대, 붉은 봉인과 부적 띠, 갈색 장화
 ##     / 무기: 오른손에 낮게 든 기계식 망치(길쭉한 상자 머리, 앞쪽 집게 모양 돌기, 피 묻음)
+##   로보토미 E.G.O::여우비 히스클리프: 고깔 달린 해진 갈색 우비(밑단이 찢어짐), 그 아래 헝클어진 갈색 머리, 찡그린 얼굴,
+##     왼뺨의 붉은 상처, 검은 셔츠와 흰 넥타이, 갈색 장화, 등 뒤에 펼친 찢어진 우산(검은 살, 청록·올리브 얼룩, 구멍)
+##     / 무기: 창처럼 쥔 접은 우산(은빛·청록·올리브 얼룩, 검은 끝)
 ##   살아남은 로보토미 직원 파우스트: 어깨 길이 은발, 뺨의 반창고, 붉은 테두리 남색 재킷(높은 깃·밝은 회색 앞판),
 ##     하늘색 벨트, 붉은 신발, 한 손은 주머니 / 무기: 붉게 빛나는 가는 칼
 
 const POSES := ["ready", "strike", "follow", "idle"]
 ## 수감자 기본 몸놀림과 다른 인격 (큰 망치는 휘두른다)
-const MOTION := {"id_dq_mittel": "swing"}
+const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust"}
 ## 수감자 기본 캔버스보다 넓게 그리는 인격 (긴 무기). 몸통 중심은 캔버스 가운데.
-const CANVAS := {"id_me_gross": Vector2i(88, 48)}
+const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58)}
 
 
 static func canvas_size(id: String) -> Vector2i:
@@ -103,6 +106,8 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 			_hc_klein(img, ox, oy, pose)
 		"id_ro_mittel":
 			_ro_mittel(img, ox, oy, pose)
+		"id_hc_sunshower":
+			_hc_sunshower(img, ox, oy, pose)
 		"id_gr_souschef":
 			_gregor_souschef(img, ox, oy, pose)
 	var tex := ImageTexture.create_from_image(img)
@@ -1466,3 +1471,136 @@ static func _ro_mittel(img: Image, ox: int, oy: int, pose: String) -> void:
 	if pose != "ready":
 		_mech_hammer(img, hand, dir)
 	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, RM_PLATE_HI)
+
+
+# ───────────────── 로보토미 E.G.O::여우비 히스클리프 ─────────────────
+
+const SS_COAT := Color("#7a5a36")
+const SS_COAT_HI := Color("#94704a")
+const SS_COAT_DK := Color("#4a3420")
+const SS_TEAL := Color("#2a5654")
+const SS_OLIVE := Color("#7a6e3a")
+const SS_RIB := Color("#141618")
+const SS_HAIR := Color("#4a2c1c")
+const SS_SKIN := Color("#e6ccbc")
+
+
+## 등 뒤에 펼친 찢어진 우산: 반타원 덮개(청록·올리브 얼룩), 검은 살, 아래 가장자리의 찢긴 자국과 구멍
+static func _open_umbrella(img: Image, c: Vector2, rx: float, ry: float) -> void:
+	for yy in range(int(c.y - ry), int(c.y) + 1):
+		for xx in range(int(c.x - rx), int(c.x + rx) + 1):
+			var dx := (xx - c.x) / rx
+			var dy := (yy - c.y) / ry
+			var r2 := dx * dx + dy * dy
+			if r2 > 1.0:
+				continue
+			# 아래쪽 가장자리: 살 사이가 찢겨 들쭉날쭉
+			var ang := atan2(-(yy - c.y), xx - c.x)
+			var tear := absf(sin(ang * 4.0))
+			if dy > -0.28 and tear > 0.55 and int(xx * 7 + yy * 3) % 3 != 0:
+				continue
+			var col := SS_TEAL
+			var n := int(absf(xx * 13 + yy * 7 + (xx * yy) % 5)) % 9
+			if n < 3:
+				col = SS_OLIVE
+			elif n == 4:
+				col = SS_TEAL.darkened(0.35)
+			if r2 > 0.82:
+				col = SS_RIB
+			# 구멍
+			if (xx * 5 + yy * 11) % 23 == 0 and r2 < 0.7:
+				continue
+			_px(img, xx, yy, col)
+	# 살 (가운데에서 퍼짐)
+	for k in 7:
+		var a := PI * (0.08 + 0.84 * k / 6.0)
+		_ln(img, c, c + Vector2(cos(a) * rx, -sin(a) * ry), SS_RIB)
+	_px(img, int(c.x), int(c.y - ry) - 1, SS_RIB)
+
+
+## 창처럼 쥔 접은 우산: 손잡이(손 뒤) → 접힌 덮개(굵다가 가늘어짐, 은빛·청록·올리브) → 검은 끝
+static func _umbrella_spear(img: Image, hand: Vector2, dir: Vector2, length: float) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	_ln(img, hand - dir * 5.0, hand + dir * 3.0, SS_RIB)
+	var t := 3.0
+	while t <= length:
+		var k := (t - 3.0) / (length - 3.0)
+		var half := 2.6 * (1.0 - k) + 0.3
+		var w := -half
+		while w <= half:
+			var p := hand + dir * t + perp * w
+			var col := Color("#b8c0c0")
+			var n := int(absf(t * 1.7 + w * 3.0)) % 7
+			if n < 2:
+				col = SS_TEAL
+			elif n == 3:
+				col = SS_OLIVE
+			if w > half - 0.6:
+				col = Color("#e4ecea")
+			elif w < -half + 0.6:
+				col = SS_RIB
+			_px(img, int(round(p.x)), int(round(p.y)), col)
+			w += 0.5
+		t += 0.5
+	_ln(img, hand + dir * length, hand + dir * (length + 6.0), SS_RIB)
+
+
+static func _hc_sunshower(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	var hd := _hand(pose, cx, oy, {"idle": [7, 18, 1.0, -0.5], "ready": [2, 14, 1.0, -0.15], "strike": [10, 13, 1.0, 0.0], "follow": [8, 11, 0.6, -1.0]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	# 등 뒤 펼친 우산 (공격 땐 조금 기울어 따라온다)
+	var uc := Vector2(cx - 1, oy + 10) if pose != "strike" else Vector2(cx - 5, oy + 11)
+	_open_umbrella(img, uc, 19.0, 15.0)
+	# 갈색 장화
+	_r(img, ox + 6, oy + 28, 4, 6, Color("#5a3a22"))
+	_r(img, ox + 12, oy + 28, 4, 6, Color("#5a3a22"))
+	_r(img, ox + 6, oy + 33, 5, 1, Color("#2a1a10"))
+	_r(img, ox + 12, oy + 33, 5, 1, Color("#2a1a10"))
+	# 해진 우비: 어깨에서 무릎까지 넓게 퍼지고 밑단이 찢어짐
+	for y in range(oy + 8, oy + 29):
+		var t := float(y - oy - 8) / 20.0
+		var half := int(round(5.0 + t * 4.0))
+		for x in range(cx - half, cx + half + 1):
+			if y > oy + 25 and (x * 3 + y) % 4 == 0:
+				continue
+			var col := SS_COAT
+			var hsh := (x * 73 + y * 151 + x * y * 7) % 17
+			if x == cx - half or hsh == 0 or (x == cx - 1 and y > oy + 12):
+				col = SS_COAT_DK
+			elif x == cx + half or hsh == 5:
+				col = SS_COAT_HI
+			_px(img, x, y, col)
+	# 찢긴 밑단 자락
+	for p: Array in [[-8, 29], [-5, 30], [-1, 29], [4, 30], [8, 29]]:
+		_px(img, cx + p[0], oy + p[1], SS_COAT_DK)
+	# 빗물 자국 (흰 물결 선)
+	for p: Array in [[-4, 17], [-3, 18], [3, 22], [4, 21], [-6, 24]]:
+		_px(img, cx + p[0], oy + p[1], Color(0.92, 0.94, 0.9, 0.7))
+	# 고깔 (머리를 감싸고 뒤로)
+	_r(img, ox + 5, oy - 2, 12, 10, SS_COAT)
+	_r(img, ox + 4, oy, 1, 8, SS_COAT_DK)
+	_r(img, ox + 17, oy, 1, 8, SS_COAT_DK)
+	_r(img, ox + 6, oy - 3, 10, 1, SS_COAT_DK)
+	_r(img, ox + 7, oy + 1, 8, 7, SS_COAT_DK)
+	_px(img, ox + 14, oy - 1, Color("#2a1a10"))
+	# 얼굴 (찡그림) + 왼뺨 상처
+	_r(img, ox + 8, oy + 2, 6, 5, SS_SKIN)
+	_r(img, ox + 7, oy + 1, 8, 2, SS_HAIR)
+	_px(img, ox + 7, oy + 3, SS_HAIR)
+	_px(img, ox + 8, oy + 3, SS_HAIR)
+	_px(img, ox + 12, oy + 3, SS_HAIR)
+	_px(img, ox + 9, oy + 4, Color("#2a2028"))
+	_px(img, ox + 12, oy + 4, Color("#2a2028"))
+	_px(img, ox + 11, oy + 6, Color("#8a5a50"))
+	_px(img, ox + 8, oy + 5, Color("#b02a22"))
+	_px(img, ox + 9, oy + 6, Color("#b02a22"))
+	# 검은 셔츠 깃 + 흰 넥타이
+	_r(img, ox + 9, oy + 7, 4, 3, Color("#1a1618"))
+	_r(img, ox + 10, oy + 8, 2, 3, Color("#d8dcd8"))
+	# 팔 (우비 소매) + 우산 창
+	_arm(img, Vector2(ox + 15, oy + 10), hand, SS_COAT, SS_COAT, SS_COAT_DK)
+	_umbrella_spear(img, hand, dir, 30.0)
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, SS_SKIN)
+

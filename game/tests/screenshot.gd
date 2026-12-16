@@ -387,6 +387,9 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		"iron":  # 철의 단죄 (N사 중간 망치 로쟈)
 			player._show_strike("rodya", "id_ro_mittel", true)
 			RodyaJudgeVfx.spawn(fx, at, Vector2.RIGHT)
+		"sunshower":  # 퍼져라! (로보토미 E.G.O::여우비 히스클리프)
+			player._show_strike("heathcliff", "id_hc_sunshower", true)
+			HeathcliffSunshowerVfx.spawn(fx, at, Vector2.RIGHT)
 		"chef":  # 무엇이든 요리할 수 있지 (료.고.파. 주방장 료슈, 미리보기)
 			player._show_strike("ryoshu", "id_ry_chef", true)
 			RyoshuChefVfx.spawn(fx, at, Vector2.RIGHT)
@@ -409,6 +412,17 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			if h0:
 				h0.telegraph = 0.2
 				h0._t = 0.0
+		"gmgr":  # 노쇠한 G사 부장 충격파 (실제 예고 → 발동 경로)
+			var gm := Enemy.create("g_manager_old", 7)
+			player.get_parent().add_child(gm)
+			gm.global_position = player.global_position + Vector2(40, -4)
+			gm.set_physics_process(false)
+			player._invuln_t = 9999.0
+			gm._begin_windup(player, player.global_position - gm.global_position)
+			for n: Node in gm._hazard_parent().get_children():
+				if n is EnemyHazard:
+					(n as EnemyHazard).telegraph = 0.35
+					(n as EnemyHazard)._t = 0.0
 		"libdeath":  # 도서관 사망 (노란 빛 조각)
 			for e: Node in get_nodes_in_group("enemies"):
 				(e as Enemy).library_death = true
@@ -453,8 +467,12 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.08, 0.18, 0.3, 0.47, 0.52, 0.7, 0.92, 1.0]
 	if name == "iron":
 		marks = [0.14, 0.22, 0.4, 0.5, 0.6, 0.76, 1.0, 1.1]
+	if name == "sunshower":
+		marks = [0.1, 0.2, 0.3, 0.6, 0.68, 0.75, 1.02, 1.3]
 	if name == "judge":
 		marks = [0.08, 0.2, 0.3, 0.6, 0.7, 0.84, 0.95, 1.12]
+	if name == "gmgr":
+		marks = [0.1, 0.3, 0.42, 0.55, 0.75, 1.0, 1.3, 1.6]
 	if name in ["scan", "syringe"]:
 		marks = [0.03, 0.08, 0.13, 0.18, 0.22, 0.3, 0.45, 0.65]
 	Engine.time_scale = 0.12

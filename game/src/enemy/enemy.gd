@@ -63,6 +63,8 @@ var crow_weaken := 0.0
 var crow_expose := 0.0
 var stagger := 0.0     ## 쌓인 흐트러짐 피해 (보스만)
 var status := {}       ## 인격 카드가 남긴 출혈·파열 {kind: {potency, count}}
+var sun_weaken := 0.0  ## 퍼져라!(여우비 히스클리프): 잠깐 주는 피해 감소 (겹치지 않음)
+var sun_weaken_t := 0.0
 var weaken := 0.0      ## 오티스 '기합': 주는 피해 감소 (누적, 최대 50%)
 var chain_t := 0.0     ## 타인의 사슬: 주는 피해 감소 남은 시간
 var chain_down := 0.0
@@ -222,6 +224,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_flash = maxf(0.0, _flash - delta)
 	crow_t = maxf(0.0, crow_t - delta)
+	sun_weaken_t = maxf(0.0, sun_weaken_t - delta)
 	_hurt_inflict_cd = maxf(0.0, _hurt_inflict_cd - delta)
 	_mimic_cd = maxf(0.0, _mimic_cd - delta)
 	if sack_t > 0.0:
@@ -355,7 +358,10 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 		GameAudio.play("maracas", 0.08)
 	if def["attack"] != "none":  # 예고: 무기 끝에 빛이 모인다
 		var cd := to.normalized() if to.length() > 1.0 else Vector2.RIGHT
-		EnemyAttackVfx.charge(self, key, cd * radius * 1.6, _t, is_boss() or def["attack"] in ["shockwave", "ebony", "smash"])
+		var cpos := cd * radius * 1.6
+		if key == "g_manager_old":  # 노쇠한 G사 부장: 머리(뿔 사이)에 주황 빛이 모인다
+			cpos = Vector2(0, -22)
+		EnemyAttackVfx.charge(self, key, cpos, _t, is_boss() or def["attack"] in ["shockwave", "ebony", "smash"])
 	match _move:
 		"nail_throw":  # 크로머: 못을 던진다 (예고: 바닥에 일직선 표시)
 			var h := EnemyHazard.spawn(_hazard_parent(), self, "line", global_position + Vector2(0, -6), def["damage"], _t)
@@ -397,6 +403,9 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 			var h := EnemyHazard.spawn(_hazard_parent(), self, "ring", global_position, def["damage"], _t)
 			h.radius = def["hit_range"]
 			h.color = Color("#d8d0ff")
+			if key == "g_manager_old":  # 노쇠한 G사 부장: 금빛 예고 + 검은 소용돌이 연출
+				h.color = Color("#f0a830")
+				h.fx_kind = "g_vortex"
 		"ebony":
 			if _ebony_next == "pierce":  # 덩굴 줄기로 한 명을 집요하게 꿰뚫는다
 				var h := EnemyHazard.spawn(_hazard_parent(), self, "line", global_position + Vector2(0, -6), def["damage"], _t)
@@ -567,6 +576,8 @@ func damage_mult() -> float:
 	if crow_t > 0.0:
 		m *= 1.0 - crow_weaken
 	m *= 1.0 - weaken
+	if sun_weaken_t > 0.0:
+		m *= 1.0 - sun_weaken
 	if chain_t > 0.0:
 		m *= 1.0 - chain_down
 	return maxf(0.1, m)
@@ -913,6 +924,12 @@ func apply_chain(v: float, duration: float) -> void:
 	chain_t = duration
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -30), "사슬 피해량 -%d%%" % int(round(v * 100.0)), Color("#c8a080"))
 	queue_redraw()
+
+
+## 잠깐 주는 피해 감소 (퍼져라!): 겹치지 않고 더 센 쪽, 시간은 다시 맞히면 갱신 (게임 오리지널 처리)
+func add_timed_weaken(v: float, t: float) -> void:
+	sun_weaken = maxf(sun_weaken if sun_weaken_t > 0.0 else 0.0, v)
+	sun_weaken_t = t
 
 
 func add_weaken(v: float) -> void:

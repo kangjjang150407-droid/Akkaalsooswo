@@ -11,7 +11,7 @@ extends FxNode
 ## 적 키 → [모양, 색]. 없으면 slash + 흰빛.
 const STYLE := {
 	"backstreet_rat": ["slash", "#e8e0d0"], "head_rat": ["blunt", "#e8d0a0"],
-	"g_remnant": ["slash", "#c8e0b0"], "g_remnant_keen": ["slash", "#e0ffd0"], "g_manager_old": ["blunt", "#d8d0ff"],
+	"g_remnant": ["slash", "#c8e0b0"], "g_remnant_keen": ["slash", "#e0ffd0"], "g_manager_old": ["blunt", "#f0a030"],
 	"ebony_apple": ["claw", "#7ad86a"], "doom_calendar": ["blunt", "#ff8a3a"],
 	"doom_clay": ["blunt", "#e09050"], "golden_apple": ["claw", "#f0e060"], "false_apple": ["claw", "#f0e060"],
 	"kong_tough": ["slash", "#a8d8ff"], "kong_hater": ["heavy", "#ffe080"], "kong_boss": ["slash", "#80ff90"],

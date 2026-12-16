@@ -519,6 +519,9 @@ func try_card(i: int) -> int:
 		var spc := int(d["sp_cost"])
 		set_sp(sp - spc)
 		DamageNumber.spawn(fx, global_position + Vector2(14, -50), ("정신력 -%d" % spc) if spc > 0 else ("정신력 +%d" % -spc), Color("#8ab0e8"))
+	if d.has("self_status"):  # 퍼져라!: 사용하자마자 자신에게 침잠 6, 침잠 횟수 +3
+		var ss: Array = d["self_status"]
+		apply_status(str(ss[0]), int(ss[1]), int(ss[2]))
 	if d["kind"] == "guard":
 		_play_ego_sinner(key)
 		SinnerSkillVfx.spawn(fx, key, global_position, facing, 24.0)
@@ -560,6 +563,10 @@ func try_card(i: int) -> int:
 		if d.has("inflicts") and en.is_alive():  # 여러 상태를 대상마다 한 번씩 (자멸적 정화: 화상 3, 출혈 3)
 			for inf: Array in d["inflicts"]:
 				en.apply_status(str(inf[0]), int(inf[1]))
+		if d.has("timed_weaken") and en.is_alive():  # 퍼져라!: 맞은 적은 3초간 주는 피해 -10% (대상마다 한 번)
+			var tw: Array = d["timed_weaken"]
+			en.add_timed_weaken(float(tw[0]), float(tw[1]))
+			DamageNumber.spawn(fx, en.global_position + Vector2(0, -30), "피해량 -%d%%" % int(round(float(tw[0]) * 100.0)), Color("#6ad8c0"))
 		if d.has("nail") and en.is_alive():  # 못 (쥐는 자 파우스트·쥐어들 자 싱클레어 1, 광적인 심판 2): 대상마다 한 번
 			en.add_nail(int(d["nail"]))
 		Gfx.burst(fx, en.global_position + Vector2(0, -8), tint, 10, 60.0, 0.35, 1.6)
@@ -693,6 +700,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			HeathcliffCondemnVfx.spawn(fx, front, facing)
 		"id_ro_mittel":  # 철의 단죄: 붉은 잔상 돌진 → 비스듬한 금빛 섬광 + 금빛 원 폭발 → 비스듬한 흰 빛 일격 + 핏방울 → 금빛 세로 기둥 바닥 찍기 → 금빛 초승달 + 회색 고리 + 폭발 (RodyaJudgeVfx)
 			RodyaJudgeVfx.spawn(fx, front, facing)
+		"id_hc_sunshower":  # 퍼져라!: 흙빛 잔상 돌진 → 우산에 부딪치는 주황 별 섬광 + 이중 고리 → 청록 물보라 + 빛줄기 → 청록 초승달 베기 셋 → 소용돌이 → 청록 빛기둥과 가로 고리 (HeathcliffSunshowerVfx)
+			HeathcliffSunshowerVfx.spawn(fx, front, facing)
 		"id_ry_chef":  # 무엇이든 요리할 수 있지: 붉은 잔상 돌진 → 엇갈리는 붉은 칼선 → 마무리 긴 일섬 + 피 튐 (RyoshuChefVfx)
 			RyoshuChefVfx.spawn(fx, front, facing)
 		"id_gr_souschef":  # 재료 해체: 보랏빛 잔상 돌진 → 클리버 내려찍기 핏빛 호 셋 → 피 분수 (GregorButcherVfx)
