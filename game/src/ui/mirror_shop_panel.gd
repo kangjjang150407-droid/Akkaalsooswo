@@ -1,6 +1,6 @@
 class_name MirrorShopPanel
 extends Control
-## 거울 상점 창: 광기로 인격을 산다. 열려 있는 동안 게임은 일시정지.
+## 거울 상점 창: 광기로 인격 카드·E.G.O 를 산다. 열려 있는 동안 게임은 일시정지.
 ## 사용자 지정 기능 — 아직 게임에 연결하지 않음 (여는 곳 없음). 창 구성·가격은 게임 오리지널.
 
 signal closed
@@ -53,8 +53,19 @@ func _ready() -> void:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 2)
 	scroll.add_child(rows)
+	rows.add_child(_section("인격 카드  (3성 %d · 2성 %d)" % [MirrorShop.PRICE_3STAR, MirrorShop.PRICE_2STAR]))
 	for id: String in MirrorShop.catalog():
 		rows.add_child(_make_row(id))
+	rows.add_child(_section("E.G.O  (%d)" % MirrorShop.PRICE_EGO))
+	for id: String in MirrorShop.ego_catalog():
+		rows.add_child(_make_row(id))
+
+
+func _section(text_value: String) -> Label:
+	var l := Label.new()
+	l.text = "── " + text_value + " ──"
+	l.add_theme_color_override("font_color", COL_MIRROR)
+	return l
 
 
 func _btn(text_value: String, w: float, cb: Callable) -> Button:
@@ -67,15 +78,16 @@ func _btn(text_value: String, w: float, cb: Callable) -> Button:
 
 
 func _make_row(id: String) -> Control:
-	var d := Cards.get_def(id)
+	var card := Cards.is_identity(id)
+	var d := Cards.get_def(id) if card else Ego.get_def(id)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	var sw := ColorRect.new()
-	sw.color = Cards.color_of(id)
+	sw.color = Cards.color_of(id) if card else Color("#8a2a3a")
 	sw.custom_minimum_size = Vector2(8, 30)
 	row.add_child(sw)
 	var face := TextureRect.new()
-	face.texture = DeckPanel._portrait(str(d["sinner"]), id)
+	face.texture = DeckPanel._portrait(str(d["sinner"]), id if card else "")
 	face.custom_minimum_size = Vector2(26, 30)
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -85,13 +97,16 @@ func _make_row(id: String) -> Control:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.custom_minimum_size = Vector2(380, 0)
 	var name_l := Label.new()
-	name_l.text = "★ %s · %s [빛 %d]" % [Cards.sinner_of(id), Cards.name_of(id), int(d["cost"])]
+	if card:
+		name_l.text = "%s %s · %s [빛 %d]" % ["★".repeat(MirrorShop.stars_of(id)), Cards.sinner_of(id), Cards.name_of(id), int(d["cost"])]
+	else:
+		name_l.text = "E.G.O %s · %s" % [Ego.label_of(id), str(Cards.SINNER_NAMES.get(str(d["sinner"]), ""))]
 	name_l.clip_text = true
 	name_l.custom_minimum_size = Vector2(380, 0)
 	name_l.add_theme_color_override("font_color", Color("#f2d060"))
 	info.add_child(name_l)
 	var desc := Label.new()
-	desc.text = str(d["desc"])
+	desc.text = str(d["desc"]) if card else Ego.desc_of(id)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(380, 0)
 	desc.add_theme_color_override("font_color", UiTheme.COL_DIM)
@@ -113,7 +128,7 @@ func bind(p: Dante) -> void:
 
 func open() -> void:
 	visible = true
-	_msg.text = "거울 너머의 인격을 광기로 삽니다. 사면 카드 %d장을 얻습니다." % Cards.COPY_MAX
+	_msg.text = "거울 너머의 인격과 E.G.O 를 광기로 삽니다. 인격은 카드 %d장을 얻습니다." % Cards.COPY_MAX
 	_refresh()
 
 
@@ -129,7 +144,10 @@ func buy(id: String) -> bool:
 		_msg.text = err
 		_refresh()
 		return false
-	_msg.text = "%s 을(를) 얻었습니다. 도상구축에서 덱에 넣을 수 있습니다." % Cards.sinner_of(id)
+	if Cards.is_identity(id):
+		_msg.text = "%s 을(를) 얻었습니다. 도상구축에서 덱에 넣을 수 있습니다." % Cards.sinner_of(id)
+	else:
+		_msg.text = "E.G.O %s 을(를) 얻었습니다. 가방의 E.G.O 탭에서 장착할 수 있습니다." % Ego.label_of(id)
 	GameAudio.play("ego")
 	bought.emit(id)
 	_refresh()

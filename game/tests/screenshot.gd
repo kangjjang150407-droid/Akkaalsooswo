@@ -185,7 +185,7 @@ func _run() -> void:
 	if mode == "mirror_shop":  # 거울 상점 창 (미연결 — 확인용으로만 띄움)
 		main.enter_bus(5)
 		await physics_frame
-		player.inventory.add("ahn", 900)
+		player.inventory.add("ahn", 3000)
 		var shop := MirrorShopPanel.new()
 		hud.add_child(shop)
 		shop.bind(player)

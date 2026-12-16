@@ -34,8 +34,8 @@ const FLOOR_DEFS := [
 
 const SHOP_BANDAGE := 15
 const SHOP_GIFT := 60
-const FLOOR_REWARD := {"ahn": 60, "scrap_metal": 3, "cloth_scrap": 2}
-const FINISH_REWARD := {"ahn": 150, "scrap_metal": 6, "cloth_scrap": 4}
+const FLOOR_REWARD := {"ahn": 130, "scrap_metal": 3, "cloth_scrap": 2}  ## 사용자 지정: 1층마다 광기 +130
+const FINISH_REWARD := {"ahn": 280, "scrap_metal": 6, "cloth_scrap": 4}  ## 마지막 층: 층 보상 130 + 돌파 보너스 150
 
 var floor_no := 1         ## 1..FLOORS
 var step := 0             ## 이번 층에서 지난 방 수
