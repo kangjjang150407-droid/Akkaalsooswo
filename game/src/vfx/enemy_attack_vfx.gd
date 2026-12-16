@@ -6,11 +6,12 @@ extends FxNode
 ##  blunt:  망치·곤봉·주먹·방패 — 내려찍는 호 + 충격 별 + 먼지 고리
 ##  thrust: 창·꼬치·단도 — 앞으로 뻗는 빛줄기
 ##  claw:   손톱·이빨 — 나란한 세 줄 할퀴기
+##  smoke:  뒷골목 쥐 — 빛 없이 머리 위에서 앞으로 내리긋는 잿빛 붓질 초승달 (사용자 제공 영상 흐름 참고)
 ## 그 밖에 charge(예고 동안 무기 끝에 모이는 빛), 범위 공격 발동(ring/erupt/smash/line), 단테 적중 연출.
 
 ## 적 키 → [모양, 색]. 없으면 slash + 흰빛.
 const STYLE := {
-	"backstreet_rat": ["slash", "#e8e0d0"], "head_rat": ["blunt", "#e8d0a0"],
+	"backstreet_rat": ["smoke", "#8a8a8e"], "head_rat": ["blunt", "#e8d0a0"],
 	"g_remnant": ["slash", "#c8e0b0"], "g_remnant_keen": ["slash", "#e0ffd0"], "g_manager_old": ["blunt", "#f0a030"],
 	"ebony_apple": ["claw", "#7ad86a"], "doom_calendar": ["blunt", "#ff8a3a"],
 	"doom_clay": ["blunt", "#e09050"], "golden_apple": ["claw", "#f0e060"], "false_apple": ["claw", "#f0e060"],
@@ -44,7 +45,7 @@ static func style_of(key: String) -> Array:
 static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: float, boss: bool, style_override: String = "") -> EnemyAttackVfx:
 	var st := style_of(key)
 	var v := _make(parent, style_override if style_override != "" else str(st[0]), Color(st[1]), pos, d, reach_v, boss)
-	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34, "nail": 0.7}.get(v.style, 0.38)
+	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34, "nail": 0.7, "smoke": 0.45}.get(v.style, 0.38)
 	var tip := pos + d * reach_v * 0.9 + Vector2(0, -8)
 	match v.style:
 		"blunt":
@@ -130,6 +131,26 @@ func _draw_base() -> void:
 			var arc := _arc_pts(p, k)
 			if arc.size() > 1:
 				draw_polyline(arc, Color(0.05, 0.03, 0.03, 0.35 * a), (6.0 if style == "heavy" else 4.0) * k)
+		"smoke":  # 잿빛 붓질 초승달: 등 뒤 위에서 앞 아래로 휘어 내려오며 여러 결로 번지고 금방 흩어진다
+			var sweep := Fx.ease_out(minf(1.0, p * 3.0))
+			var flip := 1.0 if dir.x >= 0.0 else -1.0
+			var c := Vector2(reach * 0.25 * flip, -6.0)
+			var r := reach * 0.8
+			var a0 := -PI * 0.95
+			var a1 := a0 + (PI * 1.15) * sweep
+			for k in 5:
+				var pts := PackedVector2Array()
+				var rr := r + (k - 2) * 1.6
+				for i in 16:
+					var ang := lerpf(a0 + (a1 - a0) * 0.35 * p, a1, float(i) / 15.0)
+					pts.append(c + Vector2(cos(ang) * rr * flip, sin(ang) * rr * 0.7))
+				var shade := 0.42 + 0.14 * (k % 3) if k != 2 else 0.12
+				draw_polyline(pts, Color(shade, shade, shade + 0.02, (0.85 - absf(k - 2) * 0.12) * a), 2.5 if k == 2 else 2.0)
+			# 흩어지는 연기 부스러기
+			for i in 5:
+				var ang := a1 - i * 0.25
+				var q := c + Vector2(cos(ang) * (r + 3.0 * p) * flip, sin(ang) * r * 0.7) + Vector2(0, -4.0 * p)
+				draw_circle(q, 1.5 + 2.0 * p, Color(0.55, 0.55, 0.58, 0.45 * a))
 		"nail", "hz_nail":  # 박힌 검은 못 (천천히 사라진다)
 			var at := dir * reach * (0.9 if style == "nail" else 1.0) + (Vector2(0, -6) if style == "nail" else Vector2.ZERO)
 			var shown := clampf((p - (0.25 if style == "nail" else 0.15)) * 6.0, 0.0, 1.0)
