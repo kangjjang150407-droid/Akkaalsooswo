@@ -10,6 +10,7 @@ extends FxNode
 ##  redclaw: 종말 토우 — 빛 없이 붉은 갈퀴 줄 두 다발이 뒤에서 앞으로 모여 꽂힌 뒤 짧은 할퀸 자국만 남는다 (사용자 제공 영상 흐름 참고)
 ##  goldsmear: 황금빛의 사과 — 금빛 돌진 잔상 줄무늬 + 흩어지는 벌레 알갱이 + 바닥 핏줄 (사용자 제공 영상 흐름 참고)
 ##  maggot: 거짓 사과 — 섬유 고리가 열리고 구불구불한 섬유 다발 촉수가 뻗어 꽂힌다, 빛 없음 (사용자 제공 영상 흐름 참고)
+##  rbthrust / rbspin / icecres / pinkswirl / dustdash / cyancres: 스테이지 2 적 7종 (사용자 제공 영상 흐름 참고, 코드로 새로 그림)
 ##  smoke:  뒷골목 쥐 — 빛 없이 머리 위에서 앞으로 내리긋는 잿빛 붓질 초승달 (사용자 제공 영상 흐름 참고)
 ## 그 밖에 charge(예고 동안 무기 끝에 모이는 빛), 범위 공격 발동(ring/erupt/smash/line), 단테 적중 연출.
 
@@ -21,11 +22,11 @@ const STYLE := {
 	"doom_clay": ["redclaw", "#d01414"], "golden_apple": ["goldsmear", "#ffd23a"], "false_apple": ["maggot", "#c8b080"],
 	"kong_tough": ["slash", "#a8d8ff"], "kong_hater": ["heavy", "#ffe080"], "kong_boss": ["slash", "#80ff90"],
 	"guard_stern": ["blunt", "#ffd8a0"], "guard_resolve": ["blunt", "#ff9a7a"], "guard_chief": ["blunt", "#ffffff"],
-	"mariachi_joy": ["slash", "#40e8d0"], "mariachi_rhythm": ["thrust", "#f0e060"], "mariachi_aid": ["heavy", "#40e8d0"],
-	"iron_fit": ["thrust", "#ff8a3a"], "iron_fat": ["blunt", "#ff8a3a"], "iron_boss": ["heavy", "#ffa040"],
-	"slave": ["blunt", "#e0a060"], "stronger_now": ["thrust", "#ffd84a"], "wanna_hit": ["blunt", "#ff5a5a"],
-	"pink_lure": ["claw", "#ff70c8"], "pink_charm": ["claw", "#ff70c8"], "click_walk": ["claw", "#40e8e0"],
-	"frozen_slave": ["heavy", "#b8ecff"], "woken_neighbor": ["heavy", "#b8ecff"],
+	"mariachi_joy": ["slash", "#40e8d0"], "mariachi_rhythm": ["thrust", "#f0e060"], "mariachi_aid": ["cyancres", "#40e8d0"],
+	"iron_fit": ["dustdash", "#ff8a3a"], "iron_fat": ["blunt", "#ff8a3a"], "iron_boss": ["heavy", "#ffa040"],
+	"slave": ["blunt", "#e0a060"], "stronger_now": ["rbthrust", "#ff2a3a"], "wanna_hit": ["rbspin", "#ff9a3a"],
+	"pink_lure": ["pinkswirl", "#ff4ad8"], "pink_charm": ["claw", "#ff70c8"], "click_walk": ["rbspin", "#ff4ad8"],
+	"frozen_slave": ["icecres", "#b8ecff"], "woken_neighbor": ["heavy", "#b8ecff"],
 	"k_extract1": ["blunt", "#b8f03a"], "k_extract2": ["blunt", "#b8f03a"],
 	"n_small_hammer": ["blunt", "#ff4a3a"], "n_mid_hammer": ["heavy", "#ff3a3a"], "guido": ["thrust", "#ff2a3a"],
 	"kromer": ["thrust", "#f0d060"], "kromer2": ["claw", "#ff3a3a"],
@@ -49,7 +50,7 @@ static func style_of(key: String) -> Array:
 static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: float, boss: bool, style_override: String = "") -> EnemyAttackVfx:
 	var st := style_of(key)
 	var v := _make(parent, style_override if style_override != "" else str(st[0]), Color(st[1]), pos, d, reach_v, boss)
-	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34, "nail": 0.7, "smoke": 0.45, "gbrush": 0.7, "redclaw": 0.65, "goldsmear": 0.6, "maggot": 0.9}.get(v.style, 0.38)
+	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34, "nail": 0.7, "smoke": 0.45, "gbrush": 0.7, "redclaw": 0.65, "goldsmear": 0.6, "maggot": 0.9, "rbthrust": 0.45, "rbspin": 0.85, "icecres": 0.55, "pinkswirl": 0.5, "dustdash": 0.55, "cyancres": 0.75}.get(v.style, 0.38)
 	var tip := pos + d * reach_v * 0.9 + Vector2(0, -8)
 	match v.style:
 		"blunt":
@@ -59,8 +60,10 @@ static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: 
 				Shockwave.spawn(parent, tip + Vector2(0, 8), reach_v * (1.2 if boss else 0.8), 0.01, 0.3)
 		"heavy":
 			Sparks.burst(parent, tip, v.color, 16 if boss else 11, 80.0, 200.0, 0.3, d, 0.7, 1.4, Vector2(0, 120))
-		"gbrush", "redclaw", "goldsmear", "maggot":
-			pass  # 빛 불티 없음 (붓질·핏방울은 _draw_base 에서)
+		"gbrush", "redclaw", "goldsmear", "maggot", "dustdash", "pinkswirl":
+			pass
+		"icecres":
+			Sparks.burst(parent, tip, Color(0.75, 0.92, 1.0), 10, 50.0, 140.0, 0.3, d, 1.0, 1.3, Vector2(0, 120))  # 빛 불티 없음 (붓질·핏방울은 _draw_base 에서)
 		"thrust", "nail":
 			Sparks.burst(parent, tip + d * 6.0, v.color, 9, 80.0, 160.0, 0.2, d, 0.35, 1.2, Vector2.ZERO)
 		_:
@@ -333,6 +336,111 @@ func _draw_base() -> void:
 			# 바닥 핏줄
 			var ba := clampf((p - 0.2) * 4.0, 0.0, 1.0) * (1.0 - maxf(0.0, p - 0.75) / 0.25)
 			draw_line(Vector2(0, 4), Vector2(0, 4) + dir * reach * 2.0 * grow, Color(0.55, 0.05, 0.05, 0.8 * ba), 1.3)
+		"rbspin":  # 무지개 회전: 날아가는 너트·볼트 알갱이 + 바깥 검은 잔상 고리 + 바닥 핏줄
+			var o := Vector2(0, -12)
+			var rx := reach * 1.25 * Fx.ease_out(minf(1.0, p * 3.0))
+			if p > 0.45:
+				Fx.ring(self, o + Vector2(0, 2), rx * 1.08, 1.4, Color(0.05, 0.04, 0.05, 0.6 * a), 0.28, 0.0, 40)
+			for i in 9:
+				var ang := TAU * i / 9.0 + _seed
+				var m := minf(1.0, p * 1.6)
+				var q := o + Vector2(cos(ang) * (8.0 + rx * 0.9 * m), sin(ang) * 6.0 * m + 26.0 * m * m)
+				draw_arc(q, 1.4, 0.0, TAU, 8, Color.from_hsv(fmod(i * 0.13 + _seed, 1.0), 0.6, 1.0, 0.9 * a), 1.0)
+			draw_line(Vector2(-reach * 0.4, 4), Vector2(reach * 1.2, 4).rotated(0.0), Color(0.55, 0.05, 0.05, 0.7 * minf(1.0, p * 4.0) * a), 1.2)
+		"icecres":  # 얼음 초승달: 커다란 옅은 푸른 초승달 몸 + 안쪽 결정 결
+			var flip := 1.0 if dir.x >= 0.0 else -1.0
+			var c := Vector2(reach * 0.15 * flip, -12.0 + dir.y * reach * 0.3)
+			var R := reach * 1.15
+			var sw := Fx.ease_out(minf(1.0, p * 4.0))
+			var a0 := -PI * 0.85
+			var a1 := lerpf(a0, PI * 0.38, sw)
+			var thin := 1.0 - clampf((p - 0.45) / 0.4, 0.0, 1.0)
+			var outer := PackedVector2Array()
+			var inner := PackedVector2Array()
+			for i in 21:
+				var f := float(i) / 20.0
+				var ang := lerpf(a0, a1, f)
+				var w := (2.0 + 8.0 * sin(f * PI)) * thin + 0.6
+				outer.append(c + Vector2(cos(ang) * R * flip, sin(ang) * R))
+				inner.append(c + Vector2(cos(ang) * (R - w) * flip, sin(ang) * (R - w)))
+			inner.reverse()
+			var poly := outer + inner
+			if Geometry2D.triangulate_polygon(poly).size() > 0:
+				draw_colored_polygon(poly, Color(0.55, 0.8, 0.95, 0.75 * a))
+			for i in 7:
+				var f := 0.15 + i * 0.11
+				var ang := lerpf(a0, a1, f)
+				var r0 := R - 2.0 - 5.0 * fmod(i * 0.37 + _seed, 1.0) * thin
+				var q := c + Vector2(cos(ang) * r0 * flip, sin(ang) * r0)
+				draw_line(q, q + Vector2(cos(ang + 1.6) * 3.0 * flip, sin(ang + 1.6) * 3.0), Color(0.2, 0.45, 0.75, 0.8 * a), 1.0)
+		"pinkswirl":  # 분홍 소용돌이 베기: 검은 소용돌이 원반 + 흰 초승달 + 분홍 연기 + 돌 부스러기
+			var c := Vector2(0, -8) + dir * reach * 0.55
+			var g := Fx.ease_out(minf(1.0, p * 3.0))
+			var rot := p * TAU * 1.5 + _seed
+			for k in 3:
+				var pts := PackedVector2Array()
+				for i in 14:
+					var f := float(i) / 13.0
+					var ang := rot + k * TAU / 3.0 + f * 2.6
+					pts.append(c + Vector2(cos(ang), sin(ang) * 0.6) * (3.0 + 9.0 * f) * g)
+				draw_polyline(pts, Color(0.16, 0.11, 0.1, 0.85 * a), 2.2)
+			var outer := PackedVector2Array()
+			var inner := PackedVector2Array()
+			for i in 13:
+				var f := float(i) / 12.0
+				var ang := rot * 1.3 + f * 2.4
+				var w := 3.2 * sin(f * PI) + 0.3
+				outer.append(c + Vector2(cos(ang), sin(ang) * 0.55) * 11.0 * g)
+				inner.append(c + Vector2(cos(ang), sin(ang) * 0.55) * (11.0 - w) * g)
+			inner.reverse()
+			var cres := outer + inner
+			if g > 0.2 and Geometry2D.triangulate_polygon(cres).size() > 0:
+				draw_colored_polygon(cres, Color(0.95, 0.95, 0.95, 0.95 * a))
+			for i in 7:
+				var ang := TAU * i / 7.0 + _seed
+				draw_circle(c + Vector2(cos(ang) * 12.0, sin(ang) * 7.0) * g, 1.0 + 1.2 * p, Color(0.95, 0.3, 0.85, 0.5 * a))
+			for i in 4:
+				var ang := -0.8 + i * 0.5
+				var q := c + dir * 6.0 + Vector2(cos(ang), sin(ang)).rotated(dir.angle()) * 18.0 * p + Vector2(0, 14.0 * p * p)
+				draw_circle(q, 1.3, Color(0.45, 0.4, 0.36, 0.9 * a))
+		"dustdash":  # 흙먼지 돌진: 뒤에서 이어지는 갈색 속도선 + 바닥 흙먼지 + 주황 불티 + 돌 부스러기 + 핏줄 (빛 없음)
+			var perp := dir.orthogonal()
+			var la := 1.0 - maxf(0.0, p - 0.35) / 0.65
+			for k in 8:
+				var yy := -16.0 + k * 2.0 + sin(k * 2.1 + _seed)
+				var x0 := -reach * (1.1 + 0.3 * fmod(k * 0.53 + _seed, 1.0)) + reach * 0.6 * p
+				var x1 := reach * (0.4 + 0.2 * (k % 3))
+				draw_line(Vector2(0, yy) + dir * x0, Vector2(0, yy) + dir * x1, Color(0.55, 0.48, 0.4, 0.7 * la), 1.0 if k % 2 else 1.6)
+			for i in 6:
+				var x := -reach * 1.0 + i * reach * 0.28
+				var q := Vector2(0, 2) + dir * x + perp * sin(i * 1.7) * 1.5
+				draw_circle(q, (1.5 + i * 0.35) * (0.6 + 0.6 * p), Color(0.6, 0.52, 0.42, 0.45 * la))
+			for i in 4:
+				draw_circle(Vector2(0, -8) + dir * reach * (0.1 + 0.15 * i) + Vector2(0, -3.0 * p * i), 0.8, Color(1.0, 0.55, 0.15, 0.9 * a))
+			for i in 5:
+				var ang := -1.2 + i * 0.45
+				var q := Vector2(0, -6) + dir * reach + Vector2(cos(ang), sin(ang)).rotated(dir.angle()) * 22.0 * p + Vector2(0, 20.0 * p * p)
+				draw_circle(q, 1.5, Color(0.45, 0.38, 0.3, 0.9 * a))
+			draw_line(Vector2(0, 4), Vector2(0, 4) + dir * reach * 1.3, Color(0.55, 0.05, 0.05, 0.75 * minf(1.0, p * 4.0) * a), 1.2)
+		"cyancres":  # 분홍 리본 휘두르기 → 청록 겹 초승달 (외곽 어두운 선)
+			var flip := 1.0 if dir.x >= 0.0 else -1.0
+			if p < 0.4:
+				var q := p / 0.4
+				var pts := PackedVector2Array()
+				var h := lerpf(PI * 0.9, PI * 0.1, Fx.ease_out(q))
+				for i in 12:
+					var ang := lerpf(h + 1.6, h, float(i) / 11.0)
+					pts.append(Vector2(cos(ang) * reach * 0.8 * flip, 2.0 + sin(ang) * 4.0))
+				draw_polyline(pts, Color(0.85, 0.22, 0.42, 0.9 * (1.0 - q)), 2.2)
+				for i in 4:
+					draw_circle(Vector2((-4.0 + i * 3.0) * flip, -18.0 - i * 2.0 * q), 0.9, Color(1.0, 0.8, 0.2, 1.0 - q))
+			if p > 0.3:
+				var s2 := (p - 0.3) / 0.7
+				var c := Vector2(reach * 0.75 * flip, -9.0 + dir.y * reach * 0.3)
+				var arc := Fx.arc_points(c, 13.0, -PI * 0.55, PI * 0.55, 16)
+				for i in arc.size():
+					arc[i] = c + Vector2((arc[i].x - c.x) * flip, arc[i].y - c.y)
+				draw_polyline(arc, Color(0.04, 0.1, 0.12, 0.6 * (1.0 - s2)), 1.0)
 		"nail", "hz_nail":  # 박힌 검은 못 (천천히 사라진다)
 			var at := dir * reach * (0.9 if style == "nail" else 1.0) + (Vector2(0, -6) if style == "nail" else Vector2.ZERO)
 			var shown := clampf((p - (0.25 if style == "nail" else 0.15)) * 6.0, 0.0, 1.0)
@@ -415,6 +523,81 @@ func draw_glow(ci: CanvasItem) -> void:
 				var c1 := Vector2(0, -8) + dir * ext
 				Fx.streak(ci, c0, c1, 14.0 * sa, Color(1.0, 0.82, 0.2, 0.55 * sa))
 				Fx.glow(ci, c0.lerp(c1, 0.6), 18.0, Color(1.0, 0.8, 0.25, 0.5 * sa))
+		"rbthrust":  # 붉은 빛줄기 찌르기 + 청록·자홍 번짐 + 끝에 세로 무지개 초승달
+			var o := Vector2(0, -9)
+			var ext := reach * 1.8 * Fx.ease_out(minf(1.0, p * 5.0))
+			var b0 := o - dir * reach * 0.6
+			var b1 := o + dir * ext
+			Fx.streak(ci, b0, b1, 9.0 * a, Color(1.0, 0.12, 0.15, a))
+			Fx.streak(ci, b0, b1, 2.4 * a, Color(1, 1, 1, a))
+			var perp := dir.orthogonal()
+			Fx.streak(ci, o + perp * 3.0, o + perp * 3.0 + dir * reach * 0.7, 4.0 * a, Color(0.2, 0.9, 1.0, 0.8 * a))
+			Fx.streak(ci, o - perp * 2.0, o - perp * 2.0 + dir * reach * 0.6, 3.5 * a, Color(1.0, 0.2, 0.9, 0.8 * a))
+			var tip := o + dir * reach * 1.05
+			var cr := 11.0 * (0.6 + 0.4 * Fx.ease_out(minf(1.0, p * 3.0)))
+			var pts := PackedVector2Array()
+			var ws := PackedFloat32Array()
+			var cs := PackedColorArray()
+			for i in 15:
+				var f := float(i) / 14.0
+				var ang := dir.angle() + lerpf(-1.3, 1.3, f)
+				pts.append(tip - dir * cr * 0.6 + Vector2.RIGHT.rotated(ang) * cr)
+				ws.append(3.5 * sin(f * PI) * a + 0.4)
+				cs.append(Color.from_hsv(f * 0.8, 0.9, 1.0, a))
+			Fx.ribbon(ci, pts, ws, cs)
+			Fx.glow(ci, tip, 12.0, Color(1.0, 0.3, 0.4, 0.7 * a))
+		"rbspin":  # 무지개 회전 고리 여러 겹 + 주황 잔상 줄 + 머리 위 노란 고리
+			var o := Vector2(0, -12)
+			var rx := reach * 1.25 * Fx.ease_out(minf(1.0, p * 3.0))
+			var phi := p * TAU * 2.2 + _seed
+			for j in 3:
+				var r := rx * (0.7 + 0.18 * j)
+				var pts := PackedVector2Array()
+				var ws := PackedFloat32Array()
+				var cs := PackedColorArray()
+				for i in 25:
+					var f := float(i) / 24.0
+					var ang := phi + j * 1.9 + f * 4.6
+					pts.append(o + Vector2(cos(ang) * r, sin(ang) * r * 0.28 + (j - 1) * 2.0))
+					ws.append((1.0 + 4.0 * f) * a)
+					cs.append(Color.from_hsv(fmod(f * 0.9 + p + j * 0.3, 1.0), 0.9, 1.0, a * (0.3 + 0.7 * f)))
+				Fx.ribbon(ci, pts, ws, cs)
+			for kk in 5:
+				var yy := o.y + (kk - 2) * 2.2
+				Fx.streak(ci, Vector2(-rx * 0.8, yy), Vector2(rx * 0.8, yy), 2.5, Color(1.0, 0.55, 0.15, 0.45 * a))
+			Fx.ring(ci, o + Vector2(0, -12), 6.0, 1.6, Color(1.0, 0.85, 0.2, a), 0.3)
+			Fx.glow(ci, o, rx * 0.6, Color(1.0, 0.6, 0.8, 0.3 * a))
+		"icecres":  # 초승달 바깥 흰 테두리 빛
+			var flip := 1.0 if dir.x >= 0.0 else -1.0
+			var c := Vector2(reach * 0.15 * flip, -12.0 + dir.y * reach * 0.3)
+			var R := reach * 1.15
+			var a1 := lerpf(-PI * 0.85, PI * 0.38, Fx.ease_out(minf(1.0, p * 4.0)))
+			var pts := Fx.arc_points(c, R, -PI * 0.85, a1, 20)
+			for i in pts.size():
+				pts[i] = c + Vector2((pts[i].x - c.x) * flip, pts[i].y - c.y)
+			if pts.size() > 1:
+				Fx.ribbon(ci, pts, _flat(pts.size(), 3.5 * a), _fade(pts.size(), Color(0.85, 0.95, 1.0), a))
+				Fx.glow(ci, pts[0], 10.0, Color(0.9, 0.97, 1.0, 0.8 * a))
+		"pinkswirl":
+			Fx.glow(ci, Vector2(0, -8) + dir * reach * 0.55, 14.0, Color(1.0, 0.3, 0.85, 0.4 * a))
+		"cyancres":  # 청록 겹 초승달 빛
+			if p > 0.3:
+				var s2 := (p - 0.3) / 0.7
+				var aa := 1.0 - s2
+				var flip := 1.0 if dir.x >= 0.0 else -1.0
+				var c := Vector2(reach * 0.75 * flip, -9.0 + dir.y * reach * 0.3)
+				var g := Fx.ease_out(minf(1.0, s2 * 3.0))
+				for j in 2:
+					var r := (12.0 - j * 3.5) * (0.7 + 0.3 * g)
+					var pts := Fx.arc_points(c - Vector2(j * 2.0 * flip, 0), r, -PI * 0.55 * g, PI * 0.55 * g, 16)
+					for i in pts.size():
+						pts[i] = c + Vector2((pts[i].x - c.x) * flip, pts[i].y - c.y)
+					var ws := PackedFloat32Array()
+					for i in pts.size():
+						ws.append((4.5 - j * 1.5) * sin(float(i) / (pts.size() - 1) * PI) * aa + 0.4)
+					Fx.ribbon(ci, pts, ws, _fade(pts.size(), Color(0.2, 0.95, 0.95), aa))
+				Fx.glow(ci, c, 12.0, Color(0.2, 0.9, 0.95, 0.5 * aa))
+				Fx.glow(ci, Vector2(-3.0 * flip, -20.0), 4.0, Color(0.3, 1.0, 1.0, 0.9 * aa))
 		"claw":
 			var perp := Vector2(-dir.y, dir.x)
 			var q := Fx.ease_out(minf(1.0, p * 2.5))
