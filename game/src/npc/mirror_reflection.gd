@@ -30,9 +30,9 @@ func _draw() -> void:
 	# 단테가 옆으로 움직이면 거울 속 단테도 조금 따라 움직인다 (거울면 밖으로는 안 나감)
 	var room := maxf(0.0, (face.size.x - size.x) / 2.0)
 	var cx := face.get_center().x + clampf(rel.x * 0.05, -room, room)
-	var dst := Rect2(cx - size.x / 2.0, face.end.y - size.y - 1.0, size.x, size.y)
-	if not p.is_flipped():  # 거울은 좌우가 뒤집힌다
-		dst = Rect2(dst.position.x + dst.size.x, dst.position.y, -dst.size.x, dst.size.y)
-	draw_texture_rect_region(tex, dst, used, Color(0.7, 0.9, 1.0, 0.8 * alpha))
+	# 거울은 좌우가 뒤집힌다: 단테 그림을 반대로 뒤집어 그린다
+	draw_set_transform(Vector2(cx, 0.0), 0.0, Vector2(1.0 if p.is_flipped() else -1.0, 1.0))
+	draw_texture_rect_region(tex, Rect2(-size.x / 2.0, face.end.y - size.y - 1.0, size.x, size.y), used, Color(0.7, 0.9, 1.0, 0.8 * alpha))
+	draw_set_transform(Vector2.ZERO)
 	# 유리 반사광
 	draw_line(Vector2(face.end.x - 5.0, face.position.y + 3.0), Vector2(face.position.x + 6.0, face.end.y - 4.0), Color(0.8, 0.95, 1.0, 0.18 * alpha), 1.0)

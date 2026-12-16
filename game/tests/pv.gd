@@ -1,0 +1,124 @@
+extends SceneTree
+## 게임 PV 장면 녹화 (Movie Maker 와 함께 실행). trailer.gd 와 같지만 카드·E.G.O 를 쓰고, 버스 거울 장면이 있다.
+## 실행 예: xvfb-run godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 --write-movie out.avi
+##          --script res://tests/pv.gd -- theme=backstreet sec=4 enemies=backstreet_rat:6 cards=ys_stab,fa_cleave ego=sunshower hud far
+##          --script res://tests/pv.gd -- bus_mirror sec=6
+## 단테는 죽지 않게 하고(체력·위험 수치를 매 프레임 되돌림) 가장 가까운 적을 향해 다니며 카드를 쓴다. 배경 음악은 편집 때 따로 깐다.
+
+var opt := {}
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		var kv := a.split("=")
+		opt[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	Tutorial.auto_open = false
+	SeizureWarning.auto_show = false
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	for i in 5:
+		await physics_frame
+	var player: Dante = main.player
+	GameAudio.stop_music(0.0)
+	var seconds := float(opt.get("sec", "4"))
+	if opt.has("bus_mirror"):
+		await _bus_mirror(main, player, seconds)
+		quit()
+		return
+	for en: Node in get_nodes_in_group("enemies"):
+		en.queue_free()
+	main._rebuild_map(str(opt["theme"]))
+	player.position = main.map.nearest_floor_position(main.map.pixel_size() * Vector2(0.5, 0.5))
+	main.camera.reset_smoothing()
+	main.hud.visible = opt.has("hud")
+	for n: Node in get_nodes_in_group("npcs"):
+		(n as CanvasItem).visible = false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = str(opt["theme"]).hash()
+	var list: Array = []
+	for part: String in str(opt.get("enemies", "")).split(",", false):
+		var kv := part.split(":")
+		for i in int(kv[1]) if kv.size() > 1 else 1:
+			list.append(kv[0])
+	var far := opt.has("far")
+	for i in list.size():
+		var e := Enemy.create(list[i], rng.randi())
+		var ang := TAU * i / list.size() + rng.randf_range(-0.2, 0.2)
+		var dist := (100.0 if far else 70.0) + rng.randf_range(0.0, 50.0)
+		e.position = main.map.nearest_floor_position(player.position + Vector2(cos(ang) * dist * 1.4, sin(ang) * dist * 0.8))
+		e.always_aggro = true
+		main._register(e)
+		main.world.add_child(e)
+	var cards: Array = str(opt.get("cards", "")).split(",", false)
+	var ego := str(opt.get("ego", ""))
+	if ego != "":
+		player.inventory.grant_ego(ego)
+	var frames := int(seconds * Engine.physics_ticks_per_second)
+	var orbit := rng.randf() * TAU
+	var ci := 0
+	for f in frames:
+		player.hp = player.max_hp
+		player.bloom = 0
+		player.marks.erase("seed")
+		player.ampoule = 0
+		player.interlock = 0
+		if player.sp < -20:
+			player.set_sp(0)
+		for en: Node in get_nodes_in_group("enemies"):  # 장면 도중에 적이 다 죽지 않게
+			var enemy := en as Enemy
+			if enemy.hp < enemy.max_hp * 0.25:
+				enemy.hp = int(enemy.max_hp * 0.6)
+		var target: Node2D = null
+		var best := 1e9
+		for en: Node in get_nodes_in_group("enemies"):
+			var d := (en as Node2D).global_position.distance_to(player.global_position)
+			if d < best:
+				best = d
+				target = en
+		if target != null:
+			var to := target.global_position - player.global_position
+			orbit += 0.02
+			var mv := to.normalized() if best > 46.0 else to.normalized().rotated(PI * 0.5 * sign(sin(orbit)))
+			player.external_move = mv * (1.0 if best > 46.0 else 0.6)
+			player.facing = to.normalized()
+			if ego != "" and f == int(frames * 0.45):
+				player.ego_cd.clear()
+				player.try_ego_id(ego)
+			elif not cards.is_empty() and f % 34 == 10:
+				player.cards.light = 10.0
+				player.cards.hand[0] = str(cards[ci % cards.size()])
+				ci += 1
+				player.try_card(0)
+		else:
+			player.external_move = Vector2.ZERO
+		await physics_frame
+
+
+## 버스 안: 단테가 거울 앞으로 걸어가 거울에 비치고, 거울 상점 창이 열린다.
+func _bus_mirror(main: Node, player: Dante, seconds: float) -> void:
+	main.enter_bus(5)
+	player.inventory.add("ahn", 4280)
+	await physics_frame
+	var mirror: Node2D = null
+	for n: Node in get_nodes_in_group("npcs"):
+		if (n as Npc).npc_id == "mirror_shop":
+			mirror = n
+	player.global_position = mirror.global_position + Vector2(-110, 4)
+	main.camera.reset_smoothing()
+	var frames := int(seconds * Engine.physics_ticks_per_second)
+	for f in frames:
+		var to := mirror.global_position + Vector2(-24, 14) - player.global_position
+		if f < frames * 0.6:
+			player.external_move = to.normalized() * (0.7 if to.length() > 6.0 else 0.0)
+			if to.length() <= 6.0:
+				player.external_move = Vector2.ZERO
+				player.facing = Vector2.RIGHT  # 거울 쪽을 본다
+		else:
+			player.external_move = Vector2.ZERO
+			if not main.hud.mirror_panel.visible:
+				main.hud.open_mirror_shop()
+		await physics_frame
