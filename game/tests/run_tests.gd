@@ -1093,6 +1093,72 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(player.poise_p == 0 and player.poise_c == 0 and is_equal_approx(player.poise_roll(rt.global_position, 0.0), 1.0), "호흡: 횟수가 다 하면 사라짐")
 	rt.status.clear()
 	rt.global_position = player.global_position + Vector2(600, 600)
+	# E.G.O 4번째 성냥불 (로쟈) + 4번째 성냥불 상태 + 시너지
+	_ok(str(Ego.get_def("fourth_match_flame_rodya")["sinner"]) == "rodya" and Ego.rewards_for_chapter("2").has("fourth_match_flame_rodya") and Ego.label_of("fourth_match_flame_rodya") == "4번째 성냥불·로쟈", "4번째 성냥불(로쟈): 로쟈의 E.G.O, 스테이지 2 보상")
+	rt.hp = 9999
+	rt.match_p = 0
+	rt.match_c = 0
+	rt.add_match(10, 1)
+	var mp1 := rt.match_p
+	rt.apply_status("burn", 1, 1)
+	var mp2 := rt.match_p
+	rt.apply_status("burn", 1, 1)
+	var mp3 := rt.match_p
+	_ok(mp1 == 10 and mp2 == 15 and mp3 == 15 and rt.match_c == 1, "4번째 성냥불: 화상 공격에 맞으면 위력 +5, 같은 공격엔 한 번만 (%d→%d→%d)" % [mp1, mp2, mp3])
+	rt._match_frame = -1  # 다음 공격
+	rt.add_match(0, 1)
+	var mp4 := rt.match_p
+	rt._match_frame = -1  # 다음 공격
+	rt.add_match(0, 1)
+	var mp5 := rt.match_p
+	var mhp := rt.hp
+	rt._match_frame = -1  # 다음 공격
+	rt.add_match(5, 1)
+	_ok(mp4 == 20 and mp5 == 25 and rt.match_c == 0 and rt.match_p == 0 and rt.last_match_burst == (25 + 5 + 5) * 4 + 44 and mhp - rt.hp == rt.last_match_burst, "4번째 성냥불: 횟수 4 → (위력×횟수+44) 고정 피해 후 소멸 (%d)" % rt.last_match_burst)
+	rt.add_match(150, 2)
+	_ok(rt.match_p == 100 and rt.match_c == 2, "4번째 성냥불: 위력 최대 100")
+	rt.match_p = 0
+	rt.match_c = 0
+	rt.status.clear()
+	rt.hp = 9999
+	rt.apply_status("bleed", 3, 3)
+	rt.global_position = player.global_position + Vector2(30, 0)
+	var eq_save: Array = player.inventory.ego_equipped.duplicate()
+	var deck_save: Dictionary = player.inventory.deck.duplicate()
+	player.inventory.ego_equipped = ["fourth_match_flame_rodya"]
+	player.ego_cd.clear()
+	_ok(player.try_ego_id("fourth_match_flame_rodya") == 1 and player.last_match_neg == 1 and rt.status_potency("burn") == 6 and is_equal_approx(rt.match_vuln_t, 10.0) and is_equal_approx(player.match_card_t, 10.0) and rt.match_c == 0, "4번째 성냥불(로쟈): 부정 효과 1종류 계산, 화상 6, 화상 카드 받는 피해 +30%·화상 카드 +20% (10초), 시너지 없으면 성냥불 없음")
+	var burn_def := Cards.effective_def("id_si_grip", {})
+	_ok(Cards.inflicts_burn(burn_def) and is_equal_approx(player.burn_card_mult(burn_def, rt), 1.2 * 1.3) and is_equal_approx(player.burn_card_mult(Cards.get_def("id_dq_mittel"), rt), 1.0), "4번째 성냥불(로쟈): 화상 카드만 ×1.2, 대상이 약해져 있으면 ×1.3 더")
+	player.inventory.ego_equipped = Ego.MATCH_SET.duplicate()
+	player.inventory.deck = {"id_si_grip": 2}
+	var sm0 := player.match_ego_mult()
+	player.inventory.deck = {"id_si_grip": 3}
+	var sm3 := player.match_ego_mult()
+	player.inventory.deck = {"id_si_grip": 7}
+	var sm7 := player.match_ego_mult()
+	player.inventory.deck = {"id_si_grip": 10}
+	var sm10 := player.match_ego_mult()
+	_ok(is_equal_approx(sm0, 1.0) and is_equal_approx(sm3, 1.2) and is_equal_approx(sm7, 1.6) and is_equal_approx(sm10, 1.8), "시너지: 화상 카드 3/7/10장 → +20/60/80%")
+	rt.match_p = 0
+	rt.match_c = 0
+	rt.hp = 9999
+	player.ego_cd.clear()
+	await process_frame
+	player.try_ego_id("fourth_match_flame_rodya")
+	_ok(rt.match_c == 1 and rt.match_p == 25 and player.last_match_split == [25], "시너지: 공격 끝에 맞은 대상 성냥불 횟수 +1, 위력 25 무작위 분배 (1명이면 전부)")
+	player.inventory.ego_equipped = ["fourth_match_flame_rodya", "fourth_match_flame"]
+	_ok(not player.match_synergy_on() and is_equal_approx(player.match_ego_mult(), 1.0), "시너지: 셋 다 장착해야 발동")
+	var spl := Ego.split_random(25, 3, RandomNumberGenerator.new())
+	_ok(spl.size() == 3 and int(spl[0]) + int(spl[1]) + int(spl[2]) == 25, "시너지: 위력 25를 무작위로 나눠도 합은 25")
+	player.inventory.ego_equipped = eq_save
+	player.inventory.deck = deck_save
+	player.match_card_t = 0.0
+	rt.match_p = 0
+	rt.match_c = 0
+	rt.match_vuln_t = 0.0
+	rt.status.clear()
+	rt.global_position = player.global_position + Vector2(600, 600)
 	player.hp = player.max_hp
 	player.ego_cd.clear()
 	player.try_ego_id(Ego.SLOTS[1])

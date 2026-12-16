@@ -120,6 +120,17 @@ static func ring(ci: CanvasItem, center: Vector2, r: float, width: float, col: C
 	ribbon(ci, pts, ws, cs, true)
 
 
+## 채운 타원 (바닥 웅덩이·그을음 등).
+static func ellipse(ci: CanvasItem, center: Vector2, r: float, col: Color, squash: float = 1.0, segs: int = 32) -> void:
+	if r <= 0.1 or col.a <= 0.003:
+		return
+	var pts := PackedVector2Array()
+	for i in segs:
+		var a := TAU * i / segs
+		pts.append(center + Vector2(cos(a) * r, sin(a) * r * squash))
+	ci.draw_colored_polygon(pts, col)
+
+
 ## 호를 따라가는 점들.
 static func arc_points(center: Vector2, r: float, a0: float, a1: float, segs: int) -> PackedVector2Array:
 	var pts := PackedVector2Array()

@@ -178,6 +178,25 @@ static func inflicts_tremor(d: Dictionary) -> bool:
 	return false
 
 
+## 화상을 거는 카드인지 (4번째 성냥불(로쟈): 화상을 부여하는 카드)
+static func inflicts_burn(d: Dictionary) -> bool:
+	if d.has("inflict") and str((d["inflict"] as Array)[0]) == "burn":
+		return true
+	for inf: Array in d.get("inflicts", []):
+		if str(inf[0]) == "burn":
+			return true
+	return false
+
+
+## 덱에 넣은 화상 카드 장 수 (같은 카드 여러 장은 장마다 센다)
+static func burn_card_count(deck: Dictionary) -> int:
+	var c := 0
+	for id: String in deck:
+		if inflicts_burn(effective_def(id, deck)):
+			c += int(deck[id])
+	return c
+
+
 static func is_identity(id: String) -> bool:
 	return IDENTITY.has(id)
 

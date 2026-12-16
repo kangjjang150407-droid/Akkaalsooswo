@@ -85,6 +85,17 @@ const NAIL_TURN := 5.0
 const NAIL_CAP := 99
 const NAIL_COLOR := Color("#b8b4bc")
 var nail := 0
+## 4번째 성냥불 (특수 화상, 사용자 지정): 위력/횟수 최대 100/4. 화상을 거는 공격에 맞으면 그 공격 끝에 위력 +5 (공격당 1회),
+## 횟수가 4가 되면 (위력×횟수+44) 고정 피해를 받고 사라진다.
+const MATCH_P_CAP := 100
+const MATCH_C_CAP := 4
+const MATCH_COLOR := Color("#ff5a1a")
+var match_p := 0
+var match_c := 0
+var _match_frame := -1
+var match_vuln := 0.0    ## 4번째 성냥불(로쟈): 화상을 거는 카드로 받는 피해 증가
+var match_vuln_t := 0.0
+var last_match_burst := 0  ## 마지막 4번째 성냥불 폭발 피해 (테스트용)
 var _nail_t := 0.0
 
 var _t := 0.0
@@ -225,6 +236,7 @@ func _physics_process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	crow_t = maxf(0.0, crow_t - delta)
 	sun_weaken_t = maxf(0.0, sun_weaken_t - delta)
+	match_vuln_t = maxf(0.0, match_vuln_t - delta)
 	_hurt_inflict_cd = maxf(0.0, _hurt_inflict_cd - delta)
 	_mimic_cd = maxf(0.0, _mimic_cd - delta)
 	if sack_t > 0.0:
@@ -853,12 +865,64 @@ func apply_status(kind: String, potency: int, count: int = 0) -> void:
 		return
 	if kind == "burn" and not status.has("burn"):
 		_burn_t = BURN_TICK
+	if kind == "burn":
+		match_on_burn_attack()
 	var st: Dictionary = status.get(kind, {"potency": 0, "count": 0})
 	st["potency"] = mini(99, int(st["potency"]) + potency)
 	st["count"] = mini(99, int(st["count"]) + count) if count > 0 else maxi(1, int(st["count"]))
 	status[kind] = st
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -30), "%s %d" % [STATUS_NAMES[kind], int(st["potency"])], STATUS_COLORS[kind])
 	queue_redraw()
+
+
+## 화상·특수 화상을 거는 공격에 맞음: 4번째 성냥불이 있으면 위력 +5 (같은 공격(같은 프레임)에는 한 번만)
+func match_on_burn_attack() -> void:
+	if match_c <= 0 or not is_alive():
+		return
+	var f := Engine.get_process_frames()
+	if f == _match_frame:
+		return
+	_match_frame = f
+	match_p = mini(MATCH_P_CAP, match_p + 5)
+	queue_redraw()
+
+
+## 4번째 성냥불 위력·횟수 더하기. 횟수가 4가 되면 (위력×횟수+44) 고정 피해를 받고 사라진다.
+func add_match(potency: int, count: int) -> void:
+	if not is_alive() or (potency <= 0 and count <= 0):
+		return
+	if match_c > 0:
+		match_on_burn_attack()  # 특수 화상을 거는 공격도 위력 +5 (공격당 1회)
+	match_p = mini(MATCH_P_CAP, match_p + maxi(0, potency))
+	match_c = mini(MATCH_C_CAP, match_c + maxi(0, count))
+	if match_c <= 0:
+		match_p = 0
+		return
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "4번째 성냥불 %d/%d" % [match_p, match_c], MATCH_COLOR)
+	if match_c >= MATCH_C_CAP:
+		var dmg := match_p * match_c + 44
+		last_match_burst = dmg
+		match_p = 0
+		match_c = 0
+		Gfx.burst(get_parent(), global_position + Vector2(0, -10), MATCH_COLOR, 20, 110.0, 0.5, 2.2)
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -56), "성냥불 폭발!", Color("#ffb040"))
+		_trigger_status_dmg(dmg, MATCH_COLOR)
+	queue_redraw()
+
+
+## 4번째 성냥불(로쟈): 화상을 거는 카드로 받는 피해 증가 (다시 맞으면 갱신)
+func add_match_vuln(v: float, t: float) -> void:
+	match_vuln = maxf(match_vuln if match_vuln_t > 0.0 else 0.0, v)
+	match_vuln_t = t
+
+
+## 걸려 있는 부정적인 효과 수 (화상·출혈·파열·침잠·진동·4번째 성냥불·못·오감도·피해량 감소·시체자루·작살·사슬, 종류마다 1)
+func negative_count() -> int:
+	var c := status.size()
+	for on: bool in [match_c > 0, nail > 0, crow_t > 0.0, sun_weaken_t > 0.0, sack_t > 0.0, harpoon_t > 0.0, chain_t > 0.0, match_vuln_t > 0.0]:
+		if on:
+			c += 1
+	return c
 
 
 ## 못 박기 (사용자 지정: 쥐는 자 파우스트·쥐어들 자 싱클레어 적중 시 1, 광적인 심판 적중 시).
@@ -1028,9 +1092,9 @@ func _draw() -> void:
 	if harpoon_t > 0.0:  # 작살이 꽂힘: 몸에 비스듬한 작살대 + 청록 물빛
 		draw_line(Vector2(-radius - 6.0, -radius - 2.0), Vector2(radius * 0.4, -radius * 0.2), Color(0.25, 0.2, 0.15), 1.5)
 		draw_arc(Vector2(0, 2), radius + 3.0, 0, TAU, 16, Color(0.3, 0.85, 0.8, 0.6), 1.0)
-	if status.is_empty() and nail <= 0:
+	if status.is_empty() and nail <= 0 and match_c <= 0:
 		return
-	var x := -float(status.size() + (1 if nail > 0 else 0)) * 7.0 + 1.0
+	var x := -float(status.size() + (1 if nail > 0 else 0) + (1 if match_c > 0 else 0)) * 7.0 + 1.0
 	var font := ThemeDB.fallback_font
 	for k: String in ["bleed", "rupture", "burn", "sinking", "tremor"]:
 		if not status.has(k):
@@ -1046,6 +1110,15 @@ func _draw() -> void:
 		draw_rect(Rect2(npos + Vector2(1, 1), Vector2(3, 1)), NAIL_COLOR)
 		draw_rect(Rect2(npos + Vector2(2, 2), Vector2(1, 5)), NAIL_COLOR)
 		draw_string(font, npos + Vector2(5, 7), str(nail), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1))
+		x += 14.0
+	if match_c > 0:  # 4번째 성냥불: 주황 칸에 성냥개비 (위력, 횟수는 위쪽 점)
+		var mpos := Vector2(x, -radius * 2.0 - 26.0)
+		draw_rect(Rect2(mpos, Vector2(14, 8)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(mpos + Vector2(2, 3), Vector2(1, 4)), Color(0.9, 0.85, 0.7))
+		draw_rect(Rect2(mpos + Vector2(1, 1), Vector2(3, 2)), MATCH_COLOR)
+		draw_string(font, mpos + Vector2(5, 7), str(match_p), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 0.85, 0.6))
+		for i in match_c:
+			draw_rect(Rect2(mpos + Vector2(1 + i * 3, -2), Vector2(2, 1)), MATCH_COLOR)
 
 
 # ───────────────── 종말 달력: 종말 토우 생성 ─────────────────

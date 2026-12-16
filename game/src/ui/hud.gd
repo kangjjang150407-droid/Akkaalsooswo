@@ -1070,6 +1070,17 @@ func _draw_ego_icon(id: String, c: Vector2, r: float, ready: bool) -> void:
 		"contempt_awe": _draw_contempt_icon(c, r, ready)
 		"sunshower": _draw_sunshower_icon(c, r, ready)
 		"sunshower_outis": _draw_sunshower_spear_icon(c, r, ready)
+		"fourth_match_flame_rodya": _draw_match_axe_icon(c, r, ready)
+
+
+## 4번째 성냥불 (로쟈) 버튼 아이콘: 불붙은 큰 도끼 + 주황 불꽃 호.
+func _draw_match_axe_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	draw_arc(c, r * 0.85, PI * 0.7, PI * 1.9, 16, Color(1.0, 0.55, 0.12, a), 2.5)
+	draw_line(c + Vector2(-r * 0.55, r * 0.7), c + Vector2(r * 0.35, -r * 0.55), Color(0.35, 0.22, 0.12, a), 2.0)
+	var head := PackedVector2Array([c + Vector2(r * 0.15, -r * 0.7), c + Vector2(r * 0.75, -r * 0.45), c + Vector2(r * 0.55, r * 0.05), c + Vector2(r * 0.25, -r * 0.25)])
+	draw_colored_polygon(head, Color(0.75, 0.72, 0.7, a))
+	draw_circle(c + Vector2(r * 0.6, -r * 0.6), r * 0.18, Color(1.0, 0.75, 0.2, a))
 
 
 ## 여우비 (오티스) 버튼 아이콘: 아래로 내리꽂히는 우산 창 + 바닥 청록 고리.

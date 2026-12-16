@@ -126,6 +126,7 @@ const STAGGER_TAKEN := 1.5
 const STAGGER_REGEN := 1.0
 var stagger := 0.0      ## 쌓인 흐트러짐
 var stagger_t := 0.0    ## 흐트러진 남은 시간
+var last_match_neg := 0  ## 4번째 성냥불(로쟈) 마지막 부정 효과 수 (테스트용)
 var last_tremor_burst := 0  ## 얼음다리 마지막 진동 폭발 횟수 (테스트용)
 var last_match_fixed := 0  ## 4번째 성냥불 (료슈) 마지막 고정 피해 (테스트용)
 var unhurt := true      ## 이번 전투(스테이지·던전 방)에서 아직 피해를 받지 않았다
@@ -133,6 +134,9 @@ var chain_t := 0.0      ## 타인의 사슬: 단테가 주는 피해 감소 남�
 var chain_down := 0.0
 var sack_t := 0.0       ## 시체자루: 단테가 주는 피해 증가 남은 시간
 var sack_up := 0.0
+var match_card_t := 0.0  ## 4번째 성냥불(로쟈): 화상을 거는 카드의 피해량 증가 남은 시간
+var match_card_up := 0.0
+var last_match_split: Array = []  ## 마지막 시너지 위력 분배 (테스트용)
 var poise_p := 0  ## 호흡 위력 (위력×5% 확률로 치명타, 원작 규칙)
 var poise_c := 0  ## 호흡 횟수 (치명타마다 -1)
 var sun_tremor_t := 0.0  ## 여우비: 진동을 거는 카드의 피해량 증가 남은 시간
@@ -205,6 +209,7 @@ func _physics_process(delta: float) -> void:
 	sack_t = maxf(0.0, sack_t - delta)
 	screw_t = maxf(0.0, screw_t - delta)
 	sun_tremor_t = maxf(0.0, sun_tremor_t - delta)
+	match_card_t = maxf(0.0, match_card_t - delta)
 	sun_guard_t = maxf(0.0, sun_guard_t - delta)
 	_snap_t -= delta
 	if _snap_t <= 0.0:
@@ -563,7 +568,7 @@ func try_card(i: int) -> int:
 			if not en.is_alive():
 				break
 			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
-			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d)
+			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d) * burn_card_mult(d, en)
 			var dealt := maxi(1, int(round(base * mult * attack_mult() * poise_roll(en.global_position))))
 			var hp_before := en.hp
 			en.take_hit(dealt, dir * float(d.get("knock", 1.0)))
@@ -1095,12 +1100,13 @@ func try_ego_id(id: String) -> int:
 		MatchSlashVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -10))
 		GameAudio.play("swing_heavy")
 		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
-		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * (1.0 + float(d["dmg_up"])) * attack_mult()))), facing * 2.0)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * (1.0 + float(d["dmg_up"])) * attack_mult() * match_ego_mult()))), facing * 2.0)
 		if target.is_alive():
 			var bu: Array = d["burn"]
 			target.apply_status("burn", int(bu[0]), int(bu[1]))
 			last_match_fixed = Ego.burn_fixed_damage(target.status_potency("burn"), d)
 			target._trigger_status_dmg(last_match_fixed, Enemy.STATUS_COLORS["burn"])
+		_match_synergy_after([target])
 		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 4번째 성냥불", Color("#ff6a30"))
 		shake_requested.emit(6.0)
 		Gfx.hit_stop(get_tree(), 0.1)
@@ -1197,7 +1203,7 @@ func try_ego_id(id: String) -> int:
 		# 여우비: 둘레에 비를 내려 반경 안 적 전체에 피해, 맞히면 정신력 +15 (한 번). 쓰자마자 진동 카드 피해량 증가·받는 피해 감소
 		var fx := get_parent()
 		var r: float = d["radius"]
-		SunshowerEgoVfx.spawn(fx, global_position, r)
+		var sun_vfx := SunshowerEgoVfx.spawn(fx, global_position, r)
 		_play_ego_sinner(str(d["sinner"]))
 		GameAudio.play("ego")
 		sun_tremor_t = float(d["tremor_card_t"])
@@ -1214,6 +1220,7 @@ func try_ego_id(id: String) -> int:
 			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
 			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), to.normalized() if to.length() > 0.01 else facing)
 			Gfx.burst(fx, en.global_position + Vector2(0, -8), Color("#5ae0b8"), 8, 60.0, 0.4, 1.4)
+			sun_vfx.add_hit(en.global_position)
 			n += 1
 		if n > 0:
 			set_sp(sp + int(d["sp_gain"]))
@@ -1221,6 +1228,37 @@ func try_ego_id(id: String) -> int:
 		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 여우비", Color("#7ae8c8"))
 		DamageNumber.spawn(fx, global_position + Vector2(0, -64), "진동 카드 +60%  받는 피해 -30%", Color("#e8c84a"))
 		shake_requested.emit(3.0)
+	elif id == "fourth_match_flame_rodya":
+		# 4번째 성냥불 (로쟈): 가장 가까운 적 하나를 불타는 도끼로 베어 피해(부정 효과 1종류당 +5%), 화상 6, 화상 카드로 받는 피해 +30%
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다 (증가 효과도 없음)
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		match_card_t = float(d["burn_card_t"])
+		match_card_up = float(d["burn_card_up"])
+		RodyaMatchVfx.spawn(fx, target.global_position, facing)
+		GameAudio.play("swing_heavy")
+		var neg := target.negative_count()
+		last_match_neg = neg
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * (1.0 + float(d["neg_bonus"]) * neg) * attack_mult() * match_ego_mult()))), facing * 2.0)
+		if target.is_alive():
+			var bu: Array = d["burn"]
+			target.apply_status("burn", int(bu[0]), int(bu[1]))
+			target.add_match_vuln(float(d["vuln"]), float(d["vuln_t"]))
+		_match_synergy_after([target])
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 4번째 성냥불", Color("#ff5a20"))
+		DamageNumber.spawn(fx, global_position + Vector2(0, -64), "화상 카드 +20%", Color("#ffb060"))
+		shake_requested.emit(6.0)
+		Gfx.hit_stop(get_tree(), 0.1)
+		n = 1
 	elif id == "sunshower_outis":
 		# 여우비 (오티스): 호흡을 얻고, 뛰어올라 가장 가까운 적 하나에 우산 창을 내리꽂아 침잠 + 진동 폭발 1회
 		var fx := get_parent()
@@ -1236,7 +1274,7 @@ func try_ego_id(id: String) -> int:
 			return 0
 		var po: Array = d["poise"]
 		add_poise(int(po[0]), int(po[1]))
-		OutisSunshowerVfx.spawn(fx, target.global_position)
+		OutisSunshowerVfx.spawn(fx, target.global_position, facing)
 		GameAudio.play("swing_heavy")
 		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
@@ -1295,10 +1333,11 @@ func try_ego_id(id: String) -> int:
 		for en: Enemy in hits:
 			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
 			var to := en.global_position - global_position
-			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), to.normalized() * 1.2 if to.length() > 0.01 else facing)
+			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult() * match_ego_mult()))), to.normalized() * 1.2 if to.length() > 0.01 else facing)
 			if en.is_alive():
 				en.apply_status("burn", int(bu[0]), int(bu[1]))
 			n += 1
+		_match_synergy_after(hits)
 		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 4번째 성냥불", Color("#ff9a40"))
 		shake_requested.emit(5.0)
 		Gfx.hit_stop(get_tree(), 0.08)
@@ -1536,6 +1575,7 @@ func begin_fight() -> void:
 	screw_t = 0.0
 	sun_tremor_t = 0.0
 	sun_guard_t = 0.0
+	match_card_t = 0.0
 	poise_p = 0
 	poise_c = 0
 	stagger = 0.0
@@ -1622,6 +1662,39 @@ func poise_roll(at: Vector2, roll: float = -1.0) -> float:
 		poise_c = 0
 	DamageNumber.spawn(get_parent(), at + Vector2(0, -34), "호흡 치명타!", Color("#a8f0e0"))
 	return POISE_CRIT
+
+
+## 화상을 거는 카드: 4번째 성냥불(로쟈) 사용 뒤 +20%, 대상에게 걸린 '화상 카드로 받는 피해 +30%'
+func burn_card_mult(d: Dictionary, en: Enemy) -> float:
+	if not Cards.inflicts_burn(d):
+		return 1.0
+	var m := 1.0 + match_card_up if match_card_t > 0.0 else 1.0
+	if en != null and en.match_vuln_t > 0.0:
+		m *= 1.0 + en.match_vuln
+	return m
+
+
+## 4번째 성냥불 시너지가 켜졌는지 (이상·료슈·로쟈 4번째 성냥불 모두 장착)
+func match_synergy_on() -> bool:
+	return Ego.match_synergy(inventory.ego_equipped)
+
+
+## 4번째 성냥불 E.G.O 피해 배율 (시너지 + 덱의 화상 카드 장 수)
+func match_ego_mult() -> float:
+	return Ego.match_synergy_mult(Cards.burn_card_count(inventory.deck)) if match_synergy_on() else 1.0
+
+
+## 4번째 성냥불 E.G.O 공격 끝: 시너지면 맞은 대상 모두 4번째 성냥불 횟수 +1, 위력 25를 무작위로 나눠 부여
+func _match_synergy_after(hits: Array) -> void:
+	last_match_split = []
+	if not match_synergy_on():
+		return
+	var alive_hits: Array = hits.filter(func(en: Enemy) -> bool: return is_instance_valid(en) and en.is_alive())
+	if alive_hits.is_empty():
+		return
+	last_match_split = Ego.split_random(Ego.MATCH_SYNERGY_POTENCY, alive_hits.size(), _rng)
+	for i in alive_hits.size():
+		(alive_hits[i] as Enemy).add_match(int(last_match_split[i]), 1)
 
 
 ## 여우비가 걸려 있고 진동을 거는 카드면 1 + 증가량, 아니면 1

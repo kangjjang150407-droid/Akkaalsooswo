@@ -45,6 +45,12 @@ extends RefCounted
 ## 여우비: 이상의 E.G.O (사용자 제공 이름·일러스트·영상). "사용 시 진동을 부여하는 스킬(=카드)의 피해량 +60%, 3초 동안 받는 피해량 -30%,
 ##   공격 적중 시 정신력 15 회복, 스테이지 4 클리어 보상" 은 사용자 지정. 피해량 +60% 지속 10초·정신력은 E.G.O 자체 공격이
 ##   한 명이라도 맞으면 한 번 회복 (사용자 확인). 둘레에 비를 내리는 광역 공격·반경·피해 배율·대기 시간은 게임 오리지널.
+## 4번째 성냥불 (로쟈): 로쟈의 E.G.O (사용자 제공 이름·일러스트·영상). "대상의 부정적인 효과 1당 피해량 +5%, 사용 시 화상을 부여하는 카드의
+##   피해량 +20%, 적중 시 화상 6, 화상을 부여하는 스킬(=카드)로 받는 피해량 +30%, 스테이지 2 클리어 보상" 은 사용자 지정.
+##   두 증가 효과의 지속 10초·대상 1명·사거리·피해 배율·화상 횟수 3·대기 시간, 부정적인 효과를 '걸린 종류 수'로 센 것은 게임 오리지널.
+## 4번째 성냥불 시너지 (사용자 지정): 4번째 성냥불 이상·료슈·로쟈를 모두 장착하면, 덱의 화상 카드가 3/5/7/10장 이상일 때
+##   4번째 성냥불 E.G.O 피해 +20/40/60/80%, 4번째 성냥불 E.G.O 공격이 끝나면 맞은 대상 모두 4번째 성냥불 횟수 +1,
+##   위력 25를 맞은 대상에게 무작위로 나눠 부여. 4번째 성냥불 상태 규칙은 enemy.gd (사용자 지정).
 ## 여우비 (오티스): 오티스의 E.G.O (사용자 제공 이름·일러스트·영상). "사용 시 호흡 7 얻음, 공격 적중 시 침잠 7 부여 및 진동 폭발 1회,
 ##   스테이지 4 클리어 보상" 은 사용자 지정. 호흡 횟수 3·침잠 횟수 3·뛰어올라 내리꽂는 대상 1명·사거리·피해 배율·대기 시간은 게임 오리지널.
 ##   호흡 규칙(위력×5% 확률로 치명타, 치명타 피해 120%, 치명타마다 횟수 -1)은 원작 규칙을 따르고, 단테의 기본 공격·카드에 적용 (게임 오리지널 적용 범위).
@@ -159,6 +165,12 @@ const DEFS := {
 		"cooldown": 24.0, "radius": 110.0, "mult": 2.5, "sp_gain": 15,
 		"tremor_card_up": 0.6, "tremor_card_t": 10.0, "guard": 0.3, "guard_t": 3.0,
 	},
+	"fourth_match_flame_rodya": {
+		"name": "4번째 성냥불", "sinner": "rodya",
+		"desc": "가장 가까운 적 하나를 불타는 도끼로 크게 베어 피해 (기본 공격의 350%, 대상의 부정적인 효과 1종류당 +5%), 화상 6 (3회), 맞은 적은 화상 카드로 받는 피해 +30% (10초). 쓰면 10초 동안 화상을 거는 카드의 피해량 +20%",
+		"cooldown": 22.0, "range": 100.0, "mult": 3.5, "neg_bonus": 0.05, "burn": [6, 3],
+		"burn_card_up": 0.2, "burn_card_t": 10.0, "vuln": 0.3, "vuln_t": 10.0,
+	},
 	"sunshower_outis": {
 		"name": "여우비", "sinner": "outis",
 		"desc": "호흡 7 (3회)을 얻고, 뛰어올라 가장 가까운 적 하나에 우산 창을 내리꽂아 피해 (기본 공격의 350%), 침잠 7 (3회), 대상의 진동을 한 번 터뜨림",
@@ -169,9 +181,9 @@ const DEFS := {
 ## 장착한 것만 화면 오른쪽 E.G.O 버튼 3칸·키(E/R/T)에 나온다.
 const EQUIP_MAX := 3
 const SINNER_NAMES := {"yi_sang": "이상", "faust": "파우스트", "don_quixote": "돈키호테", "ryoshu": "료슈", "meursault": "뫼르소", "hong_lu": "홍루", "heathcliff": "히스클리프", "ishmael": "이스마엘", "rodya": "로쟈", "sinclair": "싱클레어", "outis": "오티스", "gregor": "그레고르"}
-const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho", "samra_yeomsang", "chains_of_others", "heohwangyeong", "bodysack", "snagharpoon", "what_is_cast", "branch_of_knowledge", "to_pathos_mathos", "suddenly_one_day", "fourth_match_flame", "fourth_match_flame_ryoshu", "screwloose_wallop", "rime_shank", "ebony_stem", "legerdemain", "contempt_awe", "sunshower", "sunshower_outis"]
+const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho", "samra_yeomsang", "chains_of_others", "heohwangyeong", "bodysack", "snagharpoon", "what_is_cast", "branch_of_knowledge", "to_pathos_mathos", "suddenly_one_day", "fourth_match_flame", "fourth_match_flame_ryoshu", "screwloose_wallop", "rime_shank", "ebony_stem", "legerdemain", "contempt_awe", "sunshower", "sunshower_outis", "fourth_match_flame_rodya"]
 ## 큰 스테이지 클리어 보상으로 얻는 E.G.O (사용자 지정): id → 스테이지 번호. 그 외는 처음부터 가진다.
-const REWARD_CHAPTER := {"fourth_match_flame": "1", "screwloose_wallop": "2", "legerdemain": "1", "contempt_awe": "library1", "sunshower": "4", "sunshower_outis": "4"}
+const REWARD_CHAPTER := {"fourth_match_flame": "1", "screwloose_wallop": "2", "legerdemain": "1", "contempt_awe": "library1", "sunshower": "4", "sunshower_outis": "4", "fourth_match_flame_rodya": "2"}
 ## 도전 보상 E.G.O (사용자 지정): 정해진 스테이지를 조건대로 클리어하면 얻는다.
 ## flag: 그 스테이지 중에 이 일이 한 번이라도 일어나면 실패 ("bleed" = 단테가 출혈 피해를 받음, "freeze" = 단테가 빙결됨,
 ##   "hit_by_<적 key>" = 그 적의 공격에 맞음)
@@ -182,6 +194,36 @@ const CHALLENGES := {
 }
 
 
+
+
+## 4번째 성냥불 시너지: 이 셋을 모두 장착해야 발동
+const MATCH_SET := ["fourth_match_flame", "fourth_match_flame_ryoshu", "fourth_match_flame_rodya"]
+const MATCH_TIERS := [[10, 0.8], [7, 0.6], [5, 0.4], [3, 0.2]]  ## 덱의 화상 카드 장 수 → 피해 증가
+const MATCH_SYNERGY_POTENCY := 25
+
+
+static func match_synergy(equipped: Array) -> bool:
+	return MATCH_SET.all(func(id: String) -> bool: return equipped.has(id))
+
+
+## 시너지 피해 배율 (덱의 화상 카드 장 수로)
+static func match_synergy_mult(burn_cards: int) -> float:
+	for tier: Array in MATCH_TIERS:
+		if burn_cards >= int(tier[0]):
+			return 1.0 + float(tier[1])
+	return 1.0
+
+
+## 위력 total 을 n명에게 무작위로 나눈다 (1씩 무작위 대상에게)
+static func split_random(total: int, n: int, rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	out.resize(n)
+	out.fill(0)
+	if n <= 0:
+		return []
+	for i in total:
+		out[rng.randi_range(0, n - 1)] += 1
+	return out
 
 
 ## 경멸, 경외: 출혈 total 을 n명에게 고르게 나눈다 (나머지는 가까운 적부터 1씩). 예: 15를 4명 → 4·4·4·3
