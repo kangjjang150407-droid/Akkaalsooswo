@@ -89,7 +89,7 @@ for (c, tag, big, small, music) in CLIPS:
     dd = dur(src)
     caption(f'{D}/cap_{c}.png', tag, big, small, MIRROR if c == 'c13' else RED)
     fo = max(0.0, dd - 0.3)
-    co = max(0.0, dd - 0.6)
+    co = max(0.0, dd - 0.6) if c != 'c13' else 3.0  # 거울 상점 창이 열리기 전에 글씨를 치운다
     run(['ffmpeg', '-y', '-i', src, '-loop', '1', '-i', f'{D}/cap_{c}.png',
          '-filter_complex', f'[1:v]format=rgba,fade=in:st=0.25:d=0.4:alpha=1,fade=out:st={co}:d=0.4:alpha=1[cap];[0:v][cap]overlay=0:0:shortest=1,fade=in:0:8,fade=out:st={fo}:d=0.3[v];[0:a]volume=0.55,afade=in:d=0.2,afade=out:st={fo}:d=0.3[a]',
          '-map', '[v]', '-map', '[a]', '-t', str(dd), *ENC, f'{D}/p_{c}.mp4'])
