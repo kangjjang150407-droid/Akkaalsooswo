@@ -11,6 +11,7 @@ extends FxNode
 ##  goldsmear: 황금빛의 사과 — 금빛 돌진 잔상 줄무늬 + 흩어지는 벌레 알갱이 + 바닥 핏줄 (사용자 제공 영상 흐름 참고)
 ##  maggot: 거짓 사과 — 섬유 고리가 열리고 구불구불한 섬유 다발 촉수가 뻗어 꽂힌다, 빛 없음 (사용자 제공 영상 흐름 참고)
 ##  rbthrust / rbspin / icecres / pinkswirl / dustdash / cyancres: 스테이지 2 적 7종 (사용자 제공 영상 흐름 참고, 코드로 새로 그림)
+##  goldloop: 개화 동백 — 금빛 붓 고리 + 노란 빛줄기 찌르기 + 꽃잎·청백 반짝임 (사용자 제공 영상 흐름 참고)
 ##  smoke:  뒷골목 쥐 — 빛 없이 머리 위에서 앞으로 내리긋는 잿빛 붓질 초승달 (사용자 제공 영상 흐름 참고)
 ## 그 밖에 charge(예고 동안 무기 끝에 모이는 빛), 범위 공격 발동(ring/erupt/smash/line), 단테 적중 연출.
 
@@ -31,7 +32,7 @@ const STYLE := {
 	"n_small_hammer": ["blunt", "#ff4a3a"], "n_mid_hammer": ["heavy", "#ff3a3a"], "guido": ["thrust", "#ff2a3a"],
 	"kromer": ["thrust", "#f0d060"], "kromer2": ["claw", "#ff3a3a"],
 	"four_beast": ["claw", "#ff3a3a"], "heretic_inquisitor": ["heavy", "#ff5a7a"], "writhing_beast": ["claw", "#9ae04a"],
-	"pierre": ["slash", "#ff3a4a"], "jack": ["heavy", "#c81a24"], "k_drone": ["thrust", "#5aff3a"], "k_regen_drone": ["thrust", "#6aff3a"], "iron_machine": ["blunt", "#ffa83a"], "saw_machine": ["slash", "#e8c070"], "rose_spanner_vet": ["blunt", "#e8c84a"], "rose_spanner_shaky": ["slash", "#4ad8c0"], "nikolai": ["heavy", "#c8f04a"], "ego_slosh": ["heavy", "#3ae8a0"], "ego_hongjeok": ["blunt", "#f0a03a"], "ego_hongjeok_marir": ["blunt", "#f0a03a"], "t_collector3": ["heavy", "#ff9a2a"], "brazen_bull": ["heavy", "#ff6a2a"], "ego_fox_rain": ["thrust", "#6ac8b8"], "bloom_camellia": ["slash", "#ffc81a"], "gentleman_fairy": ["blunt", "#3ae8a0"], "no_one_cries": ["blunt", "#f0a03a"], "dongrang_twist": ["heavy", "#c83a2a"], "withering_dongrang": ["heavy", "#a8783a"],
+	"pierre": ["slash", "#ff3a4a"], "jack": ["heavy", "#c81a24"], "k_drone": ["thrust", "#5aff3a"], "k_regen_drone": ["thrust", "#6aff3a"], "iron_machine": ["blunt", "#ffa83a"], "saw_machine": ["slash", "#e8c070"], "rose_spanner_vet": ["blunt", "#e8c84a"], "rose_spanner_shaky": ["slash", "#4ad8c0"], "nikolai": ["heavy", "#c8f04a"], "ego_slosh": ["heavy", "#3ae8a0"], "ego_hongjeok": ["blunt", "#f0a03a"], "ego_hongjeok_marir": ["blunt", "#f0a03a"], "t_collector3": ["heavy", "#ff9a2a"], "brazen_bull": ["heavy", "#ff6a2a"], "ego_fox_rain": ["thrust", "#6ac8b8"], "bloom_camellia": ["goldloop", "#ffc81a"], "gentleman_fairy": ["blunt", "#3ae8a0"], "no_one_cries": ["blunt", "#f0a03a"], "dongrang_twist": ["heavy", "#c83a2a"], "withering_dongrang": ["heavy", "#a8783a"],
 }
 
 var style := "slash"
@@ -50,7 +51,7 @@ static func style_of(key: String) -> Array:
 static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: float, boss: bool, style_override: String = "") -> EnemyAttackVfx:
 	var st := style_of(key)
 	var v := _make(parent, style_override if style_override != "" else str(st[0]), Color(st[1]), pos, d, reach_v, boss)
-	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34, "nail": 0.7, "smoke": 0.45, "gbrush": 0.7, "redclaw": 0.65, "goldsmear": 0.6, "maggot": 0.9, "rbthrust": 0.45, "rbspin": 0.85, "icecres": 0.55, "pinkswirl": 0.5, "dustdash": 0.55, "cyancres": 0.75}.get(v.style, 0.38)
+	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34, "nail": 0.7, "smoke": 0.45, "gbrush": 0.7, "redclaw": 0.65, "goldsmear": 0.6, "maggot": 0.9, "rbthrust": 0.45, "rbspin": 0.85, "icecres": 0.55, "pinkswirl": 0.5, "dustdash": 0.55, "cyancres": 0.75, "goldloop": 0.7}.get(v.style, 0.38)
 	var tip := pos + d * reach_v * 0.9 + Vector2(0, -8)
 	match v.style:
 		"blunt":
@@ -441,6 +442,24 @@ func _draw_base() -> void:
 				for i in arc.size():
 					arc[i] = c + Vector2((arc[i].x - c.x) * flip, arc[i].y - c.y)
 				draw_polyline(arc, Color(0.04, 0.1, 0.12, 0.6 * (1.0 - s2)), 1.0)
+		"goldloop":  # 개화 동백: 몸을 감싸는 짙은 금빛 붓 고리 + 흩날리는 노란 꽃잎 + 바닥 핏줄
+			var o := Vector2(0, -10)
+			var sw := Fx.ease_out(minf(1.0, p * 2.5))
+			var st := -PI * 0.6 + p * 1.2
+			var pts := PackedVector2Array()
+			for i in 25:
+				var f := float(i) / 24.0
+				var ang := st + f * PI * 1.8 * sw
+				pts.append(o + Vector2(cos(ang) * 15.0, sin(ang) * 10.0).rotated(-0.35 * (1.0 if dir.x >= 0.0 else -1.0)))
+			draw_polyline(pts, Color(0.5, 0.36, 0.06, 0.9 * a), 4.5)
+			for i in 9:
+				var ang := TAU * i / 9.0 + _seed
+				var m := minf(1.0, p * 1.4)
+				var q := o + Vector2(cos(ang), sin(ang) * 0.7) * (10.0 + 16.0 * m) + Vector2(0, 16.0 * m * m)
+				draw_set_transform(q, ang + p * 6.0, Vector2(1.0, 0.55))
+				draw_circle(Vector2.ZERO, 2.0, Color(1.0, 0.82, 0.1, 0.95 * a))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			draw_line(Vector2(0, 4) - dir * reach * 0.3, Vector2(0, 4) + dir * reach * 1.3, Color(0.55, 0.05, 0.05, 0.7 * minf(1.0, p * 4.0) * a), 1.2)
 		"nail", "hz_nail":  # 박힌 검은 못 (천천히 사라진다)
 			var at := dir * reach * (0.9 if style == "nail" else 1.0) + (Vector2(0, -6) if style == "nail" else Vector2.ZERO)
 			var shown := clampf((p - (0.25 if style == "nail" else 0.15)) * 6.0, 0.0, 1.0)
@@ -598,6 +617,29 @@ func draw_glow(ci: CanvasItem) -> void:
 					Fx.ribbon(ci, pts, ws, _fade(pts.size(), Color(0.2, 0.95, 0.95), aa))
 				Fx.glow(ci, c, 12.0, Color(0.2, 0.9, 0.95, 0.5 * aa))
 				Fx.glow(ci, Vector2(-3.0 * flip, -20.0), 4.0, Color(0.3, 1.0, 1.0, 0.9 * aa))
+		"goldloop":  # 금빛 고리 가장자리 빛 + 노란 빛줄기 찌르기 + 청백 반짝임
+			var o := Vector2(0, -10)
+			var sw := Fx.ease_out(minf(1.0, p * 2.5))
+			var st := -PI * 0.6 + p * 1.2
+			var pts := PackedVector2Array()
+			for i in 25:
+				var f := float(i) / 24.0
+				var ang := st + f * PI * 1.8 * sw
+				pts.append(o + Vector2(cos(ang) * 16.5, sin(ang) * 11.5).rotated(-0.35 * (1.0 if dir.x >= 0.0 else -1.0)))
+			var ws := PackedFloat32Array()
+			for i in 25:
+				ws.append((1.0 + 4.0 * float(i) / 24.0) * a)
+			Fx.ribbon(ci, pts, ws, _fade(25, Color(1.0, 0.8, 0.15), a))
+			if p > 0.12 and p < 0.6:
+				var bq := (p - 0.12) / 0.48
+				var ba := 1.0 - bq
+				var b1 := o + dir * reach * 1.7 * Fx.ease_out(minf(1.0, bq * 4.0))
+				Fx.streak(ci, o - dir * reach * 0.5, b1, 6.0 * ba, Color(1.0, 0.85, 0.1, ba))
+				Fx.streak(ci, o - dir * reach * 0.5, b1, 1.8 * ba, Color(1, 1, 1, ba))
+			for i in 5:
+				var q := o + Vector2(cos(i * 2.4 + _seed), sin(i * 1.7 + _seed)) * (12.0 + 8.0 * p)
+				Fx.star(ci, q, 3.5 * a * (0.5 + 0.5 * sin(p * 20.0 + i)), Color(0.75, 0.95, 1.0, a))
+			Fx.glow(ci, o, 16.0, Color(1.0, 0.75, 0.15, 0.35 * a))
 		"claw":
 			var perp := Vector2(-dir.y, dir.x)
 			var q := Fx.ease_out(minf(1.0, p * 2.5))
