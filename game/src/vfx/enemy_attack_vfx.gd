@@ -6,15 +6,17 @@ extends FxNode
 ##  blunt:  망치·곤봉·주먹·방패 — 내려찍는 호 + 충격 별 + 먼지 고리
 ##  thrust: 창·꼬치·단도 — 앞으로 뻗는 빛줄기
 ##  claw:   손톱·이빨 — 나란한 세 줄 할퀴기
+##  gbrush: G사 패잔병 — 빛 없이 황토색 붓질로 크게 휘두른 뒤 가로로 찌르는 붓질 + 갈색 잔줄·핏방울 (사용자 제공 영상 흐름 참고)
+##  redclaw: 종말 토우 — 빛 없이 붉은 갈퀴 줄 두 다발이 뒤에서 앞으로 모여 꽂힌 뒤 짧은 할퀸 자국만 남는다 (사용자 제공 영상 흐름 참고)
 ##  smoke:  뒷골목 쥐 — 빛 없이 머리 위에서 앞으로 내리긋는 잿빛 붓질 초승달 (사용자 제공 영상 흐름 참고)
 ## 그 밖에 charge(예고 동안 무기 끝에 모이는 빛), 범위 공격 발동(ring/erupt/smash/line), 단테 적중 연출.
 
 ## 적 키 → [모양, 색]. 없으면 slash + 흰빛.
 const STYLE := {
 	"backstreet_rat": ["smoke", "#8a8a8e"], "head_rat": ["blunt", "#e8d0a0"],
-	"g_remnant": ["slash", "#c8e0b0"], "g_remnant_keen": ["slash", "#e0ffd0"], "g_manager_old": ["blunt", "#f0a030"],
+	"g_remnant": ["gbrush", "#d8a468"], "g_remnant_keen": ["gbrush", "#e8b878"], "g_manager_old": ["blunt", "#f0a030"],
 	"ebony_apple": ["claw", "#7ad86a"], "doom_calendar": ["blunt", "#ff8a3a"],
-	"doom_clay": ["blunt", "#e09050"], "golden_apple": ["claw", "#f0e060"], "false_apple": ["claw", "#f0e060"],
+	"doom_clay": ["redclaw", "#d01414"], "golden_apple": ["claw", "#f0e060"], "false_apple": ["claw", "#f0e060"],
 	"kong_tough": ["slash", "#a8d8ff"], "kong_hater": ["heavy", "#ffe080"], "kong_boss": ["slash", "#80ff90"],
 	"guard_stern": ["blunt", "#ffd8a0"], "guard_resolve": ["blunt", "#ff9a7a"], "guard_chief": ["blunt", "#ffffff"],
 	"mariachi_joy": ["slash", "#40e8d0"], "mariachi_rhythm": ["thrust", "#f0e060"], "mariachi_aid": ["heavy", "#40e8d0"],
@@ -45,7 +47,7 @@ static func style_of(key: String) -> Array:
 static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: float, boss: bool, style_override: String = "") -> EnemyAttackVfx:
 	var st := style_of(key)
 	var v := _make(parent, style_override if style_override != "" else str(st[0]), Color(st[1]), pos, d, reach_v, boss)
-	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34, "nail": 0.7, "smoke": 0.45}.get(v.style, 0.38)
+	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34, "nail": 0.7, "smoke": 0.45, "gbrush": 0.7, "redclaw": 0.65}.get(v.style, 0.38)
 	var tip := pos + d * reach_v * 0.9 + Vector2(0, -8)
 	match v.style:
 		"blunt":
@@ -55,6 +57,8 @@ static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: 
 				Shockwave.spawn(parent, tip + Vector2(0, 8), reach_v * (1.2 if boss else 0.8), 0.01, 0.3)
 		"heavy":
 			Sparks.burst(parent, tip, v.color, 16 if boss else 11, 80.0, 200.0, 0.3, d, 0.7, 1.4, Vector2(0, 120))
+		"gbrush", "redclaw":
+			pass  # 빛 불티 없음 (붓질·핏방울은 _draw_base 에서)
 		"thrust", "nail":
 			Sparks.burst(parent, tip + d * 6.0, v.color, 9, 80.0, 160.0, 0.2, d, 0.35, 1.2, Vector2.ZERO)
 		_:
@@ -151,6 +155,112 @@ func _draw_base() -> void:
 				var ang := a1 - i * 0.25
 				var q := c + Vector2(cos(ang) * (r + 3.0 * p) * flip, sin(ang) * r * 0.7) + Vector2(0, -4.0 * p)
 				draw_circle(q, 1.5 + 2.0 * p, Color(0.55, 0.55, 0.58, 0.45 * a))
+		"gbrush":  # 황토 붓질: ① 등 뒤에서 위로 크게 휘두르는 타원 초승달 → ② 가로로 찌르는 뾰족한 붓질 → 갈색 잔줄 + 핏방울
+			var flip := 1.0 if dir.x >= 0.0 else -1.0
+			var lift := dir.y * reach * 0.35
+			var tan_c := color
+			var brown := Color(0.42, 0.28, 0.16)
+			if p < 0.55:
+				var q := p / 0.55
+				var c := Vector2(reach * 0.3 * flip, -8.0 + lift)
+				var rx := reach * 0.95
+				var ry := reach * 0.45
+				var head := lerpf(PI * 0.95, PI * 2.4, Fx.ease_out(minf(1.0, q * 1.25), 2.0))
+				var tail := maxf(PI * 0.95, head - 3.2 + q * 1.2)
+				var fade := 1.0 - maxf(0.0, q - 0.55) / 0.45
+				var col := tan_c.lerp(brown, clampf((q - 0.45) * 2.0, 0.0, 1.0))
+				var outer := PackedVector2Array()
+				var inner := PackedVector2Array()
+				var n := 18
+				for i in n + 1:
+					var f := float(i) / n
+					var ang := lerpf(tail, head, f)
+					var w := (0.6 + 5.4 * pow(f, 1.3)) * (1.0 - 0.6 * maxf(0.0, f - 0.9) / 0.1)
+					var jag := sin(i * 2.3 + _seed) * 0.6
+					outer.append(c + Vector2(cos(ang) * (rx + w + jag) * flip, sin(ang) * (ry + w * 0.5)))
+					inner.append(c + Vector2(cos(ang) * (rx - w * 0.4) * flip, sin(ang) * (ry - w * 0.3)))
+				inner.reverse()
+				var poly := outer + inner
+				if poly.size() >= 3 and Geometry2D.triangulate_polygon(poly).size() > 0:
+					draw_colored_polygon(poly, Color(col, 0.92 * fade))
+				# 마른 붓 결 (어두운 잔줄)
+				for k in 2:
+					var pts := PackedVector2Array()
+					for i in 10:
+						var ang := lerpf(tail + 0.3, head - 0.1, float(i) / 9.0)
+						var rr := rx + 1.0 + k * 1.6
+						pts.append(c + Vector2(cos(ang) * rr * flip, sin(ang) * (ry + 0.5 + k)))
+					draw_polyline(pts, Color(brown.darkened(0.3), 0.55 * fade), 1.0)
+			if p > 0.5:
+				var s := (p - 0.5) / 0.5
+				var y := -8.0 + lift
+				var x0 := -reach * 0.35
+				var ext := reach * 1.45 * Fx.ease_out(minf(1.0, s * 4.0))
+				var body_a := clampf(1.0 - (s - 0.25) * 3.0, 0.0, 1.0)
+				if body_a > 0.0:
+					# 뾰족한 가로 붓질 (위로 솟은 가시 하나)
+					var top := PackedVector2Array()
+					var bot := PackedVector2Array()
+					for i in 13:
+						var f := float(i) / 12.0
+						var x := x0 + (ext - x0) * f
+						var th := 3.2 * sin(f * PI) + 0.4
+						var spike := maxf(0.0, 1.0 - absf(f - 0.42) / 0.07) * 7.0
+						top.append(Vector2(x * flip, y - th - spike + sin(i * 3.1 + _seed) * 0.5))
+						bot.append(Vector2(x * flip, y + th * 0.8 + maxf(0.0, 1.0 - absf(f - 0.5) / 0.08) * 4.0))
+					bot.reverse()
+					var poly2 := top + bot
+					if Geometry2D.triangulate_polygon(poly2).size() > 0:
+						draw_colored_polygon(poly2, Color(tan_c, 0.95 * body_a))
+				# 남는 갈색 잔줄
+				var la := clampf(s * 3.0, 0.0, 1.0) * (1.0 - maxf(0.0, s - 0.6) / 0.4)
+				for k in 4:
+					var yy := y + (k - 1.5) * 1.8 + sin(k * 1.9 + _seed) * 0.6
+					var xa := x0 * (0.6 + 0.2 * k)
+					var xb := reach * (1.25 + 0.15 * (k % 2)) + 6.0 * s
+					draw_line(Vector2(xa * flip, yy), Vector2(xb * flip, yy), Color(brown.lerp(tan_c, 0.3 * (k % 2)), 0.8 * la), 1.0 if k % 2 == 0 else 1.6)
+				# 핏방울 (적중 지점 근처에서 튀어 떨어진다)
+				if s > 0.2:
+					var bs := (s - 0.2) / 0.8
+					for i in 6:
+						var ang := -0.9 + i * 0.4 + sin(i * 2.7 + _seed) * 0.2
+						var sp := 6.0 + 4.0 * fmod(i * 1.37 + _seed, 1.0)
+						var q2 := Vector2(reach * 0.95 * flip, y) + Vector2(cos(ang) * sp * bs * flip, sin(ang) * sp * bs + 10.0 * bs * bs)
+						draw_circle(q2, 1.6 - bs * 0.8 + (0.8 if i == 0 else 0.0), Color(0.62, 0.06, 0.06, 0.9 * (1.0 - bs)))
+		"redclaw":  # 붉은 갈퀴: 위·아래 두 다발(각 4줄)이 등 뒤에서 휘어 들어와 앞쪽 한 점으로 모인다 → 꼬리부터 거둬지고 할퀸 자국
+			var flip := 1.0 if dir.x >= 0.0 else -1.0
+			var lift := dir.y * reach * 0.35
+			var tip := Vector2(reach * 1.05 * flip, -7.0 + lift)
+			var red := color
+			var head := Fx.ease_out(minf(1.0, p * 4.5))
+			var tail := clampf((p - 0.22) / 0.38, 0.0, 1.0) * 0.97
+			if tail < 0.96:
+				for side in 2:
+					var sy := -1.0 if side == 0 else 1.0
+					for k in 4:
+						var start := Vector2(-reach * (0.95 - k * 0.08) * flip, -7.0 + lift + sy * (9.0 + k * 3.0) - (5.0 if side == 0 else 0.0))
+						var ctrl := Vector2(reach * 0.55 * flip, -7.0 + lift + sy * (13.0 + k * 2.0))
+						var end := tip + Vector2(-k * 1.2 * flip, sy * k * 1.3)
+						var n := 14
+						var prev := Vector2.ZERO
+						for i in n + 1:
+							var u := lerpf(tail, head, float(i) / n)
+							var q := start.lerp(ctrl, u).lerp(ctrl.lerp(end, u), u)
+							if i > 0:
+								var f := float(i) / n
+								var w := (0.6 + (1.8 if side == 0 else 1.3) * sin(f * PI * 0.85)) * (1.0 - 0.15 * k)
+								draw_line(prev, q, Color(red.darkened(0.15 * (k % 2)), 0.95), w)
+							prev = q
+			# 남는 할퀸 자국 (짧은 빗금 + 핏물)
+			if p > 0.3:
+				var m := (p - 0.3) / 0.7
+				var ma := 1.0 - m
+				for k in 4:
+					var o := tip + Vector2((-3.0 + k * 2.2) * flip, -4.0 + k * 0.8)
+					draw_line(o, o + Vector2(3.0 * flip, 10.0 - k * 0.5), Color(red, 0.95 * ma), 1.5)
+				for i in 4:
+					var dq := tip + Vector2((sin(i * 2.1 + _seed) * 4.0) * flip, 2.0 + i + 8.0 * m * m)
+					draw_circle(dq, 0.9, Color(red.darkened(0.3), 0.8 * ma))
 		"nail", "hz_nail":  # 박힌 검은 못 (천천히 사라진다)
 			var at := dir * reach * (0.9 if style == "nail" else 1.0) + (Vector2(0, -6) if style == "nail" else Vector2.ZERO)
 			var shown := clampf((p - (0.25 if style == "nail" else 0.15)) * 6.0, 0.0, 1.0)
