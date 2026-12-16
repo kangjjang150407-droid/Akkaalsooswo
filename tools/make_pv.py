@@ -85,7 +85,7 @@ parts.append(f'{D}/p_intro.mp4')
 segs = []  # (음악, 시작, 끝)
 t = INTRO
 for (c, tag, big, small, music) in CLIPS:
-    src = f'{D}/{c}.avi'
+    src = f'{D}/{c}.mkv'
     dd = dur(src)
     caption(f'{D}/cap_{c}.png', tag, big, small, MIRROR if c == 'c13' else RED)
     fo = max(0.0, dd - 0.3)

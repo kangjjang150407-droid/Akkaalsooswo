@@ -96,6 +96,7 @@ func _run() -> void:
 		else:
 			player.external_move = Vector2.ZERO
 		await physics_frame
+	quit()
 
 
 ## 버스 안: 단테가 거울 앞으로 걸어가 거울에 비치고, 거울 상점 창이 열린다.
