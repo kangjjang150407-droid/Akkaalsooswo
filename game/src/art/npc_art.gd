@@ -231,6 +231,28 @@ static func deck_desk() -> ImageTexture:
 	)
 
 
+## 거울 상점 거울 (게임 오리지널): 어두운 나무틀 전신 거울, 푸른 거울면, 위에 붉은 장미 장식.
+## 단테가 다가가면 MirrorReflection 이 거울면(MIRROR_FACE) 안에 단테를 비춘다.
+const MIRROR_FACE := Rect2i(5, 6, 16, 28)
+static func mirror_shop() -> ImageTexture:
+	return PlaceholderArt._make("npc_mirror_shop", 26, 40, func(img: Image) -> void:
+		_r(img, 2, 3, 22, 34, Color("#2a1a14"))   # 틀
+		_r(img, 3, 4, 20, 32, Color("#5a3a24"))
+		_r(img, 4, 5, 18, 30, Color("#3a2416"))
+		_r(img, 5, 6, 16, 28, Color("#16303a"))   # 거울면
+		_r(img, 6, 7, 14, 26, Color("#1f4450"))
+		for i in 5:  # 옅은 대각선 반사
+			_r(img, 15 + i % 2, 9 + i * 2, 1, 2, Color("#5f9aa6"))
+		_r(img, 1, 36, 24, 2, Color("#2a1a14"))   # 받침
+		_r(img, 3, 38, 3, 2, Color("#1a100c"))
+		_r(img, 20, 38, 3, 2, Color("#1a100c"))
+		_r(img, 11, 0, 4, 4, Color("#a01828"))    # 장미 장식
+		_r(img, 12, 1, 2, 2, Color("#e04050"))
+		_r(img, 9, 3, 2, 1, Color("#2a6a2a"))
+		_r(img, 15, 3, 2, 1, Color("#2a6a2a"))
+	)
+
+
 static func workbench() -> ImageTexture:
 	return PlaceholderArt._make("npc_workbench", 30, 24, func(img: Image) -> void:
 		_r(img, 1, 10, 28, 4, Color("#6a4428"))

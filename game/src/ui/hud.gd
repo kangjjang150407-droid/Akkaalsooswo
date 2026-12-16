@@ -45,6 +45,7 @@ var _toast: Label
 var _toast_t := 0.0
 var inventory_panel: InventoryPanel
 var deck_panel: DeckPanel
+var mirror_panel: MirrorShopPanel
 var tutorial_panel: TutorialPanel
 var seizure_warning: SeizureWarning
 var _pause_panel: Control
@@ -90,6 +91,10 @@ func _ready() -> void:
 	deck_panel.visible = false
 	deck_panel.closed.connect(close_deck)
 	add_child(deck_panel)
+	mirror_panel = MirrorShopPanel.new()
+	mirror_panel.visible = false
+	mirror_panel.closed.connect(close_mirror_shop)
+	add_child(mirror_panel)
 
 	_pause_panel = _make_modal("일시정지", [["계속", _toggle_pause], ["배경음악", toggle_music], ["효과음", toggle_sfx], ["그래픽", toggle_graphics], ["코드 입력", open_code_panel], ["스테이지 선택 (관리자)", open_stage_select], ["체크포인트에서 다시", _request_restart], ["처음부터 다시", _request_restart_from_start], ["튜토리얼", replay_tutorial]])
 	_refresh_sound_buttons()
@@ -128,6 +133,7 @@ func bind(p: Dante) -> void:
 	player = p
 	inventory_panel.bind(p)
 	deck_panel.bind(p)
+	mirror_panel.bind(p)
 	p.item_picked.connect(func(id: String, n: int) -> void:
 		if id == Inventory.CURRENCY:  # 광기는 코인처럼 화면 위 숫자가 튄다 (알림 창 대신)
 			_lunacy_pop = 0.5
@@ -396,7 +402,7 @@ func modal_open() -> bool:
 
 
 func _modal_open() -> bool:
-	return inventory_panel.visible or deck_panel.visible or tutorial_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible or is_dialog_open() or _code_panel.visible or (_stage_panel != null and _stage_panel.visible) or is_menu_open()
+	return inventory_panel.visible or deck_panel.visible or mirror_panel.visible or tutorial_panel.visible or _pause_panel.visible or _over_panel.visible or _clear_panel.visible or is_dialog_open() or _code_panel.visible or (_stage_panel != null and _stage_panel.visible) or is_menu_open()
 
 
 func _input(event: InputEvent) -> void:
@@ -538,6 +544,18 @@ func open_deck() -> void:
 
 func close_deck() -> void:
 	deck_panel.visible = false
+	get_tree().paused = false
+
+
+## 버스 안 거울 상점 (광기로 인격·E.G.O 구매)
+func open_mirror_shop() -> void:
+	_release_all_touches()
+	mirror_panel.open()
+	get_tree().paused = true
+
+
+func close_mirror_shop() -> void:
+	mirror_panel.visible = false
 	get_tree().paused = false
 
 

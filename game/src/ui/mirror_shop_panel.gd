@@ -1,7 +1,7 @@
 class_name MirrorShopPanel
 extends Control
 ## 거울 상점 창: 광기로 인격 카드·E.G.O 를 산다. 열려 있는 동안 게임은 일시정지.
-## 사용자 지정 기능 — 아직 게임에 연결하지 않음 (여는 곳 없음). 창 구성·가격은 게임 오리지널.
+## 사용자 지정 기능: 버스 안 거울에서 연다. 가격은 사용자 지정, 창 구성은 게임 오리지널.
 
 signal closed
 signal bought(id: String)
@@ -11,6 +11,7 @@ var player: Dante
 var _ahn: Label
 var _msg: Label
 var _rows := {}   ## id → [가격 Label, 사기 Button]
+var _list: VBoxContainer
 
 
 func _ready() -> void:
@@ -49,10 +50,20 @@ func _ready() -> void:
 	scroll.custom_minimum_size = Vector2(560, 250)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vb.add_child(scroll)
-	var rows := VBoxContainer.new()
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override("separation", 2)
-	scroll.add_child(rows)
+	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", 2)
+	scroll.add_child(_list)
+	_build()
+
+
+## 판매 목록을 다시 만든다 (스테이지를 깨면 새 인격이 나온다)
+func _build() -> void:
+	for c in _list.get_children():
+		_list.remove_child(c)
+		c.queue_free()
+	_rows.clear()
+	var rows := _list
 	rows.add_child(_section("인격 카드  (3성 %d · 2성 %d)" % [MirrorShop.PRICE_3STAR, MirrorShop.PRICE_2STAR]))
 	for id: String in MirrorShop.catalog():
 		rows.add_child(_make_row(id))
@@ -128,6 +139,7 @@ func bind(p: Dante) -> void:
 
 func open() -> void:
 	visible = true
+	_build()
 	_msg.text = "거울 너머의 인격과 E.G.O 를 광기로 삽니다. 인격은 카드 %d장을 얻습니다." % Cards.COPY_MAX
 	_refresh()
 

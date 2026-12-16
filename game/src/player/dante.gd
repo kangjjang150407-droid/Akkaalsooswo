@@ -287,6 +287,17 @@ func current_anim() -> String:
 	return _sprite.animation
 
 
+## 지금 보이는 동작 그림 한 장 (거울 반사용)
+func frame_texture() -> Texture2D:
+	if _sprite == null or _sprite.sprite_frames == null:
+		return null
+	return _sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame)
+
+
+func is_flipped() -> bool:
+	return _sprite != null and _sprite.flip_h
+
+
 func _pick_anim(input: Vector2) -> String:
 	if _dodge_t > 0.0:
 		return "dodge"

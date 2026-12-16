@@ -1093,7 +1093,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(player.poise_p == 0 and player.poise_c == 0 and is_equal_approx(player.poise_roll(rt.global_position, 0.0), 1.0), "호흡: 횟수가 다 하면 사라짐")
 	rt.status.clear()
 	rt.global_position = player.global_position + Vector2(600, 600)
-	# 거울 상점 (미연결): 안으로 인격을 산다
+	# 거울 상점: 광기로 인격을 산다
 	var minv := Inventory.new()
 	minv.cards_owned = Cards.starter_owned()
 	_ok(not MirrorShop.catalog().has("id_hc_sunshower") and MirrorShop.catalog().has("id_gr_gcorp") and MirrorShop.price_of("id_gr_gcorp") == 1300 and MirrorShop.price_of("id_ou_gcorp") == 650 and MirrorShop.price_of("id_ro_rose") == 1300 and MirrorShop.price_of("id_ry_chef") == 1300 and MirrorShop.price_of("id_ro_mittel") == 650, "거울 상점: 3성 카드 1300·2성 카드 650 (보류 카드 제외)")
@@ -1221,7 +1221,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.ego_cd.clear()
 	await process_frame
 	player.try_ego_id("fourth_match_flame_rodya")
-	_ok(rt.match_c == 1 and rt.match_p == 25 and player.last_match_split == [25], "시너지: 공격 끝에 맞은 대상 성냥불 횟수 +1, 위력 25 무작위 분배 (1명이면 전부)")
+	_ok(rt.match_c == 1 and rt.match_p == 25 and player.last_match_split == [25], "시너지: 공격 끝에 맞은 대상 성냥불 횟수 +1, 위력 25 무작위 분배 (1명이면 전부) (횟수 %d, 위력 %d, 분배 %s)" % [rt.match_c, rt.match_p, str(player.last_match_split)])
 	player.inventory.ego_equipped = ["fourth_match_flame_rodya", "fourth_match_flame"]
 	_ok(not player.match_synergy_on() and is_equal_approx(player.match_ego_mult(), 1.0), "시너지: 셋 다 장착해야 발동")
 	var spl := Ego.split_random(25, 3, RandomNumberGenerator.new())
@@ -1308,6 +1308,19 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(Cards.deck_size(player.inventory.deck) == 15 and not dp.try_close() and hud.is_deck_open(), "20장 미만이면 닫히지 않음 (%s)" % dp.message())
 	dp.reset_to_starter()
 	_ok(dp.try_close() and not hud.is_deck_open() and not paused, "규칙에 맞으면 닫힘 → 게임 재개")
+	# 거울 상점: 버스 안 거울 (단테가 비친다)
+	var mnpc := _npc("mirror_shop")
+	_ok(mnpc != null and mnpc.get_node_or_null("Reflection") != null, "버스 안 거울 상점 거울")
+	await _talk(player, hud, "mirror_shop")
+	await process_frame
+	var refl := mnpc.get_node("Reflection") as MirrorReflection
+	_ok(hud.mirror_panel.visible and paused and refl.alpha > 0.5, "거울 상점 창 열림 (일시정지), 거울에 단테가 비침 (%.2f)" % refl.alpha)
+	hud.mirror_panel.close()
+	_ok(not hud.mirror_panel.visible and not paused, "거울 상점 닫기 → 게임 재개")
+	player.global_position = mnpc.global_position + Vector2(-200, 0)
+	await process_frame
+	await process_frame
+	_ok(refl.alpha == 0.0, "멀어지면 거울에 비치지 않음")
 	var saved := player.inventory.to_dict()
 	var inv2 := Inventory.new(40)
 	inv2.load_dict(saved)

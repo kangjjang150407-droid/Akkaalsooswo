@@ -220,6 +220,15 @@ func enter_bus(next_index: int) -> void:
 	desk.position = map.cell_to_world(BackstreetMap.BUS_DECK_DESK)
 	desk.interacted.connect(_on_npc)
 	world.add_child(desk)
+	var mirror := Npc.object("mirror_shop", "거울 상점", NpcArt.mirror_shop(), "상점")
+	mirror.position = map.cell_to_world(BackstreetMap.BUS_MIRROR_SHOP)
+	var refl := MirrorReflection.new()  # 거울에 단테가 비친다
+	refl.name = "Reflection"
+	var mtex := NpcArt.mirror_shop()
+	refl.face = Rect2(Vector2(NpcArt.MIRROR_FACE.position) - Vector2(mtex.get_width() / 2.0, mtex.get_height()), Vector2(NpcArt.MIRROR_FACE.size))
+	mirror.add_child(refl)
+	mirror.interacted.connect(_on_npc)
+	world.add_child(mirror)
 	if player.hp < player.max_hp:
 		player.heal(player.max_hp - player.hp)
 	player.clear_status()  # 버스에서 쉬면 상태 효과도 풀린다 (게임 오리지널 규칙)
@@ -248,6 +257,8 @@ func _on_npc(npc: Npc) -> void:
 			open_workbench()
 		"deck_desk":
 			hud.open_deck()
+		"mirror_shop":
+			hud.open_mirror_shop()
 		"mephistopheles":
 			GameAudio.play("bus_engine", 0.0)
 			enter_bus(stage_index + 1)
