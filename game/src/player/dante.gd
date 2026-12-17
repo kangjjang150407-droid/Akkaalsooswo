@@ -1848,8 +1848,8 @@ func attack_cycle() -> float:
 	return ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult")) / screw_mult("attack_speed_up")
 
 
-## 깨진 안경 (가방에 있으면, 사용자 지정): 자신보다 공격 속도와 이동 속도가 모두 느린 적에게 피해 +100%
-const GLASSES_BONUS := 1.0
+## 깨진 안경 (가방에 있으면, 사용자 지정): 자신보다 공격 속도와 이동 속도가 모두 느린 적에게 피해 +10%
+const GLASSES_BONUS := 0.1
 
 
 func glasses_mult(en: Enemy) -> float:

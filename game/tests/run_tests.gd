@@ -1409,7 +1409,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(cp_msg == "완전함 합성 완료." and cp_crafted, "완전함: 제작대에서 불결함 + 못과 망치의 책 합성")
 	_ok(cp_ok_mult and cp_nail_ok, "완전함: N사 광신도 공격 피해 ×%.2f, 기계 융화 생명체 ×%.2f, 출혈 부여 ×2, 출혈 공격 적중 시 못 2~3" % [cp_m, cp_mach])
 	_ok(cp_hits >= 1 and cp_bleed >= 6 and cp_nail >= 5, "완전함: 광적인 심판 적중 → 출혈 %d (3×2), 못 %d (카드 2+1, 완전함 2~3)" % [cp_bleed, cp_nail])
-	# 깨진 안경 (사용자 지정 획득 장비): 스테이지 4 클리어, 자신보다 공격 속도·이동 속도가 느린 적에게 피해 +100%
+	# 깨진 안경 (사용자 지정 획득 장비): 스테이지 4 클리어, 자신보다 공격 속도·이동 속도가 느린 적에게 피해 +10%
 	player.inventory.remove("broken_glasses", player.inventory.count_of("broken_glasses"))
 	var bg_off := player.glasses_mult(rt)
 	player.inventory.add("broken_glasses", 1)
@@ -1425,7 +1425,24 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var bg_fast_atk := player.glasses_mult(rt)
 	rt.def = bg_def_save
 	player.inventory.remove("broken_glasses", 1)
-	_ok(is_equal_approx(bg_off, 1.0) and is_equal_approx(bg_slow, 2.0) and is_equal_approx(bg_fast_move, 1.0) and is_equal_approx(bg_fast_atk, 1.0) and (main.CHAPTER_ITEM_REWARDS.get("4", []) as Array).has("broken_glasses") and PlaceholderArt.item_icon("broken_glasses") != null, "깨진 안경: 둘 다 느린 적 ×%.1f, 이동이 빠르면 ×%.1f, 공격이 빠르면 ×%.1f, 스테이지 4 클리어 보상" % [bg_slow, bg_fast_move, bg_fast_atk])
+	_ok(is_equal_approx(bg_off, 1.0) and is_equal_approx(bg_slow, 1.1) and is_equal_approx(bg_fast_move, 1.0) and is_equal_approx(bg_fast_atk, 1.0) and (main.CHAPTER_ITEM_REWARDS.get("4", []) as Array).has("broken_glasses") and PlaceholderArt.item_icon("broken_glasses") != null, "깨진 안경: 둘 다 느린 적 ×%.2f, 이동이 빠르면 ×%.1f, 공격이 빠르면 ×%.1f, 스테이지 4 클리어 보상" % [bg_slow, bg_fast_move, bg_fast_atk])
+	# 생강꽃 가지 (사용자 지정 획득 장비): 4-18 클리어, 침잠·파열 부여량 ×2 (흑단 브로치 +1 은 그 다음)
+	for rid: String in ["ginger_branch", "ebony_brooch"]:
+		player.inventory.remove(rid, player.inventory.count_of(rid))
+	player.inventory.add("ginger_branch", 1)
+	rt.status.clear()
+	rt.apply_status("sinking", 3)
+	rt.apply_status("rupture", 3)
+	rt.apply_status("burn", 3)
+	var gb := [rt.status_potency("sinking"), rt.status_potency("rupture"), rt.status_potency("burn")]
+	rt.status.clear()
+	player.inventory.add("ebony_brooch", 1)
+	rt.apply_status("rupture", 3)
+	var gb_brooch := rt.status_potency("rupture")
+	rt.status.clear()
+	player.inventory.remove("ebony_brooch", 1)
+	player.inventory.remove("ginger_branch", 1)
+	_ok(gb == [6, 6, 3] and gb_brooch == 7 and str(main.STAGE_ITEM_REWARDS.get("4-18", "")) == "ginger_branch" and PlaceholderArt.item_icon("ginger_branch") != null, "생강꽃 가지: 침잠 3→%d, 파열 3→%d, 화상은 그대로 %d, 흑단 브로치와 함께면 파열 3→%d, 4-18 클리어 보상" % [gb[0], gb[1], gb[2], gb_brooch])
 	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 처음부터 거울 상점 2성 650")
 	player.poise_p = 0

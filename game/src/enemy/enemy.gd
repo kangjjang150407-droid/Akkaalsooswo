@@ -907,7 +907,9 @@ func apply_status(kind: String, potency: int, count: int = 0) -> void:
 		_burn_t = BURN_TICK
 	if kind == "burn":
 		match_on_burn_attack()
-	if kind == "rupture" and _player_holds("ebony_brooch"):  # 흑단 브로치: 파열 부여량 +1
+	if (kind == "sinking" or kind == "rupture") and _player_holds("ginger_branch"):  # 생강꽃 가지: 침잠·파열 부여량 ×2
+		potency *= 2
+	if kind == "rupture" and _player_holds("ebony_brooch"):  # 흑단 브로치: 파열 부여량 +1 (생강꽃 가지 ×2 다음에 더함)
 		potency += 1
 	var st: Dictionary = status.get(kind, {"potency": 0, "count": 0})
 	st["potency"] = mini(99, int(st["potency"]) + potency)

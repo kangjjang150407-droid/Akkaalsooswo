@@ -287,7 +287,7 @@ func _on_challenge_event(flag: String) -> void:
 
 ## 작은 스테이지 클리어 보상 획득 장비 (사용자 지정: 오더메이드 = 2-10, 귀신 들린 신발 = 2-11, 얼어붙은 아우성 = 2-12 클리어)
 const CHAPTER_ITEM_REWARDS := {"3": ["nail_book", "impurity"], "4": ["broken_glasses"]}
-const STAGE_ITEM_REWARDS := {"2-10": "order_made", "2-11": "haunted_shoes", "2-12": "frozen_cry"}
+const STAGE_ITEM_REWARDS := {"2-10": "order_made", "2-11": "haunted_shoes", "2-12": "frozen_cry", "4-18": "ginger_branch"}
 
 
 ## 이 스테이지 클리어 보상 획득 장비를 준다 (이미 가방에 있으면 다시 주지 않음, 게임 오리지널)

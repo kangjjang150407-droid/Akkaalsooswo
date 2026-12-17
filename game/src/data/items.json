@@ -176,7 +176,16 @@
       "name": "깨진 안경",
       "type": "relic",
       "stack": 1,
-      "description": "스테이지 4를 깨고 얻은 안경. 가방에 있으면: 자신보다 공격 속도와 이동 속도가 느린 적에게 피해 +100%.",
+      "description": "스테이지 4를 깨고 얻은 안경. 가방에 있으면: 자신보다 공격 속도와 이동 속도가 느린 적에게 피해 +10%.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 획득 장비(이름·얻는 법·효과). 원작 확인 안 됨"
+    },
+    {
+      "id": "ginger_branch",
+      "name": "생강꽃 가지",
+      "type": "relic",
+      "stack": 1,
+      "description": "스테이지 4-18을 깨고 얻은 노란 꽃가지. 가방에 있으면: 침잠·파열 부여량 ×2.",
       "lore_status": "original",
       "lore_source": "사용자 지정 획득 장비(이름·얻는 법·효과). 원작 확인 안 됨"
     }

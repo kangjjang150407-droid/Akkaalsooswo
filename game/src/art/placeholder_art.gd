@@ -366,6 +366,14 @@ static func item_icon(id: String) -> ImageTexture:
 					for x in row.length():
 						if pal.has(row[x]):
 							_px(img, x, y + 1, pal[row[x]])
+			"ginger_branch":  # 생강꽃 가지: 왼쪽 아래 검은 가지 끝에 노란 꽃송이 덩어리, 흩어진 노란 점 (사용자 제공 아이콘 참고해 새로 그림)
+				var pal := {"Y": Color("#f0c818"), "y": Color("#c89010"), "L": Color("#fff0a0"), "K": Color("#141010")}
+				var fl := ["  Y   Y  Y  ", "    YYYYY Y ", " Y YLYyYYY  ", "  YYYLYYLYY ", "  YyYYYyYYY ", "Y YYLYYLYYY ", "  YYYyYYYyY ", "   YYYYKYY  ", "  KKYYKYY Y ", " KK  YY     ", "KK          ", "K           "]
+				for y in fl.size():
+					var row: String = fl[y]
+					for x in row.length():
+						if pal.has(row[x]):
+							_px(img, x, y, pal[row[x]])
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)
