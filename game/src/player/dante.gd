@@ -111,6 +111,13 @@ var freeze_hits := 0
 var frozen_t := 0.0
 var slow_amt := 0.0  ## 이동 속도 감소 비율 (K사 드론 스캔)
 var ampoule := 0  ## 붕괴 앰플 수치 (해킹당한 K사 재생 드론)
+## K사 앰플 (대상 적출 K사 3등급 적출직 홍루, 사용자 지정): 수치가 4 미만이면 30초마다 (수치×2)만큼 체력 회복, 4 이상이면 사망
+var k_amp := 0
+var k_amp_t := 0.0  ## 다음 회복까지 쌓인 시간
+const K_AMP_DEATH := 4
+const K_AMP_TICK := 30.0
+const K_AMP_HEAL := 2
+const K_AMP_COLOR := Color("#7aff4a")
 var bloom := 0  ## 개화 수치 (개화 E.G.O::동백). 5 이상이면 사망
 var marks := {}  ## 동랑이 거는 표식 수치: empty_mark 텅 빈 징표(수치당 받는 피해 +1%), seed 씨앗(5 이상이면 사망)
 var bloom_dead := false  ## 마지막 사망이 개화·씨앗이었는가 (도서관에서 빛 조각 연출과 겹치지 않게)
@@ -238,6 +245,12 @@ func _physics_process(delta: float) -> void:
 	for k: String in ego_cd:
 		ego_cd[k] = maxf(0.0, float(ego_cd[k]) - delta)
 	cards.tick(delta)
+	if k_amp > 0 and alive:  # K사 앰플: 30초마다 (수치×2) 회복
+		k_amp_t += delta
+		if k_amp_t >= K_AMP_TICK:
+			k_amp_t -= K_AMP_TICK
+			heal(k_amp * K_AMP_HEAL)
+			Gfx.burst(get_parent(), global_position + Vector2(0, -14), K_AMP_COLOR, 8, 30.0, 0.5, 1.5)
 	if law_t > 0.0:  # 치안 수호: 빛 충전 +30%
 		law_t = maxf(0.0, law_t - delta)
 		cards.light = minf(Cards.LIGHT_MAX, cards.light + Cards.LIGHT_REGEN * delta * law_speed)
@@ -639,6 +652,10 @@ func try_card(i: int) -> int:
 	_oc_count = 0
 	_oc_pot = 0
 	last_tea_poise = 0
+	if d.has("k_amp_gain"):  # 대상 적출 (K사 3등급 적출직 홍루): 사용 시 K사 앰플 +2
+		add_k_amp(int(d["k_amp_gain"]))
+		if not alive:
+			return 0
 	if d.has("law_buff"):  # 치안 수호: 사용 시 10초간 받는 피해 -10%, 이동·공격 속도(기본 공격·빛 충전) +30% (다시 쓰면 10초 새로)
 		var lb: Array = d["law_buff"]
 		law_guard = float(lb[0])
@@ -984,6 +1001,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			YiSangRiftVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]), charge_bonus)
 		"id_fa_seven":  # 프로파일링: 녹색 잔상 → 주황 불티 찌르기 → 청록 엇갈림 베기·분석 고리 → 세로 청록 고리 → 각진 청록 수정 베기·주황 가로선·돌 조각 → 검은 번짐 속 청록 꿰뚫기 → 마지막 각진 베기 (FaustProfilingVfx)
 			FaustProfilingVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_hl_kcorp":  # 대상 적출: 언월도 끌며 돌진·흙먼지 → 머리 위 가로 회전 고리·회색 바람 → 큰 초록 초승달·주황 불티·초록 안개 → 초록 속도선·노랑 빛줄기 찌르기 → 두 번째 초승달·초록 방울 (HongLuExciseVfx)
+			HongLuExciseVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_fa_zwei":  # 치안 수호: 붉은 잔상 → 몸을 휘감는 노랑·파랑 호·흙먼지 → 노란 겹줄기 돌진 → 주황 불티 → 큰 노란 초승달·주황 가로선 → 파랑·노랑 사선 베기·돌 조각 (FaustLawVfx)
 			FaustLawVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_fa_w":  # 과충전: 검푸른 잔상 → 파란 줄기·주황 폭발 → 보라·파랑 베기 → 주황 폭발·돌 조각 → 파랑·빨강 X자 → 세로 분홍 광선·청록 고리 → 바닥에서 솟는 큰 파란 번개, 과열 동안 몸 전류 (FaustOverchargeVfx, OverheatSparksVfx)
@@ -1974,6 +1993,8 @@ func clear_status() -> void:
 	slow_amt = 0.0
 	slow_t = 0.0
 	ampoule = 0
+	k_amp = 0
+	k_amp_t = 0.0
 	bloom = 0
 	marks.clear()
 	curse_tag = 0
@@ -2412,6 +2433,24 @@ func add_ampoule(n: int) -> void:
 	GameAudio.play("player_hurt", 0.1)
 	if hp == 0:
 		_die()
+
+
+## K사 앰플: 수치 +n. 4 이상이 되면 사망 (사용자 지정). 처음 얻은 순간부터 30초 회복 시계가 돈다.
+func add_k_amp(n: int) -> void:
+	if not alive or n <= 0:
+		return
+	if k_amp <= 0:
+		k_amp_t = 0.0
+	k_amp += n
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -48), "K사 앰플 %d" % k_amp, K_AMP_COLOR)
+	KAmpouleVfx.spawn(get_parent(), self, k_amp >= K_AMP_DEATH)
+	if k_amp < K_AMP_DEATH:
+		return
+	hp = 0
+	unhurt = false
+	hp_changed.emit(hp, max_hp)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -30), "앰플 과다 투여", K_AMP_COLOR)
+	_die()
 
 
 ## 맞물리는 피해: 수치 +n. 3 이 되면 저장해 둔 피해의 8배를 한 번에 받고(고정 피해) 수치·저장량은 0.

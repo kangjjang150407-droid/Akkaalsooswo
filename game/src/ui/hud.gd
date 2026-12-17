@@ -966,6 +966,8 @@ func status_entries() -> Array:
 		out.append(["%s %d" % [Dante.MARK_NAMES[mk], player.marks[mk]] + ("/%d" % Dante.SEED_DEATH if mk == "seed" else " (받는 피해 +%d%%)" % player.marks[mk]), Dante.MARK_COLORS[mk]])
 	if player.bloom > 0:
 		out.append(["개화 %d/%d" % [player.bloom, Dante.BLOOM_DEATH], BloomDeathVfx.PETAL])
+	if player.k_amp > 0:
+		out.append(["K사 앰플 %d/%d (회복 %d초)" % [player.k_amp, Dante.K_AMP_DEATH, ceili(Dante.K_AMP_TICK - player.k_amp_t)], Dante.K_AMP_COLOR])
 	if player.ampoule > 0:
 		out.append(["붕괴 앰플 %d/%d" % [player.ampoule, Dante.AMPOULE_BURST], Color("#6aff3a")])
 	if player.slow_t > 0.0:
