@@ -147,6 +147,8 @@ var match_card_t := 0.0  ## 4번째 성냥불(로쟈): 화상을 거는 카드�
 var match_card_up := 0.0
 var last_match_split: Array = []  ## 마지막 시너지 위력 분배 (테스트용)
 var poise_p := 0  ## 호흡 위력 (위력×5% 확률로 치명타, 원작 규칙)
+var low_breath := false  ## 숨고르기: 이번 사용 때 체력이 25% 미만이었나
+var last_breath_heal := 0  ## 테스트용
 var whip_self := false  ## 정신 채찍: 이번 사용이 자신을 공격했나
 var last_whip_self_dmg := 0  ## 테스트용
 var charge_c := 0  ## 충전 횟수 (장미스패너 공방 대표 로쟈: 사용 시 +6). 원작처럼 그 자체엔 효과 없고 소모하는 기술이 쓴다
@@ -558,6 +560,10 @@ func reset_cards(seed_value: int = -1) -> void:
 func try_card(i: int) -> int:
 	if not alive or is_frozen() or _dodge_t > 0.0 or not cards.can_play(i):
 		return -1
+	var pre := Cards.get_def(str(cards.hand[i]))
+	if pre.has("poise_req") and poise_p < int(pre["poise_req"]):  # 숨고르기: 자신의 호흡이 40 이상이 아니면 사용 불가
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "호흡 %d 필요 (지금 %d)" % [int(pre["poise_req"]), poise_p], Color("#8ab0e8"))
+		return -1
 	var id := cards.play(i)
 	var d := Cards.effective_def(id, inventory.deck)
 	var key: String = d["sinner"]
@@ -590,6 +596,8 @@ func try_card(i: int) -> int:
 	charge_paid = false
 	last_overcharge_hp = 0
 	whip_self = false
+	low_breath = d.has("low_hp_breath") and float(hp) < float(max_hp) * float(d["low_hp_breath"][0])  # 숨고르기: 체력 25% 미만
+	last_breath_heal = 0
 	if d.has("mind_whip"):  # 정신 채찍: 충전이 10 미만이면 자신을 공격, 그리고 충전 8 소모 (모자라면 과충전 규칙)
 		var mw: Array = d["mind_whip"]
 		whip_self = charge_c < int(mw[1])
@@ -674,6 +682,13 @@ func try_card(i: int) -> int:
 			var was_staggered := en.is_staggered()
 			en.take_hit(dealt, dir * float(d.get("knock", 1.0)))
 			_identity_after_hit(d, en, maxi(0, hp_before - en.hp) if en.hp <= hp_before else dealt, fx)
+			if d.has("low_hp_breath") and low_breath:  # 숨고르기: 체력 25% 미만이면 준 피해의 100%만큼 회복
+				var heal := int(round(float(maxi(0, hp_before - en.hp)) * float(d["low_hp_breath"][3])))
+				if heal > 0 and alive:
+					hp = mini(max_hp, hp + heal)
+					last_breath_heal += heal
+					hp_changed.emit(hp, max_hp)
+					DamageNumber.spawn(fx, global_position + Vector2(0, -46), "+%d" % heal, Color("#6ae08a"))
 			if d.has("stagger_ratio") and en.is_alive():  # 정신 채찍: 피해의 100%만큼 흐트러짐 피해
 				en.add_stagger(float(dealt) * float(d["stagger_ratio"]))
 			if d.has("stagger_extra") and was_staggered and en.is_alive():  # 한탕 해볼까: 흐트러진 대상에게 피해의 25% 추가 피해
@@ -728,6 +743,9 @@ func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
 	if d.has("target_tremor_bonus"):  # 진압: 대상의 진동 5당 +1%
 		var tb: Array = d["target_tremor_bonus"]
 		m += float(tb[1]) * float(en.status_potency("tremor") / int(tb[0]))
+	if d.has("low_hp_breath") and low_breath:  # 숨고르기: 체력 25% 미만이면 호흡 20당 +100%
+		var lb2: Array = d["low_hp_breath"]
+		m += float(lb2[2]) * float(poise_p / int(lb2[1]))
 	if d.has("sp_bonus"):  # 홍루 콩콩이파 두목: 자신의 정신력 10당 +10%
 		m += float(d["sp_bonus"]) * float(maxi(0, sp) / 10)
 	if d.has("lucky_chance") and _rng.randf() < float(d["lucky_chance"]):  # 50% 확률로 +200%
@@ -863,6 +881,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			IshmaelSloshVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_is_reindeer":  # 정신 채찍: 주황 잔상 → 지팡이 끝 주황 빛 구슬이 맺혀 맥박치듯 세 번 터짐·사방으로 지직거리는 주황 번개·화면 주황 번쩍 → 검은 연기 (자신을 칠 때는 구슬이 자신에게) (ReindeerWhipVfx)
 			ReindeerWhipVfx.spawn(fx, origin + Vector2(0, -2), facing, whip_self)
+		"id_is_south":  # 숨고르기: 몸을 낮춘 잔상 → 칼을 뽑아 지나가는 검은 초승달·붉은 테두리·주황 찌르기 선·불똥·돌 조각 → 반대로 한 번 더 베고 지나감·핏방울 → 바닥 핏자국 (IshmaelBreathVfx)
+			IshmaelBreathVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]), low_breath)
 		"id_me_rose":  # 마무리 가속: 흙먼지 돌진 → 분홍 초승달·흰 빛기둥 → 보라 가시 폭발 → 주황 별 폭발 → 분홍 가시 고리 (MeursaultRunupVfx)
 			MeursaultRunupVfx.spawn(fx, origin + Vector2(0, -2) + facing * 6.0, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
@@ -1827,10 +1847,10 @@ func attack_mult() -> float:
 
 
 const POISE_CRIT := 1.2  ## 호흡 치명타 피해 배율 (원작 규칙)
-const POISE_CAP := 20
+const POISE_CAP := 99  ## 사용자 지정 (숨고르기 '호흡 40 이상'을 위해 20 → 99)
 
 
-## 호흡 얻기 (위력·횟수 최대 20)
+## 호흡 얻기 (위력·횟수 최대 99)
 ## 충전 횟수 need 소모. 모자라면 패시브 '과충전'(W사 3등급 정리요원 돈키호테가 덱에 있을 때)으로
 ## 최대 체력의 (need x 2)%를 대신 소모해 효과를 낸다. 체력이 그보다 적으면 (쓰러지지 않게) 발동하지 않는다 (게임 오리지널 해석)
 func spend_charge(need: int) -> bool:

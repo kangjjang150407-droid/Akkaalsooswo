@@ -1616,6 +1616,45 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.stagger = 0.0
 	_ok(not bool(rd_enemy[0]) and int(rd_enemy[1]) == 4 and int(rd_enemy[2]) >= 4 and bool(rd_enemy[3]) and is_equal_approx(rd_boss, 7.0), "정신 채찍: 충전 12 → 적 공격, 충전 8 소모(%d 남음), 침잠 %d, 보스 흐트러짐 피해 더하기" % [int(rd_enemy[1]), int(rd_enemy[2])])
 	_ok(bool(rd_self[0]) and int(rd_self[1]) == 1 and int(rd_self[2]) > 0 and bool(rd_self[3]) and bool(rd_self[4]) and bool(rd_self[5]), "정신 채찍: 충전 9(10 미만) → 자신을 공격 (피해 %d, 침잠·흐트러짐), 적은 안 맞음, 충전 8 소모(%d 남음)" % [int(rd_self[2]), int(rd_self[1])])
+	# 남부 시 협회 5과 이스마엘 '숨고르기' (처음부터 거울 상점, 2성)
+	_ok(MirrorShop.catalog([]).has("id_is_south") and MirrorShop.price_of("id_is_south") == 650 and IdentityArt.pose_texture("id_is_south", "strike") != null and Dante.POISE_CAP == 99, "숨고르기: 처음부터 거울 상점 2성 650, 호흡 상한 99")
+	player.clear_status()
+	player.hp = player.max_hp
+	rt.status.clear()
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 36.0
+	player.poise_p = 39
+	player.poise_c = 3
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_is_south"
+	var br_blocked: bool = player.try_card(0) == -1 and player.cards.hand[0] == "id_is_south" and rt.hp == 9999
+	var br_d := Cards.get_def("id_is_south")
+	player.poise_p = 40
+	player.low_breath = false
+	var br_m_full := player.identity_mult(br_d, rt, rt.get_parent())
+	player.low_breath = true
+	var br_m_low := player.identity_mult(br_d, rt, rt.get_parent())
+	player.hp = int(player.max_hp * 0.2)
+	var br_hp0 := player.hp
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_is_south"
+	var br_hits := player.try_card(0)
+	var br_heal := player.last_breath_heal
+	var br_hp1 := player.hp
+	player.poise_p = 40
+	player.hp = player.max_hp
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_is_south"
+	rt.global_position = player.global_position + player.facing * 36.0
+	player.try_card(0)
+	var br_heal_full := player.last_breath_heal
+	player.clear_status()
+	player.hp = player.max_hp
+	rt.hp = 9999
+	rt.global_position = player.global_position + Vector2(600, 600)
+	_ok(br_blocked, "숨고르기: 호흡 39면 쓸 수 없음 (손패에 남음)")
+	_ok(is_equal_approx(br_m_full, 1.0) and is_equal_approx(br_m_low, 3.0) and br_hits >= 1 and br_heal > 0 and br_hp1 > br_hp0 and br_heal_full == 0, "숨고르기: 체력 25%% 미만이면 호흡 40 → 피해 ×%.1f, 준 피해만큼 회복 +%d, 체력이 많으면 ×%.1f·회복 없음" % [br_m_low, br_heal, br_m_full])
 	# 개화 E.G.O::동백 이상 '피를 머금은 향기' (스테이지 4 클리어 후 거울 상점, 3성)
 	_ok(not MirrorShop.catalog([]).has("id_ys_camellia") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_ys_camellia") and MirrorShop.price_of("id_ys_camellia") == 1300 and IdentityArt.pose_texture("id_ys_camellia", "strike") != null, "피를 머금은 향기: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
 	player.clear_status()
@@ -2736,7 +2775,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 23 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 23종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 24 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 24종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

@@ -47,9 +47,9 @@ extends RefCounted
 
 const POSES := ["ready", "strike", "follow", "idle"]
 ## 수감자 기본 몸놀림과 다른 인격 (큰 망치는 휘두른다)
-const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust", "id_ys_camellia": "swing", "id_me_rose": "swing", "id_dq_south": "thrust", "id_dq_w": "swing", "id_is_lccb": "thrust", "id_ro_lccb": "swing", "id_is_slosh": "swing", "id_is_reindeer": "thrust"}
+const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust", "id_ys_camellia": "swing", "id_me_rose": "swing", "id_dq_south": "thrust", "id_dq_w": "swing", "id_is_lccb": "thrust", "id_ro_lccb": "swing", "id_is_slosh": "swing", "id_is_reindeer": "thrust", "id_is_south": "thrust"}
 ## 수감자 기본 캔버스보다 넓게 그리는 인격 (긴 무기). 몸통 중심은 캔버스 가운데.
-const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62), "id_ys_camellia": Vector2i(96, 70), "id_me_rose": Vector2i(96, 66), "id_dq_south": Vector2i(88, 52), "id_dq_w": Vector2i(92, 56), "id_is_lccb": Vector2i(88, 60), "id_ro_lccb": Vector2i(92, 60), "id_is_slosh": Vector2i(96, 64), "id_is_reindeer": Vector2i(96, 66)}
+const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62), "id_ys_camellia": Vector2i(96, 70), "id_me_rose": Vector2i(96, 66), "id_dq_south": Vector2i(88, 52), "id_dq_w": Vector2i(92, 56), "id_is_lccb": Vector2i(88, 60), "id_ro_lccb": Vector2i(92, 60), "id_is_slosh": Vector2i(96, 64), "id_is_reindeer": Vector2i(96, 66), "id_is_south": Vector2i(96, 60)}
 
 
 static func canvas_size(id: String) -> Vector2i:
@@ -138,6 +138,8 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 			_is_slosh(img, ox, oy, pose)
 		"id_is_reindeer":
 			_is_reindeer(img, ox, oy, pose)
+		"id_is_south":
+			_is_south(img, ox, oy, pose)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[ck] = tex
 	return tex
@@ -2526,3 +2528,61 @@ static func _is_reindeer(img: Image, ox: int, oy: int, pose: String) -> void:
 	_arm(img, Vector2(ox + 15, oy + 10), hand, RD_ARMOR, RD_ARMOR, RD_ARMOR_HI)
 	_reindeer_staff(img, hand, dir, 30.0)
 	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, Color("#121010"))
+
+
+# ───────────────── 남부 시 협회 5과 이스마엘 ─────────────────
+# 사용자 제공 일러스트 참고: 흐트러진 아주 긴 주황 머리와 머리띠, 노란 눈, 뺨의 반창고·상처, 버클 끈이 달린 검은 민소매 옷,
+# 상처·핏자국 난 맨팔, 붉은 줄 검은 팔토시·장갑, 검은 바지·장화, 낮게 든 긴 검은 칼. 픽셀은 새로 그림 (게임 오리지널)
+
+static func _is_south(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	var hd := _hand(pose, cx, oy, {"idle": [8, 18, 1.0, 0.45], "ready": [2, 15, -1.0, 0.25], "strike": [15, 12, 1.0, 0.0], "follow": [13, 15, 1.0, 0.3]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	# 아주 긴 흐트러진 주황 머리 (등 뒤로 넓게)
+	for y in 28:
+		var wv := (y / 3) % 3
+		_r(img, ox + 1 - wv - y / 8, oy + 1 + y, 7 + y / 8, 1, LC_HAIR if y % 6 != 4 else LC_HAIR_DK)
+		if y < 20:
+			_r(img, ox + 15, oy + 2 + y, 2 + (y / 5) % 2, 1, LC_HAIR if y % 5 != 2 else LC_HAIR_DK)
+	_px(img, ox - 3, oy + 26, LC_HAIR_HI)
+	_px(img, ox + 1, oy + 12, LC_HAIR_HI)
+	# 검은 장화·바지 (붉은 줄)
+	_r(img, ox + 6, oy + 27, 4, 7, Color("#100e10"))
+	_r(img, ox + 12, oy + 27, 4, 7, Color("#141214"))
+	_r(img, ox + 6, oy + 31, 4, 1, Color("#8a1c20"))
+	_r(img, ox + 6, oy + 19, 4, 9, Color("#18161a"))
+	_r(img, ox + 12, oy + 19, 4, 9, Color("#201e22"))
+	# 검은 민소매 옷 + 버클 끈 둘
+	_r(img, ox + 6, oy + 7, 10, 12, Color("#16141a"))
+	_r(img, ox + 6, oy + 11, 10, 1, Color("#2e2a30"))
+	_r(img, ox + 6, oy + 14, 10, 1, Color("#2e2a30"))
+	_px(img, ox + 12, oy + 11, Color("#b0a8a0"))
+	_px(img, ox + 9, oy + 14, Color("#b0a8a0"))
+	_r(img, ox + 6, oy + 17, 10, 2, Color("#0e0c0e"))
+	_px(img, ox + 10, oy + 17, Color("#8a1c20"))
+	# 왼팔: 맨살(상처·핏자국) + 붉은 줄 검은 팔토시
+	_r(img, ox + 4, oy + 8, 2, 5, RM_SKIN)
+	_px(img, ox + 4, oy + 9, Color("#a83030"))
+	_px(img, ox + 5, oy + 11, Color("#c86a5a"))
+	_r(img, ox + 4, oy + 13, 2, 5, Color("#141216"))
+	_px(img, ox + 4, oy + 13, Color("#8a1c20"))
+	# 얼굴 (노란 눈, 뺨 반창고와 상처)
+	_r(img, ox + 8, oy + 1, 6, 6, RM_SKIN)
+	_px(img, ox + 9, oy + 3, Color("#c8a020"))
+	_px(img, ox + 12, oy + 3, Color("#c8a020"))
+	_r(img, ox + 12, oy + 5, 2, 1, Color("#e8d0b0"))
+	_px(img, ox + 9, oy + 5, Color("#b84a40"))
+	# 앞머리·옆머리 + 머리띠
+	_r(img, ox + 6, oy - 3, 10, 4, LC_HAIR)
+	_r(img, ox + 6, oy + 1, 2, 9, LC_HAIR)
+	_r(img, ox + 14, oy + 1, 2, 7, LC_HAIR)
+	_px(img, ox + 9, oy + 1, LC_HAIR)
+	_px(img, ox + 12, oy + 1, LC_HAIR_DK)
+	_px(img, ox + 5, oy - 2, LC_HAIR)
+	_px(img, ox + 16, oy - 1, LC_HAIR)
+	_r(img, ox + 7, oy - 3, 8, 1, Color("#4a3428"))
+	# 오른팔 (맨살 → 붉은 줄 팔토시) + 긴 검은 칼
+	_arm(img, Vector2(ox + 15, oy + 9), hand, RM_SKIN, Color("#141216"), Color("#8a1c20"))
+	_assoc_sword(img, hand, dir, 34.0, pose != "idle")
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, Color("#121014"))
