@@ -308,6 +308,14 @@ static func item_icon(id: String) -> ImageTexture:
 							var ch := row[x]
 							if pal.has(ch):
 								_px(img, o.x + x, o.y + y, pal[ch])
+			"frozen_cry":  # 얼어붙은 아우성: 검은 외곽선의 뾰족뾰족한 얼음 덩어리, 흰·하늘·푸른 결 (사용자 제공 아이콘 참고해 새로 그림)
+				var pal := {"O": Color("#101420"), "W": Color("#e8f6ff"), "L": Color("#8ad0f0"), "B": Color("#3a8ad0"), "N": Color("#1e4a8a")}
+				var ice := ["     O      ", " O  OWO  O  ", " OOOWLWOOW O", "OWLWLBLWLWO ", " OLWBLWBLO  ", "OWBLNBLBLWO ", " OLBNLBNBLO ", "OWLNBNLNBLO ", " ONBLNBLNO  ", "  OBNOBNBO  ", "  O NO ONO  ", "     O   O  "]
+				for y in ice.size():
+					var row: String = ice[y]
+					for x in row.length():
+						if pal.has(row[x]):
+							_px(img, x, y, pal[row[x]])
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)

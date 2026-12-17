@@ -1308,6 +1308,22 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(is_equal_approx(float(hs_off[0]), 1.0) and is_equal_approx(float(hs_off[1]), 1.0) and is_equal_approx(player.relic_taken_mult(), 0.9) and is_equal_approx(player.relic_atk_mult(), 1.1) and ItemDB.item_type("haunted_shoes") == "relic" and PlaceholderArt.item_icon("haunted_shoes") != null, "귀신 들린 신발: 가방에 있으면 받는 피해 ×0.9, 주는 피해 ×1.1")
 	_ok(str(main.STAGE_ITEM_REWARDS.get("2-11", "")) == "haunted_shoes", "귀신 들린 신발: 스테이지 2-11 클리어 보상")
 	player.inventory.remove("haunted_shoes", 1)
+	# 얼어붙은 아우성 (사용자 지정 획득 장비): 2-12 클리어, 가방에 있으면 적에게 맞을 때 그 적에게 침잠 위력 3
+	player.inventory.remove("frozen_cry", player.inventory.count_of("frozen_cry"))
+	rt.status.clear()
+	player._invuln_t = 0.0
+	player.hp = player.max_hp
+	rt.deal_damage(player, 1)
+	var fc_off := rt.status_potency("sinking")
+	player.pick_up("frozen_cry", 1)
+	player._invuln_t = 0.0
+	rt.deal_damage(player, 1)
+	var fc_on := rt.status_potency("sinking")
+	player.inventory.remove("frozen_cry", 1)
+	rt.status.clear()
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	_ok(fc_off == 0 and fc_on == 3 and ItemDB.item_type("frozen_cry") == "relic" and PlaceholderArt.item_icon("frozen_cry") != null and str(main.STAGE_ITEM_REWARDS.get("2-12", "")) == "frozen_cry", "얼어붙은 아우성: 2-12 클리어 보상, 가방에 있으면 단테를 때린 적에게 침잠 %d (없으면 %d)" % [fc_on, fc_off])
 	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 처음부터 거울 상점 2성 650")
 	player.poise_p = 0

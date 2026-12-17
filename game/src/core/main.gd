@@ -285,8 +285,8 @@ func _on_challenge_event(flag: String) -> void:
 		stage_flags[flag] = true
 
 
-## 작은 스테이지 클리어 보상 획득 장비 (사용자 지정: 귀신 들린 신발 = 2-11 클리어)
-const STAGE_ITEM_REWARDS := {"2-11": "haunted_shoes"}
+## 작은 스테이지 클리어 보상 획득 장비 (사용자 지정: 귀신 들린 신발 = 2-11, 얼어붙은 아우성 = 2-12 클리어)
+const STAGE_ITEM_REWARDS := {"2-11": "haunted_shoes", "2-12": "frozen_cry"}
 
 
 ## 이 스테이지 클리어 보상 획득 장비를 준다 (이미 가방에 있으면 다시 주지 않음, 게임 오리지널)

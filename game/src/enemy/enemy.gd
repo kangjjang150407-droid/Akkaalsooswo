@@ -86,6 +86,7 @@ const NAIL_CAP := 99
 const NAIL_COLOR := Color("#b8b4bc")
 var nail := 0
 ## 구더기 (갇힌 구더기, 사용자 지정): 출혈을 거는 공격에 맞으면 +3, 수치가 5 이상이면 그 수치만큼 출혈 횟수로 바뀌고 사라진다
+const FROZEN_CRY_SINKING := 3  ## 얼어붙은 아우성 (사용자 지정): 단테가 맞으면 때린 적에게 침잠 위력 3
 const MAGGOT_ADD := 3
 const MAGGOT_CONVERT := 5
 const MAGGOT_COLOR := Color("#e8d070")
@@ -534,6 +535,8 @@ func deal_damage(target: Node, base: int) -> bool:
 	var hit: bool = target.take_damage(dmg, ((target as Node2D).global_position - global_position).normalized())
 	if not hit:
 		return false
+	if _player_holds("frozen_cry") and target == _target():  # 얼어붙은 아우성: 단테를 때린 적에게 침잠 3
+		apply_status("sinking", FROZEN_CRY_SINKING)
 	if target.has_signal("challenge_event"):  # 도전 보상 기록 (예: 흑단여왕의 사과에게 맞음)
 		target.emit_signal("challenge_event", "hit_by_" + key)
 	if extra:
