@@ -698,6 +698,8 @@ func try_card(i: int) -> int:
 					DamageNumber.spawn(fx, global_position + Vector2(0, -60), "피해량 +%d%%" % int(round(float(kb[0]) * 100.0)), Color("#ff9a3a"))
 				rio_up = float(kb[0])
 				rio_t = float(kb[1])
+			if d.has("timed_vuln") and en.is_alive():  # 뮬리네: 맞은 적은 5초간 받는 피해 +10%
+				en.add_seven_vuln(float(d["timed_vuln"][0]), float(d["timed_vuln"][1]))
 			if d.has("stagger_ratio") and en.is_alive():  # 정신 채찍: 피해의 100%만큼 흐트러짐 피해
 				en.add_stagger(float(dealt) * float(d["stagger_ratio"]))
 			if d.has("stagger_extra") and was_staggered and en.is_alive():  # 한탕 해볼까: 흐트러진 대상에게 피해의 25% 추가 피해
@@ -896,6 +898,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			IshmaelBreathVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]), low_breath)
 		"id_is_rio":  # 이문정주: 주먹에 모이는 세로 불꽃 → 흙먼지와 큰 노란 불꽃 폭발 → 팔꿈치 연타 주황 불꽃·불티 → 불타는 주먹 혜성 → 가로 불기둥 + 세로 불꽃 기둥 (IshmaelRioVfx)
 			IshmaelRioVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_ys_seven":  # 뮬리네: 잔상 돌진 → 각진 흰·청록 베기선 → 청록 실루엣 돌진·주황 폭발 → 청록 X자 베기 연타·초승달 → 바닥에 빛나는 '7' 표식 → 뒤로 큰 각진 흰 호 (YiSangMoulinetVfx)
+			YiSangMoulinetVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_me_rose":  # 마무리 가속: 흙먼지 돌진 → 분홍 초승달·흰 빛기둥 → 보라 가시 폭발 → 주황 별 폭발 → 분홍 가시 고리 (MeursaultRunupVfx)
 			MeursaultRunupVfx.spawn(fx, origin + Vector2(0, -2) + facing * 6.0, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)

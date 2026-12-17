@@ -47,9 +47,9 @@ extends RefCounted
 
 const POSES := ["ready", "strike", "follow", "idle"]
 ## 수감자 기본 몸놀림과 다른 인격 (큰 망치는 휘두른다)
-const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust", "id_ys_camellia": "swing", "id_me_rose": "swing", "id_dq_south": "thrust", "id_dq_w": "swing", "id_is_lccb": "thrust", "id_ro_lccb": "swing", "id_is_slosh": "swing", "id_is_reindeer": "thrust", "id_is_south": "thrust", "id_is_rio": "thrust"}
+const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust", "id_ys_camellia": "swing", "id_me_rose": "swing", "id_dq_south": "thrust", "id_dq_w": "swing", "id_is_lccb": "thrust", "id_ro_lccb": "swing", "id_is_slosh": "swing", "id_is_reindeer": "thrust", "id_is_south": "thrust", "id_is_rio": "thrust", "id_ys_seven": "swing"}
 ## 수감자 기본 캔버스보다 넓게 그리는 인격 (긴 무기). 몸통 중심은 캔버스 가운데.
-const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62), "id_ys_camellia": Vector2i(96, 70), "id_me_rose": Vector2i(96, 66), "id_dq_south": Vector2i(88, 52), "id_dq_w": Vector2i(92, 56), "id_is_lccb": Vector2i(88, 60), "id_ro_lccb": Vector2i(92, 60), "id_is_slosh": Vector2i(96, 64), "id_is_reindeer": Vector2i(96, 66), "id_is_south": Vector2i(96, 60), "id_is_rio": Vector2i(88, 60)}
+const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62), "id_ys_camellia": Vector2i(96, 70), "id_me_rose": Vector2i(96, 66), "id_dq_south": Vector2i(88, 52), "id_dq_w": Vector2i(92, 56), "id_is_lccb": Vector2i(88, 60), "id_ro_lccb": Vector2i(92, 60), "id_is_slosh": Vector2i(96, 64), "id_is_reindeer": Vector2i(96, 66), "id_is_south": Vector2i(96, 60), "id_is_rio": Vector2i(88, 60), "id_ys_seven": Vector2i(96, 60)}
 
 
 static func canvas_size(id: String) -> Vector2i:
@@ -142,6 +142,8 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 			_is_south(img, ox, oy, pose)
 		"id_is_rio":
 			_is_rio(img, ox, oy, pose)
+		"id_ys_seven":
+			_ys_seven(img, ox, oy, pose)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[ck] = tex
 	return tex
@@ -2653,3 +2655,86 @@ static func _is_rio(img: Image, ox: int, oy: int, pose: String) -> void:
 	_arm(img, Vector2(ox + 16, oy + 10), hand, RIO_JACKET, RIO_JACKET, RIO_JACKET_HI)
 	_r(img, int(hand.x) - 1, int(hand.y) - 1, 3, 3, RM_SKIN)
 	_px(img, int(hand.x) - 1, int(hand.y) + 1, Color("#c8a090"))
+
+
+# ───────────────── 남부 세븐 협회 6과 이상 ─────────────────
+# 사용자 제공 일러스트 참고: 덥수룩한 검은 머리, 창백한 얼굴과 회색 눈, 진녹색 재킷, 갈색 조끼(단추), 흰 셔츠와 금빛 배지,
+# 검은 허리띠·바지·장화, 금빛 날밑의 긴 은빛 장검, 허리에 찬 검은 칼집. 픽셀은 새로 그림 (게임 오리지널)
+
+const SV_HAIR := Color("#141618")
+const SV_HAIR_HI := Color("#2e3236")
+const SV_SKIN := Color("#f2ece6")
+const SV_JACKET := Color("#1e4a3c")
+const SV_JACKET_HI := Color("#2e6452")
+const SV_VEST := Color("#3a2a22")
+const SV_GOLD := Color("#d8b048")
+
+
+## 금빛 날밑의 은빛 장검 (손잡이 → 끝)
+static func _seven_sword(img: Image, hand: Vector2, dir: Vector2, length: float) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	_ln(img, hand - dir * 4.0, hand, Color("#1a1a1e"))
+	_ln(img, hand + perp * 3.0, hand - perp * 3.0, SV_GOLD)
+	_px(img, int(round(hand.x + perp.x * 3.0)), int(round(hand.y + perp.y * 3.0)), Color("#fff0b0"))
+	var t := 1.0
+	while t <= length:
+		var p := hand + dir * t
+		_px(img, int(round(p.x)), int(round(p.y)), Color("#c8ccd4"))
+		_px(img, int(round(p.x + perp.x)), int(round(p.y + perp.y)), Color("#8a8e98"))
+		t += 0.5
+	var tip := hand + dir * (length + 1.0)
+	_px(img, int(round(tip.x)), int(round(tip.y)), Color("#f0f4ff"))
+
+
+static func _ys_seven(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	var hd := _hand(pose, cx, oy, {"idle": [6, 18, 0.75, 0.66], "ready": [13, 4, 0.2, -1.0], "strike": [14, 13, 1.0, 0.15], "follow": [9, 18, 0.7, 0.72]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	# 허리의 검은 칼집 (뒤로 비스듬히)
+	_ln(img, Vector2(ox + 15, oy + 17), Vector2(ox - 6, oy + 24), Color("#121214"))
+	_ln(img, Vector2(ox + 15, oy + 18), Vector2(ox - 6, oy + 25), Color("#24242a"))
+	_px(img, ox + 14, oy + 17, SV_GOLD)
+	# 검은 장화·바지
+	_r(img, ox + 6, oy + 27, 4, 7, Color("#0e0e10"))
+	_r(img, ox + 12, oy + 27, 4, 7, Color("#141416"))
+	_r(img, ox + 6, oy + 19, 4, 9, Color("#18181c"))
+	_r(img, ox + 12, oy + 19, 4, 9, Color("#202024"))
+	# 진녹색 재킷 + 갈색 조끼 + 흰 셔츠 + 금빛 배지
+	_r(img, ox + 5, oy + 7, 12, 13, SV_JACKET)
+	_r(img, ox + 8, oy + 7, 6, 11, SV_VEST)
+	_r(img, ox + 10, oy + 7, 2, 3, Color("#f0ece4"))
+	_px(img, ox + 10, oy + 12, Color("#1a1410"))
+	_px(img, ox + 10, oy + 14, Color("#1a1410"))
+	_px(img, ox + 13, oy + 9, SV_GOLD)
+	_px(img, ox + 13, oy + 10, SV_GOLD)
+	_r(img, ox + 6, oy + 17, 10, 2, Color("#0e0c0c"))
+	_px(img, ox + 9, oy + 17, Color("#8a8e98"))
+	_r(img, ox + 4, oy + 7, 2, 3, SV_JACKET_HI)
+	_r(img, ox + 16, oy + 7, 2, 3, SV_JACKET_HI)
+	_r(img, ox + 5, oy + 18, 2, 2, SV_JACKET)  # 재킷 자락
+	_r(img, ox + 15, oy + 18, 2, 2, SV_JACKET)
+	# 왼팔 (녹색 소매)
+	_r(img, ox + 4, oy + 10, 2, 8, SV_JACKET)
+	_px(img, ox + 4, oy + 18, SV_SKIN)
+	# 얼굴 (창백, 회색 눈, 처진 눈매)
+	_r(img, ox + 8, oy + 1, 6, 6, SV_SKIN)
+	_r(img, ox + 9, oy + 4, 1, 1, Color("#6a6e78"))
+	_r(img, ox + 12, oy + 4, 1, 1, Color("#6a6e78"))
+	_px(img, ox + 9, oy + 3, Color("#3a3e46"))
+	_px(img, ox + 12, oy + 3, Color("#3a3e46"))
+	# 덥수룩한 검은 머리 (앞머리가 눈 위까지)
+	_r(img, ox + 6, oy - 3, 10, 5, SV_HAIR)
+	_r(img, ox + 6, oy + 2, 2, 5, SV_HAIR)
+	_r(img, ox + 14, oy + 2, 2, 5, SV_HAIR)
+	_px(img, ox + 9, oy + 2, SV_HAIR)
+	_px(img, ox + 11, oy + 2, SV_HAIR)
+	_px(img, ox + 13, oy + 2, SV_HAIR)
+	_px(img, ox + 5, oy - 1, SV_HAIR)
+	_px(img, ox + 16, oy, SV_HAIR)
+	_px(img, ox + 8, oy - 2, SV_HAIR_HI)
+	_px(img, ox + 12, oy - 3, SV_HAIR_HI)
+	# 오른팔 (녹색 소매) + 장검
+	_arm(img, Vector2(ox + 16, oy + 10), hand, SV_JACKET, SV_JACKET, SV_JACKET_HI)
+	_seven_sword(img, hand, dir, 30.0)
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, SV_SKIN)

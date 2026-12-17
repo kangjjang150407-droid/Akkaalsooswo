@@ -109,6 +109,8 @@ var match_c := 0
 var _match_frame := -1
 var match_vuln := 0.0    ## 4번째 성냥불(로쟈): 화상을 거는 카드로 받는 피해 증가
 var match_vuln_t := 0.0
+var seven_vuln := 0.0     ## 뮬리네(세븐 협회 이상): 잠깐 받는 피해 증가 (겹치지 않음)
+var seven_vuln_t := 0.0
 var last_match_burst := 0  ## 마지막 4번째 성냥불 폭발 피해 (테스트용)
 var _nail_t := 0.0
 
@@ -263,6 +265,7 @@ func _physics_process(delta: float) -> void:
 	crow_t = maxf(0.0, crow_t - delta)
 	sun_weaken_t = maxf(0.0, sun_weaken_t - delta)
 	match_vuln_t = maxf(0.0, match_vuln_t - delta)
+	seven_vuln_t = maxf(0.0, seven_vuln_t - delta)
 	_hurt_inflict_cd = maxf(0.0, _hurt_inflict_cd - delta)
 	_mimic_cd = maxf(0.0, _mimic_cd - delta)
 	if sack_t > 0.0:
@@ -784,6 +787,8 @@ func damage_taken_mult() -> float:
 		m *= STAGGER_TAKEN
 	if crow_t > 0.0:
 		m *= 1.0 + crow_expose
+	if seven_vuln_t > 0.0:  # 뮬리네: 5초간 받는 피해 +10%
+		m *= 1.0 + seven_vuln
 	return m
 
 
@@ -959,6 +964,12 @@ func add_match(potency: int, count: int) -> void:
 
 
 ## 4번째 성냥불(로쟈): 화상을 거는 카드로 받는 피해 증가 (다시 맞으면 갱신)
+func add_seven_vuln(v: float, t: float) -> void:
+	seven_vuln = maxf(seven_vuln if seven_vuln_t > 0.0 else 0.0, v)
+	seven_vuln_t = t
+
+
+## 4번째 성냥불(로쟈): 화상을 거는 카드로 받는 피해 증가 (다시 맞으면 갱신)
 func add_match_vuln(v: float, t: float) -> void:
 	match_vuln = maxf(match_vuln if match_vuln_t > 0.0 else 0.0, v)
 	match_vuln_t = t
@@ -967,7 +978,7 @@ func add_match_vuln(v: float, t: float) -> void:
 ## 걸려 있는 부정적인 효과 수 (화상·출혈·파열·침잠·진동·4번째 성냥불·못·오감도·피해량 감소·시체자루·작살·사슬, 종류마다 1)
 func negative_count() -> int:
 	var c := status.size()
-	for on: bool in [match_c > 0, nail > 0, crow_t > 0.0, sun_weaken_t > 0.0, sack_t > 0.0, harpoon_t > 0.0, chain_t > 0.0, match_vuln_t > 0.0]:
+	for on: bool in [match_c > 0, nail > 0, crow_t > 0.0, sun_weaken_t > 0.0, sack_t > 0.0, harpoon_t > 0.0, chain_t > 0.0, match_vuln_t > 0.0, seven_vuln_t > 0.0]:
 		if on:
 			c += 1
 	return c

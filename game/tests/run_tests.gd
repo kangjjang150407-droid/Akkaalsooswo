@@ -1695,6 +1695,28 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.rio_t = 0.0
 	_ok(is_equal_approx(rio_m5, 1.0) and is_equal_approx(rio_m6, 1.5) and rio_burn >= 3 and rio_no_buff, "이문정주: 화상 6·횟수 6 이상이면 피해 ×%.1f (횟수 5면 ×%.1f), 적중 시 화상 %d, 안 죽으면 강화 없음" % [rio_m6, rio_m5, rio_burn])
 	_ok(rio_stag and is_equal_approx(float(rio_buff[0]), 10.0) and is_equal_approx(float(rio_buff[1]), 1.1), "이문정주: 이 공격으로 대상이 흐트러지면 10초간 피해 ×%.2f (%.1f초)" % [float(rio_buff[1]), float(rio_buff[0])])
+	# 남부 세븐 협회 6과 이상 '뮬리네' (처음부터 거울 상점, 2성)
+	_ok(MirrorShop.catalog([]).has("id_ys_seven") and MirrorShop.price_of("id_ys_seven") == 650 and IdentityArt.pose_texture("id_ys_seven", "strike") != null, "뮬리네: 처음부터 거울 상점 2성 650")
+	rt.status.clear()
+	rt.seven_vuln = 0.0
+	rt.seven_vuln_t = 0.0
+	var sv_m0 := rt.damage_taken_mult()
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ys_seven"
+	var sv_hits := player.try_card(0)
+	var sv_rup := rt.status_potency("rupture")
+	var sv_t := rt.seven_vuln_t
+	var sv_ratio := rt.damage_taken_mult() / sv_m0
+	rt.seven_vuln_t = 0.0
+	rt.seven_vuln = 0.0
+	var sv_m_end := rt.damage_taken_mult()
+	rt.status.clear()
+	rt.hp = 9999
+	rt.global_position = player.global_position + Vector2(600, 600)
+	_ok(sv_hits >= 1 and sv_rup >= 1 and is_equal_approx(sv_t, 5.0) and is_equal_approx(sv_ratio, 1.1) and is_equal_approx(sv_m_end, sv_m0), "뮬리네: 적중 시 파열 %d, 5초간 받는 피해 ×%.2f, 끝나면 원래대로" % [sv_rup, sv_ratio])
 	# 개화 E.G.O::동백 이상 '피를 머금은 향기' (스테이지 4 클리어 후 거울 상점, 3성)
 	_ok(not MirrorShop.catalog([]).has("id_ys_camellia") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_ys_camellia") and MirrorShop.price_of("id_ys_camellia") == 1300 and IdentityArt.pose_texture("id_ys_camellia", "strike") != null, "피를 머금은 향기: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
 	player.clear_status()
@@ -2815,7 +2837,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 25 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 25종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 26 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 26종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득
