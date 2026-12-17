@@ -1972,7 +1972,10 @@ func use_item(id: String) -> bool:
 
 
 func pick_up(id: String, count: int) -> int:
+	var had_relic := inventory.has_relic(id)
 	var left := inventory.add(id, count)
+	if not had_relic and inventory.has_relic(id):  # 획득 장비: 얻는 순간 효과 발동
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -56), "%s 획득!" % ItemDB.display_name(id), Color("#d08aff"))
 	if left < count:
 		item_picked.emit(id, count - left)
 		GameAudio.play("pickup", 0.03)

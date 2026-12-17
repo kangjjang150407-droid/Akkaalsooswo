@@ -119,6 +119,7 @@ var _alert: Label
 ## 보호막 (여우비: 1600 으로 시작, 사용자 지정). 체력보다 먼저 깎이고 다시 차오르지 않는다 (게임 오리지널 처리).
 var shield := 0
 var shield_max := 0
+var last_brooch_shield := 0  ## 테스트용: 흑단 브로치로 파열이 보호막에 준 피해
 
 
 ## 보호막이 먼저 받아내고 남은 피해를 돌려준다
@@ -222,6 +223,12 @@ func is_alive() -> bool:
 
 func _target() -> Node2D:
 	return get_tree().get_first_node_in_group("player") as Node2D
+
+
+## 단테 가방에 이 획득 장비가 있는지 (흑단 브로치: 가방에 있으면 효과)
+func _player_holds(id: String) -> bool:
+	var p := _target() as Dante
+	return p != null and p.inventory != null and p.inventory.has_relic(id)
 
 
 func _hazard_parent() -> Node:
@@ -877,6 +884,8 @@ func apply_status(kind: String, potency: int, count: int = 0) -> void:
 		_burn_t = BURN_TICK
 	if kind == "burn":
 		match_on_burn_attack()
+	if kind == "rupture" and _player_holds("ebony_brooch"):  # 흑단 브로치: 파열 부여량 +1
+		potency += 1
 	var st: Dictionary = status.get(kind, {"potency": 0, "count": 0})
 	st["potency"] = mini(99, int(st["potency"]) + potency)
 	st["count"] = mini(99, int(st["count"]) + count) if count > 0 else maxi(1, int(st["count"]))
@@ -1022,6 +1031,12 @@ func _trigger_status(kind: String) -> void:
 	if int(st["count"]) <= 0:
 		status.erase(kind)
 	queue_redraw()
+	if kind == "rupture" and shield > 0 and _player_holds("ebony_brooch"):  # 흑단 브로치: 보호막에 파열로 주는 피해 +100%
+		var used := mini(shield, dmg * 2)
+		_absorb(used)
+		last_brooch_shield = used
+		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-5, 5), -30), "보호막 -%d" % used, Color("#8ad8ff"))
+		dmg = maxi(0, dmg - ceili(used / 2.0))
 	_trigger_status_dmg(dmg, STATUS_COLORS[kind])
 
 
@@ -1252,6 +1267,8 @@ func _die(silent: bool = false) -> void:
 		for row: Array in table:
 			if rng.randf() <= float(row[3]):
 				LootDrop.spawn(parent, global_position, row[0], rng.randi_range(int(row[1]), int(row[2])), rng)
+		if def.has("unique_drop") and not _player_holds(str(def["unique_drop"])):  # 흑단 브로치: 아직 없으면 떨어뜨림
+			LootDrop.spawn(parent, global_position, str(def["unique_drop"]), 1, rng)
 	# 종말 달력이 죽으면 종말 토우도 함께 죽는다
 	for m: Enemy in minions:
 		if is_instance_valid(m) and m.is_alive():

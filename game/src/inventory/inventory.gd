@@ -186,6 +186,9 @@ func load_dict(d: Dictionary) -> void:
 ## 장착 중인 장비: "weapon"/"armor" → {"id", "lv"(강화), "dur"(내구도)} 또는 null.
 ## 가방과 함께 to_dict 로 저장되므로 체크포인트에도 같이 남는다.
 var equipment := {"weapon": null, "armor": null}
+## 획득 장비 (흑단 브로치 등): 가방에 있으면 효과가 켜진다 (사용자 지정)
+func has_relic(id: String) -> bool:
+	return count_of(id) > 0
 
 ## E.G.O 장착 칸 (최대 3, 빈 칸은 ""). 가방에서 장착·해제한다. 가방과 함께 저장된다.
 var ego_equipped: Array = Ego.default_equipped()

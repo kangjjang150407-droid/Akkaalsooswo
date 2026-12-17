@@ -89,6 +89,15 @@
       "durability": 100,
       "description": "고철 판을 덧댄 코트. 받는 피해 -4.",
       "lore_status": "original"
+    },
+    {
+      "id": "ebony_brooch",
+      "name": "흑단 브로치",
+      "type": "relic",
+      "stack": 1,
+      "description": "흑단여왕의 사과를 쓰러뜨리고 얻은 브로치. 가방에 있으면: 파열 부여량 +1, 보호막에 파열로 주는 피해 +100%.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 아이템(이름·얻는 법·능력). 원작 확인 안 됨"
     }
   ]
 }

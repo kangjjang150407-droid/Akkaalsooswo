@@ -261,6 +261,26 @@ static func item_icon(id: String) -> ImageTexture:
 				_rect(img, 3, 3, 3, 3, Color("#8a8f96"))
 				_rect(img, 6, 7, 3, 3, Color("#8a8f96"))
 				_rect(img, 5, 1, 2, 4, Color("#3a2a1a"))
+			"ebony_brooch":  # 흑단 브로치: 비스듬한 흰 톱니 테 + 검은 외곽선 + 보라 보석 + 아래 흰 고리 (사용자 제공 아이콘 참고해 새로 그림)
+				var ol := Color("#121014")
+				var wh := Color("#ece4d8")
+				var pu := Color("#8a2aa0")
+				for y in range(1, 10):
+					for x in range(1, 11):
+						if absf((x - 5.5) * 0.8 + (y - 5.0) * 0.6) < 4.6 and absf((y - 5.0) * 0.8 - (x - 5.5) * 0.6) < 3.6:
+							_px(img, x, y, ol)
+				for y in range(2, 9):
+					for x in range(2, 10):
+						if absf((x - 5.5) * 0.8 + (y - 5.0) * 0.6) < 3.7 and absf((y - 5.0) * 0.8 - (x - 5.5) * 0.6) < 2.7:
+							_px(img, x, y, wh)
+				for y in range(3, 8):
+					for x in range(3, 9):
+						if absf((x - 5.5) * 0.8 + (y - 5.0) * 0.6) < 2.6 and absf((y - 5.0) * 0.8 - (x - 5.5) * 0.6) < 1.7:
+							_px(img, x, y, pu)
+				_px(img, 6, 4, Color("#e8a8f0"))
+				_px(img, 5, 6, Color("#4a1058"))
+				_px(img, 0, 2, wh); _px(img, 11, 3, wh); _px(img, 10, 9, wh); _px(img, 1, 8, wh)
+				_px(img, 3, 10, ol); _px(img, 4, 10, wh); _px(img, 4, 11, ol)
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)

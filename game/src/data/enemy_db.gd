@@ -52,6 +52,7 @@ const DEFS := {
 		"attack": "ebony", "range": 110.0, "hit_range": 0.0, "windup": 0.85, "recover": 1.0,
 		"radius": 11.0, "faction": "abnormality", "defense": 0.5, "boss": true, "knock_resist": 1.0,
 		"inflict": ["rupture", 3, 2],
+		"unique_drop": "ebony_brooch",  # 흑단 브로치 (사용자 지정: 처치 후 전리품). 아직 없으면 반드시 떨어뜨림 (게임 오리지널)
 	},
 	"doom_calendar": {
 		"name": "종말 달력", "art": "doom_calendar", "risk": "HE", "hp": 340, "speed": 12.0, "damage": 0,

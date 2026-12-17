@@ -1245,6 +1245,36 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 		player.inventory.deck["id_dq_w"] = w_deck_had
 	else:
 		player.inventory.deck.erase("id_dq_w")
+	# 흑단 브로치 (사용자 지정 획득 장비): 흑단여왕의 사과 처치 전리품, 얻는 순간 파열 +1·보호막에 파열 피해 +100%
+	player.inventory.remove("ebony_brooch", player.inventory.count_of("ebony_brooch"))
+	var bro_none := not player.inventory.has_relic("ebony_brooch")
+	player.pick_up("ebony_brooch", 1)
+	var bro_got: bool = player.inventory.has_relic("ebony_brooch") and player.inventory.count_of("ebony_brooch") == 1
+	_ok(bro_none and bro_got and PlaceholderArt.item_icon("ebony_brooch") != null and ItemDB.item_type("ebony_brooch") == "relic", "흑단 브로치: 주우면 가방에 들어가고 가방에 있으면 효과")
+	rt.status.clear()
+	rt.apply_status("rupture", 3, 1)
+	var bro_pot := int(rt.status["rupture"]["potency"])
+	rt.status.clear()
+	rt.shield = 100
+	rt.hp = 9999
+	rt.status["rupture"] = {"potency": 10, "count": 2}
+	var bro_hp0 := rt.hp
+	rt._trigger_status("rupture")
+	var bro_sh := 100 - rt.shield
+	var bro_hp_loss := bro_hp0 - rt.hp
+	rt.shield = 5
+	rt.status["rupture"] = {"potency": 10, "count": 2}
+	rt._trigger_status("rupture")
+	var bro_over := bro_hp0 - rt.hp - bro_hp_loss
+	player.inventory.remove("ebony_brooch", 1)
+	rt.status.clear()
+	rt.apply_status("rupture", 3, 1)
+	var bro_pot_off := int(rt.status["rupture"]["potency"])
+	rt.status.clear()
+	rt.shield = 0
+	_ok(bro_pot == 4 and bro_pot_off == 3 and bro_sh == 20 and bro_hp_loss == 0 and rt.shield == 0 and bro_over == 7, "흑단 브로치: 파열 부여 +1 (3→%d, 없으면 %d), 파열 10이 보호막에 20, 보호막 5면 남은 7은 체력으로 (%d·%d·%d)" % [bro_pot, bro_pot_off, bro_sh, bro_hp_loss, bro_over])
+	var bro_drop: bool = EnemyDB.get_def("ebony_apple").get("unique_drop", "") == "ebony_brooch"
+	_ok(bro_drop, "흑단 브로치: 흑단여왕의 사과 처치 전리품")
 	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 처음부터 거울 상점 2성 650")
 	player.poise_p = 0

@@ -291,4 +291,5 @@ static func _type_name(t: String) -> String:
 		"material": return "재료"
 		"consumable": return "소모품"
 		"equipment": return "장비"
+		"relic": return "획득 장비 (가방에 있으면 효과)"
 	return t
