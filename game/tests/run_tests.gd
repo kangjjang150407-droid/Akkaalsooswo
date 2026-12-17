@@ -1197,8 +1197,8 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.status.clear()
 	rt.stagger = 0.0
 	player.charge_c = 0
-	# W사 3등급 정리요원 돈키호테 '공간 절단' (스테이지 4 클리어 후 거울 상점, 3성) + 패시브 과충전
-	_ok(MirrorShop.catalog(["1", "2", "3", "4"]).has("id_dq_w") and not MirrorShop.catalog([]).has("id_dq_w") and MirrorShop.price_of("id_dq_w") == 1300 and IdentityArt.pose_texture("id_dq_w", "strike") != null, "공간 절단: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
+	# W사 3등급 정리요원 돈키호테 '공간 절단' (처음부터 거울 상점, 3성) + 패시브 과충전
+	_ok(MirrorShop.catalog([]).has("id_dq_w") and MirrorShop.price_of("id_dq_w") == 1300 and IdentityArt.pose_texture("id_dq_w", "strike") != null, "공간 절단: 처음부터 거울 상점 3성 1300")
 	var w_d := Cards.get_def("id_dq_w")
 	var w_deck_had := int(player.inventory.deck.get("id_dq_w", 0))
 	player.inventory.deck.erase("id_dq_w")
@@ -1245,8 +1245,8 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 		player.inventory.deck["id_dq_w"] = w_deck_had
 	else:
 		player.inventory.deck.erase("id_dq_w")
-	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (스테이지 4 클리어 후 거울 상점, 2성)
-	_ok(MirrorShop.catalog(["1", "2", "3", "4"]).has("id_dq_south") and not MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 스테이지 4 클리어 뒤 거울 상점 2성 650")
+	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (처음부터 거울 상점, 2성)
+	_ok(MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 처음부터 거울 상점 2성 650")
 	player.poise_p = 0
 	player.poise_c = 0
 	var dq_d := Cards.get_def("id_dq_south")
@@ -1267,7 +1267,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.poise_p = 0
 	player.poise_c = 0
 	rt.global_position = player.global_position + Vector2(600, 600)
-	# 개화 E.G.O::동백 이상 '피를 머금은 향기' (스테이지 4 클리어 후 거울 상점, 2성)
+	# 개화 E.G.O::동백 이상 '피를 머금은 향기' (스테이지 4 클리어 후 거울 상점, 3성)
 	_ok(not MirrorShop.catalog([]).has("id_ys_camellia") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_ys_camellia") and MirrorShop.price_of("id_ys_camellia") == 1300 and IdentityArt.pose_texture("id_ys_camellia", "strike") != null, "피를 머금은 향기: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
 	player.clear_status()
 	rt.hp = 9999
