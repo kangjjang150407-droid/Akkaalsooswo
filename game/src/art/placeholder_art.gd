@@ -316,6 +316,14 @@ static func item_icon(id: String) -> ImageTexture:
 					for x in row.length():
 						if pal.has(row[x]):
 							_px(img, x, y, pal[row[x]])
+			"frost_trace":  # 서릿발 자국: 검은 외곽선의 울퉁불퉁한 검회색 돌, 밝은 회색 서리 결 (사용자 제공 아이콘 참고해 새로 그림)
+				var pal := {"O": Color("#0c0c10"), "D": Color("#2a2a30"), "G": Color("#4a4a52"), "L": Color("#b8b8c0"), "W": Color("#e0e0e8")}
+				var rock := ["  OOOOO     ", " ODGDLGOOO  ", "OGDLWLDGDO  ", "ODGDLGDLGOO ", "OGLDGDLWLDO ", "ODWLDGDLDGO ", " OGDLGLDGLDO", " ODGDWLGDGO ", "  OLDGDLDGO ", "  OODGLDOO  ", "    OOOO    "]
+				for y in rock.size():
+					var row: String = rock[y]
+					for x in row.length():
+						if pal.has(row[x]):
+							_px(img, x, y + 1, pal[row[x]])
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)

@@ -86,6 +86,9 @@ const NAIL_CAP := 99
 const NAIL_COLOR := Color("#b8b4bc")
 var nail := 0
 ## 구더기 (갇힌 구더기, 사용자 지정): 출혈을 거는 공격에 맞으면 +3, 수치가 5 이상이면 그 수치만큼 출혈 횟수로 바뀌고 사라진다
+## 서릿발 자국 (사용자 지정): [침잠 상태인 적의 피해 감소, 피격 시 침잠 위력, 피해를 입히면 침잠 위력]
+const FROST_TRACE := [0.2, 2, 3]
+var _frost_frame := -1
 const FROZEN_CRY_SINKING := 3  ## 얼어붙은 아우성 (사용자 지정): 단테가 맞으면 때린 적에게 침잠 위력 3
 const MAGGOT_ADD := 3
 const MAGGOT_CONVERT := 5
@@ -523,6 +526,9 @@ func deal_damage(target: Node, base: int) -> bool:
 		mult *= 1.0 + floori(int(target.status_potency("bleed")) / int(bs[0])) * float(bs[1])
 	if def.has("curse_tag_dmg") and target.get("curse_tag") != null:  # 마리르: 대상 저주 부적 1당 피해량 +10%
 		mult *= 1.0 + int(target.get("curse_tag")) * float(def["curse_tag_dmg"])
+	var frost := status.has("sinking") and _player_holds("frost_trace")
+	if frost:  # 서릿발 자국: 침잠 상태인 적의 피해 -20%
+		mult *= 1.0 - FROST_TRACE[0]
 	var dmg := int(round(base * mult))
 	var cyc_inf: Array = []
 	if def.has("inflict_cycle"):  # K사 적출직: 방패·진압봉을 번갈아 휘두른다 (맞든 안 맞든 다음 무기로)
@@ -537,6 +543,8 @@ func deal_damage(target: Node, base: int) -> bool:
 		return false
 	if _player_holds("frozen_cry") and target == _target():  # 얼어붙은 아우성: 단테를 때린 적에게 침잠 3
 		apply_status("sinking", FROZEN_CRY_SINKING)
+	if frost and target == _target():  # 서릿발 자국: 침잠 상태인 적이 피해를 입히면 그 적에게 침잠 위력 3
+		apply_status("sinking", int(FROST_TRACE[2]))
 	if target.has_signal("challenge_event"):  # 도전 보상 기록 (예: 흑단여왕의 사과에게 맞음)
 		target.emit_signal("challenge_event", "hit_by_" + key)
 	if extra:
@@ -823,6 +831,9 @@ func _update_visual(to: Vector2, delta: float) -> void:
 func take_hit(amount: int, dir: Vector2) -> void:
 	if state == State.DEAD or state == State.TRANSFORM:
 		return
+	if status.has("sinking") and _frost_frame != Engine.get_process_frames() and _player_holds("frost_trace"):  # 서릿발 자국: 침잠 상태인 적이 맞으면 침잠 위력 2 (공격당 한 번)
+		_frost_frame = Engine.get_process_frames()
+		apply_status("sinking", int(FROST_TRACE[1]))
 	var dmg := maxi(1, int(round(amount * damage_taken_mult())))
 	var shielded := shield > 0
 	hp = maxi(0, hp - _absorb(dmg))

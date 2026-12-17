@@ -605,7 +605,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.inventory.add("cloth_scrap", 20)
 	player.inventory.add("ahn", 500)
 	hud.choose_menu_text("장비 제작")
-	_ok(hud.menu_title() == "장비 제작" and hud.menu_labels().size() == 5, "제작 목록 (%s)" % ", ".join(hud.menu_labels()))
+	_ok(hud.menu_title() == "장비 제작" and hud.menu_labels().size() == 6 and str(hud.menu_labels()[4]).begins_with("서릿발 자국"), "제작 목록 (%s)" % ", ".join(hud.menu_labels()))
 	var daggers := player.inventory.count_of("workshop_dagger")
 	hud.choose_menu_text("공방 단검")
 	_ok(player.inventory.count_of("workshop_dagger") == daggers + 1 and hud.menu_body().begins_with("공방 단검 제작 완료."), "공방 단검 제작")
@@ -1586,6 +1586,49 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.inventory.remove("haunted_shoes", 1)
 	player.status.erase("sinking")
 	_ok(hs_idx >= 0 and hs_got == "haunted_shoes" and hs_again == "" and hs_sink == 3, "귀신 들린 신발: 2-11 클리어로 받음 (두 번은 안 줌), 스테이지 시작 시 침잠 횟수 %d" % hs_sink)
+	# 서릿발 자국: 얼어붙은 아우성 + 귀신 들린 신발을 제작대에서 합성 → 전투 시작 시 자신 침잠 횟수 3, 적 전체 침잠 4·8
+	var ft_inv := player.inventory
+	for rid: String in ["frost_trace", "frozen_cry", "haunted_shoes"]:
+		ft_inv.remove(rid, ft_inv.count_of(rid))
+	var ft_no := Crafting.craft(ft_inv, "frost_trace", 1)
+	ft_inv.add("frozen_cry", 1)
+	ft_inv.add("haunted_shoes", 1)
+	var ft_msg := Crafting.craft(ft_inv, "frost_trace", 1)
+	var ft_crafted := ft_inv.has_relic("frost_trace") and ft_inv.count_of("frozen_cry") == 0 and ft_inv.count_of("haunted_shoes") == 0
+	player.status.erase("sinking")
+	main.start_stage(0)
+	await _frames(2)
+	var ft_self: int = player.status_count("sinking")
+	var ft_all := true
+	var ft_n := 0
+	for en: Node in get_nodes_in_group("enemies"):
+		var fe := en as Enemy
+		ft_n += 1
+		if fe.status_potency("sinking") < 4 or int(fe.status["sinking"]["count"]) < 8:
+			ft_all = false
+	_ok(ft_no.begins_with("재료가 부족") and ft_msg == "서릿발 자국 합성 완료." and ft_crafted, "서릿발 자국: 제작대에서 얼어붙은 아우성 + 귀신 들린 신발 합성")
+	_ok(ft_self == 3 and ft_all and ft_n > 0, "서릿발 자국: 전투 시작 시 자신 침잠 횟수 %d, 적 %d명 모두 침잠 4·횟수 8" % [ft_self, ft_n])
+	var fe0: Enemy = get_nodes_in_group("enemies")[0]
+	var ft_p0 := fe0.status_potency("sinking")
+	fe0.take_hit(1, Vector2.ZERO)
+	fe0.take_hit(1, Vector2.ZERO)  # 같은 공격(같은 프레임)에는 한 번
+	var ft_hit := fe0.status_potency("sinking") - ft_p0
+	player._invuln_t = 0.0
+	player.hp = player.max_hp
+	var ft_hp0 := player.hp
+	var ft_p1 := fe0.status_potency("sinking")
+	fe0.deal_damage(player, 50)
+	var ft_dealt := ft_hp0 - player.hp
+	var ft_deal_sink := fe0.status_potency("sinking") - ft_p1
+	fe0.status.erase("sinking")
+	player._invuln_t = 0.0
+	player.hp = player.max_hp
+	fe0.deal_damage(player, 50)
+	var ft_dealt_plain := player.max_hp - player.hp
+	player.hp = player.max_hp
+	ft_inv.remove("frost_trace", 1)
+	player.status.erase("sinking")
+	_ok(ft_hit == 2 and ft_deal_sink == 3 and ft_dealt < ft_dealt_plain, "서릿발 자국: 침잠 상태인 적은 맞으면 침잠 +%d, 피해를 입히면 침잠 +%d, 주는 피해 감소 (%d < %d)" % [ft_hit, ft_deal_sink, ft_dealt, ft_dealt_plain])
 	# 전투: 손패와 빛
 	main.start_stage(0)
 	await _frames(3)

@@ -300,6 +300,17 @@ func grant_stage_items() -> String:
 	return id
 
 
+## 서릿발 자국 (가방에 있으면): 전투 시작 시 자신이 침잠 횟수 3, 적 전체에게 침잠 위력 4·횟수 8
+func frost_trace_start() -> void:
+	if not player.inventory.has_relic("frost_trace"):
+		return
+	player.add_status_count("sinking", 3)
+	for en: Node in get_tree().get_nodes_in_group("enemies"):
+		var e := en as Enemy
+		if e != null and e.is_alive():
+			e.apply_status("sinking", 4, 8)
+
+
 ## 이번 스테이지 도전 보상 E.G.O 를 준다 (얻은 id 목록)
 func grant_challenges() -> Array:
 	return Ego.challenge_rewards(stage_id(), stage_flags).filter(func(eid: String) -> bool: return player.inventory.grant_ego(eid))
@@ -349,6 +360,7 @@ func _spawn_fight(st: Dictionary, rebuild: bool) -> void:
 			_register(e)
 			world.add_child(e)
 			total += 1
+	frost_trace_start()
 	GameAudio.music_for_theme(st["theme"])
 	hud.area_name = st["short"]
 	hud.stage_label = st["id"]

@@ -14,8 +14,10 @@ const RECIPES := {
 	"cloth_vest": {"cost": {"cloth_scrap": 5, "ahn": 30}, "tier": 1},
 	"workshop_sword": {"cost": {"scrap_metal": 8, "cloth_scrap": 2, "ahn": 80}, "tier": 2},
 	"patched_coat": {"cost": {"cloth_scrap": 6, "scrap_metal": 4, "ahn": 80}, "tier": 2},
+	# 서릿발 자국 (사용자 지정 합성: 얼어붙은 아우성 + 귀신 들린 신발)
+	"frost_trace": {"cost": {"frozen_cry": 1, "haunted_shoes": 1}, "tier": 1},
 }
-const RECIPE_ORDER := ["workshop_dagger", "cloth_vest", "workshop_sword", "patched_coat"]
+const RECIPE_ORDER := ["workshop_dagger", "cloth_vest", "workshop_sword", "patched_coat", "frost_trace"]
 
 
 static func cost_text(cost: Dictionary) -> String:
@@ -48,6 +50,10 @@ static func craft(inv: Inventory, id: String, tier: int) -> String:
 	var cost: Dictionary = RECIPES[id]["cost"]
 	if not has_cost(inv, cost):
 		return "재료가 부족합니다. (%s)" % cost_text(cost)
+	if ItemDB.item_type(id) == "relic":  # 획득 장비 합성: 재료를 쓰고 가방에 넣는다 (재료 칸이 비므로 가방이 가득 차도 된다)
+		_pay(inv, cost)
+		inv.add(id, 1)
+		return "%s 합성 완료." % ItemDB.display_name(id)
 	if inv.used_slots() >= inv.size:
 		return "가방이 가득 찼습니다."
 	_pay(inv, cost)
