@@ -77,6 +77,7 @@ const DEFS := {
 		"attack": "lunge", "range": 70.0, "hit_range": 20.0, "windup": 0.6, "recover": 0.9,
 		"radius": 10.0, "faction": "abnormality", "boss": true, "knock_resist": 0.8, "lifesteal": true,
 		"inflict": ["bleed", 3, 3],
+		"unique_drop": "trapped_maggots",  # 갇힌 구더기 (사용자 지정: 처치 시 획득). 가방에 없으면 반드시 떨어뜨림 (게임 오리지널)
 	},
 	# ───────────── 스테이지 2 (사용자 지정 이름·구성·능력, 수치는 게임 오리지널 임시값) ─────────────
 	# self_dmg_up: 적중마다 자기 피해량 +비율 / ally_dmg_up: 적중마다 아군 피해량 +비율

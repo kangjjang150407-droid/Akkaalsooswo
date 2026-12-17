@@ -1275,6 +1275,32 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(bro_pot == 4 and bro_pot_off == 3 and bro_sh == 20 and bro_hp_loss == 0 and rt.shield == 0 and bro_over == 7, "흑단 브로치: 파열 부여 +1 (3→%d, 없으면 %d), 파열 10이 보호막에 20, 보호막 5면 남은 7은 체력으로 (%d·%d·%d)" % [bro_pot, bro_pot_off, bro_sh, bro_hp_loss, bro_over])
 	var bro_drop: bool = EnemyDB.get_def("ebony_apple").get("unique_drop", "") == "ebony_brooch"
 	_ok(bro_drop, "흑단 브로치: 흑단여왕의 사과 처치 전리품")
+	# 갇힌 구더기 (사용자 지정 획득 장비): 거짓 사과 처치, 가방에 있으면 출혈·특수 출혈 공격 적중 시 구더기 3, 5 이상이면 출혈 횟수로
+	player.inventory.remove("trapped_maggots", player.inventory.count_of("trapped_maggots"))
+	rt.status.clear()
+	rt.maggot = 0
+	rt.apply_status("bleed", 2, 1)
+	var mg_off := rt.maggot
+	player.pick_up("trapped_maggots", 1)
+	rt.status.clear()
+	rt._maggot_frame = -1
+	rt.apply_status("bleed", 2, 1)
+	rt.apply_status("bleed", 2, 1)  # 같은 공격(같은 프레임)에는 한 번만
+	var mg_one := rt.maggot
+	rt._maggot_frame = -1
+	rt.add_nail(1)  # 특수 출혈(못)
+	var mg_conv := rt.last_maggot_convert
+	var mg_count := int(rt.status["bleed"]["count"])
+	rt._maggot_frame = -1
+	rt._nail_turn()  # 못의 턴 시작 출혈은 공격이 아님
+	var mg_tick := rt.maggot
+	_ok(mg_off == 0 and mg_one == 3 and mg_conv == 6 and rt.maggot == 0 and mg_count == 8 and mg_tick == 0 and ItemDB.item_type("trapped_maggots") == "relic" and PlaceholderArt.item_icon("trapped_maggots") != null, "갇힌 구더기: 출혈 공격 적중 시 구더기 3 (공격당 한 번), 못도 해당, 6이 되면 출혈 횟수 +6 (2→%d), 못의 턴 출혈은 제외" % mg_count)
+	var mg_drop: bool = EnemyDB.get_def("false_apple").get("unique_drop", "") == "trapped_maggots"
+	_ok(mg_drop, "갇힌 구더기: 거짓 사과 처치 전리품")
+	player.inventory.remove("trapped_maggots", 1)
+	rt.status.clear()
+	rt.nail = 0
+	rt.maggot = 0
 	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 처음부터 거울 상점 2성 650")
 	player.poise_p = 0

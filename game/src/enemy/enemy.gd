@@ -85,6 +85,14 @@ const NAIL_TURN := 5.0
 const NAIL_CAP := 99
 const NAIL_COLOR := Color("#b8b4bc")
 var nail := 0
+## 구더기 (갇힌 구더기, 사용자 지정): 출혈을 거는 공격에 맞으면 +3, 수치가 5 이상이면 그 수치만큼 출혈 횟수로 바뀌고 사라진다
+const MAGGOT_ADD := 3
+const MAGGOT_CONVERT := 5
+const MAGGOT_COLOR := Color("#e8d070")
+var maggot := 0
+var _maggot_frame := -1
+var _nail_ticking := false  ## 못의 턴 시작 출혈은 공격이 아니므로 구더기를 부르지 않는다
+var last_maggot_convert := 0  ## 테스트용
 ## 4번째 성냥불 (특수 화상, 사용자 지정): 위력/횟수 최대 100/4. 화상을 거는 공격에 맞으면 그 공격 끝에 위력 +5 (공격당 1회),
 ## 횟수가 4가 되면 (위력×횟수+44) 고정 피해를 받고 사라진다.
 const MATCH_P_CAP := 100
@@ -892,6 +900,8 @@ func apply_status(kind: String, potency: int, count: int = 0) -> void:
 	status[kind] = st
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -30), "%s %d" % [STATUS_NAMES[kind], int(st["potency"])], STATUS_COLORS[kind])
 	queue_redraw()
+	if kind == "bleed" and not _nail_ticking:  # 갇힌 구더기: 출혈을 거는 공격 적중
+		_maggot_on_bleed_attack()
 
 
 ## 화상·특수 화상을 거는 공격에 맞음: 4번째 성냥불이 있으면 위력 +5 (같은 공격(같은 프레임)에는 한 번만)
@@ -951,15 +961,46 @@ func add_nail(n: int) -> void:
 		return
 	var fresh := nail <= 0
 	nail = mini(NAIL_CAP, nail + n)
+	_maggot_on_bleed_attack()  # 갇힌 구더기: 특수 출혈(못)을 거는 공격 적중
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -38), "못 %d" % nail, NAIL_COLOR)
 	if fresh:
 		_nail_t = NAIL_TURN
 	queue_redraw()
 
 
+## 갇힌 구더기 (가방에 있으면): 출혈·특수 출혈을 거는 공격에 맞으면 구더기 3 (같은 공격(같은 프레임)에는 한 번).
+## 구더기가 5 이상이면 그 수치만큼 출혈 횟수로 바뀐다 (출혈이 없으면 위력 1로 새로 붙임: 게임 오리지널)
+func _maggot_on_bleed_attack() -> void:
+	if not is_alive() or not _player_holds("trapped_maggots"):
+		return
+	var f := Engine.get_process_frames()
+	if f == _maggot_frame:
+		return
+	_maggot_frame = f
+	add_maggot(MAGGOT_ADD)
+
+
+func add_maggot(n: int) -> void:
+	if not is_alive() or n <= 0:
+		return
+	maggot += n
+	DamageNumber.spawn(get_parent(), global_position + Vector2(8, -34), "구더기 %d" % maggot, MAGGOT_COLOR)
+	if maggot >= MAGGOT_CONVERT:
+		var m := maggot
+		maggot = 0
+		last_maggot_convert = m
+		var st: Dictionary = status.get("bleed", {"potency": 1, "count": 0})
+		st["count"] = mini(99, int(st["count"]) + m)
+		status["bleed"] = st
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "출혈 횟수 +%d" % m, STATUS_COLORS["bleed"])
+	queue_redraw()
+
+
 ## 한 턴: 시작(출혈 1, 출혈 횟수 +못 수치) → 종료(못 절반, 소수점 버림). 남으면 다음 턴을 센다.
 func _nail_turn() -> void:
+	_nail_ticking = true
 	apply_status("bleed", 1, nail)
+	_nail_ticking = false
 	nail = nail / 2
 	_nail_t = NAIL_TURN
 	queue_redraw()
@@ -1150,9 +1191,9 @@ func _draw() -> void:
 	if harpoon_t > 0.0:  # 작살이 꽂힘: 몸에 비스듬한 작살대 + 청록 물빛
 		draw_line(Vector2(-radius - 6.0, -radius - 2.0), Vector2(radius * 0.4, -radius * 0.2), Color(0.25, 0.2, 0.15), 1.5)
 		draw_arc(Vector2(0, 2), radius + 3.0, 0, TAU, 16, Color(0.3, 0.85, 0.8, 0.6), 1.0)
-	if status.is_empty() and nail <= 0 and match_c <= 0:
+	if status.is_empty() and nail <= 0 and match_c <= 0 and maggot <= 0:
 		return
-	var x := -float(status.size() + (1 if nail > 0 else 0) + (1 if match_c > 0 else 0)) * 7.0 + 1.0
+	var x := -float(status.size() + (1 if nail > 0 else 0) + (1 if match_c > 0 else 0) + (1 if maggot > 0 else 0)) * 7.0 + 1.0
 	var font := ThemeDB.fallback_font
 	for k: String in ["bleed", "rupture", "burn", "sinking", "tremor"]:
 		if not status.has(k):
@@ -1161,6 +1202,13 @@ func _draw() -> void:
 		draw_rect(Rect2(pos, Vector2(12, 8)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(pos + Vector2(1, 1), Vector2(3, 6)), STATUS_COLORS[k])
 		draw_string(font, pos + Vector2(5, 7), str(status_potency(k)), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1))
+		x += 14.0
+	if maggot > 0:  # 구더기: 노란 칸에 둥글게 말린 벌레
+		var gpos := Vector2(x, -radius * 2.0 - 26.0)
+		draw_rect(Rect2(gpos, Vector2(12, 8)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(gpos + Vector2(1, 2), Vector2(3, 2)), MAGGOT_COLOR)
+		draw_rect(Rect2(gpos + Vector2(1, 4), Vector2(1, 2)), MAGGOT_COLOR)
+		draw_string(font, gpos + Vector2(5, 7), str(maggot), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1))
 		x += 14.0
 	if nail > 0:  # 못: 회색 칸에 못 모양 (머리 + 몸대)
 		var npos := Vector2(x, -radius * 2.0 - 26.0)

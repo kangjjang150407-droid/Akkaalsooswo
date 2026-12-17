@@ -281,6 +281,23 @@ static func item_icon(id: String) -> ImageTexture:
 				_px(img, 5, 6, Color("#4a1058"))
 				_px(img, 0, 2, wh); _px(img, 11, 3, wh); _px(img, 10, 9, wh); _px(img, 1, 8, wh)
 				_px(img, 3, 10, ol); _px(img, 4, 10, wh); _px(img, 4, 11, ol)
+			"trapped_maggots":  # 갇힌 구더기: 검은 마름모 마개 + 노란 액체 병 + 둥글게 말린 검은 구더기 (사용자 제공 아이콘 참고해 새로 그림)
+				var ol := Color("#121014")
+				_px(img, 6, 0, Color("#5a5a66")); _px(img, 5, 1, ol); _px(img, 6, 1, Color("#3a3a46")); _px(img, 7, 1, ol)
+				_rect(img, 5, 2, 3, 2, Color("#8a5a30"))
+				_rect(img, 4, 2, 1, 2, ol); _rect(img, 8, 2, 1, 2, ol)
+				_disc(img, 6, 7.5, 4.6, ol)
+				_disc(img, 6, 7.5, 3.7, Color("#e8e0c8"))
+				_rect(img, 3, 7, 7, 4, Color("#d8b828"))
+				_rect(img, 3, 6, 7, 1, Color("#f0d860"))
+				var gd := Color("#3a2a10")
+				var gl := Color("#f4e8c0")
+				for q: Vector2i in [Vector2i(4, 6), Vector2i(3, 7), Vector2i(3, 8), Vector2i(4, 9), Vector2i(5, 10), Vector2i(6, 10), Vector2i(7, 9), Vector2i(8, 8)]:
+					_px(img, q.x, q.y, gd)
+				for q: Vector2i in [Vector2i(5, 6), Vector2i(4, 7), Vector2i(4, 8), Vector2i(5, 9), Vector2i(6, 9), Vector2i(7, 8)]:
+					_px(img, q.x, q.y, gl)
+				_px(img, 6, 6, gd)
+				_px(img, 3, 5, Color(1, 1, 1))
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)
