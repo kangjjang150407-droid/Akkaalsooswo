@@ -1098,7 +1098,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	minv.cards_owned = Cards.starter_owned()
 	_ok(not MirrorShop.catalog().has("id_hc_sunshower") and MirrorShop.catalog().has("id_gr_gcorp") and MirrorShop.price_of("id_gr_gcorp") == 1300 and MirrorShop.price_of("id_ou_gcorp") == 650 and MirrorShop.price_of("id_ro_rose") == 1300 and MirrorShop.price_of("id_ry_chef") == 1300 and MirrorShop.price_of("id_ro_mittel") == 650, "거울 상점: 3성 카드 1300·2성 카드 650 (보류 카드 제외)")
 	var three := MirrorShop.THREE_STAR.filter(func(id: String) -> bool: return Cards.is_identity(id))
-	_ok(three.size() == 11 and Cards.IDENTITY_ORDER.filter(func(id: String) -> bool: return MirrorShop.stars_of(id) == 2).size() == Cards.IDENTITY_ORDER.size() - 11 and MirrorShop.stars_of("id_me_rose") == 2, "거울 상점: 3성 11종(동백 이상·W사 돈키호테·순록팀 이스마엘 포함), 나머지 인격은 2성")
+	_ok(three.size() == 12 and Cards.IDENTITY_ORDER.filter(func(id: String) -> bool: return MirrorShop.stars_of(id) == 2).size() == Cards.IDENTITY_ORDER.size() - 12 and MirrorShop.stars_of("id_me_rose") == 2, "거울 상점: 3성 12종(동백 이상·W사 돈키호테·순록팀·리우 4과 이스마엘 포함), 나머지 인격은 2성")
 	minv.add("ahn", 1200)
 	var merr := MirrorShop.buy(minv, "id_gr_gcorp")
 	_ok(merr != "" and minv.count_of("ahn") == 1200 and not MirrorShop.owns(minv, "id_gr_gcorp"), "거울 상점: 광기가 모자라면 못 산다 (%s)" % merr)
@@ -1655,6 +1655,46 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + Vector2(600, 600)
 	_ok(br_blocked, "숨고르기: 호흡 39면 쓸 수 없음 (손패에 남음)")
 	_ok(is_equal_approx(br_m_full, 1.0) and is_equal_approx(br_m_low, 3.0) and br_hits >= 1 and br_heal > 0 and br_hp1 > br_hp0 and br_heal_full == 0, "숨고르기: 체력 25%% 미만이면 호흡 40 → 피해 ×%.1f, 준 피해만큼 회복 +%d, 체력이 많으면 ×%.1f·회복 없음" % [br_m_low, br_heal, br_m_full])
+	# 남부 리우 협회 4과 이스마엘 '이문정주' (처음부터 거울 상점, 3성)
+	_ok(MirrorShop.catalog([]).has("id_is_rio") and MirrorShop.price_of("id_is_rio") == 1300 and IdentityArt.pose_texture("id_is_rio", "strike") != null, "이문정주: 처음부터 거울 상점 3성 1300")
+	var rio_d := Cards.get_def("id_is_rio")
+	rt.status.clear()
+	rt.apply_status("burn", 6, 5)
+	var rio_m5 := player.identity_mult(rio_d, rt, rt.get_parent())
+	rt.status.clear()
+	rt.apply_status("burn", 6, 6)
+	var rio_m6 := player.identity_mult(rio_d, rt, rt.get_parent())
+	rt.status.clear()
+	player.clear_status()
+	player.rio_t = 0.0
+	var rio_atk0 := player.attack_mult()
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_is_rio"
+	player.try_card(0)
+	var rio_burn := rt.status_potency("burn")
+	var rio_no_buff := player.rio_t == 0.0
+	rt.status.clear()
+	var rio_def_save := rt.def
+	rt.def = rt.def.duplicate()
+	rt.def["boss"] = true
+	rt.stagger = rt.max_hp * Enemy.STAGGER_RATIO - 1.0
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_is_rio"
+	player.try_card(0)
+	var rio_stag := rt.is_staggered()
+	var rio_buff := [player.rio_t, player.attack_mult() / rio_atk0]
+	rt.def = rio_def_save
+	rt.stagger = 0.0
+	rt.state = Enemy.State.CHASE
+	rt.hp = 9999
+	rt.status.clear()
+	rt.global_position = player.global_position + Vector2(600, 600)
+	player.rio_t = 0.0
+	_ok(is_equal_approx(rio_m5, 1.0) and is_equal_approx(rio_m6, 1.5) and rio_burn >= 3 and rio_no_buff, "이문정주: 화상 6·횟수 6 이상이면 피해 ×%.1f (횟수 5면 ×%.1f), 적중 시 화상 %d, 안 죽으면 강화 없음" % [rio_m6, rio_m5, rio_burn])
+	_ok(rio_stag and is_equal_approx(float(rio_buff[0]), 10.0) and is_equal_approx(float(rio_buff[1]), 1.1), "이문정주: 이 공격으로 대상이 흐트러지면 10초간 피해 ×%.2f (%.1f초)" % [float(rio_buff[1]), float(rio_buff[0])])
 	# 개화 E.G.O::동백 이상 '피를 머금은 향기' (스테이지 4 클리어 후 거울 상점, 3성)
 	_ok(not MirrorShop.catalog([]).has("id_ys_camellia") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_ys_camellia") and MirrorShop.price_of("id_ys_camellia") == 1300 and IdentityArt.pose_texture("id_ys_camellia", "strike") != null, "피를 머금은 향기: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
 	player.clear_status()
@@ -2775,7 +2815,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 24 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 24종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 25 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 25종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

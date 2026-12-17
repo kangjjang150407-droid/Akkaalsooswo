@@ -141,6 +141,8 @@ var last_match_fixed := 0  ## 4번째 성냥불 (료슈) 마지막 고정 피해
 var unhurt := true      ## 이번 전투(스테이지·던전 방)에서 아직 피해를 받지 않았다
 var chain_t := 0.0      ## 타인의 사슬: 단테가 주는 피해 감소 남은 시간
 var chain_down := 0.0
+var rio_t := 0.0  ## 이문정주: 대상이 죽거나 흐트러지면 10초간 주는 피해 증가 남은 시간
+var rio_up := 0.0
 var sack_t := 0.0       ## 시체자루: 단테가 주는 피해 증가 남은 시간
 var sack_up := 0.0
 var match_card_t := 0.0  ## 4번째 성냥불(로쟈): 화상을 거는 카드의 피해량 증가 남은 시간
@@ -222,6 +224,7 @@ func _physics_process(delta: float) -> void:
 	cards.tick(delta)
 	chain_t = maxf(0.0, chain_t - delta)
 	sack_t = maxf(0.0, sack_t - delta)
+	rio_t = maxf(0.0, rio_t - delta)
 	screw_t = maxf(0.0, screw_t - delta)
 	sun_tremor_t = maxf(0.0, sun_tremor_t - delta)
 	match_card_t = maxf(0.0, match_card_t - delta)
@@ -689,6 +692,12 @@ func try_card(i: int) -> int:
 					last_breath_heal += heal
 					hp_changed.emit(hp, max_hp)
 					DamageNumber.spawn(fx, global_position + Vector2(0, -46), "+%d" % heal, Color("#6ae08a"))
+			if d.has("kill_buff") and (not en.is_alive() or (not was_staggered and en.is_staggered())):  # 이문정주: 이 공격으로 죽거나 흐트러지면 10초간 피해 +10%
+				var kb: Array = d["kill_buff"]
+				if rio_t <= 0.0:
+					DamageNumber.spawn(fx, global_position + Vector2(0, -60), "피해량 +%d%%" % int(round(float(kb[0]) * 100.0)), Color("#ff9a3a"))
+				rio_up = float(kb[0])
+				rio_t = float(kb[1])
 			if d.has("stagger_ratio") and en.is_alive():  # 정신 채찍: 피해의 100%만큼 흐트러짐 피해
 				en.add_stagger(float(dealt) * float(d["stagger_ratio"]))
 			if d.has("stagger_extra") and was_staggered and en.is_alive():  # 한탕 해볼까: 흐트러진 대상에게 피해의 25% 추가 피해
@@ -746,6 +755,8 @@ func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
 	if d.has("low_hp_breath") and low_breath:  # 숨고르기: 체력 25% 미만이면 호흡 20당 +100%
 		var lb2: Array = d["low_hp_breath"]
 		m += float(lb2[2]) * float(poise_p / int(lb2[1]))
+	if d.has("burn_bonus") and en.status_potency("burn") >= int(d["burn_bonus"][0]) and en.status.has("burn") and int(en.status["burn"]["count"]) >= int(d["burn_bonus"][1]):  # 이문정주: 화상·화상 횟수 6 이상이면 +50%
+		m += float(d["burn_bonus"][2])
 	if d.has("sp_bonus"):  # 홍루 콩콩이파 두목: 자신의 정신력 10당 +10%
 		m += float(d["sp_bonus"]) * float(maxi(0, sp) / 10)
 	if d.has("lucky_chance") and _rng.randf() < float(d["lucky_chance"]):  # 50% 확률로 +200%
@@ -883,6 +894,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			ReindeerWhipVfx.spawn(fx, origin + Vector2(0, -2), facing, whip_self)
 		"id_is_south":  # 숨고르기: 몸을 낮춘 잔상 → 칼을 뽑아 지나가는 검은 초승달·붉은 테두리·주황 찌르기 선·불똥·돌 조각 → 반대로 한 번 더 베고 지나감·핏방울 → 바닥 핏자국 (IshmaelBreathVfx)
 			IshmaelBreathVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]), low_breath)
+		"id_is_rio":  # 이문정주: 주먹에 모이는 세로 불꽃 → 흙먼지와 큰 노란 불꽃 폭발 → 팔꿈치 연타 주황 불꽃·불티 → 불타는 주먹 혜성 → 가로 불기둥 + 세로 불꽃 기둥 (IshmaelRioVfx)
+			IshmaelRioVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_me_rose":  # 마무리 가속: 흙먼지 돌진 → 분홍 초승달·흰 빛기둥 → 보라 가시 폭발 → 주황 별 폭발 → 분홍 가시 고리 (MeursaultRunupVfx)
 			MeursaultRunupVfx.spawn(fx, origin + Vector2(0, -2) + facing * 6.0, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
@@ -1737,6 +1750,7 @@ func recover_stagger(v: float) -> void:
 ## 전투(스테이지·던전 방)를 새로 시작할 때: 흐트러짐 초기화, '피해 안 받음' 다시 켬.
 func begin_fight() -> void:
 	chain_t = 0.0
+	rio_t = 0.0
 	sack_t = 0.0
 	screw_t = 0.0
 	sun_tremor_t = 0.0
@@ -1843,6 +1857,7 @@ func clear_status() -> void:
 func attack_mult() -> float:
 	var chain := 1.0 - chain_down if chain_t > 0.0 else 1.0  # 타인의 사슬: 자신의 피해량 -20%
 	var sack := 1.0 + sack_up if sack_t > 0.0 else 1.0  # 시체자루: 자신의 피해량 +20%
+	sack *= 1.0 + rio_up if rio_t > 0.0 else 1.0  # 이문정주: 10초간 자신의 피해량 +10%
 	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * relic_atk_mult() * chain * sack * screw_mult("self_up")
 
 
