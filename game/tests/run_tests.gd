@@ -1098,7 +1098,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	minv.cards_owned = Cards.starter_owned()
 	_ok(not MirrorShop.catalog().has("id_hc_sunshower") and MirrorShop.catalog().has("id_gr_gcorp") and MirrorShop.price_of("id_gr_gcorp") == 1300 and MirrorShop.price_of("id_ou_gcorp") == 650 and MirrorShop.price_of("id_ro_rose") == 1300 and MirrorShop.price_of("id_ry_chef") == 1300 and MirrorShop.price_of("id_ro_mittel") == 650, "거울 상점: 3성 카드 1300·2성 카드 650 (보류 카드 제외)")
 	var three := MirrorShop.THREE_STAR.filter(func(id: String) -> bool: return Cards.is_identity(id))
-	_ok(three.size() == 10 and Cards.IDENTITY_ORDER.filter(func(id: String) -> bool: return MirrorShop.stars_of(id) == 2).size() == Cards.IDENTITY_ORDER.size() - 10 and MirrorShop.stars_of("id_me_rose") == 2, "거울 상점: 3성 10종(동백 이상·W사 돈키호테 포함), 나머지 인격은 2성")
+	_ok(three.size() == 11 and Cards.IDENTITY_ORDER.filter(func(id: String) -> bool: return MirrorShop.stars_of(id) == 2).size() == Cards.IDENTITY_ORDER.size() - 11 and MirrorShop.stars_of("id_me_rose") == 2, "거울 상점: 3성 11종(동백 이상·W사 돈키호테·순록팀 이스마엘 포함), 나머지 인격은 2성")
 	minv.add("ahn", 1200)
 	var merr := MirrorShop.buy(minv, "id_gr_gcorp")
 	_ok(merr != "" and minv.count_of("ahn") == 1200 and not MirrorShop.owns(minv, "id_gr_gcorp"), "거울 상점: 광기가 모자라면 못 산다 (%s)" % merr)
@@ -1560,6 +1560,62 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.sun_weaken_t = 0.0
 	rt.global_position = player.global_position + Vector2(600, 600)
 	_ok(is_equal_approx(rl_w, 0.1) and is_equal_approx(rl_t, 3.0), "로쟈 제압: 맞은 적은 3초간 주는 피해 -10%% (%.2f, %.1f초)" % [rl_w, rl_t])
+	# 로보토미 E.G.O::출렁임 이스마엘 '부식성 점액 타격' (처음부터 거울 상점, 2성)
+	_ok(MirrorShop.catalog([]).has("id_is_slosh") and MirrorShop.price_of("id_is_slosh") == 650 and IdentityArt.pose_texture("id_is_slosh", "strike") != null, "부식성 점액 타격: 처음부터 거울 상점 2성 650")
+	player.slow_amt = 0.0
+	player.slow_t = 0.0
+	rt.status.clear()
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.apply_status("tremor", 4, 3)
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_is_slosh"
+	player.try_card(0)
+	var sl_slow := [player.slow_amt, player.slow_t]
+	var sl_rup := rt.status_potency("rupture")
+	var sl_burst := player.last_tremor_burst
+	player.slow_amt = 0.0
+	player.slow_t = 0.0
+	rt.status.clear()
+	rt.global_position = player.global_position + Vector2(600, 600)
+	_ok(is_equal_approx(float(sl_slow[0]), 0.2) and is_equal_approx(float(sl_slow[1]), 3.0) and sl_rup >= 5 and sl_burst >= 1, "부식성 점액 타격: 사용 시 3초간 이동 속도 -%d%%, 적중 시 파열 %d·진동 폭발 %d번" % [int(round(float(sl_slow[0]) * 100.0)), sl_rup, sl_burst])
+	# R사 제4무리 순록팀 이스마엘 '정신 채찍' (처음부터 거울 상점, 3성)
+	_ok(MirrorShop.catalog([]).has("id_is_reindeer") and MirrorShop.price_of("id_is_reindeer") == 1300 and IdentityArt.pose_texture("id_is_reindeer", "strike") != null, "정신 채찍: 처음부터 거울 상점 3성 1300")
+	player.clear_status()
+	rt.status.clear()
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 40.0
+	player.charge_c = 12
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_is_reindeer"
+	player.try_card(0)
+	var rd_enemy := [player.whip_self, player.charge_c, rt.status_potency("sinking"), rt.hp < 9999]
+	rt.status.clear()
+	rt.hp = 9999
+	player.clear_status()
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	player.charge_c = 9
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_is_reindeer"
+	player.try_card(0)
+	var rd_self := [player.whip_self, player.charge_c, player.last_whip_self_dmg, player.status.has("sinking"), rt.hp == 9999, player.stagger > 0.0 or player.stagger_t > 0.0]
+	player.clear_status()
+	player.hp = player.max_hp
+	player.charge_c = 0
+	rt.global_position = player.global_position + Vector2(600, 600)
+	var rd_def_save := rt.def
+	rt.def = rt.def.duplicate()
+	rt.def["boss"] = true
+	rt.stagger = 0.0
+	rt.add_stagger(7.0)
+	var rd_boss := rt.stagger
+	rt.def = rd_def_save
+	rt.stagger = 0.0
+	_ok(not bool(rd_enemy[0]) and int(rd_enemy[1]) == 4 and int(rd_enemy[2]) >= 4 and bool(rd_enemy[3]) and is_equal_approx(rd_boss, 7.0), "정신 채찍: 충전 12 → 적 공격, 충전 8 소모(%d 남음), 침잠 %d, 보스 흐트러짐 피해 더하기" % [int(rd_enemy[1]), int(rd_enemy[2])])
+	_ok(bool(rd_self[0]) and int(rd_self[1]) == 1 and int(rd_self[2]) > 0 and bool(rd_self[3]) and bool(rd_self[4]) and bool(rd_self[5]), "정신 채찍: 충전 9(10 미만) → 자신을 공격 (피해 %d, 침잠·흐트러짐), 적은 안 맞음, 충전 8 소모(%d 남음)" % [int(rd_self[2]), int(rd_self[1])])
 	# 개화 E.G.O::동백 이상 '피를 머금은 향기' (스테이지 4 클리어 후 거울 상점, 3성)
 	_ok(not MirrorShop.catalog([]).has("id_ys_camellia") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_ys_camellia") and MirrorShop.price_of("id_ys_camellia") == 1300 and IdentityArt.pose_texture("id_ys_camellia", "strike") != null, "피를 머금은 향기: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
 	player.clear_status()
@@ -2680,7 +2736,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 21 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 21종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 23 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 23종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

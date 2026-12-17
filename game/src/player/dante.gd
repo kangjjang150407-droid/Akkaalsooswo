@@ -147,6 +147,8 @@ var match_card_t := 0.0  ## 4번째 성냥불(로쟈): 화상을 거는 카드�
 var match_card_up := 0.0
 var last_match_split: Array = []  ## 마지막 시너지 위력 분배 (테스트용)
 var poise_p := 0  ## 호흡 위력 (위력×5% 확률로 치명타, 원작 규칙)
+var whip_self := false  ## 정신 채찍: 이번 사용이 자신을 공격했나
+var last_whip_self_dmg := 0  ## 테스트용
 var charge_c := 0  ## 충전 횟수 (장미스패너 공방 대표 로쟈: 사용 시 +6). 원작처럼 그 자체엔 효과 없고 소모하는 기술이 쓴다
 const CHARGE_MAX := 20
 var poise_c := 0  ## 호흡 횟수 (치명타마다 -1)
@@ -587,6 +589,11 @@ func try_card(i: int) -> int:
 		charge_c = 0
 	charge_paid = false
 	last_overcharge_hp = 0
+	whip_self = false
+	if d.has("mind_whip"):  # 정신 채찍: 충전이 10 미만이면 자신을 공격, 그리고 충전 8 소모 (모자라면 과충전 규칙)
+		var mw: Array = d["mind_whip"]
+		whip_self = charge_c < int(mw[1])
+		spend_charge(int(mw[0]))
 	if d.has("charge_cost"):  # 공간 절단: 충전 횟수 10 소모 (모자라면 패시브 과충전으로 체력 대신)
 		charge_paid = spend_charge(int(d["charge_cost"][0]))
 	if d.has("self_status"):  # 퍼져라!: 사용하자마자 자신에게 침잠 6, 침잠 횟수 +3
@@ -622,6 +629,19 @@ func try_card(i: int) -> int:
 		_identity_flourish(id, origin, fx)
 	# 공격 연출이 끝날 때까지 수감자·인격 잔상을 남긴다
 	_show_strike(key, id if Cards.is_identity(id) else "", true, vfx_span(fx, fx_before))
+	if whip_self:  # 정신 채찍이 자신을 때린다: 카드 피해만큼 피해 + 침잠 4 + 같은 양의 흐트러짐
+		last_whip_self_dmg = 0
+		for h in int(d.get("hits", 1)):
+			var sb := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var sd := maxi(1, int(round(sb * float(d["mult"]) * attack_mult())))
+			var hp0 := hp
+			take_damage(sd, -facing)
+			last_whip_self_dmg += maxi(0, hp0 - hp)
+			_add_stagger(float(sd) * float(d.get("stagger_ratio", 0.0)))
+		for inf: Array in d.get("inflicts", []):
+			apply_status(str(inf[0]), int(inf[1]), 1)
+		DamageNumber.spawn(fx, global_position + Vector2(0, -58), "정신 채찍이 자신을 공격!", Color("#ff9a3a"))
+		return 0
 	var hits := 0
 	var letter_left := 1 if has_letter() and Cards.inflicts_rupture(d) else 0  # 전해진 편지: 파열 카드 적중 시 파열 15·3 (카드마다 한 번)
 	last_letter = null
@@ -654,6 +674,8 @@ func try_card(i: int) -> int:
 			var was_staggered := en.is_staggered()
 			en.take_hit(dealt, dir * float(d.get("knock", 1.0)))
 			_identity_after_hit(d, en, maxi(0, hp_before - en.hp) if en.hp <= hp_before else dealt, fx)
+			if d.has("stagger_ratio") and en.is_alive():  # 정신 채찍: 피해의 100%만큼 흐트러짐 피해
+				en.add_stagger(float(dealt) * float(d["stagger_ratio"]))
 			if d.has("stagger_extra") and was_staggered and en.is_alive():  # 한탕 해볼까: 흐트러진 대상에게 피해의 25% 추가 피해
 				var extra := maxi(1, int(round(dealt * float(d["stagger_extra"]))))
 				last_stagger_extra = extra
@@ -839,6 +861,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			RodyaBatonVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_is_slosh":  # 부식성 점액 타격: 어두운 잔상 돌진 → 거대한 초록 점액 초승달 내려치기·점액 방울 고리·주황 불똥 → 점액 물보라 → 솟구치는 점액 줄기·바닥 웅덩이·떨어지는 방울 (IshmaelSloshVfx)
 			IshmaelSloshVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_is_reindeer":  # 정신 채찍: 주황 잔상 → 지팡이 끝 주황 빛 구슬이 맺혀 맥박치듯 세 번 터짐·사방으로 지직거리는 주황 번개·화면 주황 번쩍 → 검은 연기 (자신을 칠 때는 구슬이 자신에게) (ReindeerWhipVfx)
+			ReindeerWhipVfx.spawn(fx, origin + Vector2(0, -2), facing, whip_self)
 		"id_me_rose":  # 마무리 가속: 흙먼지 돌진 → 분홍 초승달·흰 빛기둥 → 보라 가시 폭발 → 주황 별 폭발 → 분홍 가시 고리 (MeursaultRunupVfx)
 			MeursaultRunupVfx.spawn(fx, origin + Vector2(0, -2) + facing * 6.0, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)

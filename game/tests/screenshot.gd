@@ -478,6 +478,15 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			player.cards.light = 5.0
 			player.cards.hand[0] = "id_dq_south"
 			player.try_card(0)
+		"is_slosh":
+			player.cards.light = 5.0
+			player.cards.hand[0] = "id_is_slosh"
+			player.try_card(0)
+		"reindeer", "reindeer_self":
+			player.cards.light = 5.0
+			player.charge_c = 0 if name == "reindeer_self" else 12
+			player.cards.hand[0] = "id_is_reindeer"
+			player.try_card(0)
 		"ro_lccb":
 			player.cards.light = 5.0
 			player.cards.hand[0] = "id_ro_lccb"
@@ -519,6 +528,10 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.1, 0.3, 0.5, 0.86, 1.05, 1.22, 1.45, 1.75]
 	if name == "dq_south":
 		marks = [0.05, 0.15, 0.24, 0.3, 0.4, 0.55, 0.75, 1.0]
+	if name == "is_slosh":
+		marks = [0.1, 0.27, 0.33, 0.42, 0.55, 0.7, 0.95, 1.3]
+	if name in ["reindeer", "reindeer_self"]:
+		marks = [0.12, 0.25, 0.32, 0.45, 0.64, 0.8, 0.98, 1.3]
 	if name == "ro_lccb":
 		marks = [0.05, 0.2, 0.3, 0.5, 0.72, 0.8, 0.95, 1.2]
 	if name == "is_lccb":

@@ -1141,6 +1141,19 @@ func _trigger_status_dmg(dmg: int, col: Color) -> void:
 const TREMOR_DELAY := 0.05
 
 
+## 흐트러짐 피해만 더한다 (정신 채찍: 피해의 100%). 흐트러짐 게이지는 보스만 있다.
+func add_stagger(v: float) -> void:
+	if not is_boss() or state == State.STAGGER or hp <= 0 or v <= 0.0:
+		return
+	stagger += v
+	last_added_stagger = v
+	if stagger >= max_hp * STAGGER_RATIO:
+		_begin_stagger()
+
+
+var last_added_stagger := 0.0  ## 테스트용
+
+
 ## 진동 폭발: 걸린 진동을 그 자리에서 한 번 터뜨린다 (맞은 것과 같은 효과). 진동이 없으면 false.
 ## stagger_mult: 흐트러짐 피해 배율, count_loss: 줄어드는 진동 횟수 (마무리 가속: 3, 충전 소모 ×5%·최대 +50%)
 func tremor_burst(stagger_mult: float = 1.0, count_loss: int = 1) -> bool:
