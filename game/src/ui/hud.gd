@@ -1124,6 +1124,22 @@ func _draw_ego_icon(id: String, c: Vector2, r: float, ready: bool) -> void:
 		"sunshower": _draw_sunshower_icon(c, r, ready)
 		"sunshower_outis": _draw_sunshower_spear_icon(c, r, ready)
 		"fourth_match_flame_rodya": _draw_match_axe_icon(c, r, ready)
+		"fluid_sac": _draw_sac_icon(c, r, ready)
+
+
+## 물주머니 버튼 아이콘: 반투명 붉은 콩팥 모양 주머니 + 속의 검은 형체 + 거품.
+func _draw_sac_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	var pts := PackedVector2Array()
+	for i in 20:
+		var ang := TAU * i / 20.0
+		var rr := r * (0.78 - 0.18 * maxf(0.0, cos(ang - PI)) * maxf(0.0, sin(ang + PI * 0.5)))
+		pts.append(c + Vector2(cos(ang) * rr * 0.85, sin(ang) * rr))
+	draw_colored_polygon(pts, Color(0.85, 0.12, 0.14, 0.75 * a))
+	draw_polyline(pts + PackedVector2Array([pts[0]]), Color(1.0, 0.45, 0.4, a), 1.5)
+	draw_rect(Rect2(c + Vector2(-r * 0.15, -r * 0.35), Vector2(r * 0.3, r * 0.6)), Color(0.15, 0.02, 0.04, 0.8 * a))
+	draw_circle(c + Vector2(r * 0.35, -r * 0.4), r * 0.1, Color(1.0, 0.6, 0.55, a))
+	draw_circle(c + Vector2(-r * 0.4, r * 0.3), r * 0.07, Color(1.0, 0.6, 0.55, a))
 
 
 ## 4번째 성냥불 (로쟈) 버튼 아이콘: 불붙은 큰 도끼 + 주황 불꽃 호.

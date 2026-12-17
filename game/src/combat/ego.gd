@@ -53,6 +53,8 @@ extends RefCounted
 ##   위력 25를 맞은 대상에게 무작위로 나눠 부여. 4번째 성냥불 상태 규칙은 enemy.gd (사용자 지정).
 ## 여우비 (오티스): 오티스의 E.G.O (사용자 제공 이름·일러스트·영상). "사용 시 호흡 7 얻음, 공격 적중 시 침잠 7 부여 및 진동 폭발 1회,
 ##   스테이지 4 클리어 보상" 은 사용자 지정. 호흡 횟수 3·침잠 횟수 3·뛰어올라 내리꽂는 대상 1명·사거리·피해 배율·대기 시간은 게임 오리지널.
+## 물주머니: 파우스트의 E.G.O (사용자 제공 이름·일러스트·영상). "최대 체력의 10%만큼 체력 회복, 정신력 15 회복" 은 사용자 지정.
+##   얻는 조건이 없어 처음부터 가진다 (사용자 규칙: 지정 안 한 조건은 없음). 대기 시간 25초·적이 없어도 쓸 수 있음은 게임 오리지널.
 ##   호흡 규칙(위력×5% 확률로 치명타, 치명타 피해 120%, 치명타마다 횟수 -1)은 원작 규칙을 따르고, 단테의 기본 공격·카드에 적용 (게임 오리지널 적용 범위).
 
 const DEFS := {
@@ -171,6 +173,11 @@ const DEFS := {
 		"cooldown": 22.0, "range": 100.0, "mult": 3.5, "neg_bonus": 0.05, "burn": [6, 3],
 		"burn_card_up": 0.2, "burn_card_t": 10.0, "vuln": 0.3, "vuln_t": 10.0,
 	},
+	"fluid_sac": {
+		"name": "물주머니", "sinner": "faust",
+		"desc": "붉은 물주머니를 터뜨려 최대 체력의 10%만큼 체력 회복, 정신력 15 회복",
+		"cooldown": 25.0, "heal_ratio": 0.1, "sp_gain": 15,
+	},
 	"sunshower_outis": {
 		"name": "여우비", "sinner": "outis",
 		"desc": "호흡 7 (3회)을 얻고, 뛰어올라 가장 가까운 적 하나에 우산 창을 내리꽂아 피해 (기본 공격의 350%), 침잠 7 (3회), 대상의 진동을 한 번 터뜨림",
@@ -181,7 +188,7 @@ const DEFS := {
 ## 장착한 것만 화면 오른쪽 E.G.O 버튼 3칸·키(E/R/T)에 나온다.
 const EQUIP_MAX := 3
 const SINNER_NAMES := {"yi_sang": "이상", "faust": "파우스트", "don_quixote": "돈키호테", "ryoshu": "료슈", "meursault": "뫼르소", "hong_lu": "홍루", "heathcliff": "히스클리프", "ishmael": "이스마엘", "rodya": "로쟈", "sinclair": "싱클레어", "outis": "오티스", "gregor": "그레고르"}
-const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho", "samra_yeomsang", "chains_of_others", "heohwangyeong", "bodysack", "snagharpoon", "what_is_cast", "branch_of_knowledge", "to_pathos_mathos", "suddenly_one_day", "fourth_match_flame", "fourth_match_flame_ryoshu", "screwloose_wallop", "rime_shank", "ebony_stem", "legerdemain", "contempt_awe", "sunshower", "sunshower_outis", "fourth_match_flame_rodya"]
+const SLOTS := ["crow_eye_view", "representation_emitter", "la_sangre_de_sancho", "samra_yeomsang", "chains_of_others", "heohwangyeong", "bodysack", "snagharpoon", "what_is_cast", "branch_of_knowledge", "to_pathos_mathos", "suddenly_one_day", "fourth_match_flame", "fourth_match_flame_ryoshu", "screwloose_wallop", "rime_shank", "ebony_stem", "legerdemain", "contempt_awe", "sunshower", "sunshower_outis", "fourth_match_flame_rodya", "fluid_sac"]
 ## 큰 스테이지 클리어 보상으로 얻는 E.G.O (사용자 지정): id → 스테이지 번호. 그 외는 처음부터 가진다.
 const REWARD_CHAPTER := {"fourth_match_flame": "1", "screwloose_wallop": "2", "legerdemain": "1", "contempt_awe": "library1", "sunshower": "4", "sunshower_outis": "4", "fourth_match_flame_rodya": "2"}
 ## 도전 보상 E.G.O (사용자 지정): 정해진 스테이지를 조건대로 클리어하면 얻는다.

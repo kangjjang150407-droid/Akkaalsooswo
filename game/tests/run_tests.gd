@@ -1887,6 +1887,19 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var lw_light0 := player.cards.light
 	player.hp = player.max_hp
 	_ok(is_equal_approx(lw_t, 10.0) and is_equal_approx(lw_spd, 1.3) and absi(lw_dmg - int(round(lw_dmg0 * 0.9))) <= 1 and is_equal_approx(lw_light, lw_light0 * 1.3), "치안 수호: 10초간 이동 속도 ×%.1f, 받는 피해 %d → %d, 빛 충전 %.2f → %.2f" % [lw_spd, lw_dmg0, lw_dmg, lw_light0, lw_light])
+	# E.G.O 물주머니 (파우스트): 최대 체력의 10% 회복, 정신력 15 회복, 처음부터 가짐
+	player.ego_cd.clear()
+	player.hp = player.max_hp - 50
+	player.set_sp(0)
+	var sac_hp0 := player.hp
+	var sac_r := player.try_ego_id("fluid_sac")
+	var sac_heal := player.hp - sac_hp0
+	var sac_sp := player.sp
+	var sac_cd := player.ego_cd_ratio_id("fluid_sac")
+	player.ego_cd.clear()
+	player.hp = player.max_hp
+	player.set_sp(0)
+	_ok(Ego.starter_owned().has("fluid_sac") and str(Ego.get_def("fluid_sac")["sinner"]) == "faust" and sac_r >= 0 and sac_heal == int(round(player.max_hp * 0.1)) and sac_sp == 15 and sac_cd > 0.9, "물주머니: 처음부터 가짐, 체력 +%d (최대의 10%%), 정신력 +%d, 대기 시간" % [sac_heal, sac_sp])
 	# 개화 E.G.O::동백 이상 '피를 머금은 향기' (스테이지 4 클리어 후 거울 상점, 3성)
 	_ok(not MirrorShop.catalog([]).has("id_ys_camellia") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_ys_camellia") and MirrorShop.price_of("id_ys_camellia") == 1300 and IdentityArt.pose_texture("id_ys_camellia", "strike") != null, "피를 머금은 향기: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
 	player.clear_status()

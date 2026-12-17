@@ -1500,6 +1500,21 @@ func try_ego_id(id: String) -> int:
 		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 여우비", Color("#7ae8c8"))
 		DamageNumber.spawn(fx, global_position + Vector2(0, -64), "진동 카드 +60%  받는 피해 -30%", Color("#e8c84a"))
 		shake_requested.emit(3.0)
+	elif id == "fluid_sac":
+		# 물주머니: 최대 체력의 10% 회복, 정신력 15 회복 (적이 없어도 쓴다)
+		var fx := get_parent()
+		FluidSacVfx.spawn(fx, global_position, facing)
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		var heal := maxi(1, int(round(float(max_hp) * float(d["heal_ratio"]))))
+		var hp0 := hp
+		hp = mini(max_hp, hp + heal)
+		hp_changed.emit(hp, max_hp)
+		set_sp(sp + int(d["sp_gain"]))
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 물주머니", Color("#ff6a6a"))
+		DamageNumber.spawn(fx, global_position + Vector2(-10, -50), "+%d" % (hp - hp0), Color("#6ae08a"))
+		DamageNumber.spawn(fx, global_position + Vector2(12, -50), "정신력 +%d" % int(d["sp_gain"]), Color("#8ad8ff"))
+		shake_requested.emit(2.0)
 	elif id == "fourth_match_flame_rodya":
 		# 4번째 성냥불 (로쟈): 가장 가까운 적 하나를 불타는 도끼로 베어 피해(부정 효과 1종류당 +5%), 화상 6, 화상 카드로 받는 피해 +30%
 		var fx := get_parent()
