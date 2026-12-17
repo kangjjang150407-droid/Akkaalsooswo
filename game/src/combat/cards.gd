@@ -198,6 +198,16 @@ static func inflicts_tremor(d: Dictionary) -> bool:
 
 
 ## 화상을 거는 카드인지 (4번째 성냥불(로쟈): 화상을 부여하는 카드)
+## 출혈 위력·출혈 횟수·특수 출혈(못)을 거는 카드인가 (불결함·갇힌 구더기 판정용)
+static func inflicts_bleed(d: Dictionary) -> bool:
+	if d.has("inflict") and str((d["inflict"] as Array)[0]) == "bleed":
+		return true
+	for inf: Array in d.get("inflicts", []):
+		if str(inf[0]) == "bleed":
+			return true
+	return d.has("nail") or d.has("bleed_count")
+
+
 static func inflicts_burn(d: Dictionary) -> bool:
 	if d.has("inflict") and str((d["inflict"] as Array)[0]) == "burn":
 		return true

@@ -342,6 +342,14 @@ static func item_icon(id: String) -> ImageTexture:
 							_px(img, x, y, pal[row[x]])
 				_rect(img, 3, 2, 2, 1, Color("#1c1a1e"))  # 망치 머리
 				_rect(img, 8, 6, 1, 2, Color("#d8d8de"))  # 못 머리 빛
+			"impurity":  # 불결함: 못이 여러 개 박힌 검회색 덩어리 + 둥근 고리 눈·이빨 줄 (사용자 제공 아이콘 참고해 새로 그림)
+				var pal := {"O": Color("#0c0c0e"), "D": Color("#2a2a2e"), "G": Color("#4a4a50"), "N": Color("#a8a8b0"), "W": Color("#e0e0e4")}
+				var lump := ["      N  NN ", "     NO NO  ", "  OOOONOOO  ", " ODGDDNDGDO ", "NNDGGDDGDO  ", " ODDOWODGDO ", " OGDWOWDDGO ", " ODDOWODGDNN", " OGDDDDDDDO ", " OWOWOWOWO  ", "  ODDDDDO   ", "   OOOOO    "]
+				for y in lump.size():
+					var row: String = lump[y]
+					for x in row.length():
+						if pal.has(row[x]):
+							_px(img, x, y, pal[row[x]])
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)

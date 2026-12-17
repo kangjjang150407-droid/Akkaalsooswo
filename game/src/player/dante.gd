@@ -644,7 +644,7 @@ func try_card(i: int) -> int:
 			if not en.is_alive():
 				break
 			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
-			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d) * burn_card_mult(d, en) * spicy
+			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d) * burn_card_mult(d, en) * impurity_mult(d, en) * spicy
 			var dealt := maxi(1, int(round(base * mult * attack_mult() * poise_roll(en.global_position))))
 			var hp_before := en.hp
 			var was_staggered := en.is_staggered()
@@ -1839,6 +1839,18 @@ func poise_roll(at: Vector2, roll: float = -1.0) -> float:
 
 
 ## 화상을 거는 카드: 4번째 성냥불(로쟈) 사용 뒤 +20%, 대상에게 걸린 '화상 카드로 받는 피해 +30%'
+## 불결함 (가방에 있으면, 사용자 지정): 출혈·특수 출혈을 거는 공격으로 출혈 상태인 적을 치면 피해 +15%,
+## 그 적의 체력이 최대 체력의 33% 이하면 강화되어 +25% (더하지 않고 바뀜: 게임 오리지널 해석). 맞히기 전 상태로 판정
+const IMPURITY := [0.15, 0.25, 0.33]
+
+
+func impurity_mult(d: Dictionary, en: Enemy) -> float:
+	if inventory == null or not inventory.has_relic("impurity") or not Cards.inflicts_bleed(d) or not en.status.has("bleed"):
+		return 1.0
+	var low := en.max_hp > 0 and float(en.hp) <= float(en.max_hp) * float(IMPURITY[2])
+	return 1.0 + float(IMPURITY[1] if low else IMPURITY[0])
+
+
 func burn_card_mult(d: Dictionary, en: Enemy) -> float:
 	if not Cards.inflicts_burn(d):
 		return 1.0

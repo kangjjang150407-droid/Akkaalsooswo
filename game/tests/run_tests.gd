@@ -1347,7 +1347,25 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.inventory.remove("nail_book", 1)
 	rt.status.clear()
 	rt.nail = 0
-	_ok(nb_off == 0 and nb_ok and nb_nail >= 2 and nb_nail <= 3 and str(main.CHAPTER_ITEM_REWARDS.get("3", "")) == "nail_book" and PlaceholderArt.item_icon("nail_book") != null, "못과 망치의 책: 스테이지 3 클리어 보상, 출혈 공격 적중 시 못 1~2 (공격당 한 번), 못 공격도 해당 (1+책 → %d)" % nb_nail)
+	_ok(nb_off == 0 and nb_ok and nb_nail >= 2 and nb_nail <= 3 and (main.CHAPTER_ITEM_REWARDS.get("3", []) as Array).has("nail_book") and PlaceholderArt.item_icon("nail_book") != null, "못과 망치의 책: 스테이지 3 클리어 보상, 출혈 공격 적중 시 못 1~2 (공격당 한 번), 못 공격도 해당 (1+책 → %d)" % nb_nail)
+	# 불결함 (사용자 지정 획득 장비): 스테이지 3 클리어, 출혈 거는 공격으로 출혈 상태인 적 → 피해 +15%, 체력 33% 이하면 +25%
+	player.inventory.remove("impurity", player.inventory.count_of("impurity"))
+	var im_d := Cards.get_def("id_dq_mittel")
+	var im_plain := Cards.get_def("ys_stab")
+	rt.status.clear()
+	rt.hp = rt.max_hp
+	rt.apply_status("bleed", 2, 2)
+	var im_off := player.impurity_mult(im_d, rt)
+	player.inventory.add("impurity", 1)
+	var im_on := player.impurity_mult(im_d, rt)
+	var im_nobleed_card := player.impurity_mult(im_plain, rt)
+	rt.hp = int(rt.max_hp * 0.3)
+	var im_low := player.impurity_mult(im_d, rt)
+	rt.status.clear()
+	var im_no_status := player.impurity_mult(im_d, rt)
+	rt.hp = 9999
+	player.inventory.remove("impurity", 1)
+	_ok(Cards.inflicts_bleed(im_d) and not Cards.inflicts_bleed(im_plain) and is_equal_approx(im_off, 1.0) and is_equal_approx(im_on, 1.15) and is_equal_approx(im_nobleed_card, 1.0) and is_equal_approx(im_low, 1.25) and is_equal_approx(im_no_status, 1.0) and (main.CHAPTER_ITEM_REWARDS.get("3", []) as Array).has("impurity") and PlaceholderArt.item_icon("impurity") != null, "불결함: 출혈 카드로 출혈 상태인 적 ×%.2f, 체력 33%% 이하 ×%.2f, 출혈 없는 카드·출혈 없는 적은 ×1, 스테이지 3 클리어 보상" % [im_on, im_low])
 	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 처음부터 거울 상점 2성 650")
 	player.poise_p = 0
