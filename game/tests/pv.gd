@@ -88,8 +88,10 @@ func _run() -> void:
 			if ego != "" and f == int(frames * 0.45):
 				player.ego_cd.clear()
 				player.try_ego_id(ego)
-			elif not cards.is_empty() and f % 34 == 10:
+			elif not cards.is_empty() and f % int(opt.get("every", "34")) == 10:
 				player.cards.light = 10.0
+				if opt.has("charge"):  # 충전 소모 카드용: 쓰기 직전 충전 횟수
+					player.charge_c = int(opt["charge"])
 				player.cards.hand[0] = str(cards[ci % cards.size()])
 				ci += 1
 				player.try_card(0)
