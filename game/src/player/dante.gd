@@ -644,7 +644,7 @@ func try_card(i: int) -> int:
 			if not en.is_alive():
 				break
 			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
-			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d) * burn_card_mult(d, en) * impurity_mult(d, en) * spicy
+			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d) * burn_card_mult(d, en) * impurity_mult(d, en) * completeness_mult(d, en) * spicy
 			var dealt := maxi(1, int(round(base * mult * attack_mult() * poise_roll(en.global_position))))
 			var hp_before := en.hp
 			var was_staggered := en.is_staggered()
@@ -656,7 +656,7 @@ func try_card(i: int) -> int:
 				en.take_hit(extra, Vector2.ZERO)
 		if d.has("inflicts") and en.is_alive():  # 여러 상태를 대상마다 한 번씩 (자멸적 정화: 화상 3, 출혈 3)
 			for inf: Array in d["inflicts"]:
-				en.apply_status(str(inf[0]), int(inf[1]))
+				en.apply_status(str(inf[0]), int(inf[1]) * zealot_bleed_mult(d, str(inf[0])))
 		if d.has("deluge") and en.is_alive():  # 피를 머금은 향기: 침잠 6 이상·정신력 -45 이하(정신력 없는 환상체는 침잠만)면 침잠쇄도
 			var dl: Array = d["deluge"]
 			if en.status_potency("sinking") >= int(dl[0]) and (not en.has_sp() or en.sp <= int(dl[1])):
@@ -670,7 +670,7 @@ func try_card(i: int) -> int:
 			en.add_timed_weaken(float(tw[0]), float(tw[1]))
 			DamageNumber.spawn(fx, en.global_position + Vector2(0, -30), "피해량 -%d%%" % int(round(float(tw[0]) * 100.0)), Color("#6ad8c0"))
 		if d.has("nail") and en.is_alive():  # 못 (쥐는 자 파우스트·쥐어들 자 싱클레어 1, 광적인 심판 2): 대상마다 한 번
-			en.add_nail(int(d["nail"]))
+			en.add_nail(int(d["nail"]) + (1 if zealot_boost(d) else 0))  # 완전함: N사 광신도 공격의 못 +1
 		Gfx.burst(fx, en.global_position + Vector2(0, -8), tint, 10, 60.0, 0.35, 1.6)
 		hits += 1
 	if hits > 0 and d.has("self_guard"):  # 이단 말살: 적중하면 받는 피해 감소 (다시 맞히면 시간 갱신)
@@ -749,7 +749,7 @@ func _identity_after_hit(d: Dictionary, en: Enemy, dealt: int, fx: Node) -> void
 		DamageNumber.spawn(fx, en.global_position + Vector2(0, -30), "피해량 -%d%%" % int(round(en.weaken * 100.0)), Color("#c0a0e0"))
 	if d.has("inflict") and en.is_alive():
 		var inf: Array = d["inflict"]
-		en.apply_status(str(inf[0]), int(inf[1]), int(inf[2]) if inf.size() > 2 else 0)
+		en.apply_status(str(inf[0]), int(inf[1]) * zealot_bleed_mult(d, str(inf[0])), int(inf[2]) if inf.size() > 2 else 0)
 	if d.has("kill_heal") and not en.is_alive() and dealt > 0:  # 무엇이든 요리할 수 있지: 적 처치 시 체력 회복
 		var kh := mini(int(d["kill_heal"]), max_hp - hp)
 		if kh > 0:
@@ -1839,6 +1839,28 @@ func poise_roll(at: Vector2, roll: float = -1.0) -> float:
 
 
 ## 화상을 거는 카드: 4번째 성냥불(로쟈) 사용 뒤 +20%, 대상에게 걸린 '화상 카드로 받는 피해 +30%'
+## 완전함 (가방에 있으면, 사용자 지정): N사 광신도 공격의 피해 +25% +100% (더해서 +125%, 게임 오리지널),
+## <기계 융화 생명체>에게는 기본 공격 피해 +50% 더, 출혈 부여량 ×2, 못 부여량 +1
+const COMPLETENESS := [0.25, 1.0, 0.5]
+
+
+func zealot_boost(d: Dictionary) -> bool:
+	return bool(d.get("zealot", false)) and inventory != null and inventory.has_relic("completeness")
+
+
+func completeness_mult(d: Dictionary, en: Enemy) -> float:
+	if not zealot_boost(d):
+		return 1.0
+	var m := 1.0 + float(COMPLETENESS[0]) + float(COMPLETENESS[1])
+	if en.def.get("machine_fused", false):
+		m += float(COMPLETENESS[2])
+	return m
+
+
+func zealot_bleed_mult(d: Dictionary, kind: String) -> int:
+	return 2 if kind == "bleed" and zealot_boost(d) else 1
+
+
 ## 불결함 (가방에 있으면, 사용자 지정): 출혈·특수 출혈을 거는 공격으로 출혈 상태인 적을 치면 피해 +15%,
 ## 그 적의 체력이 최대 체력의 33% 이하면 강화되어 +25% (더하지 않고 바뀜: 게임 오리지널 해석). 맞히기 전 상태로 판정
 const IMPURITY := [0.15, 0.25, 0.33]

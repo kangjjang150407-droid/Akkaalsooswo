@@ -998,6 +998,9 @@ func _maggot_on_bleed_attack() -> void:
 	if _player_holds("nail_book"):
 		last_book_nail = rng.randi_range(1, 2)
 		add_nail(last_book_nail)
+	if _player_holds("completeness"):  # 완전함: 아군의 출혈·특수 출혈 공격 적중 시 못 2~3
+		last_book_nail = rng.randi_range(2, 3)
+		add_nail(last_book_nail)
 
 
 func add_maggot(n: int) -> void:

@@ -605,7 +605,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.inventory.add("cloth_scrap", 20)
 	player.inventory.add("ahn", 500)
 	hud.choose_menu_text("장비 제작")
-	_ok(hud.menu_title() == "장비 제작" and hud.menu_labels().size() == 6 and str(hud.menu_labels()[4]).begins_with("서릿발 자국"), "제작 목록 (%s)" % ", ".join(hud.menu_labels()))
+	_ok(hud.menu_title() == "장비 제작" and hud.menu_labels().size() == 7 and str(hud.menu_labels()[5]).begins_with("완전함") and str(hud.menu_labels()[4]).begins_with("서릿발 자국"), "제작 목록 (%s)" % ", ".join(hud.menu_labels()))
 	var daggers := player.inventory.count_of("workshop_dagger")
 	hud.choose_menu_text("공방 단검")
 	_ok(player.inventory.count_of("workshop_dagger") == daggers + 1 and hud.menu_body().begins_with("공방 단검 제작 완료."), "공방 단검 제작")
@@ -1366,6 +1366,49 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.hp = 9999
 	player.inventory.remove("impurity", 1)
 	_ok(Cards.inflicts_bleed(im_d) and not Cards.inflicts_bleed(im_plain) and is_equal_approx(im_off, 1.0) and is_equal_approx(im_on, 1.15) and is_equal_approx(im_nobleed_card, 1.0) and is_equal_approx(im_low, 1.25) and is_equal_approx(im_no_status, 1.0) and (main.CHAPTER_ITEM_REWARDS.get("3", []) as Array).has("impurity") and PlaceholderArt.item_icon("impurity") != null, "불결함: 출혈 카드로 출혈 상태인 적 ×%.2f, 체력 33%% 이하 ×%.2f, 출혈 없는 카드·출혈 없는 적은 ×1, 스테이지 3 클리어 보상" % [im_on, im_low])
+	# 완전함 (사용자 지정 획득 장비): 불결함 + 못과 망치의 책 합성. 출혈 공격 적중 시 못 2~3, N사 광신도 공격 피해 +125%·출혈 ×2·못 +1, 기계 융화 생명체에게 +50% 더
+	var cp_inv := player.inventory
+	for rid: String in ["completeness", "impurity", "nail_book"]:
+		cp_inv.remove(rid, cp_inv.count_of(rid))
+	cp_inv.add("impurity", 1)
+	cp_inv.add("nail_book", 1)
+	var cp_msg := Crafting.craft(cp_inv, "completeness", 1)
+	var cp_crafted := cp_inv.has_relic("completeness") and cp_inv.count_of("impurity") == 0 and cp_inv.count_of("nail_book") == 0
+	var cp_z := Cards.get_def("id_dq_mittel")
+	var cp_plain := Cards.get_def("id_ys_camellia")
+	var cp_m := player.completeness_mult(cp_z, rt)
+	var cp_def_save: Dictionary = rt.def
+	rt.def = rt.def.duplicate()
+	rt.def["machine_fused"] = true
+	var cp_mach := player.completeness_mult(cp_z, rt)
+	rt.def = cp_def_save
+	var cp_ok_mult := is_equal_approx(cp_m, 2.25) and is_equal_approx(cp_mach, 2.75) and is_equal_approx(player.completeness_mult(cp_plain, rt), 1.0) and player.zealot_bleed_mult(cp_z, "bleed") == 2 and player.zealot_bleed_mult(cp_z, "tremor") == 1 and player.zealot_bleed_mult(cp_plain, "bleed") == 1
+	var cp_nail_ok := true
+	for k in 6:
+		rt.status.clear()
+		rt.nail = 0
+		rt._maggot_frame = -1
+		rt.apply_status("bleed", 2, 1)
+		if rt.nail < 2 or rt.nail > 3:
+			cp_nail_ok = false
+	rt.status.clear()
+	rt.nail = 0
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_dq_mittel"
+	rt._maggot_frame = -1
+	var cp_hits := player.try_card(0)
+	var cp_bleed := rt.status_potency("bleed")
+	var cp_nail := rt.nail
+	cp_inv.remove("completeness", 1)
+	rt.status.clear()
+	rt.nail = 0
+	rt.global_position = player.global_position + Vector2(600, 600)
+	_ok(cp_msg == "완전함 합성 완료." and cp_crafted, "완전함: 제작대에서 불결함 + 못과 망치의 책 합성")
+	_ok(cp_ok_mult and cp_nail_ok, "완전함: N사 광신도 공격 피해 ×%.2f, 기계 융화 생명체 ×%.2f, 출혈 부여 ×2, 출혈 공격 적중 시 못 2~3" % [cp_m, cp_mach])
+	_ok(cp_hits >= 1 and cp_bleed >= 6 and cp_nail >= 5, "완전함: 광적인 심판 적중 → 출혈 %d (3×2), 못 %d (카드 2+1, 완전함 2~3)" % [cp_bleed, cp_nail])
 	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 처음부터 거울 상점 2성 650")
 	player.poise_p = 0

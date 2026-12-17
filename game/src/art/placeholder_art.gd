@@ -350,6 +350,14 @@ static func item_icon(id: String) -> ImageTexture:
 					for x in row.length():
 						if pal.has(row[x]):
 							_px(img, x, y, pal[row[x]])
+			"completeness":  # 완전함 (그림 없음 → 게임 오리지널): 금테 두른 흰 원판에 엇갈린 망치·못, 가운데 붉은 점
+				var pal := {"O": Color("#14100c"), "Y": Color("#d8a830"), "W": Color("#ece6d8"), "K": Color("#2a2a30"), "N": Color("#a8a8b0"), "R": Color("#b01818")}
+				var disc := ["   OOOOOO   ", "  OYYYYYYO  ", " OYWWWWWWYO ", "OYWKWWWWNWYO", "OYWWKWWNWWYO", "OYWWWKRWWWYO", "OYWWWRKWWWYO", "OYWWNWWKWWYO", "OYWNWWWWKWYO", " OYWWWWWWYO ", "  OYYYYYYO  ", "   OOOOOO   "]
+				for y in disc.size():
+					var row: String = disc[y]
+					for x in row.length():
+						if pal.has(row[x]):
+							_px(img, x, y, pal[row[x]])
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)
