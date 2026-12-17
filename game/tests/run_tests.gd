@@ -1098,7 +1098,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	minv.cards_owned = Cards.starter_owned()
 	_ok(not MirrorShop.catalog().has("id_hc_sunshower") and MirrorShop.catalog().has("id_gr_gcorp") and MirrorShop.price_of("id_gr_gcorp") == 1300 and MirrorShop.price_of("id_ou_gcorp") == 650 and MirrorShop.price_of("id_ro_rose") == 1300 and MirrorShop.price_of("id_ry_chef") == 1300 and MirrorShop.price_of("id_ro_mittel") == 650, "거울 상점: 3성 카드 1300·2성 카드 650 (보류 카드 제외)")
 	var three := MirrorShop.THREE_STAR.filter(func(id: String) -> bool: return Cards.is_identity(id))
-	_ok(three.size() == 9 and Cards.IDENTITY_ORDER.filter(func(id: String) -> bool: return MirrorShop.stars_of(id) == 2).size() == Cards.IDENTITY_ORDER.size() - 9 and MirrorShop.stars_of("id_me_rose") == 2, "거울 상점: 3성 9종(동백 이상 포함), 나머지 인격은 2성")
+	_ok(three.size() == 10 and Cards.IDENTITY_ORDER.filter(func(id: String) -> bool: return MirrorShop.stars_of(id) == 2).size() == Cards.IDENTITY_ORDER.size() - 10 and MirrorShop.stars_of("id_me_rose") == 2, "거울 상점: 3성 10종(동백 이상·W사 돈키호테 포함), 나머지 인격은 2성")
 	minv.add("ahn", 1200)
 	var merr := MirrorShop.buy(minv, "id_gr_gcorp")
 	_ok(merr != "" and minv.count_of("ahn") == 1200 and not MirrorShop.owns(minv, "id_gr_gcorp"), "거울 상점: 광기가 모자라면 못 산다 (%s)" % merr)
@@ -1197,8 +1197,8 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.status.clear()
 	rt.stagger = 0.0
 	player.charge_c = 0
-	# W사 3등급 정리요원 돈키호테 'Rip Space' (스테이지 4 클리어 후 거울 상점, 3성) + 패시브 과충전
-	_ok(MirrorShop.catalog(["1", "2", "3", "4"]).has("id_dq_w") and not MirrorShop.catalog([]).has("id_dq_w") and MirrorShop.price_of("id_dq_w") == 1300 and IdentityArt.pose_texture("id_dq_w", "strike") != null, "Rip Space: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
+	# W사 3등급 정리요원 돈키호테 '공간 절단' (스테이지 4 클리어 후 거울 상점, 3성) + 패시브 과충전
+	_ok(MirrorShop.catalog(["1", "2", "3", "4"]).has("id_dq_w") and not MirrorShop.catalog([]).has("id_dq_w") and MirrorShop.price_of("id_dq_w") == 1300 and IdentityArt.pose_texture("id_dq_w", "strike") != null, "공간 절단: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
 	var w_d := Cards.get_def("id_dq_w")
 	var w_deck_had := int(player.inventory.deck.get("id_dq_w", 0))
 	player.inventory.deck.erase("id_dq_w")
@@ -1215,7 +1215,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.cards.hand[0] = "id_dq_w"
 	player.try_card(0)
 	var w_unpaid := not player.charge_paid and player.charge_c == 4 and player.hp == w_hp0 and is_equal_approx(player.identity_mult(w_d, rt, rt.get_parent()), 1.0)
-	_ok(w_left == 2 and is_equal_approx(w_m_paid, 1.4) and w_unpaid, "Rip Space: 충전 10 소모하면 피해 +40%% (12→%d, ×%.1f), 모자라고 과충전 없으면 발동 안 함" % [w_left, w_m_paid])
+	_ok(w_left == 2 and is_equal_approx(w_m_paid, 1.4) and w_unpaid, "공간 절단: 충전 10 소모하면 피해 +40%% (12→%d, ×%.1f), 모자라고 과충전 없으면 발동 안 함" % [w_left, w_m_paid])
 	player.inventory.deck["id_dq_w"] = 1
 	player.hp = player.max_hp
 	var w_cost := ceili(player.max_hp * 0.2)
@@ -1237,7 +1237,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_dq_w"
 	var w_hits := player.try_card(0)
-	_ok(w_hits >= 1 and rt.status.has("rupture"), "Rip Space: 적중 시 파열 부여")
+	_ok(w_hits >= 1 and rt.status.has("rupture"), "공간 절단: 적중 시 파열 부여")
 	rt.status.clear()
 	rt.global_position = player.global_position + Vector2(600, 600)
 	player.hp = player.max_hp

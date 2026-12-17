@@ -124,7 +124,7 @@ const IDENTITY := {
 	"id_dq_south": {"name": "과호흡", "sinner": "don_quixote", "identity": "남부 시 협회 5과 부장", "chapter": "mirror_4", "shop_after": "4", "cost": 2, "kind": "line", "range": 84.0, "width": 14.0, "mult": 0.7, "hits": 3, "dash": 56.0,
 		"self_poise": 8, "poise_bonus": [10, 1.0],
 		"desc": "숨을 몰아쉬고 대상을 꿰뚫고 지나간다 (일직선 피해 70% x3), 사용 시 호흡 8. 자신의 호흡 10당 피해 +100%"},
-	"id_dq_w": {"name": "Rip Space", "sinner": "don_quixote", "identity": "W사 3등급 정리요원", "chapter": "mirror_4", "shop_after": "4", "cost": 2, "kind": "line", "range": 104.0, "width": 18.0, "mult": 0.55, "hits": 4, "dash": 64.0,
+	"id_dq_w": {"name": "공간 절단", "sinner": "don_quixote", "identity": "W사 3등급 정리요원", "chapter": "mirror_4", "shop_after": "4", "cost": 2, "kind": "line", "range": 104.0, "width": 18.0, "mult": 0.55, "hits": 4, "dash": 64.0,
 		"charge_cost": [10, 0.4], "inflicts": [["rupture", 3]],
 		"desc": "공간을 가르며 대상을 꿰뚫는다 (일직선 피해 55% x4). 충전 횟수 10을 소모하면 피해 +40%, 적중 시 파열 3. 패시브 과충전: 충전이 모자라면 최대 체력의 (필요 충전 x 2)%를 대신 소모"},
 	"id_ys_camellia": {"name": "피를 머금은 향기", "sinner": "yi_sang", "identity": "개화 E.G.O::동백", "chapter": "mirror_4", "shop_after": "4", "cost": 2, "kind": "arc", "range": 62.0, "arc": 140.0, "mult": 0.75, "hits": 2,
