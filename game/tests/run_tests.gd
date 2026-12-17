@@ -1443,6 +1443,31 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.inventory.remove("ebony_brooch", 1)
 	player.inventory.remove("ginger_branch", 1)
 	_ok(gb == [6, 6, 3] and gb_brooch == 7 and str(main.STAGE_ITEM_REWARDS.get("4-18", "")) == "ginger_branch" and PlaceholderArt.item_icon("ginger_branch") != null, "생강꽃 가지: 침잠 3→%d, 파열 3→%d, 화상은 그대로 %d, 흑단 브로치와 함께면 파열 3→%d, 4-18 클리어 보상" % [gb[0], gb[1], gb[2], gb_brooch])
+	# 불타는 운명 (사용자 지정 획득 장비): 종말 달력 총합 40번 처치, 화상 최댓값 +30
+	player.inventory.remove("burning_fate", player.inventory.count_of("burning_fate"))
+	rt.status.clear()
+	rt.apply_status("burn", 150)
+	var bf_off := rt.status_potency("burn")
+	rt.status.clear()
+	player.inventory.add("burning_fate", 1)
+	rt.apply_status("burn", 150)
+	var bf_on := rt.status_potency("burn")
+	rt.apply_status("rupture", 150)
+	var bf_rup := rt.status_potency("rupture")
+	rt.status.clear()
+	player.inventory.remove("burning_fate", 1)
+	var dk_save := Checkpoint.doom_kills
+	Checkpoint.load_records()
+	Checkpoint.doom_kills = 38
+	Checkpoint.add_doom_kill()
+	var bf_39: bool = main.grant_burning_fate()
+	Checkpoint.add_doom_kill()
+	var bf_40: bool = main.grant_burning_fate() and player.inventory.has_relic("burning_fate")
+	var bf_again: bool = main.grant_burning_fate()
+	player.inventory.remove("burning_fate", player.inventory.count_of("burning_fate"))
+	Checkpoint.doom_kills = dk_save - 1
+	Checkpoint.add_doom_kill()  # 기록 파일을 테스트 전 값으로 되돌림
+	_ok(bf_off == 99 and bf_on == 129 and bf_rup == 99 and not bf_39 and bf_40 and not bf_again and PlaceholderArt.item_icon("burning_fate") != null, "불타는 운명: 화상 상한 %d → %d, 파열은 %d 그대로, 처치 39번 미지급·40번 지급·중복 없음" % [bf_off, bf_on, bf_rup])
 	# 생강꽃, 안경 그리고 전해진 편지 (사용자 지정 합성: 생강꽃 가지 + 깨진 안경)
 	var gl_inv := player.inventory
 	for rid: String in ["ginger_letter", "ginger_branch", "broken_glasses"]:

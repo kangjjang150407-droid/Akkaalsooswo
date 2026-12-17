@@ -83,6 +83,7 @@ var _burn_t := BURN_TICK
 ## 곧이어 턴 종료로 수치 절반 (게임 오리지널: 시작과 종료를 같은 순간에 처리). 못이 남아 있으면 다시 5초 뒤 반복.
 const NAIL_TURN := 5.0
 const NAIL_CAP := 99
+const BURNING_FATE_CAP := 30
 const NAIL_COLOR := Color("#b8b4bc")
 var nail := 0
 ## 구더기 (갇힌 구더기, 사용자 지정): 출혈을 거는 공격에 맞으면 +3, 수치가 5 이상이면 그 수치만큼 출혈 횟수로 바뀌고 사라진다
@@ -912,7 +913,8 @@ func apply_status(kind: String, potency: int, count: int = 0) -> void:
 	if kind == "rupture" and _player_holds("ebony_brooch"):  # 흑단 브로치: 파열 부여량 +1 (생강꽃 가지 ×2 다음에 더함)
 		potency += 1
 	var st: Dictionary = status.get(kind, {"potency": 0, "count": 0})
-	st["potency"] = mini(99, int(st["potency"]) + potency)
+	var cap := 99 + (BURNING_FATE_CAP if kind == "burn" and _player_holds("burning_fate") else 0)  # 불타는 운명: 화상 최댓값 +30
+	st["potency"] = mini(cap, int(st["potency"]) + potency)
 	st["count"] = mini(99, int(st["count"]) + count) if count > 0 else maxi(1, int(st["count"]))
 	status[kind] = st
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -30), "%s %d" % [STATUS_NAMES[kind], int(st["potency"])], STATUS_COLORS[kind])

@@ -287,6 +287,7 @@ func _on_challenge_event(flag: String) -> void:
 
 ## 작은 스테이지 클리어 보상 획득 장비 (사용자 지정: 오더메이드 = 2-10, 귀신 들린 신발 = 2-11, 얼어붙은 아우성 = 2-12 클리어)
 const CHAPTER_ITEM_REWARDS := {"3": ["nail_book", "impurity"], "4": ["broken_glasses"]}
+const DOOM_KILLS_FOR_FATE := 40  ## 불타는 운명 (사용자 지정)
 const STAGE_ITEM_REWARDS := {"2-10": "order_made", "2-11": "haunted_shoes", "2-12": "frozen_cry", "4-18": "ginger_branch"}
 
 
@@ -306,6 +307,17 @@ func grant_stage_items() -> String:
 		got.append(id)
 		hud.show_toast("%s 획득! — %s" % [ItemDB.display_name(id), str(ItemDB.get_item(id).get("description", ""))])
 	return ", ".join(got)
+
+
+## 불타는 운명: 종말 달력 처치 총합이 40 이상이면 (아직 없을 때) 가방에 넣는다.
+func grant_burning_fate() -> bool:
+	Checkpoint.load_records()
+	if Checkpoint.doom_kills < DOOM_KILLS_FOR_FATE or player.inventory.has_relic("burning_fate"):
+		return false
+	if player.pick_up("burning_fate", 1) > 0:
+		return false
+	hud.show_toast("%s 획득! — %s" % [ItemDB.display_name("burning_fate"), str(ItemDB.get_item("burning_fate").get("description", ""))])
+	return true
 
 
 ## 획득 장비 전투 시작 효과. 오더메이드: 진동 횟수 3. 서릿발 자국 (가방에 있으면): 전투 시작 시 자신이 침잠 횟수 3, 적 전체에게 침잠 위력 4·횟수 8
@@ -333,6 +345,7 @@ func start_stage(index: int) -> void:
 	var st: Dictionary = STAGES[stage_index]
 	_spawn_fight(st, st["theme"] != map.theme)
 	player.reset_rewind(1)  # 시계 되감기: 스테이지마다 1번
+	grant_burning_fate()  # 가방이 차서 못 받았으면 다음 스테이지에 다시
 	if player.inventory.has_relic("haunted_shoes"):  # 귀신 들린 신발: 스테이지 시작 시 침잠 횟수 3
 		player.add_status_count("sinking", 3)
 	Codes.fill_items(player.inventory)
@@ -450,6 +463,9 @@ func _on_enemy_phase_changed(_e: Enemy) -> void:
 
 func _on_enemy_died(_e: Enemy) -> void:
 	player.on_enemy_killed()
+	if _e != null and _e.key == "doom_calendar":  # 불타는 운명: 모든 컨텐츠에서 종말 달력 총합 40번 처치
+		Checkpoint.add_doom_kill()
+		grant_burning_fate()
 	hud.enemies_left = _enemy_count()
 	if hud.enemies_left == 0 and player.alive and not stage_cleared:
 		stage_cleared = true

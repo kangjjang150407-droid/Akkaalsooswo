@@ -382,6 +382,14 @@ static func item_icon(id: String) -> ImageTexture:
 					for x in row.length():
 						if pal.has(row[x]):
 							_px(img, x, y, pal[row[x]])
+			"burning_fate":  # 불타는 운명: 주황 불꽃 고리에 둘러싸인 돌 원반, 안쪽 별 무늬와 웃는 얼굴 (사용자 제공 아이콘 참고해 새로 그림)
+				var pal := {"F": Color("#ff8a2a"), "f": Color("#c84a10"), "S": Color("#6a625a"), "s": Color("#4a443e"), "L": Color("#9a928a"), "K": Color("#1a1614")}
+				var art := ["   fFFFFf   ", "  FfssssfF  ", " FsSSLLSSsF ", "fsSLLSSLLSsf", "FsSLKLLKLSsF", "FsLLLLLLLLsF", "FsSLKKKKLSsF", "FsSSLKKLSSsF", "fsSLSLLSLSsf", " FsSSLLSSsF ", "  FfssssfF  ", "   fFFFFf   "]
+				for y in art.size():
+					var row: String = art[y]
+					for x in row.length():
+						if pal.has(row[x]):
+							_px(img, x, y, pal[row[x]])
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)

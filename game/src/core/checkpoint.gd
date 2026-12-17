@@ -10,6 +10,10 @@ static var stage_index := -1
 static var inventory_data: Dictionary = {}
 ## 지금까지 깬 큰 스테이지 번호 (예: "1" = 스테이지 1). 하나마다 단테 최대 체력 +50 (사용자 지정). 다시 깨도 한 번만.
 static var cleared: Array = []
+## 모든 컨텐츠에서 종말 달력을 처치한 총합 (불타는 운명 획득 조건 40). 처음부터 다시 해도 지워지지 않는다.
+const RECORD_PATH := "user://records.json"
+static var doom_kills := 0
+static var _records_loaded := false
 
 
 static func has() -> bool:
@@ -68,3 +72,26 @@ static func clear() -> void:
 	cleared = []
 	if FileAccess.file_exists(PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+## 기록 파일(처치 총합)을 읽는다. 한 번만.
+static func load_records() -> void:
+	if _records_loaded:
+		return
+	_records_loaded = true
+	doom_kills = 0
+	if not FileAccess.file_exists(RECORD_PATH):
+		return
+	var data: Variant = UpdateChecker.parse_json(FileAccess.get_file_as_string(RECORD_PATH))
+	if typeof(data) == TYPE_DICTIONARY:
+		doom_kills = int((data as Dictionary).get("doom_kills", 0))
+
+
+## 종말 달력 처치 +1 하고 저장. 새 총합을 돌려준다.
+static func add_doom_kill() -> int:
+	load_records()
+	doom_kills += 1
+	var f := FileAccess.open(RECORD_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"doom_kills": doom_kills}))
+	return doom_kills
