@@ -1728,6 +1728,14 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 		dp.change(id, -1)
 		dp.change(id, -1)
 	_ok(Cards.deck_size(player.inventory.deck) == 15 and not dp.try_close() and hud.is_deck_open(), "20장 미만이면 닫히지 않음 (%s)" % dp.message())
+	var ad_owned := player.inventory.cards_owned.duplicate()
+	player.inventory.cards_owned["id_dq_w"] = 2  # 3성 인격
+	player.inventory.cards_owned["id_dq_south"] = 5  # 2성 인격
+	dp.auto_fill()
+	var ad := player.inventory.deck.duplicate()
+	var ad_keys: Array = ad.keys()
+	_ok(Cards.deck_size(ad) == Cards.DECK_MAX and Cards.validate(ad, player.inventory.cards_owned) == "" and int(ad.get("id_dq_w", 0)) == 2 and int(ad.get("id_dq_south", 0)) == 3 and ad_keys.find("id_dq_w") < ad_keys.find("id_dq_south") and ad_keys.find("id_dq_south") < ad_keys.find("ys_stab"), "덱 자동 채우기: 3성 인격 → 2성 인격 → 기본 카드 순, 카드마다 3장(가진 만큼)까지, %d장" % Cards.deck_size(ad))
+	player.inventory.cards_owned = ad_owned
 	dp.reset_to_starter()
 	_ok(dp.try_close() and not hud.is_deck_open() and not paused, "규칙에 맞으면 닫힘 → 게임 재개")
 	# 거울 상점: 버스 안 거울 (단테가 비친다)

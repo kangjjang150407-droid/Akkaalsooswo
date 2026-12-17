@@ -34,6 +34,7 @@ func _ready() -> void:
 	_title.add_theme_color_override("font_color", UiTheme.COL_ACCENT)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
+	head.add_child(_btn("자동 채우기", 76, auto_fill))
 	head.add_child(_btn("기본 덱", 56, reset_to_starter))
 	head.add_child(_btn("닫기", 44, try_close))
 	_msg = Label.new()
@@ -148,6 +149,35 @@ func change(id: String, n: int) -> bool:
 func reset_to_starter() -> void:
 	player.inventory.deck = Cards.starter_deck()
 	_msg.text = "기본 덱(카드마다 2장)으로 되돌렸습니다."
+	_refresh()
+
+
+## 덱 자동 채우기 (사용자 요청): 가진 카드 중 등급이 높은 순서(3성 인격 → 2성 인격 → 기본 카드)로
+## 카드마다 3장(가진 만큼)씩 넣어 덱 30장까지 채운다. 같은 등급 안에서는 카드 목록 순서. (순서 규칙은 게임 오리지널)
+static func auto_deck(owned: Dictionary) -> Dictionary:
+	var order: Array = []
+	for stars: int in [3, 2]:
+		for id: String in Cards.IDENTITY_ORDER:
+			if MirrorShop.stars_of(id) == stars:
+				order.append(id)
+	order.append_array(Cards.ORDER)
+	var deck := {}
+	var n := 0
+	for id: String in order:
+		var k := mini(mini(Cards.COPY_MAX, int(owned.get(id, 0))), Cards.DECK_MAX - n)
+		if k > 0:
+			deck[id] = k
+			n += k
+		if n >= Cards.DECK_MAX:
+			break
+	return deck
+
+
+func auto_fill() -> void:
+	var inv := player.inventory
+	inv.deck = auto_deck(inv.cards_owned)
+	var n := Cards.deck_size(inv.deck)
+	_msg.text = "등급이 높은 카드부터 덱을 채웠습니다 (%d장)." % n if n >= Cards.DECK_MIN else "가진 카드가 모자라 %d장만 넣었습니다." % n
 	_refresh()
 
 
