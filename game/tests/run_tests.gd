@@ -1864,6 +1864,24 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var ka_clear := player.k_amp == 0 and player.alive
 	player.hp = player.max_hp
 	_ok(ka_dead and ka_clear, "K사 앰플: 4 이상이면 사망 (앰플 3에서 대상 적출 → 사망), 상태를 풀면 0")
+	# 패시브 3등급 적출직: 덱에 있으면 자신에게 부여되는 붕괴 앰플을 K사 앰플로 변환
+	var ex_deck_save: Dictionary = player.inventory.deck.duplicate()
+	player.clear_status()
+	player.hp = player.max_hp
+	player.inventory.deck.erase("id_hl_kcorp")
+	player.add_ampoule(2)
+	var ex_off := player.ampoule == 2 and player.k_amp == 0
+	player.clear_status()
+	player.inventory.deck["id_hl_kcorp"] = 1
+	player.add_ampoule(2)
+	var ex_on := player.ampoule == 0 and player.k_amp == 2 and player.alive
+	player.add_ampoule(2)
+	var ex_dead := player.ampoule == 0 and not player.alive
+	player.revive()
+	player.clear_status()
+	player.hp = player.max_hp
+	player.inventory.deck = ex_deck_save
+	_ok(ex_off and ex_on and ex_dead, "3등급 적출직: 대상 적출이 덱에 있으면 붕괴 앰플 → K사 앰플 (2+2 = 4 이면 사망), 없으면 붕괴 앰플 그대로")
 	# W사 2등급 정리 요원 파우스트 '과충전' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_fa_w") and MirrorShop.price_of("id_fa_w") == 650 and IdentityArt.pose_texture("id_fa_w", "strike") != null, "과충전: 처음부터 거울 상점 2성 650")
 	var oc_d := Cards.get_def("id_fa_w")

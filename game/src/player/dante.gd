@@ -2418,6 +2418,10 @@ const AMPOULE_PCT := 0.02
 func add_ampoule(n: int) -> void:
 	if not alive or n <= 0:
 		return
+	if has_excision_passive():  # 패시브 3등급 적출직 (K사 3등급 적출직 홍루): 붕괴 앰플 → K사 앰플
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -58), "붕괴 앰플 → K사 앰플", K_AMP_COLOR)
+		add_k_amp(n)
+		return
 	ampoule += n
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "붕괴 앰플 %d" % ampoule, Color("#6aff3a"))
 	if ampoule < AMPOULE_BURST:
@@ -2433,6 +2437,11 @@ func add_ampoule(n: int) -> void:
 	GameAudio.play("player_hurt", 0.1)
 	if hp == 0:
 		_die()
+
+
+## 패시브 3등급 적출직: '대상 적출'(K사 3등급 적출직 홍루)이 덱에 있으면 켜진다
+func has_excision_passive() -> bool:
+	return int(inventory.deck.get("id_hl_kcorp", 0)) > 0
 
 
 ## K사 앰플: 수치 +n. 4 이상이 되면 사망 (사용자 지정). 처음 얻은 순간부터 30초 회복 시계가 돈다.
