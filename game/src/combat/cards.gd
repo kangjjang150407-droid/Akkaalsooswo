@@ -148,14 +148,17 @@ const IDENTITY := {
 	"id_ys_seven": {"name": "뮬리네", "sinner": "yi_sang", "identity": "남부 세븐 협회 6과", "chapter": "mirror_4", "cost": 2, "kind": "line", "range": 80.0, "width": 18.0, "mult": 0.5, "hits": 4, "dash": 44.0,
 		"inflicts": [["rupture", 1]], "timed_vuln": [0.1, 5.0],
 		"desc": "검을 휘돌리며 연달아 벤다 (일직선 피해 50% x4), 적중 시 파열 1. 맞은 적은 5초간 받는 피해 +10%"},
+	"id_ys_w": {"name": "차원의 틈", "sinner": "yi_sang", "identity": "W사 3등급 정리 요원", "chapter": "mirror_4", "cost": 2, "kind": "line", "range": 110.0, "width": 18.0, "mult": 0.55, "hits": 3, "dash": 70.0,
+		"charge_tiers": [[15, 0.5], [10, 0.25]], "inflicts": [["rupture", 2]], "rift": 2, "hit_charge": 3, "kill_field": 5,
+		"desc": "차원을 가르며 꿰뚫고 벤다 (일직선 피해 55% x3). 사용 시 충전 15를 소모해 피해 +50%, 충전이 15 미만이면 충전 10을 소모해 피해 +25%. 적중 시 차원 균열 2·파열 2, 충전 3. 처치하면 충전 역장 5"},
 	"id_ys_camellia": {"name": "피를 머금은 향기", "sinner": "yi_sang", "identity": "개화 E.G.O::동백", "chapter": "mirror_4", "shop_after": "4", "cost": 2, "kind": "arc", "range": 62.0, "arc": 140.0, "mult": 0.75, "hits": 2,
 		"self_count": ["tremor", 6], "inflicts": [["sinking", 3]], "deluge": [6, -45], "count_bonus": ["tremor", 10, 0.4],
 		"desc": "검은 가지를 휘둘러 꽃을 피운다 (앞쪽 부채꼴 피해 75% x2), 사용 시 자신의 진동 횟수 +6, 침잠 3. 대상의 침잠 6 이상·정신력 -45 이하면 침잠쇄도. 자신의 진동 횟수 10 이상이면 피해 +40%. 패시브 알싸한 꽃향기: 진동 스킬 4번 이상 쓰면 2명 이상 공격 시 피해 +30%"},
 }
-const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel", "id_hc_sunshower", "id_ry_chef", "id_gr_souschef", "id_ro_rose", "id_ys_camellia", "id_me_rose", "id_dq_south", "id_dq_w", "id_is_lccb", "id_ro_lccb", "id_is_slosh", "id_is_reindeer", "id_is_south", "id_is_rio", "id_ys_seven"]
+const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel", "id_hc_sunshower", "id_ry_chef", "id_gr_souschef", "id_ro_rose", "id_ys_camellia", "id_me_rose", "id_dq_south", "id_dq_w", "id_is_lccb", "id_ro_lccb", "id_is_slosh", "id_is_reindeer", "id_is_south", "id_is_rio", "id_ys_seven", "id_ys_w"]
 ## 인격 카드 손패 칸 색 (참고 이미지의 옷 색)
 const IDENTITY_COLORS := {"id_hl_kkk": "#3f86bd", "id_si_mariachi": "#b8902a", "id_gr_gcorp": "#4a5262", "id_ou_gcorp": "#5c4d6b", "id_fa_lobotomy": "#a02848", "id_si_grip": "#9a3a28", "id_fa_grip": "#4a3a5a", "id_dq_mittel": "#7a2a24", "id_me_gross": "#8a1c20", "id_hc_klein": "#6a6058", "id_ro_mittel": "#7a4a3a", "id_hc_sunshower": "#6a5236",
-	"id_ry_chef": "#b83a3a", "id_gr_souschef": "#6a5040", "id_ro_rose": "#a02850", "id_ys_camellia": "#d8a818", "id_me_rose": "#5a2034", "id_dq_south": "#2a2228", "id_dq_w": "#2a6ab8", "id_is_lccb": "#232a34", "id_ro_lccb": "#2a3440", "id_is_slosh": "#2a9a6a", "id_is_reindeer": "#c8641a", "id_is_south": "#2a1e20", "id_is_rio": "#7a1c22", "id_ys_seven": "#1e4a3c"}
+	"id_ry_chef": "#b83a3a", "id_gr_souschef": "#6a5040", "id_ro_rose": "#a02850", "id_ys_camellia": "#d8a818", "id_me_rose": "#5a2034", "id_dq_south": "#2a2228", "id_dq_w": "#2a6ab8", "id_is_lccb": "#232a34", "id_ro_lccb": "#2a3440", "id_is_slosh": "#2a9a6a", "id_is_reindeer": "#c8641a", "id_is_south": "#2a1e20", "id_is_rio": "#7a1c22", "id_ys_seven": "#1e4a3c", "id_ys_w": "#1a2a4a"}
 const CRIT_MULT := 1.5          ## 크리티컬 피해 배율 (게임 오리지널)
 
 const ORDER := ["ys_stab", "fa_cleave", "dq_charge", "ry_slash", "me_smash", "hl_spin", "hc_swing", "is_guard", "ro_chop", "si_sweep", "ou_flurry", "gr_claw"]

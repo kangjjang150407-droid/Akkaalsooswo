@@ -155,6 +155,13 @@ var whip_self := false  ## 정신 채찍: 이번 사용이 자신을 공격했�
 var last_whip_self_dmg := 0  ## 테스트용
 var charge_c := 0  ## 충전 횟수 (장미스패너 공방 대표 로쟈: 사용 시 +6). 원작처럼 그 자체엔 효과 없고 소모하는 기술이 쓴다
 const CHARGE_MAX := 20
+var charge_bonus := 0.0  ## 차원의 틈: 이번 사용에서 충전 소모로 얻은 피해 증가 (15 → +50%, 10 → +25%)
+var field_c := 0  ## 충전 역장 수치 (차원의 틈 처치 시 +5)
+var field_shield := 0  ## 충전 역장으로 얻은 보호막 (수치 x 계수)
+var field_t := 0.0  ## 충전 역장 남은 시간 (끝나면 수치만큼 충전 얻고 사라짐)
+const FIELD_TIME := 30.0
+const FIELD_MAX := 99
+var _field_dome: Node2D = null
 var poise_c := 0  ## 호흡 횟수 (치명타마다 -1)
 var sun_tremor_t := 0.0  ## 여우비: 진동을 거는 카드의 피해량 증가 남은 시간
 var sun_tremor_up := 0.0
@@ -225,6 +232,10 @@ func _physics_process(delta: float) -> void:
 	chain_t = maxf(0.0, chain_t - delta)
 	sack_t = maxf(0.0, sack_t - delta)
 	rio_t = maxf(0.0, rio_t - delta)
+	if field_c > 0:
+		field_t -= delta
+		if field_t <= 0.0:
+			_field_expire()
 	screw_t = maxf(0.0, screw_t - delta)
 	sun_tremor_t = maxf(0.0, sun_tremor_t - delta)
 	match_card_t = maxf(0.0, match_card_t - delta)
@@ -605,6 +616,13 @@ func try_card(i: int) -> int:
 		var mw: Array = d["mind_whip"]
 		whip_self = charge_c < int(mw[1])
 		spend_charge(int(mw[0]))
+	charge_bonus = 0.0
+	if d.has("charge_tiers"):  # 차원의 틈: 충전 15 소모 → +50%, 15 미만이면 충전 10 소모 → +25% (10은 과충전으로 대신 낼 수 있음)
+		for tier: Array in d["charge_tiers"]:
+			if charge_c >= int(tier[0]) or tier == (d["charge_tiers"] as Array).back():
+				if spend_charge(int(tier[0])):
+					charge_bonus = float(tier[1])
+				break
 	if d.has("charge_cost"):  # 공간 절단: 충전 횟수 10 소모 (모자라면 패시브 과충전으로 체력 대신)
 		charge_paid = spend_charge(int(d["charge_cost"][0]))
 	if d.has("self_status"):  # 퍼져라!: 사용하자마자 자신에게 침잠 6, 침잠 횟수 +3
@@ -698,6 +716,8 @@ func try_card(i: int) -> int:
 					DamageNumber.spawn(fx, global_position + Vector2(0, -60), "피해량 +%d%%" % int(round(float(kb[0]) * 100.0)), Color("#ff9a3a"))
 				rio_up = float(kb[0])
 				rio_t = float(kb[1])
+			if d.has("kill_field") and not en.is_alive() and hp_before > 0:  # 차원의 틈: 처치하면 충전 역장 +5
+				add_field(int(d["kill_field"]))
 			if d.has("timed_vuln") and en.is_alive():  # 뮬리네: 맞은 적은 5초간 받는 피해 +10%
 				en.add_seven_vuln(float(d["timed_vuln"][0]), float(d["timed_vuln"][1]))
 			if d.has("stagger_ratio") and en.is_alive():  # 정신 채찍: 피해의 100%만큼 흐트러짐 피해
@@ -709,6 +729,8 @@ func try_card(i: int) -> int:
 		if d.has("inflicts") and en.is_alive():  # 여러 상태를 대상마다 한 번씩 (자멸적 정화: 화상 3, 출혈 3)
 			for inf: Array in d["inflicts"]:
 				en.apply_status(str(inf[0]), int(inf[1]) * zealot_bleed_mult(d, str(inf[0])) * letter_status_mult(str(inf[0])))
+		if d.has("rift") and en.is_alive():  # 차원의 틈: 차원 균열 2 (5 이상이면 수치만큼 파열로 변환)
+			en.add_rift(int(d["rift"]))
 		if d.has("deluge") and en.is_alive():  # 피를 머금은 향기: 침잠 6 이상·정신력 -45 이하(정신력 없는 환상체는 침잠만)면 침잠쇄도
 			var dl: Array = d["deluge"]
 			if en.status_potency("sinking") >= int(dl[0]) and (not en.has_sp() or en.sp <= int(dl[1])):
@@ -729,6 +751,8 @@ func try_card(i: int) -> int:
 			en.add_nail(int(d["nail"]) + (1 if zealot_boost(d) else 0))  # 완전함: N사 광신도 공격의 못 +1
 		Gfx.burst(fx, en.global_position + Vector2(0, -8), tint, 10, 60.0, 0.35, 1.6)
 		hits += 1
+	if hits > 0 and d.has("hit_charge"):  # 차원의 틈: 적중하면 충전 3 (카드마다 한 번)
+		add_charge(int(d["hit_charge"]))
 	if hits > 0 and d.has("self_guard"):  # 이단 말살: 적중하면 받는 피해 감소 (다시 맞히면 시간 갱신)
 		hammer_guard = float(d["self_guard"][0])
 		hammer_guard_t = float(d["self_guard"][1])
@@ -745,6 +769,8 @@ func try_card(i: int) -> int:
 ## 인격 카드 피해 배율 (사용자 지정 효과). 맞히기 전 대상 상태로 계산한다.
 func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
 	var m := 1.0
+	if d.has("charge_tiers"):  # 차원의 틈: 충전 소모 피해 증가
+		m += charge_bonus
 	if d.has("charge_cost") and charge_paid:  # 공간 절단: 충전 10을 소모했으면 +40%
 		m += float(d["charge_cost"][1])
 	if d.has("poise_bonus"):  # 과호흡: 호흡 위력 10당 +100%
@@ -900,6 +926,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			IshmaelRioVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_ys_seven":  # 뮬리네: 잔상 돌진 → 각진 흰·청록 베기선 → 청록 실루엣 돌진·주황 폭발 → 청록 X자 베기 연타·초승달 → 바닥에 빛나는 '7' 표식 → 뒤로 큰 각진 흰 호 (YiSangMoulinetVfx)
 			YiSangMoulinetVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_ys_w":  # 차원의 틈: 잔상 돌진 → 보라·청록 픽셀 글리치 줄기 → 주황 가로 섬광·보라·청록 칼날 호·번개·돌 조각 → 세로 보라 호·주황 광선·바닥 피 자국 → 검보라 세로 차원 틈·화면 푸른 물듦 (YiSangRiftVfx)
+			YiSangRiftVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]), charge_bonus)
 		"id_me_rose":  # 마무리 가속: 흙먼지 돌진 → 분홍 초승달·흰 빛기둥 → 보라 가시 폭발 → 주황 별 폭발 → 분홍 가시 고리 (MeursaultRunupVfx)
 			MeursaultRunupVfx.spawn(fx, origin + Vector2(0, -2) + facing * 6.0, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
@@ -1654,6 +1682,20 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 		var cut := amount * INTERLOCK_CUT
 		interlock_store += cut
 		amount = maxi(1, int(round(amount - cut)))
+	if field_shield > 0:  # 충전 역장 보호막이 먼저 막는다
+		var absorbed := mini(amount, field_shield)
+		field_shield -= absorbed
+		amount -= absorbed
+		field_c = mini(field_c, ceili(float(field_shield) / float(field_k())))  # 계수만큼 잃을 때마다 역장 -1
+		if _field_dome and is_instance_valid(_field_dome):
+			_field_dome.call("hit")
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -22), "보호막 -%d" % absorbed, Color("#7ad8ff"))
+		if field_c <= 0:
+			_field_clear()
+		if amount <= 0:
+			_invuln_t = HURT_INVULN
+			GameAudio.play("player_hurt")
+			return true
 	unhurt = false
 	if Crafting.wear(inventory, "armor"):
 		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "방어구 부서짐!", Color("#e8a040"))
@@ -1763,6 +1805,9 @@ func begin_fight() -> void:
 	poise_p = 0
 	poise_c = 0
 	charge_c = 0
+	field_c = 0
+	field_shield = 0
+	field_t = 0.0
 	tremor_skill_uses = 0
 	stagger = 0.0
 	stagger_t = 0.0
@@ -1890,6 +1935,44 @@ func spend_charge(need: int) -> bool:
 
 func overcharge_active() -> bool:
 	return int(inventory.deck.get("id_dq_w", 0)) > 0
+
+
+## 충전 역장 보호막 계수: 덱에 W사 인격 카드가 있으면 W사 직원으로 보고 5, 아니면 3 (사용자 지정)
+func field_k() -> int:
+	for id: String in inventory.deck:
+		if int(inventory.deck[id]) > 0 and Cards.is_identity(id) and str(Cards.get_def(id).get("identity", "")).begins_with("W사"):
+			return 5
+	return 3
+
+
+## 충전 역장 얻기: 수치 x 계수만큼 보호막이 되고, 30초 뒤 수치만큼 충전을 얻으며 사라진다 (다시 얻으면 30초 새로, 게임 오리지널)
+func add_field(n: int) -> void:
+	if n <= 0 or not alive:
+		return
+	field_c = mini(FIELD_MAX, field_c + n)
+	field_shield = field_c * field_k()
+	field_t = FIELD_TIME
+	DamageNumber.spawn(get_parent(), global_position + Vector2(-14, -58), "충전 역장 %d" % field_c, Color("#7ad8ff"))
+	if _field_dome == null or not is_instance_valid(_field_dome):
+		_field_dome = WFieldDome.new()
+		add_child(_field_dome)
+	_field_dome.call("pulse")
+
+
+func _field_expire() -> void:
+	var c := field_c
+	_field_clear()
+	if c > 0:
+		add_charge(c)
+
+
+func _field_clear() -> void:
+	field_c = 0
+	field_shield = 0
+	field_t = 0.0
+	if _field_dome and is_instance_valid(_field_dome):
+		_field_dome.call("vanish")
+	_field_dome = null
 
 
 func add_charge(n: int) -> void:

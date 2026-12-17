@@ -1098,7 +1098,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	minv.cards_owned = Cards.starter_owned()
 	_ok(not MirrorShop.catalog().has("id_hc_sunshower") and MirrorShop.catalog().has("id_gr_gcorp") and MirrorShop.price_of("id_gr_gcorp") == 1300 and MirrorShop.price_of("id_ou_gcorp") == 650 and MirrorShop.price_of("id_ro_rose") == 1300 and MirrorShop.price_of("id_ry_chef") == 1300 and MirrorShop.price_of("id_ro_mittel") == 650, "거울 상점: 3성 카드 1300·2성 카드 650 (보류 카드 제외)")
 	var three := MirrorShop.THREE_STAR.filter(func(id: String) -> bool: return Cards.is_identity(id))
-	_ok(three.size() == 12 and Cards.IDENTITY_ORDER.filter(func(id: String) -> bool: return MirrorShop.stars_of(id) == 2).size() == Cards.IDENTITY_ORDER.size() - 12 and MirrorShop.stars_of("id_me_rose") == 2, "거울 상점: 3성 12종(동백 이상·W사 돈키호테·순록팀·리우 4과 이스마엘 포함), 나머지 인격은 2성")
+	_ok(three.size() == 13 and Cards.IDENTITY_ORDER.filter(func(id: String) -> bool: return MirrorShop.stars_of(id) == 2).size() == Cards.IDENTITY_ORDER.size() - 13 and MirrorShop.stars_of("id_me_rose") == 2, "거울 상점: 3성 13종(동백 이상·W사 돈키호테·순록팀·리우 4과 이스마엘·W사 이상 포함), 나머지 인격은 2성")
 	minv.add("ahn", 1200)
 	var merr := MirrorShop.buy(minv, "id_gr_gcorp")
 	_ok(merr != "" and minv.count_of("ahn") == 1200 and not MirrorShop.owns(minv, "id_gr_gcorp"), "거울 상점: 광기가 모자라면 못 산다 (%s)" % merr)
@@ -1717,6 +1717,81 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.hp = 9999
 	rt.global_position = player.global_position + Vector2(600, 600)
 	_ok(sv_hits >= 1 and sv_rup >= 1 and is_equal_approx(sv_t, 5.0) and is_equal_approx(sv_ratio, 1.1) and is_equal_approx(sv_m_end, sv_m0), "뮬리네: 적중 시 파열 %d, 5초간 받는 피해 ×%.2f, 끝나면 원래대로" % [sv_rup, sv_ratio])
+	# W사 3등급 정리 요원 이상 '차원의 틈' (처음부터 거울 상점, 3성) + 차원 균열 + 충전 역장
+	_ok(MirrorShop.catalog([]).has("id_ys_w") and MirrorShop.price_of("id_ys_w") == 1300 and IdentityArt.pose_texture("id_ys_w", "strike") != null, "차원의 틈: 처음부터 거울 상점 3성 1300")
+	var yw_d := Cards.get_def("id_ys_w")
+	var yw_deck_had := int(player.inventory.deck.get("id_dq_w", 0))
+	player.inventory.deck.erase("id_dq_w")
+	rt.status.clear()
+	rt.rift = 0
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.charge_c = 17
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ys_w"
+	var yw_hits := player.try_card(0)
+	var yw_15 := [player.charge_bonus, player.charge_c, player.identity_mult(yw_d, rt, rt.get_parent())]
+	var yw_first := [rt.rift, rt.status_potency("rupture")]
+	player.charge_c = 12
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ys_w"
+	player.try_card(0)
+	var yw_10 := [player.charge_bonus, player.charge_c]
+	player.charge_c = 5
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ys_w"
+	player.try_card(0)
+	var yw_0 := [player.charge_bonus, player.charge_c]
+	_ok(yw_hits >= 1 and is_equal_approx(float(yw_15[0]), 0.5) and int(yw_15[1]) == 5 and is_equal_approx(float(yw_15[2]), 1.5) and is_equal_approx(float(yw_10[0]), 0.25) and int(yw_10[1]) == 5 and is_equal_approx(float(yw_0[0]), 0.0) and int(yw_0[1]) == 8, "차원의 틈: 충전 17 → 15 소모 피해 ×%.2f (+충전 3 = %d), 12 → 10 소모 +%d%%, 5면 소모 없음 (+3 = %d)" % [float(yw_15[2]), int(yw_15[1]), int(float(yw_10[0]) * 100.0), int(yw_0[1])])
+	_ok(int(yw_first[0]) == 2 and int(yw_first[1]) >= 2, "차원의 틈: 적중 시 차원 균열 %d, 파열 %d" % [int(yw_first[0]), int(yw_first[1])])
+	rt.status.clear()
+	rt.rift = 0
+	var rf_a := rt.add_rift(2)
+	var rf_b := rt.add_rift(2)
+	var rf_mid := rt.rift
+	var rf_c := rt.add_rift(2)
+	_ok(rf_a == 0 and rf_b == 0 and rf_mid == 4 and rf_c == 6 and rt.rift == 0 and rt.status_potency("rupture") == 6 and rt.negative_count() >= 1, "차원 균열: 4까지는 그대로, 5 이상(6)이 되면 수치만큼 파열 %d로 변환" % rt.status_potency("rupture"))
+	rt.status.clear()
+	rt.rift = 0
+	var yw_k3 := player.field_k()
+	player.inventory.deck["id_ys_w"] = int(player.inventory.deck.get("id_ys_w", 0)) + 1
+	var yw_k5 := player.field_k()
+	player.charge_c = 0
+	player.add_field(5)
+	var fd_shield0 := player.field_shield
+	var fd_hp0 := player.hp
+	player._invuln_t = 0.0
+	player.take_damage(7)
+	var fd_after := [player.field_shield, player.field_c, player.hp]
+	player._field_expire()
+	var fd_end := [player.field_c, player.field_shield, player.charge_c]
+	_ok(yw_k3 == 3 and yw_k5 == 5 and fd_shield0 == 25, "충전 역장: 보호막 = 수치 x 계수 (W사 인격 카드 없으면 3, 덱에 있으면 5 → 역장 5 = 보호막 %d)" % fd_shield0)
+	_ok(fd_hp0 == int(fd_after[2]) and int(fd_after[0]) >= 18 and int(fd_after[1]) == ceili(float(fd_after[0]) / 5.0) and int(fd_end[0]) == 0 and int(fd_end[1]) == 0 and int(fd_end[2]) == int(fd_after[1]), "충전 역장: 보호막이 피해를 막고 5 잃을 때마다 역장 -1 (남은 역장 %d), 30초 뒤 역장만큼 충전 %d 얻고 사라짐" % [int(fd_after[1]), int(fd_end[2])])
+	# 처치하면 충전 역장 5 (임시 적으로 확인)
+	var yw_dummy := Enemy.create(rt.key)
+	rt.get_parent().add_child(yw_dummy)
+	rt.global_position = player.global_position + Vector2(600, 600)
+	yw_dummy.global_position = player.global_position + player.facing * 30.0
+	yw_dummy.hp = 1
+	player.charge_c = 0
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ys_w"
+	player.try_card(0)
+	var yw_kill_field := player.field_c
+	player._field_clear()
+	player.charge_c = 0
+	if is_instance_valid(yw_dummy):
+		yw_dummy.queue_free()
+	player.inventory.deck["id_ys_w"] = int(player.inventory.deck["id_ys_w"]) - 1
+	if int(player.inventory.deck["id_ys_w"]) <= 0:
+		player.inventory.deck.erase("id_ys_w")
+	if yw_deck_had > 0:
+		player.inventory.deck["id_dq_w"] = yw_deck_had
+	player.hp = player.max_hp
+	rt.hp = 9999
+	rt.status.clear()
+	_ok(yw_kill_field == 5, "차원의 틈: 처치하면 충전 역장 %d" % yw_kill_field)
 	# 개화 E.G.O::동백 이상 '피를 머금은 향기' (스테이지 4 클리어 후 거울 상점, 3성)
 	_ok(not MirrorShop.catalog([]).has("id_ys_camellia") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_ys_camellia") and MirrorShop.price_of("id_ys_camellia") == 1300 and IdentityArt.pose_texture("id_ys_camellia", "strike") != null, "피를 머금은 향기: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
 	player.clear_status()
@@ -2837,7 +2912,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 26 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 26종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 27 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 27종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

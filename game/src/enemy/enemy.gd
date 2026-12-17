@@ -111,6 +111,9 @@ var match_vuln := 0.0    ## 4번째 성냥불(로쟈): 화상을 거는 카드�
 var match_vuln_t := 0.0
 var seven_vuln := 0.0     ## 뮬리네(세븐 협회 이상): 잠깐 받는 피해 증가 (겹치지 않음)
 var seven_vuln_t := 0.0
+var rift := 0  ## 차원 균열 (차원의 틈 W사 이상): 5 이상이 되면 수치만큼 파열로 바뀐다
+const RIFT_TO_RUPTURE := 5
+const RIFT_COLOR := Color("#a060ff")
 var last_match_burst := 0  ## 마지막 4번째 성냥불 폭발 피해 (테스트용)
 var _nail_t := 0.0
 
@@ -963,7 +966,27 @@ func add_match(potency: int, count: int) -> void:
 	queue_redraw()
 
 
-## 4번째 성냥불(로쟈): 화상을 거는 카드로 받는 피해 증가 (다시 맞으면 갱신)
+## 차원 균열 쌓기 (사용자 지정: 수치가 5 이상이면 수치만큼 파열로 변환). 파열 위력으로 바꾸고 균열은 0이 된다.
+## 반환: 이번에 파열로 바뀐 양 (안 바뀌면 0)
+func add_rift(n: int) -> int:
+	if not is_alive() or n <= 0:
+		return 0
+	rift += n
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -38), "차원 균열 %d" % rift, RIFT_COLOR)
+	if rift < RIFT_TO_RUPTURE:
+		queue_redraw()
+		return 0
+	var conv := rift
+	rift = 0
+	if Gfx.high:
+		Shockwave.spawn(get_parent(), global_position + Vector2(0, -10), 26.0, 0.012, 0.3)
+	Gfx.burst(get_parent(), global_position + Vector2(0, -10), RIFT_COLOR, 14, 70.0, 0.4, 1.8)
+	apply_status("rupture", conv)
+	queue_redraw()
+	return conv
+
+
+## 뮬리네(세븐 협회 이상): 받는 피해 증가 (다시 맞으면 갱신)
 func add_seven_vuln(v: float, t: float) -> void:
 	seven_vuln = maxf(seven_vuln if seven_vuln_t > 0.0 else 0.0, v)
 	seven_vuln_t = t
@@ -978,7 +1001,7 @@ func add_match_vuln(v: float, t: float) -> void:
 ## 걸려 있는 부정적인 효과 수 (화상·출혈·파열·침잠·진동·4번째 성냥불·못·오감도·피해량 감소·시체자루·작살·사슬, 종류마다 1)
 func negative_count() -> int:
 	var c := status.size()
-	for on: bool in [match_c > 0, nail > 0, crow_t > 0.0, sun_weaken_t > 0.0, sack_t > 0.0, harpoon_t > 0.0, chain_t > 0.0, match_vuln_t > 0.0, seven_vuln_t > 0.0]:
+	for on: bool in [match_c > 0, nail > 0, crow_t > 0.0, sun_weaken_t > 0.0, sack_t > 0.0, harpoon_t > 0.0, chain_t > 0.0, match_vuln_t > 0.0, seven_vuln_t > 0.0, rift > 0]:
 		if on:
 			c += 1
 	return c
@@ -1252,9 +1275,9 @@ func _draw() -> void:
 	if harpoon_t > 0.0:  # 작살이 꽂힘: 몸에 비스듬한 작살대 + 청록 물빛
 		draw_line(Vector2(-radius - 6.0, -radius - 2.0), Vector2(radius * 0.4, -radius * 0.2), Color(0.25, 0.2, 0.15), 1.5)
 		draw_arc(Vector2(0, 2), radius + 3.0, 0, TAU, 16, Color(0.3, 0.85, 0.8, 0.6), 1.0)
-	if status.is_empty() and nail <= 0 and match_c <= 0 and maggot <= 0:
+	if status.is_empty() and nail <= 0 and match_c <= 0 and maggot <= 0 and rift <= 0:
 		return
-	var x := -float(status.size() + (1 if nail > 0 else 0) + (1 if match_c > 0 else 0) + (1 if maggot > 0 else 0)) * 7.0 + 1.0
+	var x := -float(status.size() + (1 if nail > 0 else 0) + (1 if match_c > 0 else 0) + (1 if maggot > 0 else 0) + (1 if rift > 0 else 0)) * 7.0 + 1.0
 	var font := ThemeDB.fallback_font
 	for k: String in ["bleed", "rupture", "burn", "sinking", "tremor"]:
 		if not status.has(k):
@@ -1270,6 +1293,13 @@ func _draw() -> void:
 		draw_rect(Rect2(gpos + Vector2(1, 2), Vector2(3, 2)), MAGGOT_COLOR)
 		draw_rect(Rect2(gpos + Vector2(1, 4), Vector2(1, 2)), MAGGOT_COLOR)
 		draw_string(font, gpos + Vector2(5, 7), str(maggot), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1))
+		x += 14.0
+	if rift > 0:  # 차원 균열: 보라 칸에 세로로 갈라진 틈
+		var rpos := Vector2(x, -radius * 2.0 - 26.0)
+		draw_rect(Rect2(rpos, Vector2(12, 8)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(rpos + Vector2(2, 1), Vector2(1, 3)), RIFT_COLOR)
+		draw_rect(Rect2(rpos + Vector2(1, 4), Vector2(1, 3)), RIFT_COLOR)
+		draw_string(font, rpos + Vector2(5, 7), str(rift), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1))
 		x += 14.0
 	if nail > 0:  # 못: 회색 칸에 못 모양 (머리 + 몸대)
 		var npos := Vector2(x, -radius * 2.0 - 26.0)
