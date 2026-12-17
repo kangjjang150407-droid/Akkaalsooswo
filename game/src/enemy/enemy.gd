@@ -158,6 +158,11 @@ func faction() -> String:
 	return def.get("faction", "")
 
 
+## 정신력이 있는가 (사용자 지정: 환상체는 정신력이 없다)
+func has_sp() -> bool:
+	return faction() != "abnormality"
+
+
 func is_boss() -> bool:
 	return def.get("boss", false)
 
@@ -687,6 +692,8 @@ func smoke_support() -> int:
 			continue
 		if en.global_position.distance_to(global_position) > reach:
 			continue
+		if not en.has_sp():
+			continue
 		en.sp = mini(SP_MAX, en.sp + amount)
 		DamageNumber.spawn(p, en.global_position + Vector2(0, -30), "정신력 +%d" % amount, Color("#8ab0e8"))
 		n += 1
@@ -726,6 +733,8 @@ func _notify_grieve() -> void:
 			continue
 		var g: Array = en.def["grieve"]
 		if str(g[0]) != key:
+			continue
+		if not en.has_sp():
 			continue
 		en.sp = maxi(-SP_MAX, en.sp - int(g[1]))
 		DamageNumber.spawn(get_parent(), en.global_position + Vector2(0, -30), "정신력 -%d" % int(g[1]), Color("#8ab0e8"))
@@ -809,7 +818,8 @@ func take_hit(amount: int, dir: Vector2) -> void:
 		_sprite.scale = Vector2(1.18, 0.84)
 		create_tween().tween_property(_sprite, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	GameAudio.play("hit")
-	sp = maxi(-SP_MAX, sp - SP_HIT_LOSS)
+	if has_sp():
+		sp = maxi(-SP_MAX, sp - SP_HIT_LOSS)
 	if state == State.IDLE and def["attack"] != "none":
 		state = State.CHASE
 	if def.has("hurt_inflict") and hp > 0 and _hurt_inflict_cd <= 0.0:  # 온전한 인간을 꿈꾸는 크로머: 맞으면 때린 쪽에 출혈
@@ -1068,7 +1078,7 @@ func _trigger_sinking() -> void:
 	if int(st["count"]) <= 0:
 		status.erase("sinking")
 	queue_redraw()
-	if sp > -SP_MAX:
+	if has_sp() and sp > -SP_MAX:  # 정신력이 없는 환상체는 바로 피해를 받는다
 		sp = maxi(-SP_MAX, sp - pot)
 		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-5, 5), -24), "정신력 -%d" % pot, STATUS_COLORS["sinking"])
 		return

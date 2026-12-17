@@ -1221,7 +1221,8 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.ego_cd.clear()
 	await process_frame
 	player.try_ego_id("fourth_match_flame_rodya")
-	_ok(rt.match_c == 1 and rt.match_p == 25 and player.last_match_split == [25], "시너지: 공격 끝에 맞은 대상 성냥불 횟수 +1, 위력 25 무작위 분배 (1명이면 전부) (횟수 %d, 위력 %d, 분배 %s)" % [rt.match_c, rt.match_p, str(player.last_match_split)])
+	var mgot := get_nodes_in_group("enemies").filter(func(e: Node) -> bool: return e is Enemy and (e as Enemy).match_c == 1 and (e as Enemy).match_p == 25)
+	_ok(mgot.size() == 1 and player.last_match_split == [25], "시너지: 공격 끝에 맞은 대상 성냥불 횟수 +1, 위력 25 무작위 분배 (1명이면 전부) (횟수 %d, 위력 %d, 분배 %s)" % [rt.match_c, rt.match_p, str(player.last_match_split)])
 	player.inventory.ego_equipped = ["fourth_match_flame_rodya", "fourth_match_flame"]
 	_ok(not player.match_synergy_on() and is_equal_approx(player.match_ego_mult(), 1.0), "시너지: 셋 다 장착해야 발동")
 	var spl := Ego.split_random(25, 3, RandomNumberGenerator.new())
@@ -1453,6 +1454,20 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	dr.queue_free()
 	player.clear_status()
 	player.hp = player.max_hp
+	# 환상체는 정신력이 없다 (사용자 지정)
+	var ab := Enemy.create("golden_apple", 7)
+	en.get_parent().add_child(ab)
+	ab.global_position = player.global_position + Vector2(400, 300)
+	ab.set_physics_process(false)
+	var ahp := ab.hp
+	ab.take_hit(3, Vector2.ZERO)
+	ab.apply_status("sinking", 4, 2)
+	var ahp2 := ab.hp
+	ab._trigger_sinking()
+	var rat_sp := Enemy.create("backstreet_rat", 7)
+	_ok(not ab.has_sp() and ab.sp == 0 and ab.hp < ahp and ab.hp < ahp2 and rat_sp.has_sp(), "환상체: 정신력 없음 (맞아도 0), 침잠은 정신력 대신 바로 피해 (%d→%d)" % [ahp2, ab.hp])
+	rat_sp.free()
+	ab.queue_free()
 	# 해킹당한 K사 재생 드론: 주사 투척 → 피해량 -10%, 붕괴 앰플 2. 5 이상이면 수치 × 최대 체력 2% 고정 피해
 	var placed2 := str(mscript.STAGES).contains("k_regen_drone") or str(mscript.LIBRARY).contains("k_regen_drone")
 	_ok(placed2 and EnemyArt.frames("k_regen_drone") != null, "해킹당한 K사 재생 드론: 데이터·그림 준비, 스테이지 4에 배치")
