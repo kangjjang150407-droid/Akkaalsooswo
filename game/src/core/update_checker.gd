@@ -7,8 +7,8 @@ extends Node
 
 signal update_available(version_name: String, url: String)
 
-const VERSION := 57
-const VERSION_NAME := "0.9.47-prototype"
+const VERSION := 58
+const VERSION_NAME := "0.9.48-prototype"
 const VERSION_URL := "https://raw.githubusercontent.com/kangjjang150407-droid/Akkaalsooswo/claude/peaceful-hypatia-610f4i/apk/version.json"
 
 var _http: HTTPRequest
