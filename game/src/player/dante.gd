@@ -573,6 +573,8 @@ func try_card(i: int) -> int:
 		last_tremor_burst = 0
 	if d.has("self_charge"):  # 한탕 해볼까: 사용하자마자 자신의 충전 횟수 +6
 		add_charge(int(d["self_charge"]))
+	if d.has("self_slow"):  # 부식성 점액 타격: 사용 시 3초간 자신의 이동 속도 -20%
+		apply_slow(float(d["self_slow"][0]), float(d["self_slow"][1]))
 	if d.has("self_poise"):  # 과호흡: 사용하자마자 호흡 위력 +8 (횟수가 없으면 1)
 		add_poise(int(d["self_poise"]), 0 if poise_c > 0 else 1)
 	var burst_mult := 1.0
@@ -835,6 +837,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			IshmaelSuppressVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_ro_lccb":  # 제압(로쟈): 보랏빛 잔상 돌진 → 청록·노란 초승달 내려치기 + 주황 불꽃·붉은 고리 → 노란 고리 → 청록 빛줄기 찌르기 + 주황 별·가시 고리 (RodyaBatonVfx)
 			RodyaBatonVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_is_slosh":  # 부식성 점액 타격: 어두운 잔상 돌진 → 거대한 초록 점액 초승달 내려치기·점액 방울 고리·주황 불똥 → 점액 물보라 → 솟구치는 점액 줄기·바닥 웅덩이·떨어지는 방울 (IshmaelSloshVfx)
+			IshmaelSloshVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_me_rose":  # 마무리 가속: 흙먼지 돌진 → 분홍 초승달·흰 빛기둥 → 보라 가시 폭발 → 주황 별 폭발 → 분홍 가시 고리 (MeursaultRunupVfx)
 			MeursaultRunupVfx.spawn(fx, origin + Vector2(0, -2) + facing * 6.0, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
