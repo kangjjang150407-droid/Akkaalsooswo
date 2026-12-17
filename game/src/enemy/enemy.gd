@@ -97,6 +97,7 @@ var maggot := 0
 var _maggot_frame := -1
 var _nail_ticking := false  ## 못의 턴 시작 출혈은 공격이 아니므로 구더기를 부르지 않는다
 var last_maggot_convert := 0  ## 테스트용
+var last_book_nail := 0  ## 테스트용: 못과 망치의 책이 박은 못
 ## 4번째 성냥불 (특수 화상, 사용자 지정): 위력/횟수 최대 100/4. 화상을 거는 공격에 맞으면 그 공격 끝에 위력 +5 (공격당 1회),
 ## 횟수가 4가 되면 (위력×횟수+44) 고정 피해를 받고 사라진다.
 const MATCH_P_CAP := 100
@@ -984,14 +985,19 @@ func add_nail(n: int) -> void:
 
 ## 갇힌 구더기 (가방에 있으면): 출혈·특수 출혈을 거는 공격에 맞으면 구더기 3 (같은 공격(같은 프레임)에는 한 번).
 ## 구더기가 5 이상이면 그 수치만큼 출혈 횟수로 바뀐다 (출혈이 없으면 위력 1로 새로 붙임: 게임 오리지널)
+## 못과 망치의 책 (가방에 있으면, 사용자 지정): 같은 때 못 1~2 (책이 박은 못이 다시 부르는 것은 같은 프레임이라 막힌다)
 func _maggot_on_bleed_attack() -> void:
-	if not is_alive() or not _player_holds("trapped_maggots"):
+	if not is_alive():
 		return
 	var f := Engine.get_process_frames()
 	if f == _maggot_frame:
 		return
 	_maggot_frame = f
-	add_maggot(MAGGOT_ADD)
+	if _player_holds("trapped_maggots"):
+		add_maggot(MAGGOT_ADD)
+	if _player_holds("nail_book"):
+		last_book_nail = rng.randi_range(1, 2)
+		add_nail(last_book_nail)
 
 
 func add_maggot(n: int) -> void:

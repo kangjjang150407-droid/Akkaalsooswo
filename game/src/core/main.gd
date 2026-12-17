@@ -286,12 +286,16 @@ func _on_challenge_event(flag: String) -> void:
 
 
 ## 작은 스테이지 클리어 보상 획득 장비 (사용자 지정: 오더메이드 = 2-10, 귀신 들린 신발 = 2-11, 얼어붙은 아우성 = 2-12 클리어)
+const CHAPTER_ITEM_REWARDS := {"3": "nail_book"}
 const STAGE_ITEM_REWARDS := {"2-10": "order_made", "2-11": "haunted_shoes", "2-12": "frozen_cry"}
 
 
 ## 이 스테이지 클리어 보상 획득 장비를 준다 (이미 가방에 있으면 다시 주지 않음, 게임 오리지널)
 func grant_stage_items() -> String:
 	var id := str(STAGE_ITEM_REWARDS.get(stage_id(), ""))
+	var last_of_chapter := stage_index + 1 >= STAGES.size() or chapter_of(stage_index + 1) != chapter_of(stage_index)
+	if id == "" and last_of_chapter:  # 큰 스테이지 클리어 보상 (못과 망치의 책 = 스테이지 3 클리어)
+		id = str(CHAPTER_ITEM_REWARDS.get(chapter_of(stage_index), ""))
 	if id == "" or player.inventory.has_relic(id):
 		return ""
 	if player.pick_up(id, 1) > 0:

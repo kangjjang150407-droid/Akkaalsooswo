@@ -332,6 +332,16 @@ static func item_icon(id: String) -> ImageTexture:
 					for x in row.length():
 						if pal.has(row[x]):
 							_px(img, x, y, pal[row[x]])
+			"nail_book":  # 못과 망치의 책: 검은 외곽선의 회색 책 표지에 엇갈린 망치·못, 왼쪽 붉은 책갈피 끈 (사용자 제공 아이콘 참고해 새로 그림)
+				var pal := {"O": Color("#100e10"), "G": Color("#8a8890"), "g": Color("#5a5860"), "L": Color("#c8c6cc"), "R": Color("#b01818"), "K": Color("#1c1a1e")}
+				var book := ["OOOOOOOOOOO ", "ORGGGGGGGGOO", "ORGKGGGGKGOL", "ORGGKGGKGGOL", "ORgGGKKGGGOL", "ORGGGKKGGGOL", "ORGGKGGKGGOL", "ORgKGGGGKGOL", "ORGGGGGGGgOL", "ORGgGGgGGGOL", "OOOOOOOOOOOL", " LLLLLLLLLL "]
+				for y in book.size():
+					var row: String = book[y]
+					for x in row.length():
+						if pal.has(row[x]):
+							_px(img, x, y, pal[row[x]])
+				_rect(img, 3, 2, 2, 1, Color("#1c1a1e"))  # 망치 머리
+				_rect(img, 8, 6, 1, 2, Color("#d8d8de"))  # 못 머리 빛
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)

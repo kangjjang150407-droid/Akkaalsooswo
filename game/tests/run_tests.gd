@@ -1324,6 +1324,30 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.hp = player.max_hp
 	player._invuln_t = 0.0
 	_ok(fc_off == 0 and fc_on == 3 and ItemDB.item_type("frozen_cry") == "relic" and PlaceholderArt.item_icon("frozen_cry") != null and str(main.STAGE_ITEM_REWARDS.get("2-12", "")) == "frozen_cry", "얼어붙은 아우성: 2-12 클리어 보상, 가방에 있으면 단테를 때린 적에게 침잠 %d (없으면 %d)" % [fc_on, fc_off])
+	# 못과 망치의 책 (사용자 지정 획득 장비): 스테이지 3 클리어, 가방에 있으면 출혈·특수 출혈 공격 적중 시 못 1~2
+	player.inventory.remove("nail_book", player.inventory.count_of("nail_book"))
+	rt.status.clear()
+	rt.nail = 0
+	rt._maggot_frame = -1
+	rt.apply_status("bleed", 2, 1)
+	var nb_off := rt.nail
+	player.pick_up("nail_book", 1)
+	var nb_ok := true
+	for k in 6:
+		rt.nail = 0
+		rt._maggot_frame = -1
+		rt.apply_status("bleed", 2, 1)
+		rt.apply_status("bleed", 2, 1)  # 같은 공격(같은 프레임)에는 한 번
+		if rt.nail < 1 or rt.nail > 2 or rt.nail != rt.last_book_nail:
+			nb_ok = false
+	rt.nail = 0
+	rt._maggot_frame = -1
+	rt.add_nail(1)  # 특수 출혈(못)을 거는 공격도 해당: 1 + 책 1~2
+	var nb_nail := rt.nail
+	player.inventory.remove("nail_book", 1)
+	rt.status.clear()
+	rt.nail = 0
+	_ok(nb_off == 0 and nb_ok and nb_nail >= 2 and nb_nail <= 3 and str(main.CHAPTER_ITEM_REWARDS.get("3", "")) == "nail_book" and PlaceholderArt.item_icon("nail_book") != null, "못과 망치의 책: 스테이지 3 클리어 보상, 출혈 공격 적중 시 못 1~2 (공격당 한 번), 못 공격도 해당 (1+책 → %d)" % nb_nail)
 	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 처음부터 거울 상점 2성 650")
 	player.poise_p = 0
@@ -2645,6 +2669,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	en.status.clear()
 	en.nail = 0
 	player.inventory.deck = deck0
+	player.inventory.remove("nail_book", player.inventory.count_of("nail_book"))  # 못과 망치의 책이 못 수치를 바꾸지 않게 (관리자 모드가 채움)
 	# 못 (사용자 지정: 특수 출혈. 턴 시작 = 못을 얻고 5초 뒤 → 출혈 1, 출혈 횟수 +수치 → 턴 종료: 수치 절반)
 	en.add_nail(3)
 	var nail_wait := en.nail == 3 and not en.status.has("bleed") and is_equal_approx(en._nail_t, Enemy.NAIL_TURN) and Enemy.NAIL_TURN == 5.0
