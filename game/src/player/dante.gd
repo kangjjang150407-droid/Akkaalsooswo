@@ -155,6 +155,12 @@ var whip_self := false  ## 정신 채찍: 이번 사용이 자신을 공격했�
 var last_whip_self_dmg := 0  ## 테스트용
 var charge_c := 0  ## 충전 횟수 (장미스패너 공방 대표 로쟈: 사용 시 +6). 원작처럼 그 자체엔 효과 없고 소모하는 기술이 쓴다
 const CHARGE_MAX := 20
+var charge_p := 0  ## 충전 (위력). 사용자 지정: 문구에 '횟수'가 없는 충전 (정신 채찍 소모, 차원의 틈 적중 시 획득, 과충전 소모)
+var overheat_t := 0.0  ## 과충전(W사 파우스트) 사용 후 행동 불가 남은 시간: 움직이지도, 공격·회피·카드·E.G.O도 못 한다
+var last_overcharge_used := [0, 0]  ## 테스트용: 과충전이 소모한 [충전 위력, 충전 횟수]
+var _oc_count := 0  ## 이번 과충전 카드가 소모한 충전 횟수 (피해 +2%씩)
+var _oc_pot := 0
+var last_tea_poise := 0  ## 테스트용: 차가 식기 전에...로 얻은 호흡 위력 (카드마다 0부터)  ## 이번 과충전 카드가 소모한 충전 위력 (흐트러짐 피해 x2)
 var charge_bonus := 0.0  ## 차원의 틈: 이번 사용에서 충전 소모로 얻은 피해 증가 (15 → +50%, 10 → +25%)
 var field_c := 0  ## 충전 역장 수치 (차원의 틈 처치 시 +5)
 var field_shield := 0  ## 충전 역장으로 얻은 보호막 (수치 x 계수)
@@ -262,6 +268,12 @@ func _physics_process(delta: float) -> void:
 		_dodge_t = 0.0
 		_update_visual(delta, Vector2.ZERO)
 		return
+	if overheat_t > 0.0:  # 과충전 후 행동 불가
+		overheat_t = maxf(0.0, overheat_t - delta)
+		velocity = Vector2.ZERO
+		_dodge_t = 0.0
+		_update_visual(delta, Vector2.ZERO)
+		return
 	if stagger_t > 0.0:  # 흐트러짐: 움직이지도, 공격·회피도 못 한다
 		stagger_t = maxf(0.0, stagger_t - delta)
 		velocity = Vector2.ZERO
@@ -347,7 +359,7 @@ func _update_visual(delta: float, input: Vector2) -> void:
 		_sprite.speed_scale = clampf(input.length(), 0.5, 1.0)
 	else:
 		_sprite.speed_scale = 1.0
-	if frozen_t > 0.0 or stagger_t > 0.0:
+	if frozen_t > 0.0 or stagger_t > 0.0 or overheat_t > 0.0:
 		_sprite.speed_scale = 0.0
 	# 회피 잔상
 	if _dodge_t > 0.0:
@@ -358,6 +370,8 @@ func _update_visual(delta: float, input: Vector2) -> void:
 	var m := Color(1, 1, 1, 1)
 	if frozen_t > 0.0:
 		m = Color(0.6, 0.85, 1.4, 1)
+	elif overheat_t > 0.0:
+		m = Color(0.7, 0.9, 1.5, 1) if fmod(overheat_t, 0.3) < 0.15 else Color(0.85, 0.95, 1.2, 1)
 	elif stagger_t > 0.0:
 		m = Color(1.25, 1.1, 0.55, 1)
 	elif _dodge_t > 0.0:
@@ -614,8 +628,19 @@ func try_card(i: int) -> int:
 	last_breath_heal = 0
 	if d.has("mind_whip"):  # 정신 채찍: 충전이 10 미만이면 자신을 공격, 그리고 충전 8 소모 (모자라면 과충전 규칙)
 		var mw: Array = d["mind_whip"]
-		whip_self = charge_c < int(mw[1])
-		spend_charge(int(mw[0]))
+		whip_self = charge_p < int(mw[1])
+		spend_charge(int(mw[0]), true)
+	_oc_count = 0
+	_oc_pot = 0
+	last_tea_poise = 0
+	if d.has("overcharge_all"):  # 과충전(W사 파우스트): 충전·충전 횟수를 모두 소모
+		_oc_count = charge_c
+		_oc_pot = charge_p
+		last_overcharge_used = [charge_p, charge_c]
+		if charge_c > 0 or charge_p > 0:
+			DamageNumber.spawn(fx, global_position + Vector2(-14, -50), "충전 -%d · 횟수 -%d" % [charge_p, charge_c], Color("#7ad8ff"))
+		charge_c = 0
+		charge_p = 0
 	charge_bonus = 0.0
 	if d.has("charge_tiers"):  # 차원의 틈: 충전 15 소모 → +50%, 15 미만이면 충전 10 소모 → +25% (10은 과충전으로 대신 낼 수 있음)
 		for tier: Array in d["charge_tiers"]:
@@ -726,9 +751,17 @@ func try_card(i: int) -> int:
 				var extra := maxi(1, int(round(dealt * float(d["stagger_extra"]))))
 				last_stagger_extra = extra
 				en.take_hit(extra, Vector2.ZERO)
+		var rup_before := en.status_potency("rupture")
 		if d.has("inflicts") and en.is_alive():  # 여러 상태를 대상마다 한 번씩 (자멸적 정화: 화상 3, 출혈 3)
 			for inf: Array in d["inflicts"]:
 				en.apply_status(str(inf[0]), int(inf[1]) * zealot_bleed_mult(d, str(inf[0])) * letter_status_mult(str(inf[0])))
+		if d.has("tea_poise") and en.is_alive():  # 차가 식기 전에... (프로파일링 패시브): 이 카드로 건 파열만큼 호흡 위력, 횟수 +1
+			var rup_gain := en.status_potency("rupture") - rup_before
+			if rup_gain > 0:
+				add_poise(rup_gain, 1)
+				last_tea_poise += rup_gain
+		if d.has("overcharge_all") and _oc_pot > 0 and en.is_alive():  # 과충전: 소모한 충전 x 2 만큼 흐트러짐 피해 (대상마다 한 번)
+			en.add_stagger(float(_oc_pot) * float(d["overcharge_all"][1]))
 		if d.has("rift") and en.is_alive():  # 차원의 틈: 차원 균열 2 (5 이상이면 수치만큼 파열로 변환)
 			en.add_rift(int(d["rift"]))
 		if d.has("deluge") and en.is_alive():  # 피를 머금은 향기: 침잠 6 이상·정신력 -45 이하(정신력 없는 환상체는 침잠만)면 침잠쇄도
@@ -751,8 +784,11 @@ func try_card(i: int) -> int:
 			en.add_nail(int(d["nail"]) + (1 if zealot_boost(d) else 0))  # 완전함: N사 광신도 공격의 못 +1
 		Gfx.burst(fx, en.global_position + Vector2(0, -8), tint, 10, 60.0, 0.35, 1.6)
 		hits += 1
-	if hits > 0 and d.has("hit_charge"):  # 차원의 틈: 적중하면 충전 3 (카드마다 한 번)
-		add_charge(int(d["hit_charge"]))
+	if hits > 0 and d.has("hit_charge"):  # 차원의 틈: 적중하면 충전(위력) 3 (카드마다 한 번)
+		add_charge_p(int(d["hit_charge"]))
+	if d.has("overcharge_all"):  # 과충전(W사 파우스트): 사용 후 5초간 행동 불가
+		overheat_t = float(d["overcharge_all"][2])
+		DamageNumber.spawn(fx, global_position + Vector2(0, -62), "과열! 행동 불가", Color("#7ad8ff"))
 	if hits > 0 and d.has("self_guard"):  # 이단 말살: 적중하면 받는 피해 감소 (다시 맞히면 시간 갱신)
 		hammer_guard = float(d["self_guard"][0])
 		hammer_guard_t = float(d["self_guard"][1])
@@ -771,6 +807,11 @@ func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
 	var m := 1.0
 	if d.has("charge_tiers"):  # 차원의 틈: 충전 소모 피해 증가
 		m += charge_bonus
+	if d.has("rupture_per"):  # 프로파일링: 대상의 파열 3당 피해 +10%
+		var rb: Array = d["rupture_per"]
+		m += floorf(float(en.status_potency("rupture")) / float(rb[0])) * float(rb[1])
+	if d.has("overcharge_all"):  # 과충전: 소모한 충전 횟수 x 2% 피해 증가
+		m += _oc_count * float(d["overcharge_all"][0])
 	if d.has("charge_cost") and charge_paid:  # 공간 절단: 충전 10을 소모했으면 +40%
 		m += float(d["charge_cost"][1])
 	if d.has("poise_bonus"):  # 과호흡: 호흡 위력 10당 +100%
@@ -928,6 +969,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			YiSangMoulinetVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_ys_w":  # 차원의 틈: 잔상 돌진 → 보라·청록 픽셀 글리치 줄기 → 주황 가로 섬광·보라·청록 칼날 호·번개·돌 조각 → 세로 보라 호·주황 광선·바닥 피 자국 → 검보라 세로 차원 틈·화면 푸른 물듦 (YiSangRiftVfx)
 			YiSangRiftVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]), charge_bonus)
+		"id_fa_seven":  # 프로파일링: 녹색 잔상 → 주황 불티 찌르기 → 청록 엇갈림 베기·분석 고리 → 세로 청록 고리 → 각진 청록 수정 베기·주황 가로선·돌 조각 → 검은 번짐 속 청록 꿰뚫기 → 마지막 각진 베기 (FaustProfilingVfx)
+			FaustProfilingVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_me_rose":  # 마무리 가속: 흙먼지 돌진 → 분홍 초승달·흰 빛기둥 → 보라 가시 폭발 → 주황 별 폭발 → 분홍 가시 고리 (MeursaultRunupVfx)
 			MeursaultRunupVfx.spawn(fx, origin + Vector2(0, -2) + facing * 6.0, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
@@ -970,6 +1013,7 @@ func try_rewind() -> int:
 	damage_down = float(snap["damage_down"])
 	freeze_hits = int(snap["freeze_hits"])
 	frozen_t = 0.0
+	overheat_t = 0.0
 	stagger = minf(stagger, float(snap.get("stagger", stagger)))
 	stagger_t = 0.0
 	ego_cd.clear()
@@ -1805,6 +1849,7 @@ func begin_fight() -> void:
 	poise_p = 0
 	poise_c = 0
 	charge_c = 0
+	charge_p = 0
 	field_c = 0
 	field_shield = 0
 	field_t = 0.0
@@ -1890,6 +1935,7 @@ func clear_status() -> void:
 	damage_down = 0.0
 	freeze_hits = 0
 	frozen_t = 0.0
+	overheat_t = 0.0
 	slow_amt = 0.0
 	slow_t = 0.0
 	ampoule = 0
@@ -1917,10 +1963,14 @@ const POISE_CAP := 99  ## 사용자 지정 (숨고르기 '호흡 40 이상'을 �
 ## 호흡 얻기 (위력·횟수 최대 99)
 ## 충전 횟수 need 소모. 모자라면 패시브 '과충전'(W사 3등급 정리요원 돈키호테가 덱에 있을 때)으로
 ## 최대 체력의 (need x 2)%를 대신 소모해 효과를 낸다. 체력이 그보다 적으면 (쓰러지지 않게) 발동하지 않는다 (게임 오리지널 해석)
-func spend_charge(need: int) -> bool:
-	if charge_c >= need:
-		charge_c -= need
-		DamageNumber.spawn(get_parent(), global_position + Vector2(-14, -50), "충전 -%d" % need, Color("#7ad8ff"))
+func spend_charge(need: int, potency: bool = false) -> bool:
+	var have := charge_p if potency else charge_c
+	if have >= need:
+		if potency:
+			charge_p -= need
+		else:
+			charge_c -= need
+		DamageNumber.spawn(get_parent(), global_position + Vector2(-14, -50), ("충전 -%d" if potency else "충전 횟수 -%d") % need, Color("#7ad8ff"))
 		return true
 	if overcharge_active():
 		var cost := ceili(float(max_hp) * float(need * 2) / 100.0)
@@ -1975,9 +2025,15 @@ func _field_clear() -> void:
 	_field_dome = null
 
 
+## 충전 (위력) 얻기 (최대 20, 횟수와 같은 상한 — 게임 오리지널)
+func add_charge_p(n: int) -> void:
+	charge_p = mini(CHARGE_MAX, charge_p + maxi(0, n))
+	DamageNumber.spawn(get_parent(), global_position + Vector2(-14, -58), "충전 %d" % charge_p, Color("#a8e8ff"))
+
+
 func add_charge(n: int) -> void:
 	charge_c = mini(CHARGE_MAX, charge_c + maxi(0, n))
-	DamageNumber.spawn(get_parent(), global_position + Vector2(-14, -52), "충전 %d" % charge_c, Color("#7ad8ff"))
+	DamageNumber.spawn(get_parent(), global_position + Vector2(-14, -52), "충전 횟수 %d" % charge_c, Color("#7ad8ff"))
 
 
 func add_poise(potency: int, count: int) -> void:
@@ -2121,7 +2177,7 @@ func add_damage_down(v: float) -> void:
 
 ## 행동 불가 (얼어붙음 또는 흐트러짐)
 func is_frozen() -> bool:
-	return frozen_t > 0.0 or stagger_t > 0.0
+	return frozen_t > 0.0 or stagger_t > 0.0 or overheat_t > 0.0
 
 
 ## 빙결 적중 누적: FREEZE_HITS 회째에 얼어붙는다. 얼어 있는 동안은 쌓이지 않는다.
@@ -2388,6 +2444,7 @@ func revive() -> void:
 	hp = max_hp
 	status.clear()
 	frozen_t = 0.0
+	overheat_t = 0.0
 	stagger = 0.0
 	stagger_t = 0.0
 	damage_down = 0.0
@@ -2403,6 +2460,7 @@ func _die() -> void:
 	alive = false
 	status.clear()
 	frozen_t = 0.0
+	overheat_t = 0.0
 	velocity = Vector2.ZERO
 	died.emit()
 	_sprite.play("hurt")

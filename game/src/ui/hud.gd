@@ -946,8 +946,12 @@ func status_entries() -> Array:
 	for k: String in Dante.STATUS_KINDS:
 		if player.status.has(k):
 			out.append(["%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)], Dante.STATUS_COLORS[k]])
-	if player.charge_c > 0:
-		out.append(["충전 %d" % player.charge_c, Color("#7ad8ff")])
+	if player.charge_c > 0 or player.charge_p > 0:  # 충전 위력/횟수
+		out.append(["충전 %d/%d" % [player.charge_p, player.charge_c], Color("#7ad8ff")])
+	if player.field_c > 0:
+		out.append(["충전 역장 %d (보호막 %d, %.0f초)" % [player.field_c, player.field_shield, player.field_t], Color("#7ab8ff")])
+	if player.overheat_t > 0.0:
+		out.append(["과열 %.1f초" % player.overheat_t, Color("#a8e0ff")])
 	if player.poise_c > 0:
 		out.append(["호흡 %d/%d" % [player.poise_p, player.poise_c], Color("#a8f0e0")])
 	if player.interlock > 0:
