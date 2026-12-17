@@ -2654,6 +2654,68 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	var held_dr := dgr.hp == 100 and dgr.state == Enemy.State.TRANSFORM
 	dgr._finish_transform()
 	_ok(mark_ok and still and held_dr and dgr.key == "withering_dongrang" and dgr.hp == dgr.max_hp, "동랑 뒤틀림: 적중 → 텅 빈 징표 1 + 출혈 3, 체력 100 이하 피해는 100 에서 멈추고 개화 E.G.O::마름으로")
+	# 리카르도 (아직 스테이지에 넣지 않음): 일반 공격 = 출혈·화상 + 피해량 30% 추가 피해
+	player.clear_status()
+	player.hp = player.max_hp
+	var rc := Enemy.create("ricardo", 13)
+	en.get_parent().add_child(rc)
+	rc.set_physics_process(false)
+	rc.global_position = player.global_position + Vector2(-30, 0)
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	player.stagger_t = 0.0
+	rc.deal_damage(player, 20)
+	var rl: Dictionary = rc.last_ricardo
+	var r_base := int(rl.get("dmg", 0)) - int(rl.get("extra", 0))
+	var r_norm := not bool(rl.get("strong", true)) and int(rl.get("extra", 0)) == int(round(r_base * 0.3)) and int(rl.get("extra", 0)) > 0 \
+		and player.status_potency("bleed") == 3 and player.status_potency("burn") == 3
+	_ok(r_norm, "리카르도 공격: 적중 → 출혈 3 + 화상 3, 피해량의 30%% 추가 피해 (+%d)" % int(rl.get("extra", 0)))
+	# 강력한 공격: 광역, 피해량의 100% 추가 피해, 화상·출혈 (일반 공격 직후 무적이어도 함께 맞는다)
+	player.clear_status()
+	player.hp = player.max_hp
+	player._invuln_t = 0.3
+	player.stagger = 0.0
+	player.stagger_t = 0.0
+	rc.ricardo_strong(true)
+	rl = rc.last_ricardo
+	r_base = int(rl.get("dmg", 0)) - int(rl.get("extra", 0))
+	var r_strong := bool(rl.get("strong", false)) and int(rl.get("extra", 0)) == r_base and r_base > 0 \
+		and player.status_potency("burn") == 5 and player.status_potency("bleed") == 5 and str(rc.get("_pose_anim")) == "slam"
+	_ok(r_strong, "리카르도 강력한 공격: 100% 추가 피해 + 화상 5 + 출혈 5, 무적 중이던 일반 공격 직후에도 맞음, 내리찍기 모션")
+	# 범위 밖이면 안 맞음
+	rc.last_ricardo = {}
+	player._invuln_t = 0.0
+	rc.global_position = player.global_position + Vector2(-200, 0)
+	player.hp = player.max_hp
+	rc.ricardo_strong(true)
+	var r_out := rc.last_ricardo.is_empty()
+	# 체력 50% 이상이면 일반 공격만, 50% 미만이면 강력한 공격과 함께 (웅크림 모션으로 기운을 모은 뒤 발동)
+	rc.global_position = player.global_position + Vector2(-30, 0)
+	rc._pose_t = 0.0
+	rc._pose_anim = ""
+	rc._move = "melee"
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	rc._release_attack(player, true, player.global_position - rc.global_position, 30.0)
+	var r_full_no := rc._pose_anim == ""
+	rc.hp = int(rc.max_hp * 0.4)
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	rc._release_attack(player, true, player.global_position - rc.global_position, 30.0)
+	var r_low := rc._pose_anim == "charge" and is_equal_approx(rc._pose_t, float(EnemyDB.get_def("ricardo")["strong"]["delay"]))
+	var r_frames := EnemyArt.frames("ricardo")
+	var r_anim_ok := r_frames.has_animation("dash") and r_frames.has_animation("charge") and r_frames.has_animation("slam")
+	_ok(r_out and r_full_no and r_low and r_anim_ok, "리카르도: 범위 밖은 안 맞음, 체력 50% 이상은 일반 공격만, 50% 미만이면 웅크림(기운 모음) → 강력한 공격, 돌진·웅크림·내리찍기 그림")
+	_ok(EnemyDB.get_def("ricardo")["boss"] == true and not str(mscript.STAGES).contains("ricardo") and player.alive, "리카르도: 보스, 아직 어느 스테이지에도 넣지 않음")
+	rc.queue_free()
+	for n: Node in en.get_parent().get_children():
+		if n is RicardoBurstVfx or n is RicardoPunchVfx:
+			n.queue_free()
+	player.clear_status()
+	player.hp = player.max_hp
+	player.stagger = 0.0
+	player.stagger_t = 0.0
+	player._invuln_t = 0.0
 	# 텅 빈 징표: 수치당 받는 피해량 +1%
 	player.clear_status()
 	player.hp = player.max_hp

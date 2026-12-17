@@ -432,6 +432,16 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 				if n is EnemyHazard:
 					(n as EnemyHazard).telegraph = 0.35
 					(n as EnemyHazard)._t = 0.0
+		"ricardo_punch":  # 리카르도 일반 공격 (미배치, 미리보기)
+			var rc := Enemy.create("ricardo", 7)
+			player.get_parent().add_child(rc)
+			rc.global_position = player.global_position + Vector2(-36, 0)
+			rc.set_physics_process(false)
+			player._invuln_t = 9999.0
+			var rs: AnimatedSprite2D = rc.get("_sprite")
+			rs.flip_h = false
+			rs.play("attack")
+			RicardoPunchVfx.spawn(fx, rc.global_position, Vector2.RIGHT, 34.0)
 		"libdeath":  # 도서관 사망 (노란 빛 조각)
 			for e: Node in get_nodes_in_group("enemies"):
 				(e as Enemy).library_death = true
@@ -599,6 +609,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.1, 0.2, 0.3, 0.6, 0.68, 0.75, 1.02, 1.3]
 	if name == "judge":
 		marks = [0.08, 0.2, 0.3, 0.6, 0.7, 0.84, 0.95, 1.12]
+	if name == "ricardo_punch":
+		marks = [0.03, 0.12, 0.22, 0.4, 0.55, 0.7, 0.85, 1.1]
 	if name == "gmgr":
 		marks = [0.1, 0.3, 0.42, 0.55, 0.75, 1.0, 1.3, 1.6]
 	if name in ["scan", "syringe"]:

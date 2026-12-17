@@ -24,6 +24,7 @@ var _embers: Array = []
 var _dust: Array = []
 var _rays: Array = []
 var _bits: Array = []
+var _blood: Array = []
 var _fired := {}
 
 
@@ -46,6 +47,8 @@ func _build() -> void:
 		_dust.append([randf_range(-1.0, 1.0), randf_range(10.0, 26.0), randf_range(6.0, 11.0)])
 	for i in 9:
 		_rays.append([randf_range(-8.0, 8.0), randf_range(30.0, 60.0), randf() * 0.08])
+	for i in 9:
+		_blood.append([randf_range(-4.0, 22.0), randf_range(-2.0, 2.0), randf_range(0.6, 1.6)])
 	for i in 12:
 		_bits.append([randf_range(-0.4, 0.4), randf_range(40.0, 90.0), randf_range(2.0, 4.0)])
 
@@ -93,10 +96,12 @@ func _draw_base() -> void:
 			ws.append(7.0 * sin(PI * k / (pts.size() - 1.0)) + 0.5)
 			cs.append(Color(0.35, 0.12, 0.5, 0.85 * a))
 		Fx.ribbon(self, pts, ws, cs)
-	# 바닥 피 자국
+	# 바닥 피 자국 (맞은 자리 앞으로 튄 핏방울)
 	var fade := 1.0 - clampf((t - 1.0) / 0.4, 0.0, 1.0)
-	var bq := clampf(t / 0.3, 0.0, 1.0)
-	draw_line(facing * reach * 0.4 + Vector2(0, 2), facing * (reach * 0.4 + 60.0 * bq) + Vector2(0, 2), Color(0.55, 0.04, 0.06, 0.8 * fade), 1.5)
+	var bq := clampf(t / 0.25, 0.0, 1.0)
+	for b: Array in _blood:
+		var p := Vector2(hp.x, 1.0) + facing * float(b[0]) * bq + Vector2(0, float(b[1]))
+		draw_circle(p, float(b[2]), Color(0.55, 0.04, 0.06, 0.85 * fade))
 
 
 func draw_glow(ci: CanvasItem) -> void:
