@@ -158,7 +158,7 @@ const DEFS := {
 	"wanna_hit": {
 		"name": "너 맞아볼래? 매우?", "art": "wanna_hit", "hp": 160, "speed": 52.0, "damage": 24,
 		"attack": "lunge", "range": 64.0, "hit_range": 20.0, "windup": 0.65, "recover": 0.85,
-		"radius": 8.0, "faction": "casino_underground", "boss": true, "knock_resist": 0.7, "endure": 4,
+		"radius": 8.0, "faction": "abnormality", "boss": true, "knock_resist": 0.7, "endure": 4,
 	},
 	"pink_lure": {
 		"name": "홀리는 분홍신", "art": "pink_lure", "hp": 110, "speed": 60.0, "damage": 16,
@@ -173,7 +173,7 @@ const DEFS := {
 	"click_walk": {
 		"name": "또각또각? 걸어!", "art": "click_walk", "hp": 150, "speed": 54.0, "damage": 20,
 		"attack": "lunge", "range": 60.0, "hit_range": 20.0, "windup": 0.6, "recover": 0.8,
-		"radius": 7.0, "faction": "casino_underground", "boss": true, "knock_resist": 0.5, "endure": 4,
+		"radius": 7.0, "faction": "abnormality", "boss": true, "knock_resist": 0.5, "endure": 4,
 	},
 	"frozen_slave": {
 		"name": "얼어버린 노예", "art": "frozen_slave", "hp": 150, "speed": 50.0, "damage": 14,
@@ -379,7 +379,7 @@ const DEFS := {
 	"brazen_bull": {
 		"name": "놋쇠 황소", "art": "brazen_bull", "hp": 520, "speed": 46.0, "damage": 24,
 		"attack": "lunge", "range": 80.0, "hit_range": 24.0, "windup": 0.75, "recover": 1.0,
-		"radius": 12.0, "knock_resist": 0.8,
+		"radius": 12.0, "faction": "abnormality", "knock_resist": 0.8,
 		"inflict": ["burn", 3, 2], "inflict_extra": [["sinking", 3, 2]], "blue_drip": true,
 	},
 	# 사용자 지정 (아직 넣지 마): 동백 — 2페이즈.
@@ -402,7 +402,7 @@ const DEFS := {
 	"gentleman_fairy": {
 		"name": "신사 요정", "art": "gentleman_fairy", "hp": 620, "speed": 38.0, "damage": 17,
 		"attack": "strike", "range": 26.0, "hit_range": 32.0, "windup": 0.6, "recover": 0.8,
-		"radius": 13.0, "knock_resist": 0.85,
+		"radius": 13.0, "faction": "abnormality", "knock_resist": 0.85,
 		"pattern": [["strike", 26.0], ["smash", 34.0]], "move_inflict": {"strike": ["tremor", 4, 2]}, "move_burst": ["smash"],
 	},
 	# 사용자 지정 (아직 넣지 마): 누구도 울지 않도록 — 팔을 내리쳐 적중 시 붙여진 저주 부적 + 파열.
@@ -410,7 +410,7 @@ const DEFS := {
 	"no_one_cries": {
 		"name": "누구도 울지 않도록", "art": "no_one_cries", "hp": 560, "speed": 40.0, "damage": 18,
 		"attack": "smash", "range": 30.0, "hit_range": 24.0, "windup": 0.7, "recover": 0.85,
-		"radius": 10.0, "knock_resist": 0.8,
+		"radius": 10.0, "faction": "abnormality", "knock_resist": 0.8,
 		"inflict": ["rupture", 3, 2], "curse_tag_on_hit": 1,
 	},
 	# 사용자 지정 (아직 넣지 마): 동랑 — 2페이즈.
