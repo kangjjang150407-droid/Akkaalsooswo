@@ -285,6 +285,21 @@ func _on_challenge_event(flag: String) -> void:
 		stage_flags[flag] = true
 
 
+## 작은 스테이지 클리어 보상 획득 장비 (사용자 지정: 귀신 들린 신발 = 2-11 클리어)
+const STAGE_ITEM_REWARDS := {"2-11": "haunted_shoes"}
+
+
+## 이 스테이지 클리어 보상 획득 장비를 준다 (이미 가방에 있으면 다시 주지 않음, 게임 오리지널)
+func grant_stage_items() -> String:
+	var id := str(STAGE_ITEM_REWARDS.get(stage_id(), ""))
+	if id == "" or player.inventory.has_relic(id):
+		return ""
+	if player.pick_up(id, 1) > 0:
+		return ""
+	hud.show_toast("%s 획득! — %s" % [ItemDB.display_name(id), str(ItemDB.get_item(id).get("description", ""))])
+	return id
+
+
 ## 이번 스테이지 도전 보상 E.G.O 를 준다 (얻은 id 목록)
 func grant_challenges() -> Array:
 	return Ego.challenge_rewards(stage_id(), stage_flags).filter(func(eid: String) -> bool: return player.inventory.grant_ego(eid))
@@ -297,6 +312,8 @@ func start_stage(index: int) -> void:
 	var st: Dictionary = STAGES[stage_index]
 	_spawn_fight(st, st["theme"] != map.theme)
 	player.reset_rewind(1)  # 시계 되감기: 스테이지마다 1번
+	if player.inventory.has_relic("haunted_shoes"):  # 귀신 들린 신발: 스테이지 시작 시 침잠 횟수 3
+		player.add_status_count("sinking", 3)
 	Codes.fill_items(player.inventory)
 	# 체크포인트: 스테이지 시작 시점(가방 포함)을 저장
 	Checkpoint.save(stage_index, player.inventory)
@@ -421,6 +438,7 @@ func _on_enemy_died(_e: Enemy) -> void:
 			_library_cleared()
 			return
 		var extra := grant_challenges()
+		grant_stage_items()
 		var last_of_chapter := stage_index + 1 >= STAGES.size() or chapter_of(stage_index + 1) != chapter_of(stage_index)
 		if last_of_chapter and Checkpoint.mark_cleared(chapter_of(stage_index)):  # 큰 스테이지 클리어: 최대 체력 +50 (사용자 지정)
 			player.add_stage_clear_hp()

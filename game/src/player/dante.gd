@@ -1561,7 +1561,7 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	if not alive or _invuln_t > 0.0:
 		return false
 	# 방어구: 받는 피해 감소(최소 1), 기프트 배율
-	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * (1.0 - guard_amount if guard_t > 0.0 else 1.0)) * screw_mult("taken_up")))
+	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * relic_taken_mult() * (1.0 - guard_amount if guard_t > 0.0 else 1.0)) * screw_mult("taken_up")))
 	if sun_guard_t > 0.0:  # 여우비: 받는 피해 -30%
 		amount = maxi(1, int(round(amount * (1.0 - sun_guard))))
 	if hammer_guard_t > 0.0:  # 이단 말살: 받는 피해 -5%
@@ -1714,6 +1714,18 @@ func status_potency(kind: String) -> int:
 
 
 ## 상태 효과 횟수만 더한다 (없으면 위력 1 로 새로 건다). 피를 머금은 향기: 진동 횟수 +6
+## 획득 장비 피해 배율 (가방에 있으면). 귀신 들린 신발: 받는 피해 -10%, 주는 피해 +10%
+const HAUNTED_SHOES := [0.1, 0.1]
+
+
+func relic_taken_mult() -> float:
+	return 1.0 - float(HAUNTED_SHOES[0]) if inventory != null and inventory.has_relic("haunted_shoes") else 1.0
+
+
+func relic_atk_mult() -> float:
+	return 1.0 + float(HAUNTED_SHOES[1]) if inventory != null and inventory.has_relic("haunted_shoes") else 1.0
+
+
 func add_status_count(kind: String, n: int) -> void:
 	if not alive or not kind in STATUS_KINDS or n <= 0:
 		return
@@ -1761,7 +1773,7 @@ func clear_status() -> void:
 func attack_mult() -> float:
 	var chain := 1.0 - chain_down if chain_t > 0.0 else 1.0  # 타인의 사슬: 자신의 피해량 -20%
 	var sack := 1.0 + sack_up if sack_t > 0.0 else 1.0  # 시체자루: 자신의 피해량 +20%
-	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * chain * sack * screw_mult("self_up")
+	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * relic_atk_mult() * chain * sack * screw_mult("self_up")
 
 
 const POISE_CRIT := 1.2  ## 호흡 치명타 피해 배율 (원작 규칙)

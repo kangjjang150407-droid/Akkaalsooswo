@@ -1301,6 +1301,13 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.status.clear()
 	rt.nail = 0
 	rt.maggot = 0
+	# 귀신 들린 신발 (사용자 지정 획득 장비): 2-11 클리어, 가방에 있으면 스테이지 시작 침잠 횟수 3·받는 피해 -10%·주는 피해 +10%
+	player.inventory.remove("haunted_shoes", player.inventory.count_of("haunted_shoes"))
+	var hs_off := [player.relic_taken_mult(), player.relic_atk_mult()]
+	player.pick_up("haunted_shoes", 1)
+	_ok(is_equal_approx(float(hs_off[0]), 1.0) and is_equal_approx(float(hs_off[1]), 1.0) and is_equal_approx(player.relic_taken_mult(), 0.9) and is_equal_approx(player.relic_atk_mult(), 1.1) and ItemDB.item_type("haunted_shoes") == "relic" and PlaceholderArt.item_icon("haunted_shoes") != null, "귀신 들린 신발: 가방에 있으면 받는 피해 ×0.9, 주는 피해 ×1.1")
+	_ok(str(main.STAGE_ITEM_REWARDS.get("2-11", "")) == "haunted_shoes", "귀신 들린 신발: 스테이지 2-11 클리어 보상")
+	player.inventory.remove("haunted_shoes", 1)
 	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 처음부터 거울 상점 2성 650")
 	player.poise_p = 0
@@ -1547,6 +1554,22 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var inv2 := Inventory.new(40)
 	inv2.load_dict(saved)
 	_ok(Cards.deck_size(inv2.deck) == 24 and int(inv2.cards_owned["ys_stab"]) == 3, "덱·소지 카드 저장/불러오기")
+	# 귀신 들린 신발: 2-11 을 깨면 받고, 가방에 있으면 스테이지 시작 때 침잠 횟수 3
+	player.inventory.remove("haunted_shoes", player.inventory.count_of("haunted_shoes"))
+	var hs_idx := -1
+	for i in main.STAGES.size():
+		if str(main.STAGES[i]["id"]) == "2-11":
+			hs_idx = i
+	main.stage_index = hs_idx
+	var hs_got: String = main.grant_stage_items()
+	var hs_again: String = main.grant_stage_items()
+	player.status.erase("sinking")
+	main.start_stage(0)
+	await _frames(2)
+	var hs_sink: int = player.status_count("sinking")
+	player.inventory.remove("haunted_shoes", 1)
+	player.status.erase("sinking")
+	_ok(hs_idx >= 0 and hs_got == "haunted_shoes" and hs_again == "" and hs_sink == 3, "귀신 들린 신발: 2-11 클리어로 받음 (두 번은 안 줌), 스테이지 시작 시 침잠 횟수 %d" % hs_sink)
 	# 전투: 손패와 빛
 	main.start_stage(0)
 	await _frames(3)

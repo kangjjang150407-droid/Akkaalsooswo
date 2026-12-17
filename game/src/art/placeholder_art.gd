@@ -298,6 +298,16 @@ static func item_icon(id: String) -> ImageTexture:
 					_px(img, q.x, q.y, gl)
 				_px(img, 6, 6, gd)
 				_px(img, 3, 5, Color(1, 1, 1))
+			"haunted_shoes":  # 귀신 들린 신발: 검은 외곽선의 분홍 메리제인 구두 두 짝 (발등 끈·어두운 신발 안쪽, 사용자 제공 아이콘 참고해 새로 그림)
+				var pal := {"O": Color("#121014"), "P": Color("#d0287a"), "H": Color("#f070b0"), "D": Color("#3a0a20")}
+				var shoe := [" OOOO   ", "ODPDDO  ", "OHPPPPOO", "OPPPPPPO", " OOOOOOO"]
+				for o: Vector2i in [Vector2i(0, 1), Vector2i(4, 6)]:
+					for y in shoe.size():
+						var row: String = shoe[y]
+						for x in row.length():
+							var ch := row[x]
+							if pal.has(ch):
+								_px(img, o.x + x, o.y + y, pal[ch])
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)
