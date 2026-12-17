@@ -1521,8 +1521,8 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.poise_p = 0
 	player.poise_c = 0
 	rt.global_position = player.global_position + Vector2(600, 600)
-	# LCCB 대리 이스마엘 '진압' (처음부터 거울 상점, 2성)
-	_ok(MirrorShop.catalog([]).has("id_is_lccb") and MirrorShop.price_of("id_is_lccb") == 650 and IdentityArt.pose_texture("id_is_lccb", "strike") != null, "진압: 처음부터 거울 상점 2성 650")
+	# LCCB 대리 이스마엘 '제압' (처음부터 거울 상점, 2성)
+	_ok(MirrorShop.catalog([]).has("id_is_lccb") and MirrorShop.price_of("id_is_lccb") == 650 and IdentityArt.pose_texture("id_is_lccb", "strike") != null, "이스마엘 제압: 처음부터 거울 상점 2성 650")
 	var is_d := Cards.get_def("id_is_lccb")
 	rt.status.clear()
 	var is_m0 := player.identity_mult(is_d, rt, rt.get_parent())
@@ -1542,7 +1542,24 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var is_tre := rt.status_potency("tremor")
 	rt.status.clear()
 	rt.global_position = player.global_position + Vector2(600, 600)
-	_ok(is_equal_approx(is_m0, 1.0) and is_equal_approx(is_m1, 1.01) and is_equal_approx(is_m2, 1.05) and is_rup >= 3 and is_tre >= 3, "진압: 대상 진동 5당 피해 +1%% (0→×%.2f, 9→×%.2f, 25→×%.2f), 적중 시 파열 %d·진동 %d" % [is_m0, is_m1, is_m2, is_rup, is_tre])
+	_ok(is_equal_approx(is_m0, 1.0) and is_equal_approx(is_m1, 1.01) and is_equal_approx(is_m2, 1.05) and is_rup >= 3 and is_tre >= 3, "이스마엘 제압: 대상 진동 5당 피해 +1%% (0→×%.2f, 9→×%.2f, 25→×%.2f), 적중 시 파열 %d·진동 %d" % [is_m0, is_m1, is_m2, is_rup, is_tre])
+	# LCCB 대리 로쟈 '제압' (처음부터 거울 상점, 2성): 맞은 적은 3초간 주는 피해 -10%
+	_ok(MirrorShop.catalog([]).has("id_ro_lccb") and MirrorShop.price_of("id_ro_lccb") == 650 and IdentityArt.pose_texture("id_ro_lccb", "strike") != null, "로쟈 제압: 처음부터 거울 상점 2성 650")
+	rt.status.clear()
+	rt.hp = 9999
+	rt.sun_weaken = 0.0
+	rt.sun_weaken_t = 0.0
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 24.0
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ro_lccb"
+	player.try_card(0)
+	var rl_w := rt.sun_weaken
+	var rl_t := rt.sun_weaken_t
+	rt.sun_weaken = 0.0
+	rt.sun_weaken_t = 0.0
+	rt.global_position = player.global_position + Vector2(600, 600)
+	_ok(is_equal_approx(rl_w, 0.1) and is_equal_approx(rl_t, 3.0), "로쟈 제압: 맞은 적은 3초간 주는 피해 -10%% (%.2f, %.1f초)" % [rl_w, rl_t])
 	# 개화 E.G.O::동백 이상 '피를 머금은 향기' (스테이지 4 클리어 후 거울 상점, 3성)
 	_ok(not MirrorShop.catalog([]).has("id_ys_camellia") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_ys_camellia") and MirrorShop.price_of("id_ys_camellia") == 1300 and IdentityArt.pose_texture("id_ys_camellia", "strike") != null, "피를 머금은 향기: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
 	player.clear_status()
@@ -2663,7 +2680,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 20 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 20종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 21 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 21종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

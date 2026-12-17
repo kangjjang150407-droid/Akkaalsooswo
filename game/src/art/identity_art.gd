@@ -47,9 +47,9 @@ extends RefCounted
 
 const POSES := ["ready", "strike", "follow", "idle"]
 ## 수감자 기본 몸놀림과 다른 인격 (큰 망치는 휘두른다)
-const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust", "id_ys_camellia": "swing", "id_me_rose": "swing", "id_dq_south": "thrust", "id_dq_w": "swing", "id_is_lccb": "thrust"}
+const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust", "id_ys_camellia": "swing", "id_me_rose": "swing", "id_dq_south": "thrust", "id_dq_w": "swing", "id_is_lccb": "thrust", "id_ro_lccb": "swing"}
 ## 수감자 기본 캔버스보다 넓게 그리는 인격 (긴 무기). 몸통 중심은 캔버스 가운데.
-const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62), "id_ys_camellia": Vector2i(96, 70), "id_me_rose": Vector2i(96, 66), "id_dq_south": Vector2i(88, 52), "id_dq_w": Vector2i(92, 56), "id_is_lccb": Vector2i(88, 60)}
+const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62), "id_ys_camellia": Vector2i(96, 70), "id_me_rose": Vector2i(96, 66), "id_dq_south": Vector2i(88, 52), "id_dq_w": Vector2i(92, 56), "id_is_lccb": Vector2i(88, 60), "id_ro_lccb": Vector2i(92, 60)}
 
 
 static func canvas_size(id: String) -> Vector2i:
@@ -132,6 +132,8 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 			_dq_w(img, ox, oy, pose)
 		"id_is_lccb":
 			_is_lccb(img, ox, oy, pose)
+		"id_ro_lccb":
+			_ro_lccb(img, ox, oy, pose)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[ck] = tex
 	return tex
@@ -2259,3 +2261,85 @@ static func _is_lccb(img: Image, ox: int, oy: int, pose: String) -> void:
 	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, Color("#121216"))
 	if pose != "idle":  # 공격 때 방패를 몸 앞에 세운다
 		_riot_shield(img, sh, 10, 18)
+
+
+# ───────────────── LCCB 대리 로쟈 ─────────────────
+# 사용자 제공 일러스트 참고: 허리까지 내려오는 긴 갈색 머리(가르마), 파란 눈, 이스마엘과 같은 남색 LCCB 전술복
+# (가슴 붉은 글자 띠·허리 장비 띠·어깨 보라 표식), 검은 장갑·끈 장화, 검은 손잡이에 청록 관과 노란 마디·플러그 끝의 전기 진압봉.
+# 픽셀은 새로 그림 (게임 오리지널)
+
+const RL_HAIR := Color("#8a6038")
+const RL_HAIR_DK := Color("#5e3e22")
+const RL_HAIR_HI := Color("#b08250")
+
+
+## 전기 진압봉 (손잡이 → 끝): 검은 손잡이, 청록 관 위 노란 마디 셋, 끝에 플러그 날
+static func _baton(img: Image, hand: Vector2, dir: Vector2, length: float) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	_ln(img, hand - dir * 3.0, hand + dir * length * 0.35, Color("#121216"))
+	_ln(img, hand - dir * 3.0 + perp, hand + dir * length * 0.35 + perp, Color("#24242a"))
+	var t := length * 0.35
+	while t <= length:
+		var p := hand + dir * t
+		var blk := int((t - length * 0.35) / (length * 0.65 / 3.0)) % 1 == 0 and fmod(t - length * 0.35, length * 0.65 / 3.0) < 2.5
+		var c := Color("#e8c020") if blk else Color("#5ad8e8")
+		_px(img, int(round(p.x)), int(round(p.y)), c)
+		_px(img, int(round(p.x + perp.x)), int(round(p.y + perp.y)), Color("#1a1a1e") if blk else Color("#2a9ab0"))
+		t += 0.5
+	var tip := hand + dir * (length + 1.0)
+	_px(img, int(round(tip.x + perp.x)), int(round(tip.y + perp.y)), Color("#c8c8cc"))
+	_px(img, int(round(tip.x - perp.x)), int(round(tip.y - perp.y)), Color("#c8c8cc"))
+
+
+static func _ro_lccb(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	var hd := _hand(pose, cx, oy, {"idle": [4, 19, 0.8, 0.6], "ready": [14, 4, 0.3, -1.0], "strike": [13, 13, 1.0, 0.2], "follow": [10, 18, 0.8, 0.7]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	# 긴 갈색 머리 (등 뒤로 허리까지)
+	for y in 22:
+		var wv := 1 if (y / 4) % 2 == 0 else 0
+		_r(img, ox + 3 - wv - y / 10, oy + 2 + y, 5 + y / 10, 1, RL_HAIR if y % 6 != 4 else RL_HAIR_DK)
+		_r(img, ox + 15, oy + 2 + y, 2 + wv, 1, RL_HAIR if y % 6 != 1 else RL_HAIR_DK)
+	_px(img, ox + 3, oy + 9, RL_HAIR_HI)
+	# 검은 끈 장화
+	_r(img, ox + 6, oy + 26, 4, 8, Color("#121216"))
+	_r(img, ox + 12, oy + 26, 4, 8, Color("#16161a"))
+	_px(img, ox + 7, oy + 28, Color("#3a3a40"))
+	_px(img, ox + 8, oy + 30, Color("#3a3a40"))
+	_px(img, ox + 13, oy + 28, Color("#3a3a40"))
+	_px(img, ox + 14, oy + 30, Color("#3a3a40"))
+	# 남색 바지
+	_r(img, ox + 6, oy + 19, 4, 8, LC_SUIT)
+	_r(img, ox + 12, oy + 19, 4, 8, LC_SUIT_HI)
+	# 남색 전술복 + 가슴 붉은 글자 띠 + 무전기
+	_r(img, ox + 6, oy + 7, 10, 12, LC_SUIT)
+	_r(img, ox + 4, oy + 8, 3, 4, LC_SUIT_HI)
+	_r(img, ox + 15, oy + 8, 3, 4, LC_SUIT_HI)
+	_px(img, ox + 5, oy + 9, Color("#5a4ad8"))
+	_r(img, ox + 9, oy + 11, 6, 1, LC_RED)
+	_r(img, ox + 9, oy + 13, 6, 1, LC_RED)
+	_r(img, ox + 8, oy + 8, 1, 3, Color("#121418"))
+	_px(img, ox + 11, oy + 8, Color("#3a4ad8"))
+	_r(img, ox + 6, oy + 17, 10, 2, Color("#14161a"))
+	_px(img, ox + 10, oy + 17, Color("#9aa0a8"))
+	# 왼팔 (검은 장갑)
+	_r(img, ox + 4, oy + 12, 2, 6, LC_SUIT)
+	_r(img, ox + 4, oy + 18, 2, 2, Color("#121216"))
+	# 얼굴 (파란 눈, 옅은 미소)
+	_r(img, ox + 8, oy + 1, 6, 6, RM_SKIN)
+	_px(img, ox + 9, oy + 4, Color("#3a5ac8"))
+	_px(img, ox + 12, oy + 4, Color("#3a5ac8"))
+	_px(img, ox + 11, oy + 6, Color("#c88a8a"))
+	# 가르마 앞머리 + 옆머리
+	_r(img, ox + 6, oy - 3, 10, 4, RL_HAIR)
+	_px(img, ox + 10, oy - 2, RL_HAIR_DK)
+	_r(img, ox + 6, oy + 1, 2, 9, RL_HAIR)
+	_r(img, ox + 14, oy + 1, 2, 9, RL_HAIR)
+	_px(img, ox + 8, oy + 1, RL_HAIR)
+	_px(img, ox + 13, oy + 1, RL_HAIR)
+	_px(img, ox + 7, oy - 2, RL_HAIR_HI)
+	# 오른팔 + 전기 진압봉
+	_arm(img, Vector2(ox + 15, oy + 10), hand, LC_SUIT, LC_SUIT, LC_SUIT_HI)
+	_baton(img, hand, dir, 24.0)
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, Color("#121216"))
