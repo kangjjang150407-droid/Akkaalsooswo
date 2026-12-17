@@ -264,7 +264,7 @@ func _physics_process(delta: float) -> void:
 		_dodge_t -= delta
 		velocity = _dodge_dir * DODGE_SPEED
 	else:
-		velocity = input * SPEED * (1.0 + Gifts.total(gifts, "speed_mult")) * screw_mult("speed_up") * (1.0 - slow_amt)
+		velocity = input * move_speed()
 		if input.length() > 0.15:
 			facing = input.normalized()
 	move_and_slide()
@@ -644,7 +644,7 @@ func try_card(i: int) -> int:
 			if not en.is_alive():
 				break
 			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
-			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d) * burn_card_mult(d, en) * impurity_mult(d, en) * completeness_mult(d, en) * spicy
+			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d) * burn_card_mult(d, en) * impurity_mult(d, en) * completeness_mult(d, en) * glasses_mult(en) * spicy
 			var dealt := maxi(1, int(round(base * mult * attack_mult() * poise_roll(en.global_position))))
 			var hp_before := en.hp
 			var was_staggered := en.is_staggered()
@@ -1839,6 +1839,27 @@ func poise_roll(at: Vector2, roll: float = -1.0) -> float:
 
 
 ## 화상을 거는 카드: 4번째 성냥불(로쟈) 사용 뒤 +20%, 대상에게 걸린 '화상 카드로 받는 피해 +30%'
+## 지금 이동 속도 / 공격 대기 시간 (깨진 안경 비교용)
+func move_speed() -> float:
+	return SPEED * (1.0 + Gifts.total(gifts, "speed_mult")) * screw_mult("speed_up") * (1.0 - slow_amt)
+
+
+func attack_cycle() -> float:
+	return ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult")) / screw_mult("attack_speed_up")
+
+
+## 깨진 안경 (가방에 있으면, 사용자 지정): 자신보다 공격 속도와 이동 속도가 모두 느린 적에게 피해 +100%
+const GLASSES_BONUS := 1.0
+
+
+func glasses_mult(en: Enemy) -> float:
+	if inventory == null or not inventory.has_relic("broken_glasses"):
+		return 1.0
+	if en.move_speed() < move_speed() and en.attack_cycle() > attack_cycle():
+		return 1.0 + GLASSES_BONUS
+	return 1.0
+
+
 ## 완전함 (가방에 있으면, 사용자 지정): N사 광신도 공격의 피해 +25% +100% (더해서 +125%, 게임 오리지널),
 ## <기계 융화 생명체>에게는 기본 공격 피해 +50% 더, 출혈 부여량 ×2, 못 부여량 +1
 const COMPLETENESS := [0.25, 1.0, 0.5]

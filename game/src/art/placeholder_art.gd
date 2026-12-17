@@ -358,6 +358,14 @@ static func item_icon(id: String) -> ImageTexture:
 					for x in row.length():
 						if pal.has(row[x]):
 							_px(img, x, y, pal[row[x]])
+			"broken_glasses":  # 깨진 안경: 검은 테의 둥근 안경 두 알, 회색 렌즈에 금 간 흰 선 (사용자 제공 아이콘 참고해 새로 그림)
+				var pal := {"O": Color("#1a1a1e"), "G": Color("#9a9aa4"), "W": Color("#f0f0f4"), "D": Color("#6a6a74")}
+				var gl := ["            ", "O           ", " O          ", "  OOOO  OOOO", " OGWGGOOGGGO", " OWGWGO OGWO", " OGGWGO OWGO", " OGWDGO OGGO", "  OOOO  OOOO", "            ", "            ", "            "]
+				for y in gl.size():
+					var row: String = gl[y]
+					for x in row.length():
+						if pal.has(row[x]):
+							_px(img, x, y + 1, pal[row[x]])
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)

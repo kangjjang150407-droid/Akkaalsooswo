@@ -300,7 +300,7 @@ func _physics_process(delta: float) -> void:
 	var target_alive: bool = target != null and target.get("alive") == true
 	var to := (target.global_position - global_position) if target else Vector2.ZERO
 	var dist := to.length()
-	var speed: float = float(def["speed"]) * (1.0 - crow_slow if crow_t > 0.0 else 1.0) * action_rate()
+	var speed: float = move_speed()
 	var act := delta * action_rate()  # 시체자루·작살박이: 공격 속도 감소 (예비 동작·회복이 느려진다)
 	var attack: String = def["attack"]
 
@@ -1060,6 +1060,16 @@ func has_harpoon() -> bool:
 
 
 ## 시체자루·작살박이 감속이 겹치면 곱해진다 (이동 속도·공격 속도 공통 배율)
+## 지금 이동 속도 (까마귀 눈 둔화·공격 속도 감소 반영)
+func move_speed() -> float:
+	return float(def["speed"]) * (1.0 - crow_slow if crow_t > 0.0 else 1.0) * action_rate()
+
+
+## 공격 한 번에 걸리는 시간 (예비 동작 + 회복, 공격 속도 감소 반영). 클수록 느리다
+func attack_cycle() -> float:
+	return (float(def.get("windup", 1.0)) + float(def.get("recover", 1.0))) / maxf(0.05, action_rate())
+
+
 func action_rate() -> float:
 	var r := 1.0
 	if sack_t > 0.0:
