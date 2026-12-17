@@ -47,9 +47,9 @@ extends RefCounted
 
 const POSES := ["ready", "strike", "follow", "idle"]
 ## 수감자 기본 몸놀림과 다른 인격 (큰 망치는 휘두른다)
-const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust", "id_ys_camellia": "swing", "id_me_rose": "swing", "id_dq_south": "thrust"}
+const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust", "id_ys_camellia": "swing", "id_me_rose": "swing", "id_dq_south": "thrust", "id_dq_w": "swing"}
 ## 수감자 기본 캔버스보다 넓게 그리는 인격 (긴 무기). 몸통 중심은 캔버스 가운데.
-const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62), "id_ys_camellia": Vector2i(96, 70), "id_me_rose": Vector2i(96, 66), "id_dq_south": Vector2i(88, 52)}
+const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62), "id_ys_camellia": Vector2i(96, 70), "id_me_rose": Vector2i(96, 66), "id_dq_south": Vector2i(88, 52), "id_dq_w": Vector2i(92, 56)}
 
 
 static func canvas_size(id: String) -> Vector2i:
@@ -128,6 +128,8 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 			_me_rose(img, ox, oy, pose)
 		"id_dq_south":
 			_dq_south(img, ox, oy, pose)
+		"id_dq_w":
+			_dq_w(img, ox, oy, pose)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[ck] = tex
 	return tex
@@ -2066,3 +2068,86 @@ static func _dq_south(img: Image, ox: int, oy: int, pose: String) -> void:
 	if drawn:
 		_assoc_sword(img, hand, dir, 28.0, true)
 	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, RM_SKIN)
+
+
+# ───────────────── W사 3등급 정리요원 돈키호테 ─────────────────
+# 사용자 제공 일러스트 참고: 파란 W 무늬 검은 모자, 단발 금발, 호박색 눈, 검은 정장·파란 넥타이·가슴 파란 무늬,
+# 남색 바지, 갈색 장화, 양손에 파랗게 빛나는 톱니 날 검은 칼 두 자루. 픽셀은 새로 그림 (게임 오리지널)
+
+const WD_CAP := Color("#16161c")
+const WD_SUIT := Color("#1c1e26")
+const WD_SUIT_HI := Color("#30343e")
+const WD_NAVY := Color("#1e2a48")
+const WD_BLUE := Color("#3aa8f0")
+const WD_GLOW := Color("#9ae4ff")
+
+
+## 파랗게 빛나는 톱니 날 칼 (손잡이 → 날 끝)
+static func _w_blade(img: Image, hand: Vector2, dir: Vector2, length: float) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	_ln(img, hand - dir * 3.0, hand, Color("#0c0c10"))  # 손잡이
+	_ln(img, hand + perp * 2.0, hand - perp * 2.0, Color("#2a2c34"))  # 날밑
+	var t := 1.0
+	while t <= length:
+		var p := hand + dir * t
+		var w := 1.0 + (1.0 if t > length * 0.45 and t < length * 0.9 else 0.0)
+		_px(img, int(round(p.x)), int(round(p.y)), Color("#121318"))
+		_px(img, int(round(p.x + perp.x * w)), int(round(p.y + perp.y * w)), WD_BLUE if int(t) % 4 != 0 else WD_GLOW)
+		if int(t) % 4 == 0:  # 톱니
+			_px(img, int(round(p.x - perp.x)), int(round(p.y - perp.y)), Color("#121318"))
+		t += 0.5
+	var tip := hand + dir * length
+	_px(img, int(round(tip.x)), int(round(tip.y)), WD_GLOW)
+
+
+static func _dq_w(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	var hd := _hand(pose, cx, oy, {"idle": [5, 19, 0.7, 0.7], "ready": [15, 5, 0.35, -1.0], "strike": [12, 13, 1.0, 0.15], "follow": [9, 18, 0.8, 0.6]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	var back := Vector2(ox + 3, oy + 19)
+	var bdir := Vector2(-0.75, 0.66).normalized() if pose == "idle" else Vector2(-1.0, 0.25).normalized()
+	_w_blade(img, back, bdir, 22.0)  # 왼손 칼 (뒤쪽 아래로)
+	# 갈색 장화
+	_r(img, ox + 6, oy + 28, 4, 6, Color("#6a4a26"))
+	_r(img, ox + 12, oy + 28, 4, 6, Color("#7a5630"))
+	_px(img, ox + 7, oy + 30, Color("#a07848"))
+	_px(img, ox + 13, oy + 30, Color("#a07848"))
+	# 남색 바지
+	_r(img, ox + 6, oy + 19, 4, 10, WD_NAVY)
+	_r(img, ox + 12, oy + 19, 4, 10, WD_NAVY.lightened(0.08))
+	# 검은 정장 + 파란 넥타이 + 가슴 파란 무늬
+	_r(img, ox + 6, oy + 7, 10, 12, WD_SUIT)
+	_r(img, ox + 10, oy + 7, 2, 6, WD_BLUE.darkened(0.25))
+	_px(img, ox + 8, oy + 12, WD_BLUE)
+	_px(img, ox + 13, oy + 12, WD_BLUE)
+	_px(img, ox + 9, oy + 13, WD_BLUE)
+	_px(img, ox + 12, oy + 13, WD_BLUE)
+	_r(img, ox + 4, oy + 8, 3, 3, WD_SUIT_HI)  # 어깨 덧댐
+	_r(img, ox + 15, oy + 8, 3, 3, WD_SUIT_HI)
+	_r(img, ox + 6, oy + 17, 10, 2, Color("#0e0e12"))  # 허리띠
+	_px(img, ox + 10, oy + 17, Color("#9aa0a8"))
+	# 왼팔 (뒤로 칼을 쥔)
+	_ln(img, Vector2(ox + 5, oy + 10), back, WD_SUIT)
+	_r(img, int(back.x) - 1, int(back.y) - 1, 2, 2, Color("#2a2a30"))  # 장갑
+	# 얼굴 (호박색 눈)
+	_r(img, ox + 8, oy + 1, 6, 6, RM_SKIN)
+	_px(img, ox + 9, oy + 4, Color("#c88a20"))
+	_px(img, ox + 12, oy + 4, Color("#c88a20"))
+	# 단발 금발 (모자 아래로)
+	_r(img, ox + 6, oy + 0, 2, 7, SC_HAIR)
+	_r(img, ox + 14, oy + 0, 2, 7, SC_HAIR)
+	_r(img, ox + 8, oy + 1, 6, 2, SC_HAIR)
+	_px(img, ox + 10, oy + 3, SC_HAIR)
+	_px(img, ox + 6, oy + 6, SC_HAIR_DK)
+	# 검은 모자 + 파란 무늬 + 챙
+	_r(img, ox + 6, oy - 4, 10, 4, WD_CAP)
+	_r(img, ox + 7, oy - 5, 8, 1, WD_CAP)
+	_r(img, ox + 13, oy - 1, 5, 1, WD_CAP)
+	_px(img, ox + 10, oy - 3, WD_BLUE)
+	_px(img, ox + 11, oy - 2, WD_BLUE)
+	_px(img, ox + 12, oy - 3, WD_BLUE)
+	# 오른팔 + 오른손 칼
+	_arm(img, Vector2(ox + 15, oy + 10), hand, WD_SUIT, WD_SUIT, WD_SUIT_HI)
+	_w_blade(img, hand, dir, 24.0)
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, Color("#2a2a30"))

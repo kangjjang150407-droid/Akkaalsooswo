@@ -1197,6 +1197,54 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.status.clear()
 	rt.stagger = 0.0
 	player.charge_c = 0
+	# W사 3등급 정리요원 돈키호테 'Rip Space' (스테이지 4 클리어 후 거울 상점, 3성) + 패시브 과충전
+	_ok(MirrorShop.catalog(["1", "2", "3", "4"]).has("id_dq_w") and not MirrorShop.catalog([]).has("id_dq_w") and MirrorShop.price_of("id_dq_w") == 1300 and IdentityArt.pose_texture("id_dq_w", "strike") != null, "Rip Space: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
+	var w_d := Cards.get_def("id_dq_w")
+	var w_deck_had := int(player.inventory.deck.get("id_dq_w", 0))
+	player.inventory.deck.erase("id_dq_w")
+	rt.global_position = player.global_position + Vector2(600, 600)
+	player.charge_c = 12
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_dq_w"
+	player.try_card(0)
+	var w_m_paid := player.identity_mult(w_d, rt, rt.get_parent())
+	var w_left := player.charge_c
+	player.charge_c = 4
+	var w_hp0 := player.hp
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_dq_w"
+	player.try_card(0)
+	var w_unpaid := not player.charge_paid and player.charge_c == 4 and player.hp == w_hp0 and is_equal_approx(player.identity_mult(w_d, rt, rt.get_parent()), 1.0)
+	_ok(w_left == 2 and is_equal_approx(w_m_paid, 1.4) and w_unpaid, "Rip Space: 충전 10 소모하면 피해 +40%% (12→%d, ×%.1f), 모자라고 과충전 없으면 발동 안 함" % [w_left, w_m_paid])
+	player.inventory.deck["id_dq_w"] = 1
+	player.hp = player.max_hp
+	var w_cost := ceili(player.max_hp * 0.2)
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_dq_w"
+	player.try_card(0)
+	_ok(player.charge_paid and player.charge_c == 4 and player.last_overcharge_hp == w_cost and player.hp == player.max_hp - w_cost, "과충전: 충전이 모자라면 최대 체력의 20%% (%d) 대신 소모해 발동" % w_cost)
+	player.hp = w_cost
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_dq_w"
+	player.try_card(0)
+	_ok(not player.charge_paid and player.hp == w_cost, "과충전: 체력이 모자라면 (쓰러지지 않게) 발동 안 함")
+	player.hp = player.max_hp
+	player.charge_c = 0
+	rt.hp = 9999
+	rt.status.clear()
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_dq_w"
+	var w_hits := player.try_card(0)
+	_ok(w_hits >= 1 and rt.status.has("rupture"), "Rip Space: 적중 시 파열 부여")
+	rt.status.clear()
+	rt.global_position = player.global_position + Vector2(600, 600)
+	player.hp = player.max_hp
+	if w_deck_had > 0:
+		player.inventory.deck["id_dq_w"] = w_deck_had
+	else:
+		player.inventory.deck.erase("id_dq_w")
 	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (스테이지 4 클리어 후 거울 상점, 2성)
 	_ok(MirrorShop.catalog(["1", "2", "3", "4"]).has("id_dq_south") and not MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 스테이지 4 클리어 뒤 거울 상점 2성 650")
 	player.poise_p = 0
@@ -2250,7 +2298,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 18 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 18종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 19 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 19종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

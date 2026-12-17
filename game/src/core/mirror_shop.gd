@@ -10,7 +10,7 @@ extends RefCounted
 const PRICE_3STAR := 1300
 const PRICE_2STAR := 650
 const PRICE_EGO := 1300
-const THREE_STAR := ["id_fa_grip", "id_si_grip", "id_gr_gcorp", "id_hl_kkk", "id_ro_rose", "id_me_gross", "id_ry_chef", "id_hc_sunshower", "id_ys_camellia"]
+const THREE_STAR := ["id_fa_grip", "id_si_grip", "id_gr_gcorp", "id_hl_kkk", "id_ro_rose", "id_me_gross", "id_ry_chef", "id_hc_sunshower", "id_ys_camellia", "id_dq_w"]
 
 
 static func stars_of(id: String) -> int:

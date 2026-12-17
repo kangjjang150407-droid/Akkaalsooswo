@@ -470,6 +470,10 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			player.cards.light = 5.0
 			player.cards.hand[0] = "id_ro_rose"
 			player.try_card(0)
+		"dq_w":
+			player.cards.light = 5.0
+			player.cards.hand[0] = "id_dq_w"
+			player.try_card(0)
 		"dq_south":
 			player.cards.light = 5.0
 			player.cards.hand[0] = "id_dq_south"
@@ -503,6 +507,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.02, 0.12, 0.3, 0.4, 0.55, 0.7, 0.95, 1.15]
 	if name == "camellia":
 		marks = [0.08, 0.25, 0.42, 0.55, 0.7, 0.9, 1.1, 1.4]
+	if name == "dq_w":
+		marks = [0.1, 0.3, 0.5, 0.86, 1.05, 1.22, 1.45, 1.75]
 	if name == "dq_south":
 		marks = [0.05, 0.15, 0.24, 0.3, 0.4, 0.55, 0.75, 1.0]
 	if name == "me_rose":

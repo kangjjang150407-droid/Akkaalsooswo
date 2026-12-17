@@ -132,6 +132,8 @@ var stagger_t := 0.0    ## 흐트러진 남은 시간
 var last_match_neg := 0  ## 4번째 성냥불(로쟈) 마지막 부정 효과 수 (테스트용)
 var last_tremor_burst := 0  ## 얼음다리 마지막 진동 폭발 횟수 (테스트용)
 var last_charge_used := 0   ## 테스트용: 마무리 가속이 소모한 충전
+var charge_paid := false  ## 이번 카드가 충전 소모 효과를 냈는지 (Rip Space: 충전 10 소모 시 피해 +40%)
+var last_overcharge_hp := 0  ## 테스트용: 과충전으로 대신 소모한 체력
 var tremor_skill_uses := 0  ## 이번 전투에서 쓴 진동 스킬 수 (알싸한 꽃향기 패시브)
 var last_deluge := -1       ## 테스트용: 마지막 침잠쇄도 공격 피해 (-1 = 없음)
 var last_spicy := false     ## 테스트용: 마지막 카드에 알싸한 꽃향기 +30% 가 붙었나
@@ -581,6 +583,10 @@ func try_card(i: int) -> int:
 		if charge_c > 0:
 			DamageNumber.spawn(fx, global_position + Vector2(-14, -50), "충전 -%d" % charge_c, Color("#e8c84a"))
 		charge_c = 0
+	charge_paid = false
+	last_overcharge_hp = 0
+	if d.has("charge_cost"):  # Rip Space: 충전 횟수 10 소모 (모자라면 패시브 과충전으로 체력 대신)
+		charge_paid = spend_charge(int(d["charge_cost"][0]))
 	if d.has("self_status"):  # 퍼져라!: 사용하자마자 자신에게 침잠 6, 침잠 횟수 +3
 		var ss: Array = d["self_status"]
 		apply_status(str(ss[0]), int(ss[1]), int(ss[2]))
@@ -683,6 +689,8 @@ func try_card(i: int) -> int:
 ## 인격 카드 피해 배율 (사용자 지정 효과). 맞히기 전 대상 상태로 계산한다.
 func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
 	var m := 1.0
+	if d.has("charge_cost") and charge_paid:  # Rip Space: 충전 10을 소모했으면 +40%
+		m += float(d["charge_cost"][1])
 	if d.has("poise_bonus"):  # 과호흡: 호흡 위력 10당 +100%
 		m += float(d["poise_bonus"][1]) * float(poise_p / int(d["poise_bonus"][0]))
 	if d.has("count_bonus") and status_count(str(d["count_bonus"][0])) >= int(d["count_bonus"][1]):  # 피를 머금은 향기: 진동 횟수 10 이상이면 +40%
@@ -810,6 +818,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			RodyaRoseVfx.spawn(fx, origin + Vector2(0, -2) + facing * 10.0, facing)
 		"id_ys_camellia":  # 피를 머금은 향기: 먹빛 얼룩 → 금빛 초승달 → 금빛 고리 회오리·꽃잎·붉은 자국 → 노란 화면 큰 X 베기 → 황갈색 띠 (YiSangCamelliaVfx)
 			YiSangCamelliaVfx.spawn(fx, origin + Vector2(0, -2) + facing * 6.0, facing)
+		"id_dq_w":  # Rip Space: 파란 잔상 돌진 → 주황·붉은 가로 베기 연타 → 붉은 큰 베기·파란 번개 → 파란 조준 고리 → 보라·분홍 공간 균열 초승달 (DqRipSpaceVfx)
+			DqRipSpaceVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_dq_south":  # 과호흡: 검붉은 소용돌이 → 꿰뚫는 검은 초승달·주황 찌르기 선·불티 → 바닥 붉은 자국 (DqOverbreatheVfx)
 			DqOverbreatheVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_me_rose":  # 마무리 가속: 흙먼지 돌진 → 분홍 초승달·흰 빛기둥 → 보라 가시 폭발 → 주황 별 폭발 → 분홍 가시 고리 (MeursaultRunupVfx)
@@ -1759,6 +1769,28 @@ const POISE_CAP := 20
 
 
 ## 호흡 얻기 (위력·횟수 최대 20)
+## 충전 횟수 need 소모. 모자라면 패시브 '과충전'(W사 3등급 정리요원 돈키호테가 덱에 있을 때)으로
+## 최대 체력의 (need x 2)%를 대신 소모해 효과를 낸다. 체력이 그보다 적으면 (쓰러지지 않게) 발동하지 않는다 (게임 오리지널 해석)
+func spend_charge(need: int) -> bool:
+	if charge_c >= need:
+		charge_c -= need
+		DamageNumber.spawn(get_parent(), global_position + Vector2(-14, -50), "충전 -%d" % need, Color("#7ad8ff"))
+		return true
+	if overcharge_active():
+		var cost := ceili(float(max_hp) * float(need * 2) / 100.0)
+		if hp > cost:
+			hp -= cost
+			last_overcharge_hp = cost
+			hp_changed.emit(hp, max_hp)
+			DamageNumber.spawn(get_parent(), global_position + Vector2(-14, -50), "과충전 체력 -%d" % cost, Color("#ff7a8a"))
+			return true
+	return false
+
+
+func overcharge_active() -> bool:
+	return int(inventory.deck.get("id_dq_w", 0)) > 0
+
+
 func add_charge(n: int) -> void:
 	charge_c = mini(CHARGE_MAX, charge_c + maxi(0, n))
 	DamageNumber.spawn(get_parent(), global_position + Vector2(-14, -52), "충전 %d" % charge_c, Color("#7ad8ff"))
