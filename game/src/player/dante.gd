@@ -131,6 +131,10 @@ var stagger := 0.0      ## 쌓인 흐트러짐
 var stagger_t := 0.0    ## 흐트러진 남은 시간
 var last_match_neg := 0  ## 4번째 성냥불(로쟈) 마지막 부정 효과 수 (테스트용)
 var last_tremor_burst := 0  ## 얼음다리 마지막 진동 폭발 횟수 (테스트용)
+var last_charge_used := 0   ## 테스트용: 마무리 가속이 소모한 충전
+var tremor_skill_uses := 0  ## 이번 전투에서 쓴 진동 스킬 수 (알싸한 꽃향기 패시브)
+var last_deluge := -1       ## 테스트용: 마지막 침잠쇄도 공격 피해 (-1 = 없음)
+var last_spicy := false     ## 테스트용: 마지막 카드에 알싸한 꽃향기 +30% 가 붙었나
 var last_match_fixed := 0  ## 4번째 성냥불 (료슈) 마지막 고정 피해 (테스트용)
 var unhurt := true      ## 이번 전투(스테이지·던전 방)에서 아직 피해를 받지 않았다
 var chain_t := 0.0      ## 타인의 사슬: 단테가 주는 피해 감소 남은 시간
@@ -567,9 +571,27 @@ func try_card(i: int) -> int:
 		last_tremor_burst = 0
 	if d.has("self_charge"):  # 한탕 해볼까: 사용하자마자 자신의 충전 횟수 +6
 		add_charge(int(d["self_charge"]))
+	if d.has("self_poise"):  # 과호흡: 사용하자마자 호흡 위력 +8 (횟수가 없으면 1)
+		add_poise(int(d["self_poise"]), 0 if poise_c > 0 else 1)
+	var burst_mult := 1.0
+	if d.has("charge_burst"):  # 마무리 가속: 충전을 전부 소모, 1당 진동 폭발 흐트러짐 +5% (최대 +50%)
+		var cb: Array = d["charge_burst"]
+		last_charge_used = charge_c
+		burst_mult += minf(float(cb[1]), charge_c * float(cb[0]))
+		if charge_c > 0:
+			DamageNumber.spawn(fx, global_position + Vector2(-14, -50), "충전 -%d" % charge_c, Color("#e8c84a"))
+		charge_c = 0
 	if d.has("self_status"):  # 퍼져라!: 사용하자마자 자신에게 침잠 6, 침잠 횟수 +3
 		var ss: Array = d["self_status"]
 		apply_status(str(ss[0]), int(ss[1]), int(ss[2]))
+	if d.has("self_count"):  # 피를 머금은 향기: 사용하자마자 자신의 진동 횟수 +6
+		var sc: Array = d["self_count"]
+		add_status_count(str(sc[0]), int(sc[1]))
+	# 알싸한 꽃향기 (패시브): 진동 스킬을 4번 이상 썼으면, 2명 이상 공격할 때 피해 +30%
+	if Cards.inflicts_tremor(d) or d.has("tremor_burst") or (d.has("self_count") and str(d["self_count"][0]) == "tremor"):
+		tremor_skill_uses += 1
+	var spicy_on := spicy_active()  # 이번이 4번째 진동 스킬이면 이번 공격부터
+	last_deluge = -1
 	if d["kind"] == "guard":
 		_play_ego_sinner(key)
 		SinnerSkillVfx.spawn(fx, key, global_position, facing, 24.0)
@@ -593,6 +615,17 @@ func try_card(i: int) -> int:
 	# 공격 연출이 끝날 때까지 수감자·인격 잔상을 남긴다
 	_show_strike(key, id if Cards.is_identity(id) else "", true, vfx_span(fx, fx_before))
 	var hits := 0
+	var spicy := 1.0
+	last_spicy = false
+	if spicy_on:
+		var targets := 0
+		for e: Node in get_tree().get_nodes_in_group("enemies"):
+			if e is Enemy and (e as Enemy).is_alive() and _card_hits(d, origin, e as Enemy):
+				targets += 1
+		if targets >= int(SPICY[1]):
+			spicy += float(SPICY[2])
+			last_spicy = true
+			DamageNumber.spawn(fx, global_position + Vector2(0, -52), "알싸한 꽃향기", Color("#f2c21c"))
 	for e: Node in get_tree().get_nodes_in_group("enemies"):
 		if not (e is Enemy) or not (e as Enemy).is_alive():
 			continue
@@ -605,7 +638,7 @@ func try_card(i: int) -> int:
 			if not en.is_alive():
 				break
 			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
-			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d) * burn_card_mult(d, en)
+			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d) * burn_card_mult(d, en) * spicy
 			var dealt := maxi(1, int(round(base * mult * attack_mult() * poise_roll(en.global_position))))
 			var hp_before := en.hp
 			var was_staggered := en.is_staggered()
@@ -618,9 +651,13 @@ func try_card(i: int) -> int:
 		if d.has("inflicts") and en.is_alive():  # 여러 상태를 대상마다 한 번씩 (자멸적 정화: 화상 3, 출혈 3)
 			for inf: Array in d["inflicts"]:
 				en.apply_status(str(inf[0]), int(inf[1]))
+		if d.has("deluge") and en.is_alive():  # 피를 머금은 향기: 침잠 6 이상·정신력 -45 이하(정신력 없는 환상체는 침잠만)면 침잠쇄도
+			var dl: Array = d["deluge"]
+			if en.status_potency("sinking") >= int(dl[0]) and (not en.has_sp() or en.sp <= int(dl[1])):
+				last_deluge = en.sinking_deluge(int(dl[1]))
 		if d.has("tremor_burst") and en.is_alive():  # 한탕 해볼까: 진동 6 뒤 진동 폭발
 			for k in int(d["tremor_burst"]):
-				if en.tremor_burst():
+				if en.tremor_burst(burst_mult, int(d.get("burst_count_loss", 1))):
 					last_tremor_burst += 1
 		if d.has("timed_weaken") and en.is_alive():  # 퍼져라!: 맞은 적은 3초간 주는 피해 -10% (대상마다 한 번)
 			var tw: Array = d["timed_weaken"]
@@ -646,6 +683,10 @@ func try_card(i: int) -> int:
 ## 인격 카드 피해 배율 (사용자 지정 효과). 맞히기 전 대상 상태로 계산한다.
 func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
 	var m := 1.0
+	if d.has("poise_bonus"):  # 과호흡: 호흡 위력 10당 +100%
+		m += float(d["poise_bonus"][1]) * float(poise_p / int(d["poise_bonus"][0]))
+	if d.has("count_bonus") and status_count(str(d["count_bonus"][0])) >= int(d["count_bonus"][1]):  # 피를 머금은 향기: 진동 횟수 10 이상이면 +40%
+		m += float(d["count_bonus"][2])
 	if d.has("sp_bonus"):  # 홍루 콩콩이파 두목: 자신의 정신력 10당 +10%
 		m += float(d["sp_bonus"]) * float(maxi(0, sp) / 10)
 	if d.has("lucky_chance") and _rng.randf() < float(d["lucky_chance"]):  # 50% 확률로 +200%
@@ -767,6 +808,12 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			GregorButcherVfx.spawn(fx, front, facing)
 		"id_ro_rose":  # 한탕 해볼까: 분홍 찌르기 광선 + 주황 별 폭발 → 스패너 갈기 ×3 (자홍 톱니 고리·피) → 분홍 호 마무리 돌진 + 큰 톱니 고리 (RodyaRoseVfx)
 			RodyaRoseVfx.spawn(fx, origin + Vector2(0, -2) + facing * 10.0, facing)
+		"id_ys_camellia":  # 피를 머금은 향기: 먹빛 얼룩 → 금빛 초승달 → 금빛 고리 회오리·꽃잎·붉은 자국 → 노란 화면 큰 X 베기 → 황갈색 띠 (YiSangCamelliaVfx)
+			YiSangCamelliaVfx.spawn(fx, origin + Vector2(0, -2) + facing * 6.0, facing)
+		"id_dq_south":  # 과호흡: 검붉은 소용돌이 → 꿰뚫는 검은 초승달·주황 찌르기 선·불티 → 바닥 붉은 자국 (DqOverbreatheVfx)
+			DqOverbreatheVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_me_rose":  # 마무리 가속: 흙먼지 돌진 → 분홍 초승달·흰 빛기둥 → 보라 가시 폭발 → 주황 별 폭발 → 분홍 가시 고리 (MeursaultRunupVfx)
+			MeursaultRunupVfx.spawn(fx, origin + Vector2(0, -2) + facing * 6.0, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
 			Gfx.flash(fx, front, Color("#ff3a4a"), 1.0, 1.0, 0.3)
 			FaustChanceVfx.spawn(fx, front, facing)
@@ -1627,6 +1674,7 @@ func begin_fight() -> void:
 	poise_p = 0
 	poise_c = 0
 	charge_c = 0
+	tremor_skill_uses = 0
 	stagger = 0.0
 	stagger_t = 0.0
 	unhurt = true
@@ -1653,6 +1701,25 @@ static func status_cap(kind: String) -> int:
 
 func status_potency(kind: String) -> int:
 	return int(status[kind]["potency"]) if status.has(kind) else 0
+
+
+## 상태 효과 횟수만 더한다 (없으면 위력 1 로 새로 건다). 피를 머금은 향기: 진동 횟수 +6
+func add_status_count(kind: String, n: int) -> void:
+	if not alive or not kind in STATUS_KINDS or n <= 0:
+		return
+	var st: Dictionary = status.get(kind, {"potency": 1, "count": 0})
+	st["count"] = mini(status_cap(kind), int(st["count"]) + n)
+	status[kind] = st
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "%s 횟수 +%d" % [STATUS_NAMES[kind], n], STATUS_COLORS[kind])
+
+
+## 알싸한 꽃향기 [필요한 진동 스킬 수, 최소 대상 수, 피해 보너스] (사용자 지정 4·2·+30%)
+const SPICY := [4, 2, 0.3]
+
+
+## 알싸한 꽃향기: 피를 머금은 향기가 덱에 있고, 이번 전투에서 진동 스킬을 4번 이상 썼다
+func spicy_active() -> bool:
+	return int(inventory.deck.get("id_ys_camellia", 0)) > 0 and tremor_skill_uses >= int(SPICY[0])
 
 
 func status_count(kind: String) -> int:

@@ -470,6 +470,18 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			player.cards.light = 5.0
 			player.cards.hand[0] = "id_ro_rose"
 			player.try_card(0)
+		"dq_south":
+			player.cards.light = 5.0
+			player.cards.hand[0] = "id_dq_south"
+			player.try_card(0)
+		"me_rose":
+			player.cards.light = 5.0
+			player.cards.hand[0] = "id_me_rose"
+			player.try_card(0)
+		"camellia":
+			player.cards.light = 5.0
+			player.cards.hand[0] = "id_ys_camellia"
+			player.try_card(0)
 		"rewind":
 			player.reset_rewind(1)
 			player.try_rewind()
@@ -489,6 +501,12 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.1, 0.25, 0.45, 0.65, 0.9, 1.15, 1.4, 1.8]
 	if name == "rose":
 		marks = [0.02, 0.12, 0.3, 0.4, 0.55, 0.7, 0.95, 1.15]
+	if name == "camellia":
+		marks = [0.08, 0.25, 0.42, 0.55, 0.7, 0.9, 1.1, 1.4]
+	if name == "dq_south":
+		marks = [0.05, 0.15, 0.24, 0.3, 0.4, 0.55, 0.75, 1.0]
+	if name == "me_rose":
+		marks = [0.05, 0.18, 0.36, 0.58, 0.68, 0.82, 1.03, 1.2]
 	if name == "match_rodya":
 		marks = [0.0, 0.03, 0.07, 0.12, 0.25, 0.45, 0.75, 1.2]
 	if name == "sunshower":

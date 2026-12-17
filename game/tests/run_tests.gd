@@ -1098,7 +1098,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	minv.cards_owned = Cards.starter_owned()
 	_ok(not MirrorShop.catalog().has("id_hc_sunshower") and MirrorShop.catalog().has("id_gr_gcorp") and MirrorShop.price_of("id_gr_gcorp") == 1300 and MirrorShop.price_of("id_ou_gcorp") == 650 and MirrorShop.price_of("id_ro_rose") == 1300 and MirrorShop.price_of("id_ry_chef") == 1300 and MirrorShop.price_of("id_ro_mittel") == 650, "거울 상점: 3성 카드 1300·2성 카드 650 (보류 카드 제외)")
 	var three := MirrorShop.THREE_STAR.filter(func(id: String) -> bool: return Cards.is_identity(id))
-	_ok(three.size() == 8 and Cards.IDENTITY_ORDER.filter(func(id: String) -> bool: return MirrorShop.stars_of(id) == 2).size() == Cards.IDENTITY_ORDER.size() - 8, "거울 상점: 3성 8종, 나머지 인격은 2성")
+	_ok(three.size() == 9 and Cards.IDENTITY_ORDER.filter(func(id: String) -> bool: return MirrorShop.stars_of(id) == 2).size() == Cards.IDENTITY_ORDER.size() - 9 and MirrorShop.stars_of("id_me_rose") == 2, "거울 상점: 3성 9종(동백 이상 포함), 나머지 인격은 2성")
 	minv.add("ahn", 1200)
 	var merr := MirrorShop.buy(minv, "id_gr_gcorp")
 	_ok(merr != "" and minv.count_of("ahn") == 1200 and not MirrorShop.owns(minv, "id_gr_gcorp"), "거울 상점: 광기가 모자라면 못 산다 (%s)" % merr)
@@ -1167,6 +1167,123 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.add_charge(6)
 	_ok(player.charge_c == Dante.CHARGE_MAX, "충전: 최대 20")
 	player.charge_c = 0
+	rt.global_position = player.global_position + Vector2(600, 600)
+	# 장미스패너 공방 해결사 뫼르소 '마무리 가속' (스테이지 4 클리어 후 거울 상점, 2성)
+	_ok(not MirrorShop.catalog([]).has("id_me_rose") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_me_rose") and MirrorShop.price_of("id_me_rose") == 650 and IdentityArt.pose_texture("id_me_rose", "strike") != null, "마무리 가속: 스테이지 4 클리어 뒤 거울 상점 2성 650")
+	var keep_boss: bool = rt.is_boss()
+	rt.hp = 9999
+	rt.status.clear()
+	rt.state = Enemy.State.CHASE
+	rt.stagger = 0.0
+	rt.global_position = player.global_position + player.facing * 30.0
+	rt.apply_status("tremor", 4, 6)
+	player.charge_c = 6
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_me_rose"
+	player.last_tremor_burst = 0
+	player.try_card(0)
+	var mr_st := rt.last_tremor_stagger
+	_ok(player.last_tremor_burst == 1 and rt.status_count("tremor") == 1 and player.charge_c == 0 and player.last_charge_used == 6 and (not keep_boss or is_equal_approx(mr_st, 4 * 2.0 * 1.3)), "마무리 가속: 적중 시 진동 폭발, 진동 횟수 6 → 3 감소·맞을 때 1 → %d, 충전 6 전부 소모 → 흐트러짐 +30%% (%.1f)" % [rt.status_count("tremor"), mr_st])
+	rt.status.clear()
+	rt.apply_status("tremor", 4, 20)
+	rt.state = Enemy.State.CHASE
+	rt.stagger = 0.0
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.charge_c = 20
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_me_rose"
+	player.try_card(0)
+	_ok(not keep_boss or is_equal_approx(rt.last_tremor_stagger, 4 * 2.0 * 1.5), "마무리 가속: 충전 보너스는 최대 +50%% (%.1f)" % rt.last_tremor_stagger)
+	rt.status.clear()
+	rt.stagger = 0.0
+	player.charge_c = 0
+	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (스테이지 4 클리어 후 거울 상점, 2성)
+	_ok(MirrorShop.catalog(["1", "2", "3", "4"]).has("id_dq_south") and not MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 스테이지 4 클리어 뒤 거울 상점 2성 650")
+	player.poise_p = 0
+	player.poise_c = 0
+	var dq_d := Cards.get_def("id_dq_south")
+	var m0 := player.identity_mult(dq_d, rt, rt.get_parent())
+	player.poise_p = 12
+	var m1 := player.identity_mult(dq_d, rt, rt.get_parent())
+	player.poise_p = 20
+	var m2 := player.identity_mult(dq_d, rt, rt.get_parent())
+	player.poise_p = 0
+	rt.hp = 9999
+	rt.status.clear()
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + Vector2(600, 600)
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_dq_south"
+	player.try_card(0)
+	_ok(player.poise_p == 8 and player.poise_c == 1 and is_equal_approx(m0, 1.0) and is_equal_approx(m1, 2.0) and is_equal_approx(m2, 3.0), "과호흡: 사용 시 호흡 8 (지금 %d), 호흡 10당 피해 +100%% (0→×%.1f, 12→×%.1f, 20→×%.1f)" % [player.poise_p, m0, m1, m2])
+	player.poise_p = 0
+	player.poise_c = 0
+	rt.global_position = player.global_position + Vector2(600, 600)
+	# 개화 E.G.O::동백 이상 '피를 머금은 향기' (스테이지 4 클리어 후 거울 상점, 2성)
+	_ok(not MirrorShop.catalog([]).has("id_ys_camellia") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_ys_camellia") and MirrorShop.price_of("id_ys_camellia") == 1300 and IdentityArt.pose_texture("id_ys_camellia", "strike") != null, "피를 머금은 향기: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
+	player.clear_status()
+	rt.hp = 9999
+	rt.status.clear()
+	rt.sp = 0
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ys_camellia"
+	var chits := player.try_card(0)
+	_ok(chits >= 1 and player.status_count("tremor") == 6 and rt.status_potency("sinking") == 3 and player.last_deluge == -1, "피를 머금은 향기: 사용 시 진동 횟수 +6, 적중 시 침잠 3 (정신력이 높으면 쇄도 없음)")
+	rt.apply_status("sinking", 4, 2)
+	rt.sp = -45
+	var chp := rt.hp
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ys_camellia"
+	player.try_card(0)
+	_ok(player.last_deluge > 0 and not rt.status.has("sinking") and rt.hp < chp and player.status_count("tremor") >= 10, "피를 머금은 향기: 침잠 6 이상·정신력 -45 이하 → 침잠쇄도 (공격 피해 %d), 진동 횟수 %d" % [player.last_deluge, player.status_count("tremor")])
+	var dz := Enemy.create("backstreet_rat", 3)
+	rt.get_parent().add_child(dz)
+	dz.set_physics_process(false)
+	dz.hp = 999
+	dz.sp = -10
+	dz.apply_status("sinking", 5, 2)
+	var dz_hp := dz.hp
+	var dz_ex := dz.sinking_deluge(-45)
+	_ok(dz_ex == 0 and dz.sp == -20 and dz.hp == dz_hp and not dz.status.has("sinking"), "침잠쇄도: 횟수×위력(10) 만큼 정신 피해, -45 를 넘지 않으면 공격 피해 없음 (정신력 %d)" % dz.sp)
+	dz.apply_status("sinking", 10, 4)
+	var dz_ex2 := dz.sinking_deluge(-45)
+	_ok(dz_ex2 == 15 and dz.sp == -45 and dz.hp == dz_hp - 15, "침잠쇄도: -45 를 넘친 정신 피해는 공격 피해로 (40 → 정신 25, 공격 %d)" % dz_ex2)
+	var dab := Enemy.create("golden_apple", 3)
+	rt.get_parent().add_child(dab)
+	dab.set_physics_process(false)
+	dab.apply_status("sinking", 3, 2)
+	var dab_hp := dab.hp
+	_ok(dab.sinking_deluge(-45) == 6 and dab.hp == dab_hp - 6, "침잠쇄도: 정신력이 없는 환상체에게는 전부 공격 피해")
+	dz.queue_free()
+	dab.queue_free()
+	# 알싸한 꽃향기: 덱에 있고 진동 스킬 4번 이상 → 2명 이상 공격 시 +30%
+	var cdeck: Dictionary = player.inventory.deck.duplicate()
+	player.inventory.deck["id_ys_camellia"] = 1
+	player.tremor_skill_uses = 3
+	var side := Enemy.create("backstreet_rat", 4)
+	rt.get_parent().add_child(side)
+	side.set_physics_process(false)
+	side.hp = 999
+	side.global_position = player.global_position + player.facing * 30.0 + Vector2(0, 8)
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ys_camellia"
+	player.try_card(0)
+	var sp_on := player.last_spicy
+	side.global_position = player.global_position + Vector2(600, -600)
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ys_camellia"
+	player.try_card(0)
+	_ok(sp_on and not player.last_spicy and player.tremor_skill_uses == 5, "알싸한 꽃향기: 진동 스킬 4번째부터 2명 이상 맞히면 +30%%, 1명이면 없음")
+	player.inventory.deck.erase("id_ys_camellia")
+	player.tremor_skill_uses = 0
+	_ok(not player.spicy_active(), "알싸한 꽃향기: 덱에 없으면 꺼짐")
+	player.inventory.deck = cdeck
+	side.queue_free()
+	player.clear_status()
+	rt.status.clear()
+	rt.sp = 0
 	rt.global_position = player.global_position + Vector2(600, 600)
 	# E.G.O 4번째 성냥불 (로쟈) + 4번째 성냥불 상태 + 시너지
 	_ok(str(Ego.get_def("fourth_match_flame_rodya")["sinner"]) == "rodya" and Ego.rewards_for_chapter("2").has("fourth_match_flame_rodya") and Ego.label_of("fourth_match_flame_rodya") == "4번째 성냥불·로쟈", "4번째 성냥불(로쟈): 로쟈의 E.G.O, 스테이지 2 보상")
@@ -2133,7 +2250,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 15 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 15종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 18 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 18종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

@@ -956,6 +956,10 @@ func _nail_turn() -> void:
 	queue_redraw()
 
 
+func status_count(kind: String) -> int:
+	return int(status[kind]["count"]) if status.has(kind) else 0
+
+
 func status_potency(kind: String) -> int:
 	return int(status[kind]["potency"]) if status.has(kind) else 0
 
@@ -1045,30 +1049,59 @@ const TREMOR_DELAY := 0.05
 
 
 ## 진동 폭발: 걸린 진동을 그 자리에서 한 번 터뜨린다 (맞은 것과 같은 효과). 진동이 없으면 false.
-func tremor_burst() -> bool:
+## stagger_mult: 흐트러짐 피해 배율, count_loss: 줄어드는 진동 횟수 (마무리 가속: 3, 충전 소모 ×5%·최대 +50%)
+func tremor_burst(stagger_mult: float = 1.0, count_loss: int = 1) -> bool:
 	if not status.has("tremor") or not is_alive():
 		return false
-	_trigger_tremor()
+	_trigger_tremor(stagger_mult, count_loss)
 	return true
 
 
-func _trigger_tremor() -> void:
+var last_tremor_stagger := 0.0  ## 테스트용: 마지막 진동의 흐트러짐 피해
+
+
+func _trigger_tremor(stagger_mult: float = 1.0, count_loss: int = 1) -> void:
 	var st: Dictionary = status["tremor"]
 	var pot := int(st["potency"])
-	st["count"] = int(st["count"]) - 1
+	st["count"] = int(st["count"]) - count_loss
 	if int(st["count"]) <= 0:
 		status.erase("tremor")
 	queue_redraw()
 	if state == State.WINDUP or state == State.RECOVER:
 		_t += pot * TREMOR_DELAY
+	last_tremor_stagger = 0.0
 	if is_boss() and state != State.STAGGER:
-		stagger += pot * 2.0
+		last_tremor_stagger = pot * 2.0 * stagger_mult
+		stagger += last_tremor_stagger
 		if stagger >= max_hp * STAGGER_RATIO:
 			_begin_stagger()
 	if Gfx.high:
 		_sprite.position.x += 2.0
 		create_tween().tween_property(_sprite, "position:x", _sprite.position.x - 2.0, 0.12).set_trans(Tween.TRANS_ELASTIC)
 	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-5, 5), -24), "진동", STATUS_COLORS["tremor"])
+
+
+## 침잠쇄도 (사용자 지정, 피를 머금은 향기): (침잠 횟수 × 위력) 정신 피해, 침잠 제거.
+## 정신력이 floor(-45) 아래로 넘친 만큼은 공격 피해로. 정신력이 없는 대상(환상체)에게는 전부 공격 피해. 공격 피해량을 돌려준다.
+func sinking_deluge(floor_sp: int = -SP_MAX) -> int:
+	if not status.has("sinking") or not is_alive():
+		return -1
+	var st: Dictionary = status["sinking"]
+	var total := int(st["potency"]) * maxi(1, int(st["count"]))
+	status.erase("sinking")
+	queue_redraw()
+	var excess := total
+	if has_sp():
+		var room := maxi(0, sp - floor_sp)
+		var used := mini(room, total)
+		sp -= used
+		excess = total - used
+		if used > 0:
+			DamageNumber.spawn(get_parent(), global_position + Vector2(-8, -36), "정신력 -%d" % used, STATUS_COLORS["sinking"])
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "침잠쇄도!", STATUS_COLORS["sinking"])
+	if excess > 0:
+		_trigger_status_dmg(excess, STATUS_COLORS["sinking"])
+	return excess
 
 
 func _trigger_sinking() -> void:
