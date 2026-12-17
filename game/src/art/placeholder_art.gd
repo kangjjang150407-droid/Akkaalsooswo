@@ -350,11 +350,11 @@ static func item_icon(id: String) -> ImageTexture:
 					for x in row.length():
 						if pal.has(row[x]):
 							_px(img, x, y, pal[row[x]])
-			"completeness":  # 완전함 (그림 없음 → 게임 오리지널): 금테 두른 흰 원판에 엇갈린 망치·못, 가운데 붉은 점
-				var pal := {"O": Color("#14100c"), "Y": Color("#d8a830"), "W": Color("#ece6d8"), "K": Color("#2a2a30"), "N": Color("#a8a8b0"), "R": Color("#b01818")}
-				var disc := ["   OOOOOO   ", "  OYYYYYYO  ", " OYWWWWWWYO ", "OYWKWWWWNWYO", "OYWWKWWNWWYO", "OYWWWKRWWWYO", "OYWWWRKWWWYO", "OYWWNWWKWWYO", "OYWNWWWWKWYO", " OYWWWWWWYO ", "  OYYYYYYO  ", "   OOOOOO   "]
-				for y in disc.size():
-					var row: String = disc[y]
+			"completeness":  # 완전함: 갈색 양장 책, 표지에 원 안의 팔 벌린 사람 그림과 제목 줄, 오른쪽 아래 종이 단면 (사용자 제공 아이콘 참고해 새로 그림)
+				var pal := {"O": Color("#1a120c"), "B": Color("#7a5a3a"), "b": Color("#5a4028"), "C": Color("#a88a62"), "K": Color("#2a1c12"), "P": Color("#e8dcc0")}
+				var book := ["OOOOOOOOOO  ", "ObCCCCCCCCO ", "ObCCKKKKCCOO", "ObCKCCKCKCOP", "ObCCKKKKCCOP", "ObCKCKKCKCOP", "ObCCKCCKCCOP", "ObCCCKKCCCOP", "ObCKKKKKKCOP", "ObCCCCCCCCOP", "OOOOOOOOOOOP", " PPPPPPPPPP "]
+				for y in book.size():
+					var row: String = book[y]
 					for x in row.length():
 						if pal.has(row[x]):
 							_px(img, x, y, pal[row[x]])
