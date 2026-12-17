@@ -324,6 +324,14 @@ static func item_icon(id: String) -> ImageTexture:
 					for x in row.length():
 						if pal.has(row[x]):
 							_px(img, x, y + 1, pal[row[x]])
+			"order_made":  # 오더메이드: 위 손잡이 + 주황 뚜껑·청록 몸통의 가방, 흰 꼬리표, 오른쪽 붉은 줄 (사용자 제공 아이콘 참고해 새로 그림)
+				var pal := {"O": Color("#100c0c"), "B": Color("#6a4a2a"), "Y": Color("#e0a030"), "y": Color("#a86a18"), "T": Color("#2aa8a0"), "t": Color("#1a6a68"), "W": Color("#e8e4d8"), "R": Color("#b02828")}
+				var bag := ["   OBBBBO   ", "   B    B   ", " OOOOOOOOO  ", " OYYYYYYYORR", " OYyWWyYYO  ", " OYYWWYYYORR", " OOOOOOOOO  ", " OTTTTTTTORR", " OTtTTTtTO  ", " OTTTTTTTORR", " OOOOOOOOO  "]
+				for y in bag.size():
+					var row: String = bag[y]
+					for x in row.length():
+						if pal.has(row[x]):
+							_px(img, x, y, pal[row[x]])
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)

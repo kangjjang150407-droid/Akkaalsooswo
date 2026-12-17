@@ -1464,6 +1464,8 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.hp = 9999
 	player.ego_cd.clear()
 	await process_frame
+	rt.global_position = player.global_position + Vector2(30, 0)  # 한 프레임 사이 대상이 움직여 사거리를 벗어나지 않게
+	player.facing = Vector2.RIGHT
 	player.try_ego_id("fourth_match_flame_rodya")
 	var mgot := get_nodes_in_group("enemies").filter(func(e: Node) -> bool: return e is Enemy and (e as Enemy).match_c == 1 and (e as Enemy).match_p == 25)
 	_ok(mgot.size() == 1 and player.last_match_split == [25], "시너지: 공격 끝에 맞은 대상 성냥불 횟수 +1, 위력 25 무작위 분배 (1명이면 전부) (횟수 %d, 위력 %d, 분배 %s)" % [rt.match_c, rt.match_p, str(player.last_match_split)])
@@ -1586,6 +1588,26 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.inventory.remove("haunted_shoes", 1)
 	player.status.erase("sinking")
 	_ok(hs_idx >= 0 and hs_got == "haunted_shoes" and hs_again == "" and hs_sink == 3, "귀신 들린 신발: 2-11 클리어로 받음 (두 번은 안 줌), 스테이지 시작 시 침잠 횟수 %d" % hs_sink)
+	# 오더메이드: 2-10 클리어 보상, 가방에 있으면 전투 시작 시 진동 횟수 3·받는 피해 -10%·주는 피해 +20% (신발과 함께면 더함)
+	for rid: String in ["order_made", "haunted_shoes"]:
+		player.inventory.remove(rid, player.inventory.count_of(rid))
+	var om_idx := -1
+	for i in main.STAGES.size():
+		if str(main.STAGES[i]["id"]) == "2-10":
+			om_idx = i
+	main.stage_index = om_idx
+	var om_got: String = main.grant_stage_items()
+	var om_m := [player.relic_taken_mult(), player.relic_atk_mult()]
+	player.inventory.add("haunted_shoes", 1)
+	var om_both := [player.relic_taken_mult(), player.relic_atk_mult()]
+	player.inventory.remove("haunted_shoes", 1)
+	player.status.erase("tremor")
+	main.start_stage(0)
+	await _frames(2)
+	var om_tremor: int = player.status_count("tremor")
+	player.inventory.remove("order_made", 1)
+	player.status.erase("tremor")
+	_ok(om_got == "order_made" and om_tremor == 3 and is_equal_approx(float(om_m[0]), 0.9) and is_equal_approx(float(om_m[1]), 1.2) and is_equal_approx(float(om_both[0]), 0.8) and is_equal_approx(float(om_both[1]), 1.3) and PlaceholderArt.item_icon("order_made") != null, "오더메이드: 2-10 클리어로 받음, 전투 시작 시 진동 횟수 %d, 받는 피해 ×0.9·주는 피해 ×1.2 (신발과 함께 ×0.8·×1.3)" % om_tremor)
 	# 서릿발 자국: 얼어붙은 아우성 + 귀신 들린 신발을 제작대에서 합성 → 전투 시작 시 자신 침잠 횟수 3, 적 전체 침잠 4·8
 	var ft_inv := player.inventory
 	for rid: String in ["frost_trace", "frozen_cry", "haunted_shoes"]:

@@ -285,8 +285,8 @@ func _on_challenge_event(flag: String) -> void:
 		stage_flags[flag] = true
 
 
-## 작은 스테이지 클리어 보상 획득 장비 (사용자 지정: 귀신 들린 신발 = 2-11, 얼어붙은 아우성 = 2-12 클리어)
-const STAGE_ITEM_REWARDS := {"2-11": "haunted_shoes", "2-12": "frozen_cry"}
+## 작은 스테이지 클리어 보상 획득 장비 (사용자 지정: 오더메이드 = 2-10, 귀신 들린 신발 = 2-11, 얼어붙은 아우성 = 2-12 클리어)
+const STAGE_ITEM_REWARDS := {"2-10": "order_made", "2-11": "haunted_shoes", "2-12": "frozen_cry"}
 
 
 ## 이 스테이지 클리어 보상 획득 장비를 준다 (이미 가방에 있으면 다시 주지 않음, 게임 오리지널)
@@ -300,8 +300,10 @@ func grant_stage_items() -> String:
 	return id
 
 
-## 서릿발 자국 (가방에 있으면): 전투 시작 시 자신이 침잠 횟수 3, 적 전체에게 침잠 위력 4·횟수 8
+## 획득 장비 전투 시작 효과. 오더메이드: 진동 횟수 3. 서릿발 자국 (가방에 있으면): 전투 시작 시 자신이 침잠 횟수 3, 적 전체에게 침잠 위력 4·횟수 8
 func frost_trace_start() -> void:
+	if player.inventory.has_relic("order_made"):  # 오더메이드: 전투 시작 시 진동 횟수 3
+		player.add_status_count("tremor", 3)
 	if not player.inventory.has_relic("frost_trace"):
 		return
 	player.add_status_count("sinking", 3)

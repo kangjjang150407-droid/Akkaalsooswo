@@ -1714,16 +1714,25 @@ func status_potency(kind: String) -> int:
 
 
 ## 상태 효과 횟수만 더한다 (없으면 위력 1 로 새로 건다). 피를 머금은 향기: 진동 횟수 +6
-## 획득 장비 피해 배율 (가방에 있으면). 귀신 들린 신발: 받는 피해 -10%, 주는 피해 +10%
-const HAUNTED_SHOES := [0.1, 0.1]
+## 획득 장비 피해 배율 (가방에 있으면, 여러 개면 더한다). [받는 피해 감소, 주는 피해 증가]
+## 귀신 들린 신발: -10%·+10%, 오더메이드: -10%·+20% (사용자 지정)
+const RELIC_DMG := {"haunted_shoes": [0.1, 0.1], "order_made": [0.1, 0.2]}
 
 
 func relic_taken_mult() -> float:
-	return 1.0 - float(HAUNTED_SHOES[0]) if inventory != null and inventory.has_relic("haunted_shoes") else 1.0
+	var m := 1.0
+	for id: String in RELIC_DMG:
+		if inventory != null and inventory.has_relic(id):
+			m -= float(RELIC_DMG[id][0])
+	return maxf(0.1, m)
 
 
 func relic_atk_mult() -> float:
-	return 1.0 + float(HAUNTED_SHOES[1]) if inventory != null and inventory.has_relic("haunted_shoes") else 1.0
+	var m := 1.0
+	for id: String in RELIC_DMG:
+		if inventory != null and inventory.has_relic(id):
+			m += float(RELIC_DMG[id][1])
+	return m
 
 
 func add_status_count(kind: String, n: int) -> void:
