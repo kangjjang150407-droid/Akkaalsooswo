@@ -123,7 +123,7 @@ static func _humanoid(w: int, h: int, painter: Callable, legs_y: int, leg_l: Rec
 ## 사람형이 아닌 적: 애니메이션마다 자세 이름 목록을 받아 그린다.
 static func _custom(w: int, h: int, painter: Callable, anims: Dictionary) -> SpriteFrames:
 	var sf := CharFrames._new_frames()
-	var fps := {"idle": 3.0, "walk": 4.0, "windup": 1.0, "attack": 8.0, "hurt": 1.0}
+	var fps := {"idle": 3.0, "walk": 4.0, "windup": 1.0, "attack": 8.0, "hurt": 1.0, "dash": 1.0, "charge": 1.0, "slam": 1.0}
 	for a: String in anims:
 		var texs: Array = []
 		for pose: String in anims[a]:

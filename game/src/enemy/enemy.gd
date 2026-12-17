@@ -111,6 +111,11 @@ var match_vuln := 0.0    ## 4번째 성냥불(로쟈): 화상을 거는 카드�
 var match_vuln_t := 0.0
 var seven_vuln := 0.0     ## 뮬리네(세븐 협회 이상): 잠깐 받는 피해 증가 (겹치지 않음)
 var seven_vuln_t := 0.0
+var _strong_hit := false  ## 리카르도: 지금 주는 피해가 강력한 공격인가
+var last_ricardo := {}  ## 테스트용: 리카르도 마지막 공격 {"extra": 추가 피해, "strong": 강력한 공격이었나}
+var _pose_anim := ""  ## 잠깐 덮어쓰는 모션 (리카르도 강력한 공격: charge → slam)
+var _pose_t := 0.0
+var _strong_center := Vector2.ZERO
 var rift := 0  ## 차원 균열 (차원의 틈 W사 이상): 5 이상이 되면 수치만큼 파열로 바뀐다
 const RIFT_TO_RUPTURE := 5
 const RIFT_COLOR := Color("#a060ff")
@@ -484,10 +489,18 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 			return
 	match _move:
 		"melee", "nail", "strike":
-			var sty := {"nail": "nail", "strike": "heavy"}.get(_move, "") as String
-			EnemyAttackVfx.swing(get_parent(), key, global_position, to.normalized() if to.length() > 1.0 else (Vector2.LEFT if _sprite.flip_h else Vector2.RIGHT), float(def["hit_range"]), is_boss(), sty)
-			if target_alive and dist <= float(def["hit_range"]):
-				deal_damage(target, def["damage"])
+			if def.has("strong"):  # 리카르도: 사슬 감은 주먹 → 폭발·모피 후려치기 (RicardoPunchVfx), 체력 50% 미만이면 강력한 공격도
+				var pd := to.normalized() if to.length() > 1.0 else (Vector2.LEFT if _sprite.flip_h else Vector2.RIGHT)
+				RicardoPunchVfx.spawn(get_parent(), global_position, pd, float(def["hit_range"]))
+				if target_alive and dist <= float(def["hit_range"]):
+					deal_damage(target, def["damage"])
+				if float(hp) < float(max_hp) * float(def["strong_below"]):
+					ricardo_strong()
+			else:
+				var sty := {"nail": "nail", "strike": "heavy"}.get(_move, "") as String
+				EnemyAttackVfx.swing(get_parent(), key, global_position, to.normalized() if to.length() > 1.0 else (Vector2.LEFT if _sprite.flip_h else Vector2.RIGHT), float(def["hit_range"]), is_boss(), sty)
+				if target_alive and dist <= float(def["hit_range"]):
+					deal_damage(target, def["damage"])
 		"lunge":
 			state = State.ATTACK
 			_t = LUNGE_TIME
@@ -546,9 +559,17 @@ func deal_damage(target: Node, base: int) -> bool:
 	var extra := rng.randf() < float(def.get("extra_chance", 0.0))
 	if extra:  # G사 패잔병: 일정 확률로 추가 피해
 		dmg = int(round(dmg * EXTRA_DAMAGE_MULT))
+	var add_dmg := 0
+	if def.has("extra_ratio"):  # 리카르도: 피해량의 30% (강력한 공격은 100%) 만큼 추가 피해
+		var xr := float(def["strong"]["extra_ratio"]) if _strong_hit and def.has("strong") else float(def["extra_ratio"])
+		add_dmg = int(round(dmg * xr))
+		dmg += add_dmg
 	var hit: bool = target.take_damage(dmg, ((target as Node2D).global_position - global_position).normalized())
 	if not hit:
 		return false
+	if add_dmg > 0:
+		last_ricardo = {"extra": add_dmg, "strong": _strong_hit, "dmg": dmg}
+		DamageNumber.spawn(get_parent(), (target as Node2D).global_position + Vector2(10, -40), "추가 피해 +%d" % add_dmg, Color("#ff8a5a") if not _strong_hit else Color("#d86aff"))
 	if _player_holds("frozen_cry") and target == _target():  # 얼어붙은 아우성: 단테를 때린 적에게 침잠 3
 		apply_status("sinking", FROZEN_CRY_SINKING)
 	if frost and target == _target():  # 서릿발 자국: 침잠 상태인 적이 피해를 입히면 그 적에게 침잠 위력 3
@@ -571,10 +592,13 @@ func deal_damage(target: Node, base: int) -> bool:
 		target.add_interlock(int(def["interlock_on_hit"]) + extra_lock)
 	if def.has("charge_on_hit"):
 		charge = mini(CHARGE_CAP, charge + int(def["charge_on_hit"]))
-	if def.has("inflict") and target.has_method("apply_status"):  # 적중 시 상태 효과 부여 (사용자 지정)
+	if _strong_hit and def.has("strong") and target.has_method("apply_status"):  # 리카르도 강력한 공격: 화상·출혈
+		for sx: Array in def["strong"]["inflict"]:
+			target.apply_status(str(sx[0]), int(sx[1]), int(sx[2]))
+	elif def.has("inflict") and target.has_method("apply_status"):  # 적중 시 상태 효과 부여 (사용자 지정)
 		var inf: Array = def["inflict"]
 		target.apply_status(inf[0], int(inf[1]), int(inf[2]))
-	if def.has("inflict_extra") and target.has_method("apply_status"):  # 둘 이상의 상태를 함께 부여
+	if not _strong_hit and def.has("inflict_extra") and target.has_method("apply_status"):  # 둘 이상의 상태를 함께 부여
 		for ex: Array in def["inflict_extra"]:
 			target.apply_status(ex[0], int(ex[1]), int(ex[2]))
 	if def.has("self_tremor"):  # 니코: 자신에게도 진동, 5 이상이면 모두 충전으로
@@ -800,6 +824,8 @@ func current_anim() -> String:
 
 
 func _pick_anim() -> String:
+	if _pose_t > 0.0 and state != State.STAGGER and state != State.TRANSFORM and _sprite.sprite_frames.has_animation(_pose_anim):
+		return _pose_anim
 	if _hurt_t > 0.0 or state == State.TRANSFORM or state == State.STAGGER:
 		return "hurt"
 	match state:
@@ -815,6 +841,7 @@ func _pick_anim() -> String:
 func _update_visual(to: Vector2, delta: float) -> void:
 	_hurt_t = maxf(0.0, _hurt_t - delta)
 	_attack_anim_t = maxf(0.0, _attack_anim_t - delta)
+	_pose_t = maxf(0.0, _pose_t - delta)
 	var anim := _pick_anim()
 	if _sprite.animation != anim:
 		_sprite.play(anim)
@@ -964,6 +991,48 @@ func add_match(potency: int, count: int) -> void:
 		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -56), "성냥불 폭발!", Color("#ffb040"))
 		_trigger_status_dmg(dmg, MATCH_COLOR)
 	queue_redraw()
+
+
+## 리카르도 강력한 공격 (사용자 지정: 광역, 피해량의 100% 추가 피해, 화상·출혈).
+## 보라 기운을 모았다가 delay 초 뒤 둘레 반경 안을 친다. now=true 면 기다리지 않는다 (테스트용).
+func ricardo_strong(now: bool = false) -> void:
+	if not def.has("strong") or not is_alive():
+		return
+	var sd: Dictionary = def["strong"]
+	# 스킬 영상 흐름: 넓게 웅크려 주먹을 끌어올리고 기운을 모은 뒤 → 상대 쪽 땅을 내리친다 (폭발은 앞쪽에서)
+	var pl := _target()
+	var dir := Vector2.LEFT if _sprite.flip_h else Vector2.RIGHT
+	if pl != null and absf(pl.global_position.x - global_position.x) > 1.0:
+		dir = Vector2(signf(pl.global_position.x - global_position.x), 0.0)
+	_sprite.flip_h = dir.x < 0.0
+	_strong_center = global_position + dir * float(sd.get("forward", 30.0))
+	var delay := 0.0 if now else float(sd["delay"])
+	RicardoBurstVfx.spawn(get_parent(), _strong_center, float(sd["radius"]), delay, global_position - _strong_center)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -52), "강력한 공격!", Color("#d86aff"))
+	_pose_anim = "charge"
+	_pose_t = delay
+	if now:
+		_ricardo_strong_hit()
+	else:
+		get_tree().create_timer(delay).timeout.connect(_ricardo_strong_hit)
+
+
+func _ricardo_strong_hit() -> void:
+	if not is_alive() or not is_inside_tree():
+		return
+	_pose_anim = "slam"
+	_pose_t = 0.7
+	var pl := _target()
+	if pl == null or pl.get("alive") != true:
+		return
+	if (pl.global_position - _strong_center).length() > float(def["strong"]["radius"]):
+		return
+	if pl.get("_dodge_t") != null and float(pl.get("_dodge_t")) > 0.0:
+		return  # 회피 중이면 피함
+	pl.set("_invuln_t", 0.0)  # 일반 공격 직후라도 맞는다 (함께 사용)
+	_strong_hit = true
+	deal_damage(pl, int(def["damage"]))
+	_strong_hit = false
 
 
 ## 차원 균열 쌓기 (사용자 지정: 수치가 5 이상이면 수치만큼 파열로 변환). 파열 위력으로 바꾸고 균열은 0이 된다.

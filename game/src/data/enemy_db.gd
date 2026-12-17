@@ -431,6 +431,17 @@ const DEFS := {
 		"radius": 9.0, "boss": true, "knock_resist": 0.75,
 		"inflict": ["bleed", 3, 2], "mark_on_hit": ["seed", 1],
 	},
+	# 사용자 지정 (아직 넣지 마): 리카르도 (보스).
+	# 공격: 적중 시 출혈·화상 부여, 피해량의 30%만큼 추가 피해. 체력이 50% 미만이면 강력한 공격과 함께 사용.
+	# 강력한 공격: 광역, 피해량의 100%만큼 추가 피해, 화상·출혈 부여.
+	# (체력·속도·피해·사거리·상태 수치·강력한 공격 반경과 0.45초 뒤 발동은 게임 오리지널)
+	"ricardo": {
+		"name": "리카르도", "art": "ricardo", "hp": 1100, "speed": 50.0, "damage": 20,
+		"attack": "melee", "range": 26.0, "hit_range": 34.0, "windup": 0.6, "recover": 0.75,
+		"radius": 10.0, "boss": true, "knock_resist": 0.85,
+		"inflict": ["bleed", 3, 2], "inflict_extra": [["burn", 3, 2]], "extra_ratio": 0.3,
+		"strong_below": 0.5, "strong": {"radius": 70.0, "delay": 0.45, "extra_ratio": 1.0, "inflict": [["burn", 5, 3], ["bleed", 5, 3]]},
+	},
 }
 
 

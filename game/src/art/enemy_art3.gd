@@ -31,11 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang", "ricardo"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
 	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
-	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106), "dongrang_twist": Vector2i(116, 86), "withering_dongrang": Vector2i(120, 100)}
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106), "dongrang_twist": Vector2i(116, 86), "withering_dongrang": Vector2i(120, 100), "ricardo": Vector2i(64, 48)}
 
 
 static func has(key: String) -> bool:
@@ -46,6 +46,8 @@ static func frames_for(key: String) -> SpriteFrames:
 	if not has(key):
 		return null
 	var anims := {"idle": ["rest0", "rest1"], "walk": ["rest0", "walk1"], "windup": ["raised"], "attack": ["swing", "swung"], "hurt": ["hurt"]}
+	if key == "ricardo":  # 강력한 공격 모션 (스킬 영상 흐름: 돌진 → 웅크림 → 내리침)
+		anims.merge({"dash": ["dash"], "charge": ["crouch"], "slam": ["slam"]})
 	var sz := size_of(key)
 	return EnemyArt._custom(sz.x, sz.y, painter(key), anims)
 
@@ -109,6 +111,8 @@ static func painter(key: String) -> Callable:
 		return _withering_dongrang
 	if key == "kromer2":
 		return _kromer2
+	if key == "ricardo":
+		return _ricardo
 	if key == "n_mid_hammer":
 		return _small_hammer.bind(true)
 	return _soldier.bind(key == "k_extract2")
@@ -2857,3 +2861,222 @@ static func _withering_dongrang(img: Image, pose: String) -> void:
 	EnemyArt._ln(img, Vector2(cx + 9, top + 14), grip, DR_MUST, 3)
 	_dr_plough(img, grip, (sp[1] as Vector2).normalized())
 	_r(img, int(grip.x) - 1, int(grip.y) - 1, 3, 3, Color("#3a2a20"))
+
+
+## 리카르도 (보스, 아직 스테이지에 넣지 않음). 사용자 제공 그림·영상을 참고만 해 새로 그린 픽셀 아트:
+## 넘긴 분홍빛 붉은 머리, 보라로 빛나는 선글라스, 문신 있는 맨가슴, 검은 가시 깃털 테두리의 보라 표범 무늬 모피 코트,
+## 금사슬 (목걸이·주먹·종아리), 사슬에 매달린 보라 상자, 흰 바지, 보라 표범 무늬 신발.
+## 포즈: 기본·걷기·주먹(raised/swing/swung)·hurt + 강력한 공격용 dash(몸 낮춰 돌진) / crouch(넓게 웅크려 주먹을 얼굴 옆으로) / slam(낮게 엎어지며 땅을 내리침)
+const RC_FUR := Color("#7a3ab0")
+const RC_FUR_LT := Color("#a868d8")
+const RC_FUR_DK := Color("#3a1458")
+const RC_SPOT := Color("#1a0828")
+const RC_FEATHER := Color("#100814")
+const RC_SKIN := Color("#e0a888")
+const RC_SKIN_DK := Color("#a86a58")
+const RC_INK := Color("#3a2a4a")
+const RC_HAIR := Color("#e05a6a")
+const RC_HAIR_LT := Color("#ff8a9a")
+const RC_GLASS := Color("#d060ff")
+const RC_GOLD := Color("#f0c040")
+const RC_GOLD_DK := Color("#a87a18")
+const RC_WHITE := Color("#ece8f0")
+const RC_WHITE_DK := Color("#b8b0c4")
+const RC_W := 64
+const RC_GY := 46
+
+
+static func _rc_poly(img: Image, pts: PackedVector2Array, col: Color) -> void:
+	var r := Rect2(pts[0], Vector2.ZERO)
+	for q: Vector2 in pts:
+		r = r.expand(q)
+	for y in range(maxi(0, int(r.position.y)), mini(img.get_height(), int(r.end.y) + 1)):
+		for x in range(maxi(0, int(r.position.x)), mini(img.get_width(), int(r.end.x) + 1)):
+			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), pts):
+				img.set_pixel(x, y, col)
+
+
+static func _rc_chain(img: Image, a: Vector2, b: Vector2) -> void:
+	var n := int(maxf(1.0, a.distance_to(b)))
+	for k in n + 1:
+		var q := a.lerp(b, float(k) / n)
+		_p(img, int(round(q.x)), int(round(q.y)), RC_GOLD if k % 2 == 0 else RC_GOLD_DK)
+
+
+## 털 부분에만 표범 무늬 점
+static func _rc_spots(img: Image, r: Rect2, seed_v: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	for k in int(r.get_area() / 14.0):
+		var px := int(r.position.x) + rng.randi_range(0, maxi(0, int(r.size.x) - 1))
+		var py := int(r.position.y) + rng.randi_range(0, maxi(0, int(r.size.y) - 1))
+		if px < 0 or py < 0 or px >= img.get_width() - 1 or py >= img.get_height():
+			continue
+		if not img.get_pixel(px, py).is_equal_approx(RC_FUR) or not img.get_pixel(px + 1, py).is_equal_approx(RC_FUR):
+			continue
+		_p(img, px, py, RC_SPOT)
+		_p(img, px + 1, py, RC_FUR_LT)
+
+
+static func _rc_feathers(img: Image, a: Vector2, b: Vector2, out: Vector2, n: int, seed_v: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	for k in n:
+		var q := a.lerp(b, (k + 0.5) / n)
+		EnemyArt._ln(img, q, q + out * rng.randf_range(2.0, 4.0) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)), RC_FEATHER)
+
+
+static func _rc_leg(img: Image, hip: Vector2, foot: Vector2, bend: float) -> void:
+	var knee := (hip + foot) * 0.5 + Vector2(bend, 0)
+	EnemyArt._ln(img, hip, knee, RC_WHITE, 3)
+	EnemyArt._ln(img, knee, foot + Vector2(0, -2), RC_WHITE, 3)
+	EnemyArt._ln(img, knee + Vector2(1, 0), foot + Vector2(1, -2), RC_WHITE_DK)
+	for k in 2:  # 종아리 금사슬
+		var c := knee.lerp(foot, 0.55 + k * 0.2)
+		_rc_chain(img, c + Vector2(-2, 0), c + Vector2(2, 1))
+	var f := Vector2i(int(foot.x), int(foot.y))
+	_r(img, f.x - 2, f.y - 2, 5, 2, RC_FUR)  # 보라 표범 신발
+	_p(img, f.x - 1, f.y - 2, RC_SPOT)
+	_p(img, f.x + 2, f.y - 1, RC_SPOT)
+
+
+static func _rc_fist(img: Image, at: Vector2) -> void:
+	var f := Vector2i(int(at.x), int(at.y))
+	_r(img, f.x - 1, f.y - 1, 4, 3, RC_SKIN)
+	_rc_chain(img, Vector2(f.x - 1, f.y - 1), Vector2(f.x + 2, f.y))
+	_rc_chain(img, Vector2(f.x - 1, f.y + 1), Vector2(f.x + 2, f.y + 1))
+
+
+static func _ricardo(img: Image, pose: String) -> void:
+	var gy := RC_GY
+	var cx := 32
+	var bob := 1 if pose == "rest1" else 0
+	# 뼈대: 엉덩이 / 목 / 머리 / 두 발 / 앞·뒤 주먹 / 코트 자락 끌림
+	var sk := {
+		"hip": Vector2(cx, gy - 17), "neck": Vector2(cx, gy - 28 + bob), "head": Vector2(cx + 1, gy - 32 + bob),
+		"fl": Vector2(cx - 4, gy), "fr": Vector2(cx + 4, gy),
+		"ff": Vector2(cx + 7, gy - 19 + bob), "fb": Vector2(cx - 7, gy - 18 + bob), "trail": Vector2.ZERO,
+	}
+	match pose:
+		"walk1":
+			sk["fl"] = Vector2(cx - 7, gy - 1)
+			sk["fr"] = Vector2(cx + 6, gy)
+		"raised":
+			sk["neck"] = Vector2(cx - 1, gy - 28)
+			sk["head"] = Vector2(cx, gy - 32)
+			sk["ff"] = Vector2(cx - 3, gy - 31)
+		"swing":
+			sk["neck"] = Vector2(cx + 2, gy - 28)
+			sk["head"] = Vector2(cx + 4, gy - 32)
+			sk["ff"] = Vector2(cx + 17, gy - 26)
+			sk["fr"] = Vector2(cx + 7, gy)
+		"swung":
+			sk["neck"] = Vector2(cx + 3, gy - 27)
+			sk["head"] = Vector2(cx + 5, gy - 31)
+			sk["ff"] = Vector2(cx + 21, gy - 25)
+			sk["fr"] = Vector2(cx + 9, gy)
+			sk["trail"] = Vector2(-3, 0)
+		"hurt":
+			sk["neck"] = Vector2(cx - 3, gy - 27)
+			sk["head"] = Vector2(cx - 4, gy - 31)
+			sk["ff"] = Vector2(cx + 3, gy - 20)
+		"dash":
+			sk["hip"] = Vector2(cx - 2, gy - 13)
+			sk["neck"] = Vector2(cx + 7, gy - 22)
+			sk["head"] = Vector2(cx + 11, gy - 25)
+			sk["fl"] = Vector2(cx - 11, gy - 2)
+			sk["fr"] = Vector2(cx + 6, gy)
+			sk["ff"] = Vector2(cx + 9, gy - 14)
+			sk["fb"] = Vector2(cx - 7, gy - 14)
+			sk["trail"] = Vector2(-12, -8)
+		"crouch":
+			sk["hip"] = Vector2(cx, gy - 12)
+			sk["neck"] = Vector2(cx - 1, gy - 23)
+			sk["head"] = Vector2(cx, gy - 27)
+			sk["fl"] = Vector2(cx - 10, gy)
+			sk["fr"] = Vector2(cx + 9, gy)
+			sk["ff"] = Vector2(cx + 4, gy - 29)
+			sk["fb"] = Vector2(cx - 9, gy - 12)
+			sk["trail"] = Vector2(-4, 0)
+		"slam":
+			sk["hip"] = Vector2(cx - 4, gy - 10)
+			sk["neck"] = Vector2(cx + 7, gy - 14)
+			sk["head"] = Vector2(cx + 11, gy - 16)
+			sk["fl"] = Vector2(cx - 13, gy)
+			sk["fr"] = Vector2(cx + 3, gy)
+			sk["ff"] = Vector2(cx + 21, gy - 2)
+			sk["fb"] = Vector2(cx - 2, gy - 5)
+			sk["trail"] = Vector2(-10, 2)
+	var hip: Vector2 = sk["hip"]
+	var neck: Vector2 = sk["neck"]
+	var head: Vector2 = sk["head"]
+	var trail: Vector2 = sk["trail"]
+	var sl := neck + Vector2(-5, 1)  # 어깨
+	var sr := neck + Vector2(5, 1)
+	# 뒤쪽 팔 (모피 소매 + 사슬 주먹)
+	EnemyArt._ln(img, sl, sk["fb"], RC_FUR_DK, 2)
+	_rc_fist(img, sk["fb"])
+	# 모피 코트 뒤 자락 (어깨에서 무릎 아래까지, 뒤로 끌림)
+	var hem_l := Vector2(hip.x - 11, gy - 4) + trail
+	var hem_r := Vector2(hip.x + 8, gy - 5)
+	var coat := PackedVector2Array([sl + Vector2(-2, -1), sr + Vector2(2, -1), hem_r, hip + Vector2(0, 10) + trail * 0.4, hem_l])
+	_rc_poly(img, coat, RC_FUR)
+	EnemyArt._ln(img, sl + Vector2(-2, 1), hem_l, RC_FUR_LT)
+	EnemyArt._ln(img, sr + Vector2(2, 1), hem_r, RC_FUR_DK)
+	_rc_spots(img, Rect2(hem_l.x - 2, sl.y - 2, sr.x - hem_l.x + 6, gy - sl.y + 2), 7)
+	_rc_feathers(img, sl + Vector2(-2, 0), hem_l, (Vector2(-1, 0.3) + trail.normalized() * 0.5).normalized(), 7, 3)
+	_rc_feathers(img, hem_l, hem_r, Vector2(0, 1), 8, 5)
+	# 다리 (흰 바지)
+	_rc_leg(img, hip + Vector2(-2, 1), sk["fl"], -2.0)
+	_rc_leg(img, hip + Vector2(2, 1), sk["fr"], 2.0)
+	# 맨가슴 (문신·복근)
+	var torso := PackedVector2Array([neck + Vector2(-4, 0), neck + Vector2(4, 0), hip + Vector2(3, 0), hip + Vector2(-3, 0)])
+	_rc_poly(img, torso, RC_SKIN)
+	EnemyArt._ln(img, neck + Vector2(4, 1), hip + Vector2(3, -1), RC_SKIN_DK)
+	EnemyArt._ln(img, neck.lerp(hip, 0.45), hip + Vector2(0, -1), RC_SKIN_DK)
+	for k in 2:
+		var c := neck.lerp(hip, 0.55 + k * 0.18)
+		_p(img, int(c.x) - 1, int(c.y), RC_SKIN_DK)
+		_p(img, int(c.x) + 1, int(c.y), RC_SKIN_DK)
+	for k in 3:  # 문신 (가슴 양쪽)
+		var c := neck.lerp(hip, 0.15 + k * 0.12)
+		_p(img, int(c.x) - 3, int(c.y), RC_INK)
+		_p(img, int(c.x) + 3, int(c.y) + (k % 2), RC_INK)
+	# 허리띠 + 금 버클
+	EnemyArt._ln(img, hip + Vector2(-4, 0), hip + Vector2(4, 0), Color("#2a1a30"), 1)
+	_p(img, int(hip.x), int(hip.y), RC_GOLD)
+	# 금 목걸이 + 사슬에 매달린 보라 상자
+	var nk := neck.lerp(hip, 0.3)
+	_rc_chain(img, neck + Vector2(-3, 0), nk)
+	_rc_chain(img, neck + Vector2(3, 0), nk)
+	_r(img, int(nk.x) - 1, int(nk.y) + 1, 3, 3, Color("#8a3ad8"))
+	_p(img, int(nk.x) - 1, int(nk.y) + 1, Color("#c88aff"))
+	# 코트 앞섶 (가슴 양옆)
+	EnemyArt._ln(img, sl + Vector2(1, 0), hip + Vector2(-4, 6), RC_FUR, 2)
+	EnemyArt._ln(img, sr + Vector2(-1, 0), hip + Vector2(4, 5), RC_FUR, 2)
+	_rc_spots(img, Rect2(sl.x - 1, sl.y, sr.x - sl.x + 3, hip.y - sl.y + 6), 11)
+	# 어깨 모피 + 위로 솟은 검은 깃털
+	for s: Vector2 in [sl, sr]:
+		EnemyArt._ellipse(img, s.x, s.y, 3.5, 2.5, RC_FUR)
+		_p(img, int(s.x) - 1, int(s.y), RC_SPOT)
+	_rc_feathers(img, sl + Vector2(-4, -1), sr + Vector2(4, -1), Vector2(0, -1), 9, 9)
+	# 머리 + 뒤로 넘긴 분홍빛 붉은 머리 + 보라 선글라스
+	_r(img, int(neck.x) - 1, int(neck.y) - 2, 3, 3, RC_SKIN_DK)
+	EnemyArt._ellipse(img, head.x, head.y, 3.0, 3.5, RC_SKIN)
+	EnemyArt._ellipse(img, head.x - 1.5, head.y - 3.0, 3.8, 2.2, RC_HAIR)
+	EnemyArt._ln(img, head + Vector2(2, -4), head + Vector2(-5, -1), RC_HAIR_LT)
+	EnemyArt._ln(img, head + Vector2(0, -2), head + Vector2(-5, 1), RC_HAIR)
+	_r(img, int(head.x) - 1, int(head.y), 5, 1, RC_GLASS)
+	_p(img, int(head.x) + 3, int(head.y), Color("#f4d8ff"))
+	_p(img, int(head.x), int(head.y) + 2, Color("#7a3a3a"))
+	_p(img, int(head.x) + 1, int(head.y) + 2, Color("#7a3a3a"))
+	# 앞쪽 팔 (모피 소매 → 사슬 감은 주먹)
+	var ff: Vector2 = sk["ff"]
+	EnemyArt._ln(img, sr, ff, RC_FUR, 2)
+	EnemyArt._ln(img, sr + Vector2(0, 1), ff + Vector2(0, 1), RC_FUR_DK)
+	_rc_fist(img, ff)
+	if pose == "swing" or pose == "swung" or pose == "slam":
+		_p(img, int(ff.x) + 3, int(ff.y), Color("#fff4c0"))
+	if pose == "crouch":  # 주먹에 모이는 보라 빛
+		_p(img, int(ff.x) + 1, int(ff.y) - 2, Color("#f0c8ff"))
+		_p(img, int(ff.x) - 1, int(ff.y) - 2, RC_GLASS)
