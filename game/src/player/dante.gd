@@ -701,6 +701,9 @@ func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
 		m += float(d["poise_bonus"][1]) * float(poise_p / int(d["poise_bonus"][0]))
 	if d.has("count_bonus") and status_count(str(d["count_bonus"][0])) >= int(d["count_bonus"][1]):  # 피를 머금은 향기: 진동 횟수 10 이상이면 +40%
 		m += float(d["count_bonus"][2])
+	if d.has("target_tremor_bonus"):  # 진압: 대상의 진동 5당 +1%
+		var tb: Array = d["target_tremor_bonus"]
+		m += float(tb[1]) * float(en.status_potency("tremor") / int(tb[0]))
 	if d.has("sp_bonus"):  # 홍루 콩콩이파 두목: 자신의 정신력 10당 +10%
 		m += float(d["sp_bonus"]) * float(maxi(0, sp) / 10)
 	if d.has("lucky_chance") and _rng.randf() < float(d["lucky_chance"]):  # 50% 확률로 +200%
@@ -828,6 +831,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			DqRipSpaceVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_dq_south":  # 과호흡: 검붉은 소용돌이 → 꿰뚫는 검은 초승달·주황 찌르기 선·불티 → 바닥 붉은 자국 (DqOverbreatheVfx)
 			DqOverbreatheVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_is_lccb":  # 진압: 흙먼지 방패 돌진 → 분홍 충격·남색 휘두름·불티·돌 조각 → 권총 두 발 주황 별 폭발 → 큰 노란 폭발 (IshmaelSuppressVfx)
+			IshmaelSuppressVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_me_rose":  # 마무리 가속: 흙먼지 돌진 → 분홍 초승달·흰 빛기둥 → 보라 가시 폭발 → 주황 별 폭발 → 분홍 가시 고리 (MeursaultRunupVfx)
 			MeursaultRunupVfx.spawn(fx, origin + Vector2(0, -2) + facing * 6.0, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)

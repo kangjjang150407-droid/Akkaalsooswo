@@ -127,14 +127,17 @@ const IDENTITY := {
 	"id_dq_w": {"name": "공간 절단", "sinner": "don_quixote", "identity": "W사 3등급 정리요원", "chapter": "mirror_4", "cost": 2, "kind": "line", "range": 104.0, "width": 18.0, "mult": 0.55, "hits": 4, "dash": 64.0,
 		"charge_cost": [10, 0.4], "inflicts": [["rupture", 3]],
 		"desc": "공간을 가르며 대상을 꿰뚫는다 (일직선 피해 55% x4). 충전 횟수 10을 소모하면 피해 +40%, 적중 시 파열 3. 패시브 과충전: 충전이 모자라면 최대 체력의 (필요 충전 x 2)%를 대신 소모"},
+	"id_is_lccb": {"name": "진압", "sinner": "ishmael", "identity": "LCCB 대리", "chapter": "mirror_4", "cost": 2, "kind": "line", "range": 88.0, "width": 18.0, "mult": 0.6, "hits": 3, "dash": 40.0,
+		"inflicts": [["rupture", 3], ["tremor", 3]], "target_tremor_bonus": [5, 0.01],
+		"desc": "방패를 앞세워 돌진하고 권총을 쏜다 (일직선 피해 60% x3), 적중 시 파열 3·진동 3. 대상의 진동 5당 피해 +1%"},
 	"id_ys_camellia": {"name": "피를 머금은 향기", "sinner": "yi_sang", "identity": "개화 E.G.O::동백", "chapter": "mirror_4", "shop_after": "4", "cost": 2, "kind": "arc", "range": 62.0, "arc": 140.0, "mult": 0.75, "hits": 2,
 		"self_count": ["tremor", 6], "inflicts": [["sinking", 3]], "deluge": [6, -45], "count_bonus": ["tremor", 10, 0.4],
 		"desc": "검은 가지를 휘둘러 꽃을 피운다 (앞쪽 부채꼴 피해 75% x2), 사용 시 자신의 진동 횟수 +6, 침잠 3. 대상의 침잠 6 이상·정신력 -45 이하면 침잠쇄도. 자신의 진동 횟수 10 이상이면 피해 +40%. 패시브 알싸한 꽃향기: 진동 스킬 4번 이상 쓰면 2명 이상 공격 시 피해 +30%"},
 }
-const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel", "id_hc_sunshower", "id_ry_chef", "id_gr_souschef", "id_ro_rose", "id_ys_camellia", "id_me_rose", "id_dq_south", "id_dq_w"]
+const IDENTITY_ORDER := ["id_gr_gcorp", "id_ou_gcorp", "id_fa_lobotomy", "id_hl_kkk", "id_si_mariachi", "id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel", "id_hc_sunshower", "id_ry_chef", "id_gr_souschef", "id_ro_rose", "id_ys_camellia", "id_me_rose", "id_dq_south", "id_dq_w", "id_is_lccb"]
 ## 인격 카드 손패 칸 색 (참고 이미지의 옷 색)
 const IDENTITY_COLORS := {"id_hl_kkk": "#3f86bd", "id_si_mariachi": "#b8902a", "id_gr_gcorp": "#4a5262", "id_ou_gcorp": "#5c4d6b", "id_fa_lobotomy": "#a02848", "id_si_grip": "#9a3a28", "id_fa_grip": "#4a3a5a", "id_dq_mittel": "#7a2a24", "id_me_gross": "#8a1c20", "id_hc_klein": "#6a6058", "id_ro_mittel": "#7a4a3a", "id_hc_sunshower": "#6a5236",
-	"id_ry_chef": "#b83a3a", "id_gr_souschef": "#6a5040", "id_ro_rose": "#a02850", "id_ys_camellia": "#d8a818", "id_me_rose": "#5a2034", "id_dq_south": "#2a2228", "id_dq_w": "#2a6ab8"}
+	"id_ry_chef": "#b83a3a", "id_gr_souschef": "#6a5040", "id_ro_rose": "#a02850", "id_ys_camellia": "#d8a818", "id_me_rose": "#5a2034", "id_dq_south": "#2a2228", "id_dq_w": "#2a6ab8", "id_is_lccb": "#232a34"}
 const CRIT_MULT := 1.5          ## 크리티컬 피해 배율 (게임 오리지널)
 
 const ORDER := ["ys_stab", "fa_cleave", "dq_charge", "ry_slash", "me_smash", "hl_spin", "hc_swing", "is_guard", "ro_chop", "si_sweep", "ou_flurry", "gr_claw"]

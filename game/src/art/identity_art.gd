@@ -47,9 +47,9 @@ extends RefCounted
 
 const POSES := ["ready", "strike", "follow", "idle"]
 ## 수감자 기본 몸놀림과 다른 인격 (큰 망치는 휘두른다)
-const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust", "id_ys_camellia": "swing", "id_me_rose": "swing", "id_dq_south": "thrust", "id_dq_w": "swing"}
+const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust", "id_ys_camellia": "swing", "id_me_rose": "swing", "id_dq_south": "thrust", "id_dq_w": "swing", "id_is_lccb": "thrust"}
 ## 수감자 기본 캔버스보다 넓게 그리는 인격 (긴 무기). 몸통 중심은 캔버스 가운데.
-const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62), "id_ys_camellia": Vector2i(96, 70), "id_me_rose": Vector2i(96, 66), "id_dq_south": Vector2i(88, 52), "id_dq_w": Vector2i(92, 56)}
+const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62), "id_ys_camellia": Vector2i(96, 70), "id_me_rose": Vector2i(96, 66), "id_dq_south": Vector2i(88, 52), "id_dq_w": Vector2i(92, 56), "id_is_lccb": Vector2i(88, 60)}
 
 
 static func canvas_size(id: String) -> Vector2i:
@@ -130,6 +130,8 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 			_dq_south(img, ox, oy, pose)
 		"id_dq_w":
 			_dq_w(img, ox, oy, pose)
+		"id_is_lccb":
+			_is_lccb(img, ox, oy, pose)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[ck] = tex
 	return tex
@@ -2151,3 +2153,109 @@ static func _dq_w(img: Image, ox: int, oy: int, pose: String) -> void:
 	_arm(img, Vector2(ox + 15, oy + 10), hand, WD_SUIT, WD_SUIT, WD_SUIT_HI)
 	_w_blade(img, hand, dir, 24.0)
 	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, Color("#2a2a30"))
+
+
+# ───────────────── LCCB 대리 이스마엘 ─────────────────
+# 사용자 제공 일러스트 참고: 허리 아래까지 내려오는 긴 주황 머리, 갈색 땋은 머리띠와 흰 리본, 노란 눈·주근깨,
+# 남색 전술복(가슴 붉은 글자 띠·허리 장비 띠), 검은 장갑·끈 장화, 왼편의 큰 검은 진압 방패(회색 창), 오른손 권총.
+# 픽셀은 새로 그림 (게임 오리지널)
+
+const LC_HAIR := Color("#f07a1e")
+const LC_HAIR_DK := Color("#b8500e")
+const LC_HAIR_HI := Color("#ffaa48")
+const LC_SUIT := Color("#232a34")
+const LC_SUIT_HI := Color("#36404c")
+const LC_RED := Color("#c82a32")
+const LC_SHIELD := Color("#1a1d22")
+const LC_SHIELD_HI := Color("#3a3f48")
+const LC_GLASS := Color("#8a929c")
+
+
+## 큰 검은 진압 방패 (육각형 테두리 + 회색 창). c = 방패 가운데, w·h = 크기
+static func _riot_shield(img: Image, c: Vector2i, w: int, h: int) -> void:
+	for y in h:
+		var cut := maxi(0, 3 - mini(y, h - 1 - y))  # 위아래 모서리를 깎은 육각형
+		_r(img, c.x - w / 2 + cut, c.y - h / 2 + y, w - cut * 2, 1, LC_SHIELD)
+	_r(img, c.x - w / 2 + 3, c.y - h / 2, w - 6, 1, LC_SHIELD_HI)
+	_r(img, c.x - w / 2 + 1, c.y - h / 2 + 3, 1, h - 6, LC_SHIELD_HI)
+	_r(img, c.x - w / 2 + 3, c.y - h / 2 + 4, w - 6, h - 8, LC_GLASS.darkened(0.35))  # 창
+	_r(img, c.x - w / 2 + 4, c.y - h / 2 + 5, w - 8, h - 10, LC_GLASS)
+	_ln(img, Vector2(c.x - w / 2 + 5, c.y + h / 2 - 6), Vector2(c.x + w / 2 - 6, c.y - h / 2 + 5), Color("#c8ced6"))  # 창 반사
+
+
+## 검은 권총 (손 → 총구 방향)
+static func _pistol(img: Image, hand: Vector2, dir: Vector2) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	for t in 7:
+		var p := hand + dir * float(t)
+		_px(img, int(round(p.x)), int(round(p.y)), Color("#121418"))
+		if t < 6:
+			_px(img, int(round(p.x - perp.x)), int(round(p.y - perp.y)), Color("#2a2e36"))
+	var g := hand + perp * 2.0  # 손잡이
+	_ln(img, hand, g, Color("#121418"))
+
+
+static func _is_lccb(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	var hd := _hand(pose, cx, oy, {"idle": [9, 18, 0.3, 1.0], "ready": [12, 12, 1.0, 0.0], "strike": [16, 10, 1.0, -0.05], "follow": [14, 11, 1.0, -0.2]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	# 긴 주황 머리 (등 뒤로 허리 아래까지 물결)
+	for y in 26:
+		var wv := 1 if (y / 4) % 2 == 0 else 0
+		_r(img, ox + 1 - wv - y / 9, oy + 2 + y, 7 + y / 9, 1, LC_HAIR if y % 5 != 3 else LC_HAIR_DK)
+	_px(img, ox + 2, oy + 10, LC_HAIR_HI)
+	_px(img, ox + 1, oy + 18, LC_HAIR_HI)
+	# 방패: 평소엔 등 뒤 왼쪽, 공격 때는 몸 앞으로
+	var sh := Vector2i(ox + 1, oy + 15) if pose == "idle" else Vector2i(ox + 19, oy + 16)
+	if pose == "idle":
+		_riot_shield(img, sh, 14, 20)
+	# 검은 끈 장화
+	_r(img, ox + 6, oy + 26, 4, 8, Color("#121216"))
+	_r(img, ox + 12, oy + 26, 4, 8, Color("#16161a"))
+	_px(img, ox + 7, oy + 28, Color("#3a3a40"))
+	_px(img, ox + 8, oy + 30, Color("#3a3a40"))
+	_px(img, ox + 13, oy + 28, Color("#3a3a40"))
+	_px(img, ox + 14, oy + 30, Color("#3a3a40"))
+	# 남색 바지
+	_r(img, ox + 6, oy + 19, 4, 8, LC_SUIT)
+	_r(img, ox + 12, oy + 19, 4, 8, LC_SUIT_HI)
+	# 남색 전술복 + 가슴 붉은 글자 띠 + 무전기
+	_r(img, ox + 6, oy + 7, 10, 12, LC_SUIT)
+	_r(img, ox + 4, oy + 8, 3, 4, LC_SUIT_HI)  # 어깨 덧댐
+	_r(img, ox + 15, oy + 8, 3, 4, LC_SUIT_HI)
+	_px(img, ox + 5, oy + 9, Color("#5a4ad8"))  # 어깨 보라 표식
+	_r(img, ox + 9, oy + 11, 6, 1, LC_RED)
+	_r(img, ox + 9, oy + 13, 6, 1, LC_RED)
+	_r(img, ox + 8, oy + 8, 1, 3, Color("#121418"))  # 무전기
+	_px(img, ox + 11, oy + 8, Color("#3a4ad8"))  # 파란 넥타이
+	# 허리 장비 띠
+	_r(img, ox + 6, oy + 17, 10, 2, Color("#14161a"))
+	_px(img, ox + 10, oy + 17, Color("#9aa0a8"))
+	_px(img, ox + 7, oy + 18, Color("#2a2e36"))
+	_px(img, ox + 14, oy + 18, Color("#2a2e36"))
+	# 왼팔 (검은 장갑, 방패를 쥔)
+	_r(img, ox + 4, oy + 12, 2, 6, LC_SUIT)
+	_r(img, ox + 4, oy + 18, 2, 2, Color("#121216"))
+	# 얼굴 (노란 눈, 주근깨)
+	_r(img, ox + 8, oy + 1, 6, 6, RM_SKIN)
+	_px(img, ox + 9, oy + 3, Color("#c8a020"))
+	_px(img, ox + 12, oy + 3, Color("#c8a020"))
+	_px(img, ox + 9, oy + 5, Color("#d89a7a"))
+	_px(img, ox + 12, oy + 5, Color("#d89a7a"))
+	# 앞머리·옆머리 + 갈색 머리띠 + 흰 리본
+	_r(img, ox + 6, oy - 3, 10, 4, LC_HAIR)
+	_r(img, ox + 6, oy + 1, 2, 8, LC_HAIR)
+	_r(img, ox + 14, oy + 1, 2, 8, LC_HAIR)
+	_px(img, ox + 10, oy + 1, LC_HAIR)
+	_px(img, ox + 13, oy + 1, LC_HAIR_DK)
+	_r(img, ox + 7, oy - 3, 8, 1, Color("#6a4a30"))
+	_r(img, ox + 4, oy - 2, 3, 2, Color("#f4f0e0"))
+	_px(img, ox + 5, oy, Color("#f4f0e0"))
+	# 오른팔 + 권총
+	_arm(img, Vector2(ox + 15, oy + 10), hand, LC_SUIT, LC_SUIT, LC_SUIT_HI)
+	if pose != "idle":
+		_pistol(img, hand, dir)
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, Color("#121216"))
+	if pose != "idle":  # 공격 때 방패를 몸 앞에 세운다
+		_riot_shield(img, sh, 10, 18)
