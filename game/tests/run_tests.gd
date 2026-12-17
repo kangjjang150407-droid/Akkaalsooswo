@@ -605,7 +605,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.inventory.add("cloth_scrap", 20)
 	player.inventory.add("ahn", 500)
 	hud.choose_menu_text("장비 제작")
-	_ok(hud.menu_title() == "장비 제작" and hud.menu_labels().size() == 7 and str(hud.menu_labels()[5]).begins_with("완전함") and str(hud.menu_labels()[4]).begins_with("서릿발 자국"), "제작 목록 (%s)" % ", ".join(hud.menu_labels()))
+	_ok(hud.menu_title() == "장비 제작" and hud.menu_labels().size() == 8 and str(hud.menu_labels()[6]).begins_with("생강꽃, 안경") and str(hud.menu_labels()[5]).begins_with("완전함") and str(hud.menu_labels()[4]).begins_with("서릿발 자국"), "제작 목록 (%s)" % ", ".join(hud.menu_labels()))
 	var daggers := player.inventory.count_of("workshop_dagger")
 	hud.choose_menu_text("공방 단검")
 	_ok(player.inventory.count_of("workshop_dagger") == daggers + 1 and hud.menu_body().begins_with("공방 단검 제작 완료."), "공방 단검 제작")
@@ -1443,6 +1443,37 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.inventory.remove("ebony_brooch", 1)
 	player.inventory.remove("ginger_branch", 1)
 	_ok(gb == [6, 6, 3] and gb_brooch == 7 and str(main.STAGE_ITEM_REWARDS.get("4-18", "")) == "ginger_branch" and PlaceholderArt.item_icon("ginger_branch") != null, "생강꽃 가지: 침잠 3→%d, 파열 3→%d, 화상은 그대로 %d, 흑단 브로치와 함께면 파열 3→%d, 4-18 클리어 보상" % [gb[0], gb[1], gb[2], gb_brooch])
+	# 생강꽃, 안경 그리고 전해진 편지 (사용자 지정 합성: 생강꽃 가지 + 깨진 안경)
+	var gl_inv := player.inventory
+	for rid: String in ["ginger_letter", "ginger_branch", "broken_glasses"]:
+		gl_inv.remove(rid, gl_inv.count_of(rid))
+	gl_inv.add("ginger_branch", 1)
+	gl_inv.add("broken_glasses", 1)
+	var gl_msg := Crafting.craft(gl_inv, "ginger_letter", 1)
+	var gl_crafted := gl_inv.has_relic("ginger_letter") and gl_inv.count_of("ginger_branch") == 0 and gl_inv.count_of("broken_glasses") == 0
+	var gl_def_save: Dictionary = rt.def
+	rt.def = rt.def.duplicate()
+	rt.def["speed"] = player.move_speed() * 0.5
+	var gl_slow := player.glasses_mult(rt)
+	rt.def = gl_def_save
+	var gl_mults := [player.letter_status_mult("sinking"), player.letter_status_mult("rupture"), player.letter_status_mult("bleed")]
+	rt.status.clear()
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.charge_c = 0
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_dq_w"
+	var gl_hits := player.try_card(0)
+	var gl_rup := rt.status_potency("rupture")
+	var gl_cnt := int(rt.status["rupture"]["count"]) if rt.status.has("rupture") else 0
+	var gl_target_ok := player.last_letter == rt
+	gl_inv.remove("ginger_letter", 1)
+	rt.status.clear()
+	rt.global_position = player.global_position + Vector2(600, 600)
+	_ok(gl_msg == "생강꽃, 안경 그리고 전해진 편지 합성 완료." and gl_crafted, "생강꽃, 안경 그리고 전해진 편지: 제작대에서 생강꽃 가지 + 깨진 안경 합성")
+	_ok(is_equal_approx(gl_slow, 1.35) and gl_mults == [4, 4, 1], "생강꽃, 안경 그리고 전해진 편지: 느린 적 ×%.2f, 카드 침잠·파열 ×4, 다른 상태 ×1" % gl_slow)
+	_ok(gl_hits >= 1 and gl_target_ok and gl_rup == 27 and gl_cnt >= 3, "생강꽃, 안경 그리고 전해진 편지: 공간 절단 적중 → 파열 %d (카드 3×4 + 편지 15), 횟수 %d" % [gl_rup, gl_cnt])
 	# 남부 시 협회 5과 부장 돈키호테 '과호흡' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_dq_south") and MirrorShop.price_of("id_dq_south") == 650 and IdentityArt.pose_texture("id_dq_south", "strike") != null, "과호흡: 처음부터 거울 상점 2성 650")
 	player.poise_p = 0

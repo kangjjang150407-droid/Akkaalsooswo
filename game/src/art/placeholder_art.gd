@@ -374,6 +374,14 @@ static func item_icon(id: String) -> ImageTexture:
 					for x in row.length():
 						if pal.has(row[x]):
 							_px(img, x, y, pal[row[x]])
+			"ginger_letter":  # 생강꽃, 안경 그리고 전해진 편지: 노란 생강꽃 덤불 위에 둥근 안경, 오른쪽 위로 펼친 회색 편지 (사용자 제공 아이콘 참고해 새로 그림)
+				var pal := {"Y": Color("#f0c818"), "y": Color("#b88a10"), "O": Color("#141214"), "G": Color("#8a8a92"), "P": Color("#c8c4b8"), "p": Color("#8a867a"), "K": Color("#2a2a30")}
+				var art := ["     OOOOOO ", "    OPpPPPPO", "   OPPPpPPpO", "  OPpPPPPPO ", " OOOOOPPpPO ", "OGKO OGKOPO ", "OKGOOOKGOO  ", " OOYYYOOYY  ", " YYYyYYYyYY ", "YYyYYYYYYyY ", " YYYYyYYYY  ", "  YY YY Y   "]
+				for y in art.size():
+					var row: String = art[y]
+					for x in row.length():
+						if pal.has(row[x]):
+							_px(img, x, y, pal[row[x]])
 			_:
 				_rect(img, 2, 2, 8, 8, Color("#7a7a90"))
 	)

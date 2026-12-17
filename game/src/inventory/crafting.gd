@@ -18,8 +18,10 @@ const RECIPES := {
 	"frost_trace": {"cost": {"frozen_cry": 1, "haunted_shoes": 1}, "tier": 1},
 	# 완전함 (사용자 지정 합성: 불결함 + 못과 망치의 책)
 	"completeness": {"cost": {"impurity": 1, "nail_book": 1}, "tier": 1},
+	# 생강꽃, 안경 그리고 전해진 편지 (사용자 지정 합성: 생강꽃 가지 + 깨진 안경)
+	"ginger_letter": {"cost": {"ginger_branch": 1, "broken_glasses": 1}, "tier": 1},
 }
-const RECIPE_ORDER := ["workshop_dagger", "cloth_vest", "workshop_sword", "patched_coat", "frost_trace", "completeness"]
+const RECIPE_ORDER := ["workshop_dagger", "cloth_vest", "workshop_sword", "patched_coat", "frost_trace", "completeness", "ginger_letter"]
 
 
 static func cost_text(cost: Dictionary) -> String:

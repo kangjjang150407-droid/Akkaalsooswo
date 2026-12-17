@@ -208,6 +208,16 @@ static func inflicts_bleed(d: Dictionary) -> bool:
 	return d.has("nail") or d.has("bleed_count")
 
 
+## 파열 위력·횟수를 거는 카드인가 (생강꽃, 안경 그리고 전해진 편지 판정용)
+static func inflicts_rupture(d: Dictionary) -> bool:
+	if d.has("inflict") and str((d["inflict"] as Array)[0]) == "rupture":
+		return true
+	for inf: Array in d.get("inflicts", []):
+		if str(inf[0]) == "rupture":
+			return true
+	return false
+
+
 static func inflicts_burn(d: Dictionary) -> bool:
 	if d.has("inflict") and str((d["inflict"] as Array)[0]) == "burn":
 		return true

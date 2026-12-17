@@ -621,6 +621,8 @@ func try_card(i: int) -> int:
 	# 공격 연출이 끝날 때까지 수감자·인격 잔상을 남긴다
 	_show_strike(key, id if Cards.is_identity(id) else "", true, vfx_span(fx, fx_before))
 	var hits := 0
+	var letter_left := 1 if has_letter() and Cards.inflicts_rupture(d) else 0  # 전해진 편지: 파열 카드 적중 시 파열 15·3 (카드마다 한 번)
+	last_letter = null
 	var spicy := 1.0
 	last_spicy = false
 	if spicy_on:
@@ -656,7 +658,7 @@ func try_card(i: int) -> int:
 				en.take_hit(extra, Vector2.ZERO)
 		if d.has("inflicts") and en.is_alive():  # 여러 상태를 대상마다 한 번씩 (자멸적 정화: 화상 3, 출혈 3)
 			for inf: Array in d["inflicts"]:
-				en.apply_status(str(inf[0]), int(inf[1]) * zealot_bleed_mult(d, str(inf[0])))
+				en.apply_status(str(inf[0]), int(inf[1]) * zealot_bleed_mult(d, str(inf[0])) * letter_status_mult(str(inf[0])))
 		if d.has("deluge") and en.is_alive():  # 피를 머금은 향기: 침잠 6 이상·정신력 -45 이하(정신력 없는 환상체는 침잠만)면 침잠쇄도
 			var dl: Array = d["deluge"]
 			if en.status_potency("sinking") >= int(dl[0]) and (not en.has_sp() or en.sp <= int(dl[1])):
@@ -669,6 +671,10 @@ func try_card(i: int) -> int:
 			var tw: Array = d["timed_weaken"]
 			en.add_timed_weaken(float(tw[0]), float(tw[1]))
 			DamageNumber.spawn(fx, en.global_position + Vector2(0, -30), "피해량 -%d%%" % int(round(float(tw[0]) * 100.0)), Color("#6ad8c0"))
+		if letter_left > 0 and en.is_alive():  # 전해진 편지: 이 카드의 첫 적중 대상에게 파열 위력 15, 횟수 3
+			letter_left -= 1
+			last_letter = en
+			en.apply_status("rupture", int(LETTER[0]), int(LETTER[1]))
 		if d.has("nail") and en.is_alive():  # 못 (쥐는 자 파우스트·쥐어들 자 싱클레어 1, 광적인 심판 2): 대상마다 한 번
 			en.add_nail(int(d["nail"]) + (1 if zealot_boost(d) else 0))  # 완전함: N사 광신도 공격의 못 +1
 		Gfx.burst(fx, en.global_position + Vector2(0, -8), tint, 10, 60.0, 0.35, 1.6)
@@ -749,7 +755,7 @@ func _identity_after_hit(d: Dictionary, en: Enemy, dealt: int, fx: Node) -> void
 		DamageNumber.spawn(fx, en.global_position + Vector2(0, -30), "피해량 -%d%%" % int(round(en.weaken * 100.0)), Color("#c0a0e0"))
 	if d.has("inflict") and en.is_alive():
 		var inf: Array = d["inflict"]
-		en.apply_status(str(inf[0]), int(inf[1]) * zealot_bleed_mult(d, str(inf[0])), int(inf[2]) if inf.size() > 2 else 0)
+		en.apply_status(str(inf[0]), int(inf[1]) * zealot_bleed_mult(d, str(inf[0])) * letter_status_mult(str(inf[0])), int(inf[2]) if inf.size() > 2 else 0)
 	if d.has("kill_heal") and not en.is_alive() and dealt > 0:  # 무엇이든 요리할 수 있지: 적 처치 시 체력 회복
 		var kh := mini(int(d["kill_heal"]), max_hp - hp)
 		if kh > 0:
@@ -1853,11 +1859,25 @@ const GLASSES_BONUS := 0.1
 
 
 func glasses_mult(en: Enemy) -> float:
-	if inventory == null or not inventory.has_relic("broken_glasses"):
-		return 1.0
-	if en.move_speed() < move_speed() and en.attack_cycle() > attack_cycle():
-		return 1.0 + GLASSES_BONUS
+	var bonus := float(LETTER[2]) if has_letter() else (GLASSES_BONUS if inventory != null and inventory.has_relic("broken_glasses") else 0.0)
+	if bonus > 0.0 and en.move_speed() < move_speed() and en.attack_cycle() > attack_cycle():
+		return 1.0 + bonus
 	return 1.0
+
+
+## 생강꽃, 안경 그리고 전해진 편지 (가방에 있으면, 사용자 지정):
+## 파열을 거는 카드 적중 시 대상에게 파열 위력 15·횟수 3 (카드마다 한 번), 느린 적에게 피해 +35% (깨진 안경 대신),
+## 카드로 거는 침잠·파열 위력 ×4. '합 승리'는 이 게임에 합이 없어 '적중'으로 처리 (사용자 지정)
+const LETTER := [15, 3, 0.35, 4]
+var last_letter: Enemy = null  ## 테스트용: 편지 파열을 받은 대상
+
+
+func has_letter() -> bool:
+	return inventory != null and inventory.has_relic("ginger_letter")
+
+
+func letter_status_mult(kind: String) -> int:
+	return int(LETTER[3]) if (kind == "sinking" or kind == "rupture") and has_letter() else 1
 
 
 ## 완전함 (가방에 있으면, 사용자 지정): N사 광신도 공격의 피해 +25% +100% (더해서 +125%, 게임 오리지널),
