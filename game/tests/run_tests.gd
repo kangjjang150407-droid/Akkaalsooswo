@@ -1822,6 +1822,71 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.poise_c = 0
 	_ok(is_equal_approx(pf_m0, 1.0) and is_equal_approx(pf_m5, 1.1) and is_equal_approx(pf_m6, 1.2), "프로파일링: 대상의 파열 3당 피해 +10%% (파열 5 → ×%.1f, 6 → ×%.1f)" % [pf_m5, pf_m6])
 	_ok(pf_hits >= 1 and pf_rup >= 3 and int(pf_poise[0]) == pf_rup and int(pf_poise[1]) >= 1 and int(pf_poise[2]) >= pf_rup, "차가 식기 전에...: 건 파열 %d만큼 호흡 위력, 횟수 +1 (호흡 %d/%d)" % [pf_rup, int(pf_poise[2]), int(pf_poise[1])])
+	# W사 2등급 정리 요원 파우스트 '과충전' (처음부터 거울 상점, 2성)
+	_ok(MirrorShop.catalog([]).has("id_fa_w") and MirrorShop.price_of("id_fa_w") == 650 and IdentityArt.pose_texture("id_fa_w", "strike") != null, "과충전: 처음부터 거울 상점 2성 650")
+	var oc_d := Cards.get_def("id_fa_w")
+	var oc_def_save := rt.def
+	rt.def = rt.def.duplicate()
+	rt.def["boss"] = true
+	rt.stagger = 0.0
+	rt.status.clear()
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.charge_c = 10
+	player.charge_p = 6
+	player.overheat_t = 0.0
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_fa_w"
+	var oc_hits := player.try_card(0)
+	var oc_after := [player.charge_c, player.charge_p, int(player.last_overcharge_used[0]), int(player.last_overcharge_used[1]), player.identity_mult(oc_d, rt, rt.get_parent()), rt.last_added_stagger]
+	var oc_stun := [player.overheat_t, player.is_frozen(), player.try_attack(), player.try_dodge()]
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_ys_seven"
+	var oc_card_blocked := player.try_card(0) == -1
+	player.overheat_t = 0.0
+	rt.def = oc_def_save
+	rt.stagger = 0.0
+	rt.state = Enemy.State.CHASE
+	rt.hp = 9999
+	rt.status.clear()
+	rt.global_position = player.global_position + Vector2(600, 600)
+	_ok(oc_hits >= 1 and int(oc_after[0]) == 0 and int(oc_after[1]) == 0 and int(oc_after[2]) == 6 and int(oc_after[3]) == 10 and is_equal_approx(float(oc_after[4]), 1.2) and is_equal_approx(float(oc_after[5]), 12.0), "과충전: 충전 6·횟수 10 모두 소모 → 피해 ×%.2f, 흐트러짐 피해 %.0f" % [float(oc_after[4]), float(oc_after[5])])
+	_ok(is_equal_approx(float(oc_stun[0]), 5.0) and bool(oc_stun[1]) and int(oc_stun[2]) == -1 and not bool(oc_stun[3]) and oc_card_blocked, "과충전: 사용 후 5초간 행동 불가 (공격·회피·카드 막힘)")
+	# 남부 츠바이 협회 4과 파우스트 '치안 수호' (처음부터 거울 상점, 2성)
+	_ok(MirrorShop.catalog([]).has("id_fa_zwei") and MirrorShop.price_of("id_fa_zwei") == 650 and IdentityArt.pose_texture("id_fa_zwei", "strike") != null, "치안 수호: 처음부터 거울 상점 2성 650")
+	player.law_t = 0.0
+	var lw_spd0 := player.move_speed()
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	player.take_damage(40)
+	player.stagger = 0.0
+	player.stagger_t = 0.0
+	var lw_dmg0 := player.max_hp - player.hp
+	player.hp = player.max_hp
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_fa_zwei"
+	player.try_card(0)
+	var lw_t := player.law_t
+	var lw_spd := player.move_speed() / lw_spd0
+	player._invuln_t = 0.0
+	player.take_damage(40)
+	player.stagger = 0.0
+	player.stagger_t = 0.0
+	var lw_dmg := player.max_hp - player.hp
+	player.hp = player.max_hp
+	player.clear_status()
+	player.stagger = 0.0
+	player.stagger_t = 0.0
+	player.cards.light = 0.0
+	player._physics_process(1.0)
+	var lw_light := player.cards.light
+	player.law_t = 0.0
+	player.cards.light = 0.0
+	player._physics_process(1.0)
+	var lw_light0 := player.cards.light
+	player.hp = player.max_hp
+	_ok(is_equal_approx(lw_t, 10.0) and is_equal_approx(lw_spd, 1.3) and absi(lw_dmg - int(round(lw_dmg0 * 0.9))) <= 1 and is_equal_approx(lw_light, lw_light0 * 1.3), "치안 수호: 10초간 이동 속도 ×%.1f, 받는 피해 %d → %d, 빛 충전 %.2f → %.2f" % [lw_spd, lw_dmg0, lw_dmg, lw_light0, lw_light])
 	# 개화 E.G.O::동백 이상 '피를 머금은 향기' (스테이지 4 클리어 후 거울 상점, 3성)
 	_ok(not MirrorShop.catalog([]).has("id_ys_camellia") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_ys_camellia") and MirrorShop.price_of("id_ys_camellia") == 1300 and IdentityArt.pose_texture("id_ys_camellia", "strike") != null, "피를 머금은 향기: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
 	player.clear_status()
@@ -2942,7 +3007,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 29 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 29종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 30 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 30종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

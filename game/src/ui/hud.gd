@@ -958,6 +958,8 @@ func status_entries() -> Array:
 		out.append(["맞물림 %d/%d" % [player.interlock, Dante.INTERLOCK_AT], Color("#f0b040")])
 	if player.curse_tag > 0:
 		out.append(["저주 부적 %d" % player.curse_tag, Color("#f0a03a")])
+	if player.law_t > 0.0:
+		out.append(["치안 수호 (%.0f초)" % ceilf(player.law_t), Color("#f0d060")])
 	if player.hammer_guard_t > 0.0:
 		out.append(["받는 피해 -%d%% (%.0f초)" % [int(round(player.hammer_guard * 100.0)), ceilf(player.hammer_guard_t)], Color("#d8c8b8")])
 	for mk: String in player.marks:

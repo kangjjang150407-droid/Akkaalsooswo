@@ -52,6 +52,9 @@ var guard_t := 0.0           ## 이스마엘 방패 막기 남은 시간
 var guard_amount := 0.0
 var hammer_guard_t := 0.0     ## 이단 말살(N사 큰 망치 뫼르소): 받는 피해 감소 남은 시간
 var hammer_guard := 0.0
+var law_t := 0.0  ## 치안 수호(츠바이 4과 파우스트): 받는 피해 감소·이동·공격 속도·빛 충전 증가 남은 시간
+var law_guard := 0.0
+var law_speed := 0.0
 var _guard_drawn := false
 var last_lifesteal := 0
 ## 마지막으로 쓴 공격 기술 (나아가려 하는 이단 심문관이 모방한다): kind basic/card/ego, id, sinner, name, range, mult, t(ms)
@@ -235,6 +238,9 @@ func _physics_process(delta: float) -> void:
 	for k: String in ego_cd:
 		ego_cd[k] = maxf(0.0, float(ego_cd[k]) - delta)
 	cards.tick(delta)
+	if law_t > 0.0:  # 치안 수호: 빛 충전 +30%
+		law_t = maxf(0.0, law_t - delta)
+		cards.light = minf(Cards.LIGHT_MAX, cards.light + Cards.LIGHT_REGEN * delta * law_speed)
 	chain_t = maxf(0.0, chain_t - delta)
 	sack_t = maxf(0.0, sack_t - delta)
 	rio_t = maxf(0.0, rio_t - delta)
@@ -452,7 +458,7 @@ func try_attack() -> int:
 		_attack_cd = ATTACK_COOLDOWN
 		npc.interact()
 		return 0
-	_attack_cd = ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult")) / screw_mult("attack_speed_up")
+	_attack_cd = ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult")) / screw_mult("attack_speed_up") / (1.0 + law_speed if law_t > 0.0 else 1.0)
 	if status.has("bleed"):  # 출혈: 움직여 공격하면 상처가 벌어진다
 		_trigger_status("bleed")
 		if not alive:
@@ -633,6 +639,12 @@ func try_card(i: int) -> int:
 	_oc_count = 0
 	_oc_pot = 0
 	last_tea_poise = 0
+	if d.has("law_buff"):  # 치안 수호: 사용 시 10초간 받는 피해 -10%, 이동·공격 속도(기본 공격·빛 충전) +30% (다시 쓰면 10초 새로)
+		var lb: Array = d["law_buff"]
+		law_guard = float(lb[0])
+		law_speed = float(lb[1])
+		law_t = float(lb[2])
+		DamageNumber.spawn(fx, global_position + Vector2(0, -60), "받는 피해 -%d%% · 속도 +%d%%" % [int(round(law_guard * 100.0)), int(round(law_speed * 100.0))], Color("#f0d060"))
 	if d.has("overcharge_all"):  # 과충전(W사 파우스트): 충전·충전 횟수를 모두 소모
 		_oc_count = charge_c
 		_oc_pot = charge_p
@@ -788,6 +800,7 @@ func try_card(i: int) -> int:
 		add_charge_p(int(d["hit_charge"]))
 	if d.has("overcharge_all"):  # 과충전(W사 파우스트): 사용 후 5초간 행동 불가
 		overheat_t = float(d["overcharge_all"][2])
+		OverheatSparksVfx.attach(self, overheat_t)
 		DamageNumber.spawn(fx, global_position + Vector2(0, -62), "과열! 행동 불가", Color("#7ad8ff"))
 	if hits > 0 and d.has("self_guard"):  # 이단 말살: 적중하면 받는 피해 감소 (다시 맞히면 시간 갱신)
 		hammer_guard = float(d["self_guard"][0])
@@ -971,6 +984,10 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			YiSangRiftVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]), charge_bonus)
 		"id_fa_seven":  # 프로파일링: 녹색 잔상 → 주황 불티 찌르기 → 청록 엇갈림 베기·분석 고리 → 세로 청록 고리 → 각진 청록 수정 베기·주황 가로선·돌 조각 → 검은 번짐 속 청록 꿰뚫기 → 마지막 각진 베기 (FaustProfilingVfx)
 			FaustProfilingVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_fa_zwei":  # 치안 수호: 붉은 잔상 → 몸을 휘감는 노랑·파랑 호·흙먼지 → 노란 겹줄기 돌진 → 주황 불티 → 큰 노란 초승달·주황 가로선 → 파랑·노랑 사선 베기·돌 조각 (FaustLawVfx)
+			FaustLawVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_fa_w":  # 과충전: 검푸른 잔상 → 파란 줄기·주황 폭발 → 보라·파랑 베기 → 주황 폭발·돌 조각 → 파랑·빨강 X자 → 세로 분홍 광선·청록 고리 → 바닥에서 솟는 큰 파란 번개, 과열 동안 몸 전류 (FaustOverchargeVfx, OverheatSparksVfx)
+			FaustOverchargeVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]), _oc_count + _oc_pot)
 		"id_me_rose":  # 마무리 가속: 흙먼지 돌진 → 분홍 초승달·흰 빛기둥 → 보라 가시 폭발 → 주황 별 폭발 → 분홍 가시 고리 (MeursaultRunupVfx)
 			MeursaultRunupVfx.spawn(fx, origin + Vector2(0, -2) + facing * 6.0, facing)
 		"id_fa_lobotomy":  # 기회 노리기: 보라 잔상 → 주황 타격 → 붉은 번짐 → 분홍빛 초승달 (FaustChanceVfx)
@@ -1714,6 +1731,8 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * relic_taken_mult() * (1.0 - guard_amount if guard_t > 0.0 else 1.0)) * screw_mult("taken_up")))
 	if sun_guard_t > 0.0:  # 여우비: 받는 피해 -30%
 		amount = maxi(1, int(round(amount * (1.0 - sun_guard))))
+	if law_t > 0.0:  # 치안 수호: 받는 피해 -10%
+		amount = maxi(1, int(round(amount * (1.0 - law_guard))))
 	if hammer_guard_t > 0.0:  # 이단 말살: 받는 피해 -5%
 		amount = maxi(1, int(round(amount * (1.0 - hammer_guard))))
 	if stagger_t > 0.0:
@@ -1841,6 +1860,7 @@ func recover_stagger(v: float) -> void:
 func begin_fight() -> void:
 	chain_t = 0.0
 	rio_t = 0.0
+	law_t = 0.0
 	sack_t = 0.0
 	screw_t = 0.0
 	sun_tremor_t = 0.0
@@ -2060,7 +2080,7 @@ func poise_roll(at: Vector2, roll: float = -1.0) -> float:
 ## 화상을 거는 카드: 4번째 성냥불(로쟈) 사용 뒤 +20%, 대상에게 걸린 '화상 카드로 받는 피해 +30%'
 ## 지금 이동 속도 / 공격 대기 시간 (깨진 안경 비교용)
 func move_speed() -> float:
-	return SPEED * (1.0 + Gifts.total(gifts, "speed_mult")) * screw_mult("speed_up") * (1.0 - slow_amt)
+	return SPEED * (1.0 + Gifts.total(gifts, "speed_mult")) * screw_mult("speed_up") * (1.0 - slow_amt) * (1.0 + law_speed if law_t > 0.0 else 1.0)
 
 
 func attack_cycle() -> float:
