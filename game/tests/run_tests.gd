@@ -22,11 +22,19 @@ func _ok(cond: bool, name: String) -> void:
 		printerr("  FAIL  ", name)
 
 
-## 카드 판정을 한 적에게만: 나머지 적은 잠시 "enemies" 그룹에서 뺀다 (돌아다니던 적이 범위에 들어와 결과가 흔들리는 것 방지).
-func _solo(keep: Node) -> Array:
+## 카드 판정을 테스트가 세운 적에게만: 나머지 적은 잠시 "enemies" 그룹에서 뺀다
+## (스테이지를 돌아다니던 적이 범위에 들어와 같이 맞으면 적중 수·상태·흐트러짐 값이 흔들린다).
+func _card(player: Dante, slot: int, keep: Array) -> int:
+	var others := _solo(keep)
+	var r := player.try_card(slot)
+	_unsolo(others)
+	return r
+
+
+func _solo(keep: Array) -> Array:
 	var out: Array = []
 	for n: Node in get_nodes_in_group("enemies"):
-		if n != keep:
+		if not keep.has(n):
 			n.remove_from_group("enemies")
 			out.append(n)
 	return out
@@ -684,8 +692,9 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	hud.close_menu()
 	main.dungeon.choices = ["shop", "combat"]
 	main.show_dungeon_map()
+	_ok(hud._menu is DungeonScreen and (hud._menu as DungeonScreen).kind == "map" and int((hud._menu as DungeonScreen).extra["step"]) == main.dungeon.step, "갈림길: 따로 된 던전 화면 (작은 창 아님)")
 	hud.choose_menu_text("상점")
-	_ok(hud.menu_title() == "상점", "상점 방")
+	_ok(hud.menu_title() == "상점" and hud._menu is DungeonScreen and (hud._menu as DungeonScreen).kind == "shop", "상점 방 (던전 화면)")
 	hud.choose_menu_text("기프트")
 	_ok(player.gifts.size() == 1, "상점에서 E.G.O 기프트 구매 (%s)" % Gifts.name_of(player.gifts[0]))
 	hud.choose_menu_text("나간다")
@@ -1185,13 +1194,13 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.cards.hand[0] = "id_ro_rose"
 	player.last_stagger_extra = 0
 	var rhp := rt.hp
-	var rhits := player.try_card(0)
+	var rhits := _card(player, 0, [rt])
 	_ok(rhits >= 1 and player.charge_c == 6 and rt.hp < rhp and player.last_tremor_burst >= 1, "한탕 해볼까: 사용 시 충전 +6, 적중 시 진동 6 → 진동 폭발 (맞힘 %d, 충전 %d, 폭발 %d, 추가 %d)" % [rhits, player.charge_c, player.last_tremor_burst, player.last_stagger_extra])
 	_ok(player.summon_stay > 1.0, "공격이 끝날 때까지 인격 잔상이 남음 (%.2f초)" % player.summon_stay)
 	rt.state = Enemy.State.STAGGER
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_ro_rose"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	_ok(player.last_stagger_extra > 0, "한탕 해볼까: 흐트러진 대상에게 피해의 25%% 추가 피해 (%d)" % player.last_stagger_extra)
 	rt.state = Enemy.State.CHASE
 	player.charge_c = 18
@@ -1212,7 +1221,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_me_rose"
 	player.last_tremor_burst = 0
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var mr_st := rt.last_tremor_stagger
 	_ok(player.last_tremor_burst == 1 and rt.status_count("tremor") == 1 and player.charge_c == 0 and player.last_charge_used == 6 and (not keep_boss or is_equal_approx(mr_st, 4 * 2.0 * 1.3)), "마무리 가속: 적중 시 진동 폭발, 진동 횟수 6 → 3 감소·맞을 때 1 → %d, 충전 6 전부 소모 → 흐트러짐 +30%% (%.1f)" % [rt.status_count("tremor"), mr_st])
 	rt.status.clear()
@@ -1223,7 +1232,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.charge_c = 20
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_me_rose"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	_ok(not keep_boss or is_equal_approx(rt.last_tremor_stagger, 4 * 2.0 * 1.5), "마무리 가속: 충전 보너스는 최대 +50%% (%.1f)" % rt.last_tremor_stagger)
 	rt.status.clear()
 	rt.stagger = 0.0
@@ -1237,14 +1246,14 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.charge_c = 12
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_dq_w"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var w_m_paid := player.identity_mult(w_d, rt, rt.get_parent())
 	var w_left := player.charge_c
 	player.charge_c = 4
 	var w_hp0 := player.hp
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_dq_w"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var w_unpaid := not player.charge_paid and player.charge_c == 4 and player.hp == w_hp0 and is_equal_approx(player.identity_mult(w_d, rt, rt.get_parent()), 1.0)
 	_ok(w_left == 2 and is_equal_approx(w_m_paid, 1.4) and w_unpaid, "공간 절단: 충전 10 소모하면 피해 +40%% (12→%d, ×%.1f), 모자라고 과충전 없으면 발동 안 함" % [w_left, w_m_paid])
 	player.inventory.deck["id_dq_w"] = 1
@@ -1252,12 +1261,12 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var w_cost := ceili(player.max_hp * 0.2)
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_dq_w"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	_ok(player.charge_paid and player.charge_c == 4 and player.last_overcharge_hp == w_cost and player.hp == player.max_hp - w_cost, "과충전: 충전이 모자라면 최대 체력의 20%% (%d) 대신 소모해 발동" % w_cost)
 	player.hp = w_cost
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_dq_w"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	_ok(not player.charge_paid and player.hp == w_cost, "과충전: 체력이 모자라면 (쓰러지지 않게) 발동 안 함")
 	player.hp = player.max_hp
 	player.charge_c = 0
@@ -1267,7 +1276,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + player.facing * 30.0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_dq_w"
-	var w_hits := player.try_card(0)
+	var w_hits := _card(player, 0, [rt])
 	_ok(w_hits >= 1 and rt.status.has("rupture"), "공간 절단: 적중 시 파열 부여")
 	rt.status.clear()
 	rt.global_position = player.global_position + Vector2(600, 600)
@@ -1432,7 +1441,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_dq_mittel"
 	rt._maggot_frame = -1
-	var cp_hits := player.try_card(0)
+	var cp_hits := _card(player, 0, [rt])
 	var cp_bleed := rt.status_potency("bleed")
 	var cp_nail := rt.nail
 	cp_inv.remove("completeness", 1)
@@ -1522,7 +1531,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.charge_c = 0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_dq_w"
-	var gl_hits := player.try_card(0)
+	var gl_hits := _card(player, 0, [rt])
 	var gl_rup := rt.status_potency("rupture")
 	var gl_cnt := int(rt.status["rupture"]["count"]) if rt.status.has("rupture") else 0
 	var gl_target_ok := player.last_letter == rt
@@ -1549,7 +1558,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + Vector2(600, 600)
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_dq_south"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	_ok(player.poise_p == 8 and player.poise_c == 1 and is_equal_approx(m0, 1.0) and is_equal_approx(m1, 2.0) and is_equal_approx(m2, 3.0), "과호흡: 사용 시 호흡 8 (지금 %d), 호흡 10당 피해 +100%% (0→×%.1f, 12→×%.1f, 20→×%.1f)" % [player.poise_p, m0, m1, m2])
 	player.poise_p = 0
 	player.poise_c = 0
@@ -1570,7 +1579,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + player.facing * 30.0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_is_lccb"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var is_rup := rt.status_potency("rupture")
 	var is_tre := rt.status_potency("tremor")
 	rt.status.clear()
@@ -1586,7 +1595,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + player.facing * 24.0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_ro_lccb"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var rl_w := rt.sun_weaken
 	var rl_t := rt.sun_weaken_t
 	rt.sun_weaken = 0.0
@@ -1604,7 +1613,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + player.facing * 30.0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_is_slosh"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var sl_slow := [player.slow_amt, player.slow_t]
 	var sl_rup := rt.status_potency("rupture")
 	var sl_burst := player.last_tremor_burst
@@ -1623,7 +1632,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.charge_p = 12
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_is_reindeer"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var rd_enemy := [player.whip_self, player.charge_p, rt.status_potency("sinking"), rt.hp < 9999]
 	rt.status.clear()
 	rt.hp = 9999
@@ -1633,7 +1642,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.charge_p = 9
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_is_reindeer"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var rd_self := [player.whip_self, player.charge_p, player.last_whip_self_dmg, player.status.has("sinking"), rt.hp == 9999, player.stagger > 0.0 or player.stagger_t > 0.0]
 	player.clear_status()
 	player.hp = player.max_hp
@@ -1672,7 +1681,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var br_hp0 := player.hp
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_is_south"
-	var br_hits := player.try_card(0)
+	var br_hits := _card(player, 0, [rt])
 	var br_heal := player.last_breath_heal
 	var br_hp1 := player.hp
 	player.poise_p = 40
@@ -1680,7 +1689,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_is_south"
 	rt.global_position = player.global_position + player.facing * 36.0
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var br_heal_full := player.last_breath_heal
 	player.clear_status()
 	player.hp = player.max_hp
@@ -1706,7 +1715,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + player.facing * 30.0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_is_rio"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var rio_burn := rt.status_potency("burn")
 	var rio_no_buff := player.rio_t == 0.0
 	rt.status.clear()
@@ -1716,7 +1725,8 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.stagger = rt.max_hp * Enemy.STAGGER_RATIO - 1.0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_is_rio"
-	player.try_card(0)
+	var rio_pre := "적 상태 %d, 단테 행동 불가 %s, 손패 %s" % [rt.state, str(player.is_frozen()), str(player.cards.can_play(0))]
+	var rio_r := _card(player, 0, [rt])
 	var rio_stag := rt.is_staggered()
 	var rio_buff := [player.rio_t, player.attack_mult() / rio_atk0]
 	rt.def = rio_def_save
@@ -1727,7 +1737,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + Vector2(600, 600)
 	player.rio_t = 0.0
 	_ok(is_equal_approx(rio_m5, 1.0) and is_equal_approx(rio_m6, 1.5) and rio_burn >= 3 and rio_no_buff, "이문정주: 화상 6·횟수 6 이상이면 피해 ×%.1f (횟수 5면 ×%.1f), 적중 시 화상 %d, 안 죽으면 강화 없음" % [rio_m6, rio_m5, rio_burn])
-	_ok(rio_stag and is_equal_approx(float(rio_buff[0]), 10.0) and is_equal_approx(float(rio_buff[1]), 1.1), "이문정주: 이 공격으로 대상이 흐트러지면 10초간 피해 ×%.2f (%.1f초)" % [float(rio_buff[1]), float(rio_buff[0])])
+	_ok(rio_stag and is_equal_approx(float(rio_buff[0]), 10.0) and is_equal_approx(float(rio_buff[1]), 1.1), "이문정주: 이 공격으로 대상이 흐트러지면 10초간 피해 ×%.2f (%.1f초)%s" % [float(rio_buff[1]), float(rio_buff[0]), "" if rio_stag and float(rio_buff[0]) > 0.0 else " [실패 진단: 적중 %d, 흐트러짐 %s, 쓰기 전 %s]" % [rio_r, str(rio_stag), rio_pre]])
 	# 남부 세븐 협회 6과 이상 '뮬리네' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_ys_seven") and MirrorShop.price_of("id_ys_seven") == 650 and IdentityArt.pose_texture("id_ys_seven", "strike") != null, "뮬리네: 처음부터 거울 상점 2성 650")
 	rt.status.clear()
@@ -1739,7 +1749,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + player.facing * 30.0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_ys_seven"
-	var sv_hits := player.try_card(0)
+	var sv_hits := _card(player, 0, [rt])
 	var sv_rup := rt.status_potency("rupture")
 	var sv_t := rt.seven_vuln_t
 	var sv_ratio := rt.damage_taken_mult() / sv_m0
@@ -1764,18 +1774,18 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.charge_p = 0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_ys_w"
-	var yw_hits := player.try_card(0)
+	var yw_hits := _card(player, 0, [rt])
 	var yw_15 := [player.charge_bonus, player.charge_c, player.identity_mult(yw_d, rt, rt.get_parent()), player.charge_p]
 	var yw_first := [rt.rift, rt.status_potency("rupture")]
 	player.charge_c = 12
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_ys_w"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var yw_10 := [player.charge_bonus, player.charge_c]
 	player.charge_c = 5
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_ys_w"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var yw_0 := [player.charge_bonus, player.charge_c]
 	_ok(yw_hits >= 1 and is_equal_approx(float(yw_15[0]), 0.5) and int(yw_15[1]) == 2 and int(yw_15[3]) == 3 and is_equal_approx(float(yw_15[2]), 1.5) and is_equal_approx(float(yw_10[0]), 0.25) and int(yw_10[1]) == 2 and is_equal_approx(float(yw_0[0]), 0.0) and int(yw_0[1]) == 5, "차원의 틈: 충전 횟수 17 → 15 소모 피해 ×%.2f (%d 남음, 적중 시 충전(위력) +3 = %d), 12 → 10 소모 +%d%%, 5면 소모 없음" % [float(yw_15[2]), int(yw_15[1]), int(yw_15[3]), int(float(yw_10[0]) * 100.0)])
 	_ok(int(yw_first[0]) == 2 and int(yw_first[1]) >= 2, "차원의 틈: 적중 시 차원 균열 %d, 파열 %d" % [int(yw_first[0]), int(yw_first[1])])
@@ -1811,7 +1821,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.charge_c = 0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_ys_w"
-	player.try_card(0)
+	_card(player, 0, [yw_dummy])
 	var yw_kill_field := player.field_c
 	player._field_clear()
 	player.charge_c = 0
@@ -1845,7 +1855,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.poise_c = 0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_fa_seven"
-	var pf_hits := player.try_card(0)
+	var pf_hits := _card(player, 0, [rt])
 	var pf_rup := rt.status_potency("rupture")
 	var pf_poise := [player.last_tea_poise, player.poise_c, player.poise_p]
 	rt.status.clear()
@@ -1865,7 +1875,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + player.facing * 30.0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_hl_kcorp"
-	var kc_hits := player.try_card(0)
+	var kc_hits := _card(player, 0, [rt])
 	var kc_rup := rt.status_potency("rupture")
 	var kc_amp := player.k_amp
 	rt.status.clear()
@@ -1890,7 +1900,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.k_amp = 3
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_hl_kcorp"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var ka_dead := not player.alive and player.hp == 0
 	player.revive()
 	player.clear_status()
@@ -1926,7 +1936,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var cb_dmg0 := rt.damage_mult()
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_hl_kurokumo"
-	var cb_hits := player.try_card(0)
+	var cb_hits := _card(player, 0, [rt])
 	var cb_bleed := rt.status_potency("bleed")
 	var cb_para := rt.status_potency("paralysis")
 	_ok(cb_hits >= 1 and cb_bleed >= 3 and cb_para == 5, "구름 파열: 적중 시 출혈 %d, 마비 %d" % [cb_bleed, cb_para])
@@ -1965,17 +1975,15 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.set_sp(0)
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_hl_liu"
-	var bf_solo := _solo(rt)  # 근처를 돌아다니던 다른 적이 같이 맞으면 홍염권 흐트러짐 값이 그 적 것으로 덮인다
-	var bf_hits := player.try_card(0)
+	var bf_hits := _card(player, 0, [rt])
 	var bf_burn := [rt.status_potency("burn"), rt.status_count("burn")]
 	var bf_first := player.last_blaze_stagger
 	var bf_sp := player.sp
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_hl_liu"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var bf_second := player.last_blaze_stagger
 	var bf_stg := rt.last_added_stagger
-	_unsolo(bf_solo)
 	rt.def = bf_def_save
 	rt.stagger = 0.0
 	rt.status.clear()
@@ -2008,14 +2016,14 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.set_sp(0)
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_hl_dieci"
-	var dk_hits := player.try_card(0)
+	var dk_hits := _card(player, 0, [rt])
 	var dk_cnt := rt.status_count("sinking")
 	var dk_sp_alive := player.last_dieci_sp
 	rt.status.clear()
 	rt.apply_status("sinking", 3, 5)  # 3번 맞으며 횟수 3 소모 → 2 + 6 = 8
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_hl_dieci"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var dk_cnt2 := [rt.status_potency("sinking"), rt.status_count("sinking")]
 	var dk_dummy := Enemy.create(rt.key)
 	rt.get_parent().add_child(dk_dummy)
@@ -2025,7 +2033,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.set_sp(0)
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_hl_dieci"
-	player.try_card(0)
+	_card(player, 0, [dk_dummy])
 	var dk_kill := [player.last_dieci_sp, player.sp, dk_dummy.is_alive()]
 	if is_instance_valid(dk_dummy):
 		dk_dummy.queue_free()
@@ -2045,7 +2053,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.charge_c = 13
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_hl_w"
-	var hw_hits := player.try_card(0)
+	var hw_hits := _card(player, 0, [rt])
 	var hw_field := player.field_c
 	var hw_got := player.last_field_deploy
 	var hw_charge := player.charge_c
@@ -2055,7 +2063,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.charge_c = 9
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_hl_w"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var hw_low := [player.charge_c, player.field_c]
 	player.charge_c = 0
 	player.field_c = 0
@@ -2081,7 +2089,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.overheat_t = 0.0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_fa_w"
-	var oc_hits := player.try_card(0)
+	var oc_hits := _card(player, 0, [rt])
 	var oc_after := [player.charge_c, player.charge_p, int(player.last_overcharge_used[0]), int(player.last_overcharge_used[1]), player.identity_mult(oc_d, rt, rt.get_parent()), rt.last_added_stagger]
 	var oc_stun := [player.overheat_t, player.is_frozen(), player.try_attack(), player.try_dodge()]
 	player.cards.light = 5.0
@@ -2109,7 +2117,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.hp = player.max_hp
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_fa_zwei"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	var lw_t := player.law_t
 	var lw_spd := player.move_speed() / lw_spd0
 	player._invuln_t = 0.0
@@ -2215,14 +2223,14 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + player.facing * 30.0
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_ys_camellia"
-	var chits := player.try_card(0)
+	var chits := _card(player, 0, [rt])
 	_ok(chits >= 1 and player.status_count("tremor") == 6 and rt.status_potency("sinking") == 3 and player.last_deluge == -1, "피를 머금은 향기: 사용 시 진동 횟수 +6, 적중 시 침잠 3 (정신력이 높으면 쇄도 없음)")
 	rt.apply_status("sinking", 4, 2)
 	rt.sp = -45
 	var chp := rt.hp
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_ys_camellia"
-	player.try_card(0)
+	_card(player, 0, [rt])
 	_ok(player.last_deluge > 0 and not rt.status.has("sinking") and rt.hp < chp and player.status_count("tremor") >= 10, "피를 머금은 향기: 침잠 6 이상·정신력 -45 이하 → 침잠쇄도 (공격 피해 %d), 진동 횟수 %d" % [player.last_deluge, player.status_count("tremor")])
 	var dz := Enemy.create("backstreet_rat", 3)
 	rt.get_parent().add_child(dz)
@@ -2255,12 +2263,12 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	side.global_position = player.global_position + player.facing * 30.0 + Vector2(0, 8)
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_ys_camellia"
-	player.try_card(0)
+	_card(player, 0, [rt, side])
 	var sp_on := player.last_spicy
 	side.global_position = player.global_position + Vector2(600, -600)
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_ys_camellia"
-	player.try_card(0)
+	_card(player, 0, [rt, side])
 	_ok(sp_on and not player.last_spicy and player.tremor_skill_uses == 5, "알싸한 꽃향기: 진동 스킬 4번째부터 2명 이상 맞히면 +30%%, 1명이면 없음")
 	player.inventory.deck.erase("id_ys_camellia")
 	player.tremor_skill_uses = 0
@@ -2535,7 +2543,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var en: Enemy = get_nodes_in_group("enemies")[0]
 	en.global_position = player.global_position + player.facing * 30.0
 	var hp0 := en.hp
-	var hits := player.try_card(0)
+	var hits := _card(player, 0, [en])
 	_ok(hits == 1 and en.hp < hp0 and is_equal_approx(h.light, 2.0) and h.hand[0] == "", "대태도 일섬: 앞의 적 명중, 빛 -3, 칸 비움")
 	_ok(h.discard.has("ry_slash"), "쓴 카드는 버린 더미로")
 	await _frames(1)
@@ -2544,7 +2552,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(h.hand[0] != "", "잠시 뒤 다음 카드로 채움")
 	h.hand[1] = "is_guard"
 	h.light = 5.0
-	player.try_card(1)
+	_card(player, 1, [en])
 	var hp_before := player.hp
 	player._invuln_t = 0.0
 	player.take_damage(20, Vector2.RIGHT)
@@ -2557,7 +2565,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 			en = e
 	en.global_position = player.global_position - player.facing * 30.0
 	var hp1 := en.hp
-	var r2 := player.try_card(2)
+	var r2 := _card(player, 2, [en])
 	_ok(r2 >= 1 and en.hp < hp1, "언월도 회전베기: 뒤쪽 적도 맞힘 (%d명)" % r2)
 	h.draw_pile.clear()
 	var disc := h.discard.size()
@@ -3568,7 +3576,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.hp = 50
 	h.hand[0] = "id_gr_gcorp"
 	h.light = 5.0
-	_ok(player.try_card(0) == 1 and en.status_potency("rupture") == 1 and player.hp > 50, "내장 파기: 파열 1 + 피해의 10%% 회복 (체력 50 → %d)" % player.hp)
+	_ok(_card(player, 0, [en]) == 1 and en.status_potency("rupture") == 1 and player.hp > 50, "내장 파기: 파열 1 + 피해의 10%% 회복 (체력 50 → %d)" % player.hp)
 	_ok(player.identity_mult(Cards.get_def("id_gr_gcorp"), en, main) > 1.29, "내장 파기: 대상에게 파열이 있으면 피해 +30%")
 	var hp1 := en.hp
 	en.take_hit(1, Vector2.ZERO)
@@ -3581,7 +3589,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(not player.unhurt and is_equal_approx(player.identity_mult(Cards.get_def("id_fa_lobotomy"), en, main), 1.0), "한 번 맞으면 보너스 없음")
 	h.hand[0] = "id_fa_lobotomy"
 	h.light = 5.0
-	player.try_card(0)
+	_card(player, 0, [en])
 	_ok(en.status_potency("rupture") == 5, "기회 노리기: 파열 5")
 	# 홍루: 출혈 1, 정신력 10당 +10%
 	player.set_sp(30)
@@ -3593,7 +3601,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.set_sp(0)
 	h.hand[0] = "id_hl_kkk"
 	h.light = 5.0
-	player.try_card(0)
+	_card(player, 0, [en])
 	_ok(en.status_potency("bleed") >= 1, "난도질: 출혈 부여")
 	var hp2 := en.hp
 	en._release_attack(player, true, Vector2.ZERO, 999.0)
@@ -3602,7 +3610,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var dm0 := en.damage_mult()
 	h.hand[0] = "id_ou_gcorp"
 	h.light = 5.0
-	player.try_card(0)
+	_card(player, 0, [en])
 	_ok(is_equal_approx(en.weaken, 0.1) and en.damage_mult() < dm0, "기합: 대상이 주는 피해 -10%")
 	# 싱클레어: 크리티컬 확률, 흐트러짐 회복
 	en.sp = 0
@@ -3625,7 +3633,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.stagger = 40.0
 	h.hand[0] = "id_si_mariachi"
 	h.light = 5.0
-	player.try_card(0)
+	_card(player, 0, [en])
 	_ok(player.stagger < 40.0, "피냐타 파티: 피해의 50%%만큼 흐트러짐 회복 (40 → %.1f)" % player.stagger)
 	en.status.clear()
 	en.global_position = player.global_position + player.facing * 30.0
@@ -3633,7 +3641,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	h.hand[0] = "id_si_grip"
 	h.light = 5.0
 	var ghp := en.hp
-	var gn := player.try_card(0)
+	var gn := _card(player, 0, [en])
 	var g_ok := gn >= 1 and player.sp == 5 and en.hp < ghp and int(en.status.get("burn", {}).get("potency", 0)) == 3 and int(en.status.get("bleed", {}).get("potency", 0)) == 3
 	_ok(g_ok, "자멸적 정화: 정신력 -15 (20 → %d), 적중 시 화상 3·출혈 3" % player.sp)
 	en.status.clear()
@@ -3646,7 +3654,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(is_equal_approx(player.identity_mult(alt, en, main), 2.1), "처단 장착 자멸적 정화: 정신력 0 이상 → 피해량 +110%%")
 	h.hand[0] = "id_si_grip"
 	h.light = 5.0
-	player.try_card(0)
+	_card(player, 0, [en])
 	_ok(player.sp == 5, "처단 장착 자멸적 정화: 쓰면 정신력 +5 (0 → %d)" % player.sp)
 	var fd := Cards.get_def("id_fa_grip")
 	en.status.clear()
@@ -3661,7 +3669,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	en.global_position = player.global_position + player.facing * 40.0
 	h.hand[0] = "id_fa_grip"
 	h.light = 5.0
-	var fn := player.try_card(0)
+	var fn := _card(player, 0, [en])
 	_ok(fn == 1 and int(en.status.get("bleed", {}).get("potency", 0)) == 8, "처단: 적중마다 출혈 4 (2타 → 출혈 %d)" % int(en.status.get("bleed", {}).get("potency", 0)))
 	_ok(en.nail == 1, "처단: 적중 시 못 1 자동 부여 (%d)" % en.nail)
 	en.status.clear()
@@ -3683,14 +3691,14 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	en.global_position = player.global_position + player.facing * 30.0
 	h.hand[0] = "id_dq_mittel"
 	h.light = 5.0
-	var dqn := player.try_card(0)
+	var dqn := _card(player, 0, [en])
 	_ok(dqn == 1 and en.status_potency("bleed") == 3 and en.status_potency("tremor") == 3 and en.nail == 2 and Cards.sinner_of("id_dq_mittel") == "N사 중간망치 돈키호테", "광적인 심판: 출혈 3·진동 3·못 2 (못 %d)" % en.nail)
 	en.status.clear()
 	en.nail = 0
 	en.global_position = player.global_position + player.facing * 30.0
 	h.hand[0] = "id_me_gross"
 	h.light = 5.0
-	var men := player.try_card(0)
+	var men := _card(player, 0, [en])
 	var mg_ok := men >= 1 and en.nail == 3 and is_equal_approx(player.hammer_guard, 0.05) and is_equal_approx(player.hammer_guard_t, 4.0)
 	player.hp = player.max_hp
 	player._invuln_t = 0.0
@@ -3713,9 +3721,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	en.global_position = player.global_position + player.facing * 24.0
 	h.hand[0] = "id_hc_klein"
 	h.light = 5.0
-	var hc_solo := _solo(en)  # 다른 적이 같이 맞으면 적중 수가 2가 된다
-	var hcn := player.try_card(0)
-	_unsolo(hc_solo)
+	var hcn := _card(player, 0, [en])
 	_ok(hcn == 1 and en.status_potency("bleed") == 2 and en.nail == 1 and int(Cards.get_def("id_hc_klein")["cost"]) == 1, "미약한 단죄: 출혈 2·못 1")
 	# 철의 단죄: 덱의 N사 광신도(못을 부여하는 카드) 1장당 +5%, 출혈 3·못 2
 	var rd := Cards.get_def("id_ro_mittel")
@@ -3729,9 +3735,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	en.global_position = player.global_position + player.facing * 30.0
 	h.hand[0] = "id_ro_mittel"
 	h.light = 5.0
-	var ron_solo := _solo(en)
-	var ron := player.try_card(0)
-	_unsolo(ron_solo)
+	var ron := _card(player, 0, [en])
 	_ok(is_equal_approx(rm, 1.2) and zc == 6 and ron == 1 and en.status_potency("bleed") == 3 and en.nail == 2, "철의 단죄: 광신도 4장 → +20%% (%.2f), 못을 부여하는 카드 6종 모두 광신도, 출혈 3·못 2" % rm)
 	var n_art := ["id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"].all(func(k: String) -> bool: return IdentityArt.pose_texture(k, "strike") != null and IdentityArt.skill_frames(k).get_frame_count("strike") == 8)
 	_ok(n_art and IdentityArt.canvas_size("id_me_gross") == Vector2i(88, 48), "N사 인격 4종: 그림·스킬 동작 8프레임 (뫼르소 거대한 못은 넓은 캔버스)")
@@ -3743,14 +3747,14 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	en.global_position = player.global_position + player.facing * 30.0
 	h.hand[0] = "id_hc_sunshower"
 	h.light = 5.0
-	var ssn := player.try_card(0)
+	var ssn := _card(player, 0, [en])
 	var sdm1 := en.damage_mult()
 	_ok(ssn >= 1 and player.status_potency("sinking") == 6 and player.status_count("sinking") == 3 and is_equal_approx(sdm1, sdm0 * 0.9) and en.sun_weaken_t > 2.9,
 		"퍼져라!: 자신 침잠 6·횟수 3, 맞은 적 주는 피해 x%.2f (3초)" % (sdm1 / sdm0))
 	h.hand[0] = "id_hc_sunshower"
 	h.light = 5.0
 	en.global_position = player.global_position + player.facing * 30.0
-	player.try_card(0)
+	_card(player, 0, [en])
 	_ok(is_equal_approx(en.damage_mult(), sdm0 * 0.9) and player.status_count("sinking") == 6, "퍼져라!: 피해량 감소는 겹치지 않고 갱신, 침잠 횟수는 쌓임")
 	en.sun_weaken_t = 0.01
 	await _frames(3)

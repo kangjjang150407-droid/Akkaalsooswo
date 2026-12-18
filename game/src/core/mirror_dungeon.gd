@@ -13,6 +13,11 @@ const ROOM_NAMES := {
 	"combat": "전투", "elite": "정예", "event": "이상한 기척", "shop": "상점",
 	"rest": "휴식", "treasure": "보물", "boss": "보스",
 }
+## 갈림길 카드 설명 (게임 오리지널)
+const ROOM_DESC := {
+	"combat": "적 무리와 싸운다", "elite": "강한 적 · 이기면 E.G.O 기프트", "event": "무슨 일이 일어날지 모른다",
+	"shop": "광기로 기프트·수리", "rest": "체력 회복 또는 무료 수리", "treasure": "광기를 줍는다", "boss": "층의 주인 · 이기면 카드 보상",
+}
 ## 갈림길에 나올 방 가중치
 const ROOM_WEIGHTS := {"combat": 40, "elite": 12, "event": 14, "shop": 10, "rest": 10, "treasure": 14}
 

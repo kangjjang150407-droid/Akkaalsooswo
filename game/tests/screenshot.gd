@@ -124,6 +124,22 @@ func _run() -> void:
 		main.dungeon.path = ["combat", "shop"]
 		main.dungeon.step = 2
 		main.show_dungeon_map()
+	if mode == "dungeon_shop":
+		main.start_dungeon(11)
+		player.inventory.add("ahn", 500)
+		main.dungeon.choices = ["shop"]
+		main._enter_room("shop")
+	if mode == "dungeon_gift":
+		main.start_dungeon(11)
+		player.gifts.append("sharp_spring")
+		main._offer_gifts("정예를 쓰러뜨렸다.")
+	if mode == "dungeon_card":
+		main.start_dungeon(11)
+		main._offer_card("층 보스를 쓰러뜨렸다.")
+	if mode == "dungeon_event":
+		main.start_dungeon(11)
+		main.dungeon.choices = ["event"]
+		main._enter_room("event")
 	if mode == "stagger":  # 정예 방에서 보스가 흐트러진 장면
 		main.start_dungeon(11)
 		main.dungeon.choices = ["elite"]

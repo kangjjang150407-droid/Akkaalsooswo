@@ -750,6 +750,21 @@ func show_menu(title: String, body: String, options: Array) -> void:
 		btn.pressed.connect(choose_menu.bind(i))
 		holder.add_child(btn)
 	_menu.set_meta("body", body)
+	_menu.set_meta("title", title)
+	get_tree().paused = true
+
+
+## 거울 던전 전용 화면 (사용자 요청: 따로 된 화면). show_menu 와 같은 선택 함수(choose_menu 등)로 고른다.
+## options: [글, Callable, 켜짐?, 설명?, 아이콘?, 작게?]
+func show_screen(kind: String, title: String, body: String, options: Array, extra: Dictionary = {}) -> void:
+	close_menu()
+	close_dialog()
+	_release_all_touches()
+	var scr := DungeonScreen.new()
+	scr.setup(kind, title, body, options, extra, choose_menu)
+	_menu = scr
+	_menu_options = options
+	add_child(scr)
 	get_tree().paused = true
 
 
@@ -760,7 +775,7 @@ func is_menu_open() -> bool:
 func menu_title() -> String:
 	if not is_menu_open():
 		return ""
-	return (((_menu.get_child(1) as CenterContainer).get_child(0) as PanelContainer).get_child(0).get_child(0) as Label).text
+	return str(_menu.get_meta("title", ""))
 
 
 func menu_body() -> String:

@@ -683,13 +683,21 @@ func _gift_text() -> String:
 	return "E.G.O 기프트: " + ", ".join(names)
 
 
+## 던전 화면 오른쪽 위 정보·기프트 아이콘 줄
+func _dg_extra(more: Dictionary = {}) -> Dictionary:
+	var ex := {"info": "체력 %d/%d · 광기 %s" % [player.hp, player.max_hp, Inventory.short_num(player.inventory.count_of("ahn"))], "gifts": player.gifts.duplicate()}
+	ex.merge(more, true)
+	return ex
+
+
 func show_dungeon_map() -> void:
 	var opts: Array = []
 	for r: String in dungeon.choices:
-		opts.append([MirrorDungeon.ROOM_NAMES[r], _enter_room.bind(r)])
-	opts.append(["던전 포기 (버스로)", func() -> void: end_dungeon(false)])
-	var body := "%s\n%s\n체력 %d/%d" % [dungeon.path_text(), _gift_text(), player.hp, player.max_hp]
-	hud.show_menu("거울 던전 %d층 — 방 %d/%d" % [dungeon.floor_no, dungeon.step + 1, MirrorDungeon.STEPS], body, opts)
+		opts.append([MirrorDungeon.ROOM_NAMES[r], _enter_room.bind(r), true, MirrorDungeon.ROOM_DESC.get(r, ""), r])
+	opts.append(["던전 포기 (버스로)", func() -> void: end_dungeon(false), true, "", "leave", true])
+	var body := "%s\n%s" % [dungeon.path_text(), _gift_text()]
+	hud.show_screen("map", "거울 던전 %d층 — 방 %d/%d" % [dungeon.floor_no, dungeon.step + 1, MirrorDungeon.STEPS], body, opts,
+		_dg_extra({"path": dungeon.path.duplicate(), "step": dungeon.step, "steps": MirrorDungeon.STEPS, "floor": dungeon.floor_no, "floors": MirrorDungeon.FLOORS}))
 
 
 func _enter_room(room: String) -> void:
@@ -705,14 +713,14 @@ func _enter_room(room: String) -> void:
 		"shop":
 			_dungeon_shop()
 		"rest":
-			hud.show_menu("휴식", "잠시 숨을 돌린다.", [
+			hud.show_screen("rest", "휴식", "꺼져 가는 불 앞에서 잠시 숨을 돌린다.", [
 				["쉰다 (체력 50% 회복)", func() -> void:
 					player.heal(mini(player.max_hp - player.hp, player.max_hp / 2))
-					_next_room()],
+					_next_room(), true, "체력 %d/%d → %d" % [player.hp, player.max_hp, mini(player.max_hp, player.hp + player.max_hp / 2)], "rest"],
 				["장비를 손본다 (무료 수리)", func() -> void:
 					hud.show_toast(Crafting.repair(player.inventory, true))
-					_next_room()],
-			])
+					_next_room(), true, "장착한 장비 내구도를 모두 채운다", "repair"],
+			], _dg_extra())
 		"treasure":
 			var got: Array[String] = []
 			for row: Array in dungeon.treasure():
@@ -722,9 +730,9 @@ func _enter_room(room: String) -> void:
 				else:
 					var left := player.inventory.add(row[0], int(row[1]))
 					got.append("%s ×%d" % [ItemDB.display_name(row[0]), int(row[1]) - left])
-			hud.show_menu("보물", "상자 안에서 찾았다:\n" + ", ".join(got), [["계속", _next_room]])
+			hud.show_screen("treasure", "보물", "상자 안에서 찾았다:\n" + ", ".join(got), [["계속", _next_room, true, "", "leave", true]], _dg_extra())
 		"event":
-			hud.show_menu("이상한 기척", "어둠 속에서 무언가가 단테를 지켜본다. 다가갈까?\n(게임 오리지널 사건: 기프트를 얻거나, 다친다)", [
+			hud.show_screen("event", "이상한 기척", "어둠 속에서 무언가가 단테를 지켜본다. 다가갈까?\n(게임 오리지널 사건: 기프트를 얻거나, 다친다)", [
 				["다가간다", func() -> void:
 					if dungeon.event_roll():
 						_offer_gifts("기척이 사라진 자리에 무언가 남았다.", 1)
@@ -732,9 +740,9 @@ func _enter_room(room: String) -> void:
 						player.take_damage(maxi(1, player.max_hp / 4))
 						player.apply_status("bleed", 2, 2)
 						if player.alive:
-							hud.show_menu("이상한 기척", "무언가가 할퀴고 사라졌다. (체력 -25%, 출혈)", [["계속", _next_room]])],
-				["모른 척 지나간다", _next_room],
-			])
+							hud.show_screen("event", "이상한 기척", "무언가가 할퀴고 사라졌다. (체력 -25%, 출혈)", [["계속", _next_room, true, "", "leave", true]], _dg_extra()), true, "기프트를 얻거나, 다친다", "event"],
+				["모른 척 지나간다", _next_room, true, "아무 일도 일어나지 않는다", "leave"],
+			], _dg_extra())
 
 
 func _dungeon_shop(msg: String = "") -> void:
@@ -745,29 +753,29 @@ func _dungeon_shop(msg: String = "") -> void:
 	var opts: Array = []
 	if dungeon.shop_gift != "-":
 		var gid := dungeon.shop_gift
-		opts.append(["기프트 %s(%s) — 광기 %d" % [Gifts.name_of(gid), Gifts.desc_of(gid), MirrorDungeon.SHOP_GIFT], func() -> void:
+		opts.append(["기프트 %s — 광기 %d" % [Gifts.name_of(gid), MirrorDungeon.SHOP_GIFT], func() -> void:
 			inv.remove("ahn", MirrorDungeon.SHOP_GIFT)
 			player.gifts.append(gid)
 			dungeon.shop_gift = "-"
-			_dungeon_shop("%s 을(를) 얻었다." % Gifts.name_of(gid)), inv.count_of("ahn") >= MirrorDungeon.SHOP_GIFT])
+			_dungeon_shop("%s 을(를) 얻었다." % Gifts.name_of(gid)), inv.count_of("ahn") >= MirrorDungeon.SHOP_GIFT, Gifts.desc_of(gid), "gift"])
 	var rc := Crafting.repair_cost(inv.equipment["weapon"]) + Crafting.repair_cost(inv.equipment["armor"])
-	opts.append(["장비 수리 — 광기 %d" % rc, func() -> void: _dungeon_shop(Crafting.repair(player.inventory)), rc > 0 and inv.count_of("ahn") >= rc])
-	opts.append(["나간다", _next_room])
-	hud.show_menu("상점", (msg + "\n" if msg != "" else "") + "광기 %s" % Inventory.short_num(inv.count_of("ahn")), opts)
+	opts.append(["장비 수리 — 광기 %d" % rc, func() -> void: _dungeon_shop(Crafting.repair(player.inventory)), rc > 0 and inv.count_of("ahn") >= rc, "장착한 장비 내구도를 채운다" if rc > 0 else "고칠 장비가 없다", "repair"])
+	opts.append(["나간다", _next_room, true, "", "leave", true])
+	hud.show_screen("shop", "상점", (msg + "\n" if msg != "" else "") + "거울 조각 사이에 노점이 펼쳐져 있다.", opts, _dg_extra())
 
 
 ## 기프트 n 개 중 하나 고르기 (정예 보상·이상한 기척).
 func _offer_gifts(line: String, n: int = 3) -> void:
 	var picks := Gifts.pick(player.gifts, n, dungeon.rng)
 	if picks.is_empty():
-		hud.show_menu("E.G.O 기프트", line + "\n(더 얻을 기프트가 없다)", [["계속", _next_room]])
+		hud.show_screen("gift", "E.G.O 기프트", line + "\n(더 얻을 기프트가 없다)", [["계속", _next_room, true, "", "leave", true]], _dg_extra())
 		return
 	var opts: Array = []
 	for g: String in picks:
-		opts.append(["%s — %s" % [Gifts.name_of(g), Gifts.desc_of(g)], func() -> void:
+		opts.append([Gifts.name_of(g), func() -> void:
 			player.gifts.append(g)
-			_next_room()])
-	hud.show_menu("E.G.O 기프트 선택", line + "\n던전 안에서만 유지된다.", opts)
+			_next_room(), true, Gifts.desc_of(g), "gift"])
+	hud.show_screen("gift", "E.G.O 기프트 선택", line + "\n하나를 고른다. 던전 안에서만 유지된다.", opts, _dg_extra())
 
 
 ## 도상구축 카드 보상: 3장 중 1장 (설계서 4.3). 얻은 카드는 던전 밖에서도 남는다.
@@ -775,12 +783,11 @@ func _offer_card(line: String) -> void:
 	var opts: Array = []
 	for id: String in Cards.pick(3, dungeon.rng):
 		var cid := id
-		opts.append(["%s · %s — %s" % [Cards.sinner_of(cid), Cards.name_of(cid), str(Cards.get_def(cid)["desc"])], func() -> void:
+		opts.append(["%s · %s" % [Cards.sinner_of(cid), Cards.name_of(cid)], func() -> void:
 			player.inventory.cards_owned[cid] = int(player.inventory.cards_owned.get(cid, 0)) + 1
 			hud.show_toast("카드 %s 을(를) 얻었다 (도상구축에서 덱에 넣기)" % Cards.name_of(cid))
-			_next_room()])
-	hud.show_menu("카드 보상", line + "
-카드 한 장을 고른다. 버스의 도상구축에서 덱에 넣을 수 있다.", opts)
+			_next_room(), true, str(Cards.get_def(cid)["desc"]), "card"])
+	hud.show_screen("card", "카드 보상", line + "\n카드 한 장을 고른다. 버스의 도상구축에서 덱에 넣을 수 있다.", opts, _dg_extra())
 
 
 ## 방을 마치고 다음 갈림길로. 던전이 끝났으면 보상 후 버스로.
@@ -792,11 +799,11 @@ func _next_room() -> void:
 	var floor_before := dungeon.floor_no
 	if dungeon.finish_room():
 		var got := _give(MirrorDungeon.FINISH_REWARD)
-		hud.show_menu("거울 던전 돌파", "%d층을 모두 돌파했다.\n보상: %s\nE.G.O 기프트는 사라진다." % [MirrorDungeon.FLOORS, got], [["버스로", func() -> void: end_dungeon(true)]])
+		hud.show_screen("finish", "거울 던전 돌파", "%d층을 모두 돌파했다.\n보상: %s\nE.G.O 기프트는 사라진다." % [MirrorDungeon.FLOORS, got], [["버스로", func() -> void: end_dungeon(true), true, "메피스토펠레스로 돌아간다", "leave"]], _dg_extra())
 		return
 	if dungeon.floor_no != floor_before:
 		var got := _give(MirrorDungeon.FLOOR_REWARD)
-		hud.show_menu("%d층 돌파" % floor_before, "보상: %s\n더 깊은 %d층으로 내려간다." % [got, dungeon.floor_no], [["계속", show_dungeon_map]])
+		hud.show_screen("floor", "%d층 돌파" % floor_before, "보상: %s\n더 깊은 %d층으로 내려간다." % [got, dungeon.floor_no], [["내려간다", show_dungeon_map, true, "%d층 · %s" % [dungeon.floor_no, dungeon.floor_def()["area"]], "floor"]], _dg_extra())
 		return
 	show_dungeon_map()
 
@@ -825,7 +832,7 @@ func _dungeon_room_cleared() -> void:
 	elif dungeon.current == "boss":
 		_offer_card("층 보스를 쓰러뜨렸다.")
 	else:
-		hud.show_menu("전투 정리", "방을 정리했다. 전리품을 챙겼다.", [["계속", _next_room]])
+		hud.show_screen("combat", "전투 정리", "방을 정리했다. 전리품을 챙겼다.", [["계속", _next_room, true, "다음 갈림길로", "leave"]], _dg_extra())
 
 
 ## 던전을 나온다: 기프트는 사라지고 재료·장비는 남는다 (설계서 4.3).
