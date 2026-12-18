@@ -592,7 +592,7 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 	if name == "fa_w":
 		marks = [0.15, 0.35, 0.5, 0.75, 0.95, 1.15, 1.4, 2.5]
 	if name == "hl_kurokumo":
-		marks = [0.08, 0.22, 0.4, 0.55, 0.8, 0.92, 1.1, 1.25]
+		marks = [0.1, 0.25, 0.45, 0.62, 0.84, 0.95, 1.12, 1.25]
 	if name == "hl_kcorp":
 		marks = [0.08, 0.22, 0.45, 0.6, 0.8, 0.9, 1.05, 1.25]
 	if name == "k_amp_od":
