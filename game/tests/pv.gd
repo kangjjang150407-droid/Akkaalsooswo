@@ -6,6 +6,7 @@ extends SceneTree
 ## 단테는 죽지 않게 하고(체력·위험 수치를 매 프레임 되돌림) 가장 가까운 적을 향해 다니며 카드를 쓴다. 배경 음악은 편집 때 따로 깐다.
 
 var opt := {}
+var low_mode := false
 
 
 func _initialize() -> void:
@@ -31,6 +32,10 @@ func _run() -> void:
 		return
 	if opt.has("workbench"):
 		await _workbench(main, player, seconds)
+		quit()
+		return
+	if opt.has("dungeon"):
+		await _dungeon(main, player, seconds)
 		quit()
 		return
 	for en: Node in get_nodes_in_group("enemies"):
@@ -94,6 +99,23 @@ func _run() -> void:
 					"lethal":
 						player._invuln_t = 0.0
 						player.take_damage(99999)
+					"trem":  # 모든 적에게 진동 (생체 맹독 바이알 장면)
+						for en: Node in get_nodes_in_group("enemies"):
+							(en as Enemy).apply_status("tremor", 12, 8)
+					"kill":  # 가장 가까운 적 하나를 쓰러뜨린다
+						var kt: Enemy = null
+						for en: Node in get_nodes_in_group("enemies"):
+							if (en as Enemy).is_alive() and (kt == null or (en as Node2D).global_position.distance_to(player.global_position) < kt.global_position.distance_to(player.global_position)):
+								kt = en
+						if kt != null:
+							kt.hp = 1
+							kt.take_hit(50, (kt.global_position - player.global_position).normalized())
+					"low":  # 보스 체력을 30% 아래로 (전부를 보는 시선 장면). 이후엔 10% 아래로만 안 떨어지게
+						low_mode = true
+						for en: Node in get_nodes_in_group("enemies"):
+							var le := en as Enemy
+							le.hp = int(le.max_hp * 0.31)
+							le.take_hit(int(le.max_hp * 0.03), Vector2.RIGHT)
 		player.bloom = 0
 		player.marks.erase("seed")
 		player.ampoule = 0
@@ -102,7 +124,12 @@ func _run() -> void:
 			player.set_sp(0)
 		for en: Node in get_nodes_in_group("enemies"):  # 장면 도중에 적이 다 죽지 않게
 			var enemy := en as Enemy
-			if enemy.hp < enemy.max_hp * (0.7 if opt.has("tank") else 0.25):
+			if low_mode:
+				if enemy.hp < enemy.max_hp * 0.12:
+					enemy.hp = int(enemy.max_hp * 0.25)
+			elif opt.has("nokeep"):
+				pass
+			elif enemy.hp < enemy.max_hp * (0.7 if opt.has("tank") else 0.25):
 				enemy.hp = int(enemy.max_hp * (0.95 if opt.has("tank") else 0.6))
 		var target: Node2D = null
 		var best := 1e9
@@ -182,6 +209,27 @@ func _workbench(main: Node, player: Dante, seconds: float) -> void:
 			main.open_workbench()
 			main.hud.choose_menu_text("괴문자 새기기"),
 		int(frames * 0.84): func() -> void: main.hud.choose_menu_text("Q사 공격 강화 괴문자"),
+	}
+	for f in frames:
+		if steps.has(f):
+			(steps[f] as Callable).call()
+		await physics_frame
+
+
+## 거울 던전 화면: 갈림길 → 이상한 기척 → 기프트 선택
+func _dungeon(main: Node, player: Dante, seconds: float) -> void:
+	main.start_dungeon(11)
+	player.inventory.add("ahn", 1800)
+	player.gifts.append_array(["sharp_spring", "bloodthirst"])
+	main.dungeon.path = ["combat", "elite", "shop"]
+	main.dungeon.step = 3
+	main.dungeon.choices = ["combat", "event", "rest"]
+	main.show_dungeon_map()
+	main.camera.reset_smoothing()
+	var frames := int(seconds * Engine.physics_ticks_per_second)
+	var steps := {
+		int(frames * 0.34): func() -> void: main.hud.choose_menu_text("이상한 기척"),
+		int(frames * 0.64): func() -> void: main._offer_gifts("기척이 사라진 자리에 무언가 남았다.", 3),
 	}
 	for f in frames:
 		if steps.has(f):
