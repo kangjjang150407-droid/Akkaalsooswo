@@ -1948,6 +1948,58 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + Vector2(600, 600)
 	_ok(bf_hits >= 1 and int(bf_burn[0]) == 4 and int(bf_burn[1]) == 4 and bf_sp == 6, "홍염권: 적중 시 화상 위력 %d·횟수 %d, 정신력 +6 (%d)" % [int(bf_burn[0]), int(bf_burn[1]), bf_sp])
 	_ok(is_zero_approx(bf_first) and bf_second > 0.0 and is_equal_approx(bf_stg, bf_second), "홍염권: 화상 횟수 6 미만이면 흐트러짐 없음, 두 번째(횟수 8)는 준 피해의 30%만큼 흐트러짐 (+%.1f)" % bf_second)
+	# 남부 디에치 협회 4과 홍루 '순환하는 지식' (처음부터 거울 상점, 2성)
+	_ok(MirrorShop.catalog([]).has("id_hl_dieci") and MirrorShop.price_of("id_hl_dieci") == 650 and IdentityArt.pose_texture("id_hl_dieci", "strike") != null, "순환하는 지식: 처음부터 거울 상점 2성 650")
+	var dk_sp_save := player.sp
+	var dk_k: Array = []
+	for v: int in [45, 29, 0, -25]:
+		player.set_sp(v)
+		dk_k.append(player.knowledge())
+	_ok(dk_k == [4, 2, 0, -2], "탐구한 지식: 정신력 10당 1 (45→%d, 29→%d, 0→%d, -25→%d)" % dk_k)
+	var dk_def := Cards.get_def("id_hl_dieci")
+	rt.status.clear()
+	rt.apply_status("sinking", 5)
+	player.last_knowledge = 4
+	var dk_m1 := player.identity_mult(dk_def, rt, player.get_parent())
+	player.last_knowledge = 2
+	var dk_m2 := player.identity_mult(dk_def, rt, player.get_parent())
+	rt.apply_status("sinking", 20)
+	var dk_m3 := player.identity_mult(dk_def, rt, player.get_parent())
+	_ok(is_equal_approx(dk_m1, 1.55) and is_equal_approx(dk_m2, 1.15) and is_equal_approx(dk_m3, 1.3), "순환하는 지식: 지식 4·침잠 5 → ×%.2f, 지식 2(3 미만)·침잠 5 → ×%.2f, 침잠 25 → 최대 +30%% (×%.2f)" % [dk_m1, dk_m2, dk_m3])
+	rt.status.clear()
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.set_sp(0)
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_hl_dieci"
+	var dk_hits := player.try_card(0)
+	var dk_cnt := rt.status_count("sinking")
+	var dk_sp_alive := player.last_dieci_sp
+	rt.status.clear()
+	rt.apply_status("sinking", 3, 5)  # 3번 맞으며 횟수 3 소모 → 2 + 6 = 8
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_hl_dieci"
+	player.try_card(0)
+	var dk_cnt2 := [rt.status_potency("sinking"), rt.status_count("sinking")]
+	var dk_dummy := Enemy.create(rt.key)
+	rt.get_parent().add_child(dk_dummy)
+	rt.global_position = player.global_position + Vector2(600, 600)
+	dk_dummy.global_position = player.global_position + player.facing * 30.0
+	dk_dummy.hp = 1
+	player.set_sp(0)
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_hl_dieci"
+	player.try_card(0)
+	var dk_kill := [player.last_dieci_sp, player.sp, dk_dummy.is_alive()]
+	if is_instance_valid(dk_dummy):
+		dk_dummy.queue_free()
+	player.set_sp(dk_sp_save)
+	rt.status.clear()
+	rt.hp = 9999
+	rt.global_position = player.global_position + Vector2(600, 600)
+	_ok(dk_hits >= 1 and dk_cnt == 6 and dk_sp_alive == 0 and int(dk_cnt2[0]) == 3 and int(dk_cnt2[1]) == 8, "순환하는 지식: 적중 시 침잠 횟수 +6 (없으면 위력 1·횟수 %d, 횟수 5에서 3번 맞아 2 남은 뒤 +6, 위력 %d 그대로·횟수 %d), 안 죽으면 정신력 그대로" % [dk_cnt, int(dk_cnt2[0]), int(dk_cnt2[1])])
+	_ok(int(dk_kill[0]) == 10 and int(dk_kill[1]) == 10 and not bool(dk_kill[2]), "순환하는 지식: 대상이 죽으면 정신력 +10 (%d)" % int(dk_kill[1]))
 	# W사 2등급 정리 요원 홍루 '충전 역장 전개' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_hl_w") and MirrorShop.price_of("id_hl_w") == 650 and IdentityArt.pose_texture("id_hl_w", "strike") != null, "충전 역장 전개: 처음부터 거울 상점 2성 650")
 	rt.status.clear()
@@ -3238,7 +3290,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 34 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 34종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 35 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 35종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

@@ -170,6 +170,8 @@ var overheat_t := 0.0  ## 과충전(W사 파우스트) 사용 후 행동 불가 
 var last_overcharge_used := [0, 0]  ## 테스트용: 과충전이 소모한 [충전 위력, 충전 횟수]
 var _oc_count := 0  ## 이번 과충전 카드가 소모한 충전 횟수 (피해 +2%씩)
 var _oc_pot := 0
+var last_knowledge := 0  ## 이번 카드 사용 때의 탐구한 지식 (순환하는 지식)
+var last_dieci_sp := 0  ## 테스트용: 순환하는 지식으로 얻은 정신력
 var last_field_deploy := 0  ## 테스트용: 충전 역장 전개로 얻은 충전 역장
 var last_blaze_stagger := 0.0  ## 테스트용: 홍염권 흐트러짐 피해
 var last_tea_poise := 0  ## 테스트용: 차가 식기 전에...로 얻은 호흡 위력 (카드마다 0부터)  ## 이번 과충전 카드가 소모한 충전 위력 (흐트러짐 피해 x2)
@@ -656,6 +658,8 @@ func try_card(i: int) -> int:
 	last_tea_poise = 0
 	last_blaze_stagger = 0.0
 	last_field_deploy = 0
+	last_knowledge = knowledge()
+	last_dieci_sp = 0
 	if d.has("field_deploy") and charge_c >= int(d["field_deploy"]):  # 충전 역장 전개 (W사 홍루): 충전 횟수 10 이상이면 전부 소모해 (소모/2) 충전 역장
 		var spent := charge_c
 		charge_c = 0
@@ -759,6 +763,7 @@ func try_card(i: int) -> int:
 		var to := en.global_position - origin
 		var dir := to.normalized() if to.length() > 0.01 else facing
 		var tgt_dealt := 0  ## 이 대상에게 준 피해 합 (홍염권 흐트러짐)
+		var tgt_broke := false  ## 순환하는 지식: 이 대상이 흐트러지거나 죽어 정신력을 이미 얻었는지
 		for h in int(d.get("hits", 1)):
 			if not en.is_alive():
 				break
@@ -783,6 +788,11 @@ func try_card(i: int) -> int:
 					DamageNumber.spawn(fx, global_position + Vector2(0, -60), "피해량 +%d%%" % int(round(float(kb[0]) * 100.0)), Color("#ff9a3a"))
 				rio_up = float(kb[0])
 				rio_t = float(kb[1])
+			if d.has("break_sp") and not tgt_broke and (not en.is_alive() or (not was_staggered and en.is_staggered())):  # 순환하는 지식: 대상이 흐트러지거나 죽으면 정신력 +10 (대상마다 한 번)
+				tgt_broke = true
+				set_sp(sp + int(d["break_sp"]))
+				last_dieci_sp += int(d["break_sp"])
+				DamageNumber.spawn(fx, global_position + Vector2(0, -52), "정신력 +%d" % int(d["break_sp"]), Color("#f0d060"))
 			if d.has("kill_field") and not en.is_alive() and hp_before > 0:  # 차원의 틈: 처치하면 충전 역장 +5
 				add_field(int(d["kill_field"]))
 			if d.has("timed_vuln") and en.is_alive():  # 뮬리네: 맞은 적은 5초간 받는 피해 +10%
@@ -797,6 +807,9 @@ func try_card(i: int) -> int:
 		if d.has("inflicts") and en.is_alive():  # 여러 상태를 대상마다 한 번씩 (자멸적 정화: 화상 3, 출혈 3)
 			for inf: Array in d["inflicts"]:
 				en.apply_status(str(inf[0]), int(inf[1]) * zealot_bleed_mult(d, str(inf[0])) * letter_status_mult(str(inf[0])), int(inf[2]) if inf.size() > 2 else 0)
+		if d.has("inflict_counts") and en.is_alive():  # 순환하는 지식: 침잠 횟수 6 부여
+			for ic: Array in d["inflict_counts"]:
+				en.add_status_count(str(ic[0]), int(ic[1]))
 		if d.has("blaze_fist") and en.is_alive():  # 홍염권: 화상을 건 뒤 대상의 화상 횟수가 6 이상이면 준 피해의 30%만큼 흐트러짐 피해
 			var bf: Array = d["blaze_fist"]
 			if en.status_count("burn") >= int(bf[0]) and tgt_dealt > 0:
@@ -879,6 +892,11 @@ func identity_mult(d: Dictionary, en: Enemy, fx: Node) -> float:
 		m += float(lb2[2]) * float(poise_p / int(lb2[1]))
 	if d.has("burn_bonus") and en.status_potency("burn") >= int(d["burn_bonus"][0]) and en.status.has("burn") and int(en.status["burn"]["count"]) >= int(d["burn_bonus"][1]):  # 이문정주: 화상·화상 횟수 6 이상이면 +50%
 		m += float(d["burn_bonus"][2])
+	if d.has("knowledge_bonus") and last_knowledge >= int(d["knowledge_bonus"][0]):  # 순환하는 지식: 탐구한 지식 3 이상이면 지식 1당 +10%
+		m += float(last_knowledge) * float(d["knowledge_bonus"][1])
+	if d.has("sinking_per"):  # 순환하는 지식: 대상의 침잠 1당 +3% (최대 +30%)
+		var spd: Array = d["sinking_per"]
+		m += minf(float(spd[1]), float(en.status_potency("sinking")) * float(spd[0]))
 	if d.has("sp_bonus"):  # 홍루 콩콩이파 두목: 자신의 정신력 10당 +10%
 		m += float(d["sp_bonus"]) * float(maxi(0, sp) / 10)
 	if d.has("lucky_chance") and _rng.randf() < float(d["lucky_chance"]):  # 50% 확률로 +200%
@@ -1026,6 +1044,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			FaustProfilingVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_hl_kurokumo":  # 구름 파열: 먹빛 잔상 돌진 → 주황 가로 베기·먹물 초승달·돌 조각 → 먹물 소용돌이 두 번 → 구름 무늬 흰 사선 베기·흙먼지 → 발차기 (HongLuCloudburstVfx)
 			HongLuCloudburstVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_hl_dieci":  # 순환하는 지식: 금빛 잔상 돌진 → 노란 속도선·주황 가시 폭발 → 몸을 감는 금빛 초승달 → 납작한 금빛 가로 쓸기·태양 폭발 → 머리 위 큰 원형 내려치기·화면 금빛 → 땅을 따라 번지는 금빛 선 (HongLuDieciVfx)
+			HongLuDieciVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_hl_w":  # 충전 역장 전개: 푸른 잔상 돌진 → 흰·파랑 번개와 주황 빛줄기 꿰뚫기·돌 조각 → 보라 원반 가로 베기·보라 번개 → 흰 사선 빛 베기·보라 초승달 → 주황 가로 빛줄기·땅을 따라 퍼지는 흰·자홍 폭발·파란 번개 (HongLuWBarrierVfx)
 			HongLuWBarrierVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_hl_liu":  # 홍염권: 돌진 흙먼지 → 주먹에서 주황·노랑 별꽃 폭발 → 앞으로 뻗는 불덩이 → 올려치기 세로 불꽃 혀·큰 햇살 폭발 → 주먹에 남은 불꽃 → 뛰어올라 내려찍기·흙먼지 (HongLuBlazeFistVfx)
@@ -2081,6 +2101,12 @@ func field_k() -> int:
 
 
 ## 충전 역장 얻기: 수치 x 계수만큼 보호막이 되고, 30초 뒤 수치만큼 충전을 얻으며 사라진다 (다시 얻으면 30초 새로, 게임 오리지널)
+## 탐구한 지식 (사용자 지정): 자신의 정신력 10당 1 (정신력이 0 미만이면 음수, 0 쪽으로 버림)
+func knowledge() -> int:
+	return int(float(sp) / 10.0)
+
+
+## 충전 역장 얻기 (아래)
 func add_field(n: int) -> void:
 	if n <= 0 or not alive:
 		return

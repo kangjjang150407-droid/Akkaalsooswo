@@ -970,6 +970,17 @@ func apply_status(kind: String, potency: int, count: int = 0) -> void:
 		_maggot_on_bleed_attack()
 
 
+## 상태 횟수만 더하기 (순환하는 지식: 침잠 횟수 6). 그 상태가 없으면 위력 1로 새로 건다 (게임 오리지널)
+func add_status_count(kind: String, n: int) -> void:
+	if not is_alive() or n <= 0 or not STATUS_NAMES.has(kind):
+		return
+	var st: Dictionary = status.get(kind, {"potency": 1, "count": 0})
+	st["count"] = mini(99, int(st["count"]) + n)
+	status[kind] = st
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -38), "%s 횟수 +%d" % [STATUS_NAMES[kind], n], STATUS_COLORS[kind])
+	queue_redraw()
+
+
 ## 화상·특수 화상을 거는 공격에 맞음: 4번째 성냥불이 있으면 위력 +5 (같은 공격(같은 프레임)에는 한 번만)
 func match_on_burn_attack() -> void:
 	if match_c <= 0 or not is_alive():

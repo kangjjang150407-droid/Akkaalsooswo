@@ -47,9 +47,9 @@ extends RefCounted
 
 const POSES := ["ready", "strike", "follow", "idle"]
 ## 수감자 기본 몸놀림과 다른 인격 (큰 망치는 휘두른다)
-const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust", "id_ys_camellia": "swing", "id_me_rose": "swing", "id_dq_south": "thrust", "id_dq_w": "swing", "id_is_lccb": "thrust", "id_ro_lccb": "swing", "id_is_slosh": "swing", "id_is_reindeer": "thrust", "id_is_south": "thrust", "id_is_rio": "thrust", "id_ys_seven": "swing", "id_ys_w": "swing", "id_fa_w": "swing", "id_fa_seven": "thrust", "id_fa_zwei": "swing", "id_hl_kcorp": "swing", "id_hl_kurokumo": "swing", "id_hl_liu": "thrust", "id_hl_w": "thrust"}
+const MOTION := {"id_dq_mittel": "swing", "id_hc_sunshower": "thrust", "id_ro_rose": "thrust", "id_ys_camellia": "swing", "id_me_rose": "swing", "id_dq_south": "thrust", "id_dq_w": "swing", "id_is_lccb": "thrust", "id_ro_lccb": "swing", "id_is_slosh": "swing", "id_is_reindeer": "thrust", "id_is_south": "thrust", "id_is_rio": "thrust", "id_ys_seven": "swing", "id_ys_w": "swing", "id_fa_w": "swing", "id_fa_seven": "thrust", "id_fa_zwei": "swing", "id_hl_kcorp": "swing", "id_hl_kurokumo": "swing", "id_hl_liu": "thrust", "id_hl_w": "thrust", "id_hl_dieci": "swing"}
 ## 수감자 기본 캔버스보다 넓게 그리는 인격 (긴 무기). 몸통 중심은 캔버스 가운데.
-const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62), "id_ys_camellia": Vector2i(96, 70), "id_me_rose": Vector2i(96, 66), "id_dq_south": Vector2i(88, 52), "id_dq_w": Vector2i(92, 56), "id_is_lccb": Vector2i(88, 60), "id_ro_lccb": Vector2i(92, 60), "id_is_slosh": Vector2i(96, 64), "id_is_reindeer": Vector2i(96, 66), "id_is_south": Vector2i(96, 60), "id_is_rio": Vector2i(88, 60), "id_ys_seven": Vector2i(96, 60), "id_ys_w": Vector2i(92, 60), "id_fa_w": Vector2i(96, 62), "id_fa_seven": Vector2i(96, 60), "id_fa_zwei": Vector2i(100, 64), "id_hl_kcorp": Vector2i(100, 64), "id_hl_kurokumo": Vector2i(100, 64), "id_hl_liu": Vector2i(88, 60), "id_hl_w": Vector2i(104, 64)}
+const CANVAS := {"id_me_gross": Vector2i(88, 48), "id_hc_sunshower": Vector2i(88, 58), "id_ro_rose": Vector2i(88, 62), "id_ys_camellia": Vector2i(96, 70), "id_me_rose": Vector2i(96, 66), "id_dq_south": Vector2i(88, 52), "id_dq_w": Vector2i(92, 56), "id_is_lccb": Vector2i(88, 60), "id_ro_lccb": Vector2i(92, 60), "id_is_slosh": Vector2i(96, 64), "id_is_reindeer": Vector2i(96, 66), "id_is_south": Vector2i(96, 60), "id_is_rio": Vector2i(88, 60), "id_ys_seven": Vector2i(96, 60), "id_ys_w": Vector2i(92, 60), "id_fa_w": Vector2i(96, 62), "id_fa_seven": Vector2i(96, 60), "id_fa_zwei": Vector2i(100, 64), "id_hl_kcorp": Vector2i(100, 64), "id_hl_kurokumo": Vector2i(100, 64), "id_hl_liu": Vector2i(88, 60), "id_hl_w": Vector2i(104, 64), "id_hl_dieci": Vector2i(92, 62)}
 
 
 static func canvas_size(id: String) -> Vector2i:
@@ -160,6 +160,8 @@ static func pose_texture(id: String, pose: String) -> ImageTexture:
 			_hl_liu(img, ox, oy, pose)
 		"id_hl_w":
 			_hl_w(img, ox, oy, pose)
+		"id_hl_dieci":
+			_hl_dieci(img, ox, oy, pose)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[ck] = tex
 	return tex
@@ -3356,3 +3358,85 @@ static func _hl_w(img: Image, ox: int, oy: int, pose: String) -> void:
 	_arm(img, Vector2(ox + 16, oy + 10), hand, Color("#141418"), Color("#1a1a20"), Color("#0c0c10"))
 	_hw_spear(img, hand, dir, 30.0)
 	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, Color("#0c0c10"))
+
+
+# ───────── 남부 디에치 협회 4과 홍루 (사용자 제공 일러스트 참고, 픽셀은 새로 그림) ─────────
+## 높게 묶은 긴 검은 머리, 목까지 여민 긴 검은 수도복, 문양이 있는 노란 영대(목에서 앞으로 늘어뜨린 띠),
+## 검은 바지·신발, 손에 든 금빛 큰 열쇠 지팡이
+const HD_ROBE := Color("#1c1c1e")
+const HD_ROBE_HI := Color("#34343a")
+const HD_GOLD := Color("#e0b030")
+const HD_GOLD_LT := Color("#f8e070")
+const HD_GOLD_DK := Color("#9a7018")
+
+
+## 금빛 열쇠 지팡이: 손잡이 쪽 둥근 고리(뒤), 긴 자루, 끝에 톱니 모양 열쇠 날
+static func _hd_key(img: Image, hand: Vector2, dir: Vector2, length: float) -> void:
+	var perp := Vector2(-dir.y, dir.x)
+	var back := hand - dir * 6.0
+	_ln(img, back, hand + dir * length, HD_GOLD)
+	_ln(img, back + perp, hand + dir * length + perp, HD_GOLD_DK)
+	for a in 16:  # 고리
+		var q := back - dir * 3.0 + Vector2.RIGHT.rotated(a * TAU / 16.0) * 3.0
+		_px(img, int(round(q.x)), int(round(q.y)), HD_GOLD if a % 4 != 0 else HD_GOLD_LT)
+	var tip := hand + dir * length
+	for k in 3:  # 열쇠 날 톱니
+		var q := tip - dir * (2.0 + k * 3.0)
+		for w in range(1, 4 - (k % 2)):
+			var r := q + perp * w
+			_px(img, int(round(r.x)), int(round(r.y)), HD_GOLD if w < 3 else HD_GOLD_LT)
+	_px(img, int(round(tip.x)), int(round(tip.y)), HD_GOLD_LT)
+	var mid := hand + dir * (length * 0.55)
+	_px(img, int(round(mid.x)), int(round(mid.y)), HD_GOLD_LT)
+
+
+static func _hl_dieci(img: Image, ox: int, oy: int, pose: String) -> void:
+	var cx := ox + 11
+	var hd := _hand(pose, cx, oy, {"idle": [7, 12, 0.35, -0.95], "ready": [-2, 6, -0.6, -0.8], "strike": [15, 13, 1.0, 0.25], "follow": [10, 18, 0.7, 0.75]})
+	var hand: Vector2 = hd[0]
+	var dir: Vector2 = hd[1]
+	# 높게 묶은 긴 머리 (정수리에서 등 뒤로)
+	var tail := [Vector2(ox + 8, oy - 3), Vector2(ox + 5, oy - 1), Vector2(ox + 3, oy + 4), Vector2(ox + 2, oy + 10), Vector2(ox + 2, oy + 16), Vector2(ox + 3, oy + 22)]
+	for i in tail.size() - 1:
+		_ln(img, tail[i], tail[i + 1], HL_HAIR)
+		_ln(img, tail[i] + Vector2(1, 0), tail[i + 1] + Vector2(1, 0), HL_HAIR)
+	_px(img, ox + 4, oy + 6, HL_HAIR_HI)
+	_r(img, ox + 7, oy - 4, 3, 2, Color("#3a3a44"))  # 머리끈
+	# 바지·신발
+	_r(img, ox + 7, oy + 28, 3, 6, Color("#141416"))
+	_r(img, ox + 12, oy + 28, 3, 6, Color("#18181c"))
+	_r(img, ox + 6, oy + 33, 4, 1, Color("#0a0a0c"))
+	_r(img, ox + 12, oy + 33, 4, 1, Color("#0a0a0c"))
+	# 긴 수도복 (아래로 퍼짐)
+	for y in range(7, 30):
+		var w := 5 + int(float(y - 7) * 0.22)
+		_r(img, cx - w, oy + y, w * 2, 1, HD_ROBE)
+		_px(img, cx - w, oy + y, HD_ROBE_HI)
+	_r(img, cx, oy + 9, 1, 20, Color("#101012"))  # 여밈선
+	for k in 3:
+		_px(img, cx + 1, oy + 10 + k * 3, Color("#4a4a52"))  # 단추
+	# 노란 영대 (목에서 양쪽 앞으로 늘어뜨린 띠, 문양)
+	_r(img, cx - 4, oy + 8, 2, 14, HD_GOLD)
+	_r(img, cx + 2, oy + 8, 2, 14, HD_GOLD)
+	_px(img, cx - 4, oy + 8, HD_GOLD_LT)
+	_px(img, cx + 3, oy + 8, HD_GOLD_LT)
+	for k in 2:
+		_px(img, cx - 4, oy + 14 + k * 4, HD_GOLD_DK)
+		_px(img, cx + 3, oy + 14 + k * 4, HD_GOLD_DK)
+	# 왼팔 (긴 소매)
+	_r(img, ox + 4, oy + 9, 3, 10, HD_ROBE)
+	_r(img, ox + 4, oy + 18, 3, 2, HL_SKIN_DK)
+	# 얼굴 + 앞머리 + 높은 깃
+	_r(img, ox + 8, oy + 0, 6, 6, HL_SKIN)
+	_px(img, ox + 9, oy + 3, Color("#5a4a50"))
+	_px(img, ox + 12, oy + 3, Color("#5a4a50"))
+	_px(img, ox + 11, oy + 5, HL_SKIN_DK)
+	_r(img, ox + 7, oy - 2, 8, 3, HL_HAIR)
+	_r(img, ox + 6, oy - 1, 2, 9, HL_HAIR)
+	_r(img, ox + 14, oy - 1, 2, 6, HL_HAIR)
+	_px(img, ox + 10, oy - 1, HL_HAIR_HI)
+	_r(img, ox + 8, oy + 6, 6, 2, HD_ROBE)
+	# 오른팔 (검은 소매, 맨손) + 열쇠 지팡이
+	_arm(img, Vector2(ox + 16, oy + 10), hand, HD_ROBE, HD_ROBE, Color("#101012"))
+	_hd_key(img, hand, dir, 26.0)
+	_r(img, int(hand.x) - 1, int(hand.y) - 1, 2, 2, HL_SKIN)
