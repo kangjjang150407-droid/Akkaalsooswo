@@ -123,7 +123,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 61, "적 61종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 스테이지 4: 18, 2페이즈 포함, 미배치 리카르도 1) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 62, "적 62종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 스테이지 4: 18, 2페이즈 포함, 미배치 리카르도 1, 거울 던전 걷는 진주 1) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -2579,6 +2579,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _tutorial_tests(hud)
 	await _identity_tests(main, player, hud)
 	await _stage3_preview_tests(main, player)
+	await _pearl_tests(main, player, hud)
 
 
 func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
@@ -2861,7 +2862,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	# 이름 받은 배경 9종 (사용자 지정 이름, 미연결): 바닥·벽·장애물·소품이 모두 그려진다
 	var named_ok := true
 	for th: String in Stage4Art.THEMES:
-		if not Stage3Art.has(th) or StageArt.tileset(th) == null or StageArt.prop_kinds(th).is_empty() or not str(mscript.STAGES).contains(th):
+		if not Stage3Art.has(th) or StageArt.tileset(th) == null or StageArt.prop_kinds(th).is_empty() or not (str(mscript.STAGES).contains(th) or th in ["pearl_swamp", "spiral_blood"]):
 			named_ok = false
 		for pk: String in StageArt.prop_kinds(th):
 			if StageArt.prop(th, pk, 0).get_width() <= 1:
@@ -2869,7 +2870,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 		for bsz: Vector2i in [Vector2i(1, 1), Vector2i(2, 2), Vector2i(5, 3), Vector2i(4, 4)]:
 			if StageArt.block(th, bsz.x, bsz.y, 12) == null:
 				named_ok = false
-	_ok(named_ok and Stage4Art.THEMES.size() == 9 and Stage4Art.NAMES["kcorp_lab"] == "K사 연구소" and Stage4Art.NAMES["kcorp_lab_ruined"] == "파괴된 K사 연구소" and Stage4Art.NAMES["lobotomy_branch"] == "로보토미 코퍼레이션 지부" and Stage4Art.NAMES["duel_plaza"] == "결투" and Stage4Art.NAMES["spicy_flowers"] == "알싸한 꽃향기" and Stage4Art.NAMES["the_past"] == "과거" and Stage4Art.NAMES["ego_depth_sunset"] == "자아심도", "이름 받은 배경 9종: 그림 준비(바닥·장애물·소품), 모두 스테이지 4에 연결")
+	_ok(named_ok and Stage4Art.THEMES.size() == 11 and Stage4Art.NAMES["kcorp_lab"] == "K사 연구소" and Stage4Art.NAMES["kcorp_lab_ruined"] == "파괴된 K사 연구소" and Stage4Art.NAMES["lobotomy_branch"] == "로보토미 코퍼레이션 지부" and Stage4Art.NAMES["duel_plaza"] == "결투" and Stage4Art.NAMES["spicy_flowers"] == "알싸한 꽃향기" and Stage4Art.NAMES["the_past"] == "과거" and Stage4Art.NAMES["ego_depth_sunset"] == "자아심도", "이름 받은 배경 9종 + 거울 던전 환상체 배경 2종: 그림 준비(바닥·장애물·소품), 스테이지 4 / 거울 던전에 연결")
 	for th: String in ["fairy_grotto", "talisman_hall"]:
 		_ok(Stage3Art.has(th) and StageArt.tileset(th) != null and StageArt.prop_kinds(th).size() > 0 and str(mscript.STAGES).contains(th), "배경 %s: 그림 준비, 스테이지 4에 연결" % th)
 	var unplaced_new := true
@@ -3283,13 +3284,13 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	var en: Enemy = await _one_enemy(main, player)
 	var fx_before := 0
 	for c: Node in en.get_parent().get_children():
-		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx:
+		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx or c is PearlVfx:
 			fx_before += 1
 	for k: String in EnemyDB.DEFS:
 		EnemyAttackVfx.swing(en.get_parent(), k, en.global_position, Vector2.LEFT, 28.0, false)
 	var fx_after := 0
 	for c: Node in en.get_parent().get_children():
-		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx:
+		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx or c is PearlVfx:
 			fx_after += 1
 	_ok(fx_after - fx_before == EnemyDB.DEFS.size() and EnemyDB.DEFS.keys().all(func(k: String) -> bool: return EnemyAttackVfx.STYLE.has(k) or EnemyDB.DEFS[k]["attack"] == "none"), "적 공격 연출: 모든 적이 무기 모양·색 지정 + 휘두르기 연출")
 	var e2 := Enemy.create("k_extract2", 7)
@@ -4555,3 +4556,137 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 	paused = false
 	hud._clear_panel.visible = false
 	player._invuln_t = 0.0
+
+
+## 걷는 진주 (사용자 지정 환상체, 거울 던전 '이상한 기척') + 녹색 유충·마비(단테) + 생체 맹독 바이알
+func _pearl_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 걷는 진주")
+	main.start_stage(0)
+	await _frames(3)
+	var d := EnemyDB.get_def("walking_pearl")
+	var mscript: GDScript = load("res://src/core/main.gd")
+	_ok(int(d["hp"]) == 1229 and d["faction"] == "abnormality" and not str(mscript.STAGES).contains("walking_pearl") and EnemyArt.frames("walking_pearl") != null, "걷는 진주: 체력 1229, 환상체, 일반 스테이지엔 없음, 그림 있음")
+	var wp := Enemy.create("walking_pearl", 7)
+	player.get_parent().add_child(wp)
+	wp.set_physics_process(false)
+	wp.global_position = player.global_position + Vector2(30, 0)
+	wp._move = "melee"
+	wp._release_attack(player, false, Vector2.LEFT, 999.0)
+	wp._release_attack(player, false, Vector2.LEFT, 999.0)
+	_ok(wp.poise_p == 6 and wp.poise_c == 6, "걷는 진주: 공격 사용마다 호흡 위력 +3·횟수 +3 (%d/%d)" % [wp.poise_p, wp.poise_c])
+	var pearl_fx := 0
+	for c: Node in player.get_parent().get_children():
+		if c is PearlVfx:
+			pearl_fx += 1
+	_ok(pearl_fx >= 2, "걷는 진주: 공격마다 점액 연출 (%d)" % pearl_fx)
+	# 적중: 녹색 유충 3 + 마비 3. 유충 10 이상 되는 순간 그 수치만큼 정신력 피해 후 사라짐
+	player.clear_status()
+	player.set_sp(0)
+	player.hp = player.max_hp
+	wp.poise_p = 0
+	wp.poise_c = 0
+	var larva_seen: Array = []
+	var sp_before := 0
+	for i in 4:
+		sp_before = player.sp
+		player._invuln_t = 0.0
+		player.stagger = 0.0
+		player.stagger_t = 0.0
+		wp.deal_damage(player, 1)
+		larva_seen.append(player.status_potency("larva"))
+		player.hp = player.max_hp
+	_ok(larva_seen == [3, 6, 9, 0] and player.last_larva == 12 and sp_before - player.sp >= 12 and not player.status.has("larva"), "녹색 유충: 적중마다 3 → 12가 되는 순간 정신력 -12 후 소멸 (%s, 마지막 적중 정신력 %d → %d)" % [str(larva_seen), sp_before, player.sp])
+	_ok(player.status_potency("paralysis") == 10, "마비: 적중마다 3, 최대 10 (%d)" % player.status_potency("paralysis"))
+	var labels: Array = []
+	player.apply_status("larva", 3, 1)
+	for row: Array in hud.status_entries():
+		labels.append(str(row[0]))
+	_ok(labels.has("녹색 유충 3") and labels.has("마비 10"), "HUD: 녹색 유충·마비 수치 표시 (%s)" % ", ".join(labels))
+	# 단테 마비: 1당 이동·공격 속도 -5%, 공격마다 -1, 16픽셀 걸을 때마다 -1
+	player.clear_status()
+	var sp0 := player.move_speed()
+	var cyc0 := player.attack_cycle()
+	player.apply_status("paralysis", 4, 1)
+	_ok(is_equal_approx(player.move_speed(), sp0 * 0.8) and is_equal_approx(player.attack_cycle(), cyc0 / 0.8), "단테 마비 4: 이동 속도 -20%, 공격 속도 -20%")
+	player.paralysis_walk(33.0)
+	_ok(player.status_potency("paralysis") == 2, "단테 마비: 16픽셀 걸을 때마다 -1 (33픽셀 → %d)" % player.status_potency("paralysis"))
+	player._attack_cd = 0.0
+	var others := _solo([])
+	player.try_attack()
+	await _frames(2)
+	_unsolo(others)
+	_ok(player.status_potency("paralysis") == 1, "단테 마비: 공격할 때마다 -1 (%d)" % player.status_potency("paralysis"))
+	# 호흡 치명타 (적): 확률 위력×5%, 치명타마다 횟수 -1
+	player.clear_status()
+	wp.poise_p = 20
+	wp.poise_c = 2
+	wp.last_poise_crit = false
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	wp.deal_damage(player, 1)
+	_ok(wp.last_poise_crit and wp.poise_c == 1 and wp.poise_p == 20, "걷는 진주 호흡: 위력 20 → 치명타 확정, 횟수 -1 (%d/%d)" % [wp.poise_p, wp.poise_c])
+	wp.queue_free()
+	player.clear_status()
+	player.set_sp(0)
+	player.hp = player.max_hp
+	await _frames(2)
+	# 생체 맹독 바이알: 진동 위력을 가진 적이 쓰러지면 (위력+횟수)×0.5 만큼 무작위 적 하나에게 피해
+	var va := Enemy.create("brazen_bull", 3)
+	var vb := Enemy.create("brazen_bull", 4)
+	for e: Enemy in [va, vb]:
+		player.get_parent().add_child(e)
+		e.set_physics_process(false)
+		e.global_position = player.global_position + Vector2(300, 0)
+	var keep := _solo([va, vb])
+	va.apply_status("tremor", 5, 3)
+	va.take_hit(99999, Vector2.RIGHT)
+	_ok(va.last_venom.is_empty(), "생체 맹독 바이알: 가방에 없으면 발동 안 함")
+	var vc := Enemy.create("brazen_bull", 5)
+	player.get_parent().add_child(vc)
+	vc.set_physics_process(false)
+	vc.global_position = player.global_position + Vector2(300, 40)
+	player.inventory.add("bio_venom_vial", 1)
+	vc.apply_status("tremor", 5, 3)
+	var vb_hp := vb.hp
+	vc.take_hit(99999, Vector2.RIGHT)
+	await _frames(2)
+	_ok(not vc.last_venom.is_empty() and vc.last_venom["target"] == vb and int(vc.last_venom["dmg"]) == 4 and vb.hp < vb_hp, "생체 맹독 바이알: 진동 5/3 적 사망 → 다른 적에게 (5+3)×0.5 = 4 피해 (%d → %d)" % [vb_hp, vb.hp])
+	var vd := Enemy.create("brazen_bull", 6)
+	player.get_parent().add_child(vd)
+	vd.set_physics_process(false)
+	vd.global_position = player.global_position + Vector2(300, 80)
+	vb.take_hit(99999, Vector2.RIGHT)
+	_ok(vb.last_venom.is_empty(), "생체 맹독 바이알: 진동이 없던 적은 발동 안 함")
+	_unsolo(keep)
+	for e: Enemy in [va, vb, vc, vd]:
+		if is_instance_valid(e):
+			e.queue_free()
+	_ok(ItemDB.item_type("bio_venom_vial") == "relic" and PlaceholderArt.item_icon("bio_venom_vial") != null, "생체 맹독 바이알: 획득 장비 + 아이콘")
+	player.inventory.remove("bio_venom_vial", player.inventory.count_of("bio_venom_vial"))
+	await _frames(2)
+	# 이상한 기척: 기프트 / 피해 / 걷는 진주
+	main.start_dungeon(11)
+	var kinds := {}
+	for i in 200:
+		kinds[main.dungeon.event_roll()] = true
+	_ok(kinds.has("gift") and kinds.has("hurt") and kinds.has("pearl"), "이상한 기척: 기프트 / 피해 / 걷는 진주 (%s)" % str(kinds.keys()))
+	hud.close_menu()
+	main.dungeon.choices = ["event", "combat"]
+	main.show_dungeon_map()
+	hud.choose_menu_text("이상한 기척")
+	_ok(hud.menu_title() == "이상한 기척" and hud.menu_labels().has("다가간다"), "이상한 기척 방 화면")
+	main._start_pearl_fight()
+	await _frames(3)
+	_ok(_first("walking_pearl") != null and _enemy_total() == 1 and main.map.theme == "pearl_swamp", "이상한 기척 → 걷는 진주 전투 (한 마리, 걷는 진주 배경)")
+	player._invuln_t = 9999.0
+	_kill_all()
+	await _frames(3)
+	_ok(hud.menu_title() == "이상한 기척" and player.inventory.has_relic("bio_venom_vial") and not main.dungeon.pearl_fight, "걷는 진주 처치 → 생체 맹독 바이알 획득")
+	hud.close_menu()
+	main.end_dungeon(false)
+	player.inventory.remove("bio_venom_vial", player.inventory.count_of("bio_venom_vial"))
+	player._invuln_t = 0.0
+	await _frames(2)
+	main.start_stage(0)
+	await _frames(3)
+	player.hp = player.max_hp

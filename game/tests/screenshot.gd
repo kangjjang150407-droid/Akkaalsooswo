@@ -457,6 +457,20 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			rs.flip_h = false
 			rs.play("attack")
 			RicardoPunchVfx.spawn(fx, rc.global_position, Vector2.RIGHT, 34.0)
+		"pearl":  # 걷는 진주 공격 (그림 + 점액 연출)
+			var wp := Enemy.create("walking_pearl", 7)
+			player.get_parent().add_child(wp)
+			wp.global_position = player.global_position + Vector2(-44, 0)
+			wp.set_physics_process(false)
+			player._invuln_t = 9999.0
+			var ws: AnimatedSprite2D = wp.get("_sprite")
+			ws.flip_h = false
+			ws.play("attack")
+			PearlVfx.spawn(fx, "attack", wp.global_position, Vector2.RIGHT, 46.0)
+		"pearl_larva":
+			PearlVfx.spawn(fx, "larva", player.global_position + Vector2(0, -12))
+		"pearl_venom":
+			PearlVfx.spawn(fx, "venom", player.global_position + Vector2(-40, -8), Vector2.RIGHT, 0.0, player.global_position + Vector2(40, -8))
 		"libdeath":  # 도서관 사망 (노란 빛 조각)
 			for e: Node in get_nodes_in_group("enemies"):
 				(e as Enemy).library_death = true
@@ -703,6 +717,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.1, 0.2, 0.3, 0.6, 0.68, 0.75, 1.02, 1.3]
 	if name == "judge":
 		marks = [0.08, 0.2, 0.3, 0.6, 0.7, 0.84, 0.95, 1.12]
+	if name == "pearl":
+		marks = [0.05, 0.15, 0.25, 0.35, 0.5, 0.75, 1.1, 1.6]
 	if name == "ricardo_punch":
 		marks = [0.03, 0.12, 0.22, 0.4, 0.55, 0.7, 0.85, 1.1]
 	if name == "gmgr":

@@ -334,6 +334,15 @@ static func item_icon(id: String) -> ImageTexture:
 				_px(img, 5, 6, Color("#4a1058"))
 				_px(img, 0, 2, wh); _px(img, 11, 3, wh); _px(img, 10, 9, wh); _px(img, 1, 8, wh)
 				_px(img, 3, 10, ol); _px(img, 4, 10, wh); _px(img, 4, 11, ol)
+			"bio_venom_vial":  # 생체 맹독 바이알: 검은 외곽선의 길쭉한 유리병, 초록 액체 속 어두운 초록 벌레들, 흰 유리 반사 (사용자 제공 아이콘 참고해 새로 그림)
+				var pal := {"O": Color("#101410"), "C": Color("#4a4a52"), "G": Color("#d8f0e0"), "L": Color("#6ae03a"), "M": Color("#3aa02a"), "W": Color("#1a3a10"), "H": Color("#f4fff0")}
+				var vial := ["   OOOO   ", "   OCCO   ", "   OGGO   ", "  OGHGGO  ", "  OHGGGO  ", "  OHLLLO  ", "  OLMWLO  ", "  OWLMWO  ", "  OLWWMO  ", "  OMLWLO  ", "  OWMLWO  ", "   OOOO   "]
+				for y in vial.size():
+					var row: String = vial[y]
+					for x in row.length():
+						var ch := row[x]
+						if pal.has(ch):
+							_px(img, x + 1, y, pal[ch])
 			"trapped_maggots":  # 갇힌 구더기: 검은 마름모 마개 + 노란 액체 병 + 둥글게 말린 검은 구더기 (사용자 제공 아이콘 참고해 새로 그림)
 				var ol := Color("#121014")
 				_px(img, 6, 0, Color("#5a5a66")); _px(img, 5, 1, ol); _px(img, 6, 1, Color("#3a3a46")); _px(img, 7, 1, ol)

@@ -732,17 +732,29 @@ func _enter_room(room: String) -> void:
 					got.append("%s ×%d" % [ItemDB.display_name(row[0]), int(row[1]) - left])
 			hud.show_screen("treasure", "보물", "상자 안에서 찾았다:\n" + ", ".join(got), [["계속", _next_room, true, "", "leave", true]], _dg_extra())
 		"event":
-			hud.show_screen("event", "이상한 기척", "어둠 속에서 무언가가 단테를 지켜본다. 다가갈까?\n(게임 오리지널 사건: 기프트를 얻거나, 다친다)", [
+			hud.show_screen("event", "이상한 기척", "어둠 속에서 무언가가 단테를 지켜본다. 다가갈까?\n(기프트를 얻거나, 다치거나, 무언가와 마주친다)", [
 				["다가간다", func() -> void:
-					if dungeon.event_roll():
+					var ev := dungeon.event_roll()
+					if ev == "gift":
 						_offer_gifts("기척이 사라진 자리에 무언가 남았다.", 1)
+					elif ev == "pearl":
+						_start_pearl_fight()
 					else:
 						player.take_damage(maxi(1, player.max_hp / 4))
 						player.apply_status("bleed", 2, 2)
 						if player.alive:
-							hud.show_screen("event", "이상한 기척", "무언가가 할퀴고 사라졌다. (체력 -25%, 출혈)", [["계속", _next_room, true, "", "leave", true]], _dg_extra()), true, "기프트를 얻거나, 다친다", "event"],
+							hud.show_screen("event", "이상한 기척", "무언가가 할퀴고 사라졌다. (체력 -25%, 출혈)", [["계속", _next_room, true, "", "leave", true]], _dg_extra()), true, "기프트를 얻거나, 다치거나, 싸운다", "event"],
 				["모른 척 지나간다", _next_room, true, "아무 일도 일어나지 않는다", "leave"],
 			], _dg_extra())
+
+
+## 이상한 기척 → 걷는 진주 (사용자 지정 환상체). 쓰러뜨리면 생체 맹독 바이알
+func _start_pearl_fight() -> void:
+	dungeon.pearl_fight = true
+	hud.close_menu()
+	_spawn_fight(dungeon.pearl_def(), true)
+	GameAudio.music("boss")
+	hud.show_toast("기척의 정체 — 걷는 진주")
 
 
 func _dungeon_shop(msg: String = "") -> void:
@@ -827,7 +839,15 @@ func _dungeon_room_cleared() -> void:
 	if bonus > 0:
 		player.inventory.add("ahn", bonus)
 	GameAudio.play("stage_clear", 0.0)
-	if dungeon.current == "elite":
+	if dungeon.pearl_fight:  # 걷는 진주 처치 보상 (사용자 지정): 생체 맹독 바이알
+		dungeon.pearl_fight = false
+		var line := "걷는 진주를 쓰러뜨렸다."
+		if not player.inventory.has_relic("bio_venom_vial") and player.inventory.add("bio_venom_vial", 1) == 0:
+			line += "\n껍데기 속에서 %s 을(를) 얻었다." % ItemDB.display_name("bio_venom_vial")
+		elif not player.inventory.has_relic("bio_venom_vial"):
+			line += "\n가방이 가득 차 %s 을(를) 챙기지 못했다." % ItemDB.display_name("bio_venom_vial")
+		hud.show_screen("treasure", "이상한 기척", line, [["계속", _next_room, true, "다음 갈림길로", "leave"]], _dg_extra())
+	elif dungeon.current == "elite":
 		_offer_gifts("정예를 쓰러뜨렸다.")
 	elif dungeon.current == "boss":
 		_offer_card("층 보스를 쓰러뜨렸다.")

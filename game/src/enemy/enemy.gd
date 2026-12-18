@@ -78,6 +78,9 @@ const STATUS_COLORS := {"bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), 
 const STATUS_NAMES := {"bleed": "출혈", "rupture": "파열", "burn": "화상", "sinking": "침잠", "tremor": "진동", "paralysis": "마비"}
 ## 마비 (구름 파열 흑운회 와카슈 홍루, 사용자 지정): 수치당 이동·공격 속도·피해량 -5%, 최대 10, 공격·이동마다 -1
 const PARALYSIS_STEP := 0.05
+const POISE_COLOR := Color("#a8f0e0")
+var poise_p := 0  ## 호흡 위력 (걷는 진주: 공격 사용 시 쌓임). 치명타 확률 = 위력 × 5% (단테와 같은 규칙)
+var poise_c := 0  ## 호흡 횟수: 치명타가 날 때마다 1 줄고, 0 이 되면 호흡이 사라진다
 const PARALYSIS_MAX := 10
 const PARALYSIS_MOVE := 16.0  ## 이동 한 번 = 타일 한 칸(16픽셀)을 자기 걸음으로 움직임 (게임 오리지널 해석)
 var _para_dist := 0.0
@@ -505,6 +508,17 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 			h.fx_kind = "wither" if key == "withering_dongrang" else "smash"  # 마름: 전용 연출 (DongrangVfx)
 
 
+var last_poise_crit := false  ## 테스트용: 호흡 치명타가 한 번이라도 났는지
+
+
+## 호흡 얻기 (위력·횟수 최대 99, 단테와 같은 상한)
+func gain_poise(p: int, c: int) -> void:
+	poise_p = mini(Dante.POISE_CAP, poise_p + p)
+	poise_c = mini(Dante.POISE_CAP, poise_c + c)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -38), "호흡 %d/%d" % [poise_p, poise_c], POISE_COLOR)
+	queue_redraw()
+
+
 func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: float) -> void:
 	_attack_anim_t = 0.25
 	if status.has("paralysis"):  # 마비: 공격할 때마다 -1 (이번 공격까지는 마비가 적용된 뒤 줄어든다)
@@ -513,6 +527,8 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 		_trigger_status("bleed")
 		if not is_alive():
 			return
+	if def.has("self_poise"):  # 걷는 진주: 공격 사용 시 호흡 위력·횟수 +3 (사용자 지정)
+		gain_poise(int(def["self_poise"][0]), int(def["self_poise"][1]))
 	if def.has("self_destruct") and not _salvation_on():  # 자기 파괴 (동랑): 공격마다 최대 체력의 2% 를 잃음 (자기 구제 중에는 발동하지 않음)
 		var loss := maxi(1, int(round(max_hp * float(def["self_destruct"]))))
 		hp = maxi(1, hp - loss)
@@ -588,6 +604,9 @@ func deal_damage(target: Node, base: int) -> bool:
 	var frost := status.has("sinking") and _player_holds("frost_trace")
 	if frost:  # 서릿발 자국: 침잠 상태인 적의 피해 -20%
 		mult *= 1.0 - FROST_TRACE[0]
+	var crit := poise_c > 0 and poise_p > 0 and rng.randf() < minf(1.0, poise_p * 0.05)
+	if crit:  # 호흡 치명타 (단테와 같은 규칙: 확률 위력×5%, 피해 ×1.2, 횟수 -1)
+		mult *= Dante.POISE_CRIT
 	var dmg := int(round(base * mult))
 	var cyc_inf: Array = []
 	if def.has("inflict_cycle"):  # K사 적출직: 방패·진압봉을 번갈아 휘두른다 (맞든 안 맞든 다음 무기로)
@@ -605,6 +624,14 @@ func deal_damage(target: Node, base: int) -> bool:
 	var hit: bool = target.take_damage(dmg, ((target as Node2D).global_position - global_position).normalized())
 	if not hit:
 		return false
+	if crit:
+		poise_c -= 1
+		if poise_c <= 0:
+			poise_p = 0
+			poise_c = 0
+		last_poise_crit = true
+		queue_redraw()
+		DamageNumber.spawn(get_parent(), (target as Node2D).global_position + Vector2(0, -46), "호흡 치명타!", POISE_COLOR)
 	if _salvation_on():  # 자기 구제 (동랑): 체력 50% 미만이면 공격 적중 시 최대 체력의 10% 회복
 		var amt := int(round(max_hp * float(def["self_salvation"][1])))
 		last_self_salvation = mini(amt, max_hp - hp)
@@ -1477,9 +1504,9 @@ func _draw() -> void:
 	if harpoon_t > 0.0:  # 작살이 꽂힘: 몸에 비스듬한 작살대 + 청록 물빛
 		draw_line(Vector2(-radius - 6.0, -radius - 2.0), Vector2(radius * 0.4, -radius * 0.2), Color(0.25, 0.2, 0.15), 1.5)
 		draw_arc(Vector2(0, 2), radius + 3.0, 0, TAU, 16, Color(0.3, 0.85, 0.8, 0.6), 1.0)
-	if status.is_empty() and nail <= 0 and match_c <= 0 and maggot <= 0 and rift <= 0:
+	if status.is_empty() and nail <= 0 and match_c <= 0 and maggot <= 0 and rift <= 0 and poise_c <= 0:
 		return
-	var x := -float(status.size() + (1 if nail > 0 else 0) + (1 if match_c > 0 else 0) + (1 if maggot > 0 else 0) + (1 if rift > 0 else 0)) * 7.0 + 1.0
+	var x := -float(status.size() + (1 if nail > 0 else 0) + (1 if match_c > 0 else 0) + (1 if maggot > 0 else 0) + (1 if rift > 0 else 0) + (1 if poise_c > 0 else 0)) * 7.0 + 1.0
 	var font := ThemeDB.fallback_font
 	for k: String in ["bleed", "rupture", "burn", "sinking", "tremor", "paralysis"]:
 		if not status.has(k):
@@ -1488,6 +1515,13 @@ func _draw() -> void:
 		draw_rect(Rect2(pos, Vector2(12, 8)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(pos + Vector2(1, 1), Vector2(3, 6)), STATUS_COLORS[k])
 		draw_string(font, pos + Vector2(5, 7), str(status_potency(k)), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1))
+		x += 14.0
+	if poise_c > 0:  # 호흡: 청록 칸에 바람 줄기 두 개
+		var ppos := Vector2(x, -radius * 2.0 - 26.0)
+		draw_rect(Rect2(ppos, Vector2(12, 8)), Color(0, 0, 0, 0.6))
+		draw_line(ppos + Vector2(1, 3), ppos + Vector2(4, 3), POISE_COLOR, 1.0)
+		draw_line(ppos + Vector2(1, 5), ppos + Vector2(4, 5), POISE_COLOR, 1.0)
+		draw_string(font, ppos + Vector2(5, 7), str(poise_p), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1))
 		x += 14.0
 	if maggot > 0:  # 구더기: 노란 칸에 둥글게 말린 벌레
 		var gpos := Vector2(x, -radius * 2.0 - 26.0)
@@ -1586,6 +1620,28 @@ func _finish_transform() -> void:
 	_t = 0.25
 
 
+## 생체 맹독 바이알 (사용자 지정): 진동 위력을 가진 적이 쓰러지면 (진동 위력 + 진동 횟수) × 0.5 만큼
+## 무작위 적 하나에게 공격 피해 (소수점 버림, 최소 1 — 게임 오리지널 해석)
+var last_venom := {}  ## 테스트용: {"target": 적, "dmg": 피해}
+
+
+func _venom_vial_burst() -> void:
+	if status_potency("tremor") <= 0:
+		return
+	var dmg := maxi(1, int((status_potency("tremor") + int(status["tremor"]["count"])) * 0.5))
+	var pool: Array = []
+	for e: Node in get_tree().get_nodes_in_group("enemies"):
+		if e is Enemy and e != self and (e as Enemy).is_alive():
+			pool.append(e)
+	if pool.is_empty():
+		return
+	var tgt: Enemy = pool[rng.randi_range(0, pool.size() - 1)]
+	last_venom = {"target": tgt, "dmg": dmg}
+	PearlVfx.spawn(get_parent(), "venom", global_position + Vector2(0, -10), Vector2.RIGHT, 0.0, tgt.global_position + Vector2(0, -10))
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -46), "생체 맹독 %d" % dmg, PearlVfx.SLIME)
+	tgt.call_deferred("take_hit", dmg, (tgt.global_position - global_position).normalized())
+
+
 func _die(silent: bool = false) -> void:
 	state = State.DEAD
 	remove_from_group("enemies")
@@ -1610,6 +1666,8 @@ func _die(silent: bool = false) -> void:
 				LootDrop.spawn(parent, global_position, row[0], rng.randi_range(int(row[1]), int(row[2])), rng)
 		if def.has("unique_drop") and not _player_holds(str(def["unique_drop"])):  # 흑단 브로치: 아직 없으면 떨어뜨림
 			LootDrop.spawn(parent, global_position, str(def["unique_drop"]), 1, rng)
+	if not silent and _player_holds("bio_venom_vial"):
+		_venom_vial_burst()
 	# 종말 달력이 죽으면 종말 토우도 함께 죽는다
 	for m: Enemy in minions:
 		if is_instance_valid(m) and m.is_alive():

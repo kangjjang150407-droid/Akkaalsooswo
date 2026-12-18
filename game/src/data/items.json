@@ -169,6 +169,15 @@
       "lore_source": "사용자 지정 아이템(이름·얻는 법·능력). 원작 확인 안 됨"
     },
     {
+      "id": "bio_venom_vial",
+      "name": "생체 맹독 바이알",
+      "type": "relic",
+      "stack": 1,
+      "description": "거울 던전 '이상한 기척'에서 걷는 진주를 쓰러뜨리고 얻은 병. 가방에 있으면: 진동 위력을 가진 적이 쓰러질 때, 그 적의 (진동 위력 + 진동 횟수) × 0.5 만큼 무작위 적 하나에게 공격 피해.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 획득 장비(이름·얻는 법·효과). 원작 확인 안 됨"
+    },
+    {
       "id": "trapped_maggots",
       "name": "갇힌 구더기",
       "type": "relic",

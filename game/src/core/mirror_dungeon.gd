@@ -159,6 +159,23 @@ func treasure() -> Array:
 	return [["ahn", rng.randi_range(40, 80)]]
 
 
-## 이상한 기척: 다가가면 반반 확률로 기프트 / 피해. true 면 좋은 쪽.
-func event_roll() -> bool:
-	return rng.randf() < 0.5
+## 이상한 기척: 다가가면 기프트 / 피해 / 걷는 진주 (사용자 지정: 걷는 진주는 이 방에서 나온다. 확률은 게임 오리지널)
+const EVENT_ODDS := {"gift": 0.4, "hurt": 0.3, "pearl": 0.3}
+var pearl_fight := false  ## 이번 방의 전투가 걷는 진주인가 (처치 보상: 생체 맹독 바이알)
+
+
+func event_roll() -> String:
+	var r := rng.randf()
+	if r < float(EVENT_ODDS["gift"]):
+		return "gift"
+	if r < float(EVENT_ODDS["gift"]) + float(EVENT_ODDS["hurt"]):
+		return "hurt"
+	return "pearl"
+
+
+## 걷는 진주 전투 (한 마리)
+func pearl_def() -> Dictionary:
+	return {
+		"id": "던전 %d-%d" % [floor_no, step + 1], "area": "거울 던전 %d층 · 이상한 기척" % floor_no,
+		"short": "거울 던전 %d층" % floor_no, "theme": "pearl_swamp", "regions": [], "enemies": [["walking_pearl", 1]],
+	}

@@ -92,9 +92,17 @@ var last_stagger_extra := 0  ## 테스트용: 마지막 흐트러짐 추가 피�
 ##   출혈: 단테가 공격(수감자 소환)할 때마다 위력만큼 피해, 횟수 -1
 ##   파열: 적의 공격에 맞을 때마다 위력만큼 추가 피해, 횟수 -1
 ## 부여할 때마다 위력·횟수가 더해진다(각각 STATUS_CAP 까지, 출혈은 BLEED_CAP 99 까지 — 사용자 지정). 횟수가 0이 되면 사라진다.
-const STATUS_KINDS := ["burn", "bleed", "rupture", "tremor", "sinking"]
-const STATUS_NAMES := {"burn": "화상", "bleed": "출혈", "rupture": "파열", "tremor": "진동", "sinking": "침잠"}
-const STATUS_COLORS := {"burn": Color("#ff8a3a"), "bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "tremor": Color("#e8c84a"), "sinking": Color("#5a7ae8")}
+const STATUS_KINDS := ["burn", "bleed", "rupture", "tremor", "sinking", "larva", "paralysis"]
+const STATUS_NAMES := {"burn": "화상", "bleed": "출혈", "rupture": "파열", "tremor": "진동", "sinking": "침잠", "larva": "녹색 유충", "paralysis": "마비"}
+const STATUS_COLORS := {"burn": Color("#ff8a3a"), "bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "tremor": Color("#e8c84a"), "sinking": Color("#5a7ae8"), "larva": Color("#7ae04a"), "paralysis": Color("#e8e04a")}
+## 위력만 쓰는 상태 (HUD 에 횟수를 표시하지 않음): 녹색 유충·마비
+const POTENCY_ONLY := ["larva", "paralysis"]
+## 녹색 유충 (사용자 지정): 수치가 10 이상이 되는 순간 수치만큼 정신력 피해 1번, 그리고 사라진다 (사용자 확인)
+const LARVA_BURST := 10
+## 마비 (적과 같은 규칙): 1당 이동 속도·공격 속도 -5% (최대 10), 공격할 때마다 -1, 자기 걸음 16픽셀마다 -1
+const PARALYSIS_STEP := 0.05
+const PARALYSIS_MAX := 10
+const PARALYSIS_MOVE := 16.0
 ## 진동(단테가 받을 때, 게임 오리지널 효과): 맞을 때마다 횟수 -1, 위력 × 이만큼 흐트러짐이 더 쌓인다
 const TREMOR_STAGGER := 3.0
 const STATUS_CAP := 20
@@ -248,7 +256,7 @@ func get_move_input() -> Vector2:
 func _physics_process(delta: float) -> void:
 	if not alive:
 		return
-	_attack_cd = maxf(0.0, _attack_cd - delta)
+	_attack_cd = maxf(0.0, _attack_cd - delta * (1.0 - paralysis_cut()))  # 마비: 공격 속도 감소
 	_dodge_cd = maxf(0.0, _dodge_cd - delta)
 	for k: String in ego_cd:
 		ego_cd[k] = maxf(0.0, float(ego_cd[k]) - delta)
@@ -326,7 +334,10 @@ func _physics_process(delta: float) -> void:
 		velocity = input * move_speed()
 		if input.length() > 0.15:
 			facing = input.normalized()
+	var pre_pos := global_position
 	move_and_slide()
+	if status.has("paralysis") and _dodge_t <= 0.0:  # 마비: 자기 걸음 16픽셀마다 -1
+		paralysis_walk(global_position.distance_to(pre_pos))
 
 	if Input.is_action_just_pressed("attack"):
 		try_attack()
@@ -486,6 +497,7 @@ func try_attack() -> int:
 		npc.interact()
 		return 0
 	_brig_attack()
+	call_deferred("reduce_paralysis", 1)  # 마비: 공격할 때마다 -1 (이번 공격까지는 적용)
 	_attack_cd = ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult")) / screw_mult("attack_speed_up") / (1.0 + law_speed if law_t > 0.0 else 1.0)
 	if status.has("bleed"):  # 출혈: 움직여 공격하면 상처가 벌어진다
 		_trigger_status("bleed")
@@ -635,6 +647,7 @@ func try_card(i: int) -> int:
 		return -1
 	var id := cards.play(i)
 	_brig_attack()
+	call_deferred("reduce_paralysis", 1)  # 마비: 공격할 때마다 -1 (이번 공격까지는 적용)
 	var d := Cards.effective_def(id, inventory.deck)
 	var key: String = d["sinner"]
 	last_skill = {"kind": "card", "id": id, "sinner": key, "name": Cards.name_of(id), "range": float(d.get("range", ATTACK_RANGE)),
@@ -1153,6 +1166,7 @@ func try_ego_id(id: String) -> int:
 	var d := Ego.get_def(id)
 	ego_cd[id] = float(d["cooldown"])
 	_brig_attack()
+	call_deferred("reduce_paralysis", 1)  # 마비: 공격할 때마다 -1 (이번 공격까지는 적용)
 	last_skill = {"kind": "ego", "id": id, "sinner": str(d.get("sinner", "")), "name": Ego.name_of(id),
 		"range": float(d.get("range", d.get("radius", 48.0))), "mult": float(d.get("mult", 1.5)), "t": Time.get_ticks_msec()}
 	var n := 0
@@ -2101,11 +2115,54 @@ func apply_status(kind: String, potency: int, count: int) -> void:
 	st["potency"] = mini(cap, int(st["potency"]) + potency)
 	st["count"] = mini(cap, int(st["count"]) + count)
 	status[kind] = st
-	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), STATUS_NAMES[kind], STATUS_COLORS[kind])
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), STATUS_NAMES[kind] + (" %d" % int(st["potency"]) if kind in POTENCY_ONLY else ""), STATUS_COLORS[kind])
+	if kind == "larva" and int(st["potency"]) >= LARVA_BURST:
+		_larva_burst(int(st["potency"]))
+
+
+var last_larva := 0  ## 테스트용: 마지막 녹색 유충 정신력 피해
+var _para_dist := 0.0
+
+
+## 녹색 유충이 10 이상: 수치만큼 정신력 피해 후 사라진다
+func _larva_burst(n: int) -> void:
+	status.erase("larva")
+	last_larva = n
+	take_sp_damage(n)
+	var at := global_position + Vector2(0, -12)
+	PearlVfx.spawn(get_parent(), "larva", at)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -52), "녹색 유충! 정신력 -%d" % n, STATUS_COLORS["larva"])
+
+
+## 마비 수치당 감소율 (최대 10 → 50%)
+func paralysis_cut() -> float:
+	return PARALYSIS_STEP * mini(PARALYSIS_MAX, status_potency("paralysis"))
+
+
+## 마비: 자기 걸음으로 움직인 거리를 쌓아 16픽셀마다 -1
+func paralysis_walk(moved: float) -> void:
+	_para_dist += moved
+	while _para_dist >= PARALYSIS_MOVE and status.has("paralysis"):
+		_para_dist -= PARALYSIS_MOVE
+		reduce_paralysis(1)
+
+
+## 마비 -n. 0 이 되면 풀린다.
+func reduce_paralysis(n: int = 1) -> void:
+	if not status.has("paralysis"):
+		return
+	var p := int(status["paralysis"]["potency"]) - n
+	if p <= 0:
+		status.erase("paralysis")
+		_para_dist = 0.0
+	else:
+		status["paralysis"]["potency"] = p
 
 
 ## 상태 효과 위력·횟수 최댓값 (출혈 99, 나머지 20)
 static func status_cap(kind: String) -> int:
+	if kind == "paralysis":
+		return PARALYSIS_MAX
 	return BLEED_CAP if kind == "bleed" else STATUS_CAP
 
 
@@ -2299,11 +2356,11 @@ func poise_roll(at: Vector2, roll: float = -1.0) -> float:
 ## 화상을 거는 카드: 4번째 성냥불(로쟈) 사용 뒤 +20%, 대상에게 걸린 '화상 카드로 받는 피해 +30%'
 ## 지금 이동 속도 / 공격 대기 시간 (깨진 안경 비교용)
 func move_speed() -> float:
-	return SPEED * (1.0 + Gifts.total(gifts, "speed_mult")) * screw_mult("speed_up") * (1.0 - slow_amt) * (1.0 + law_speed if law_t > 0.0 else 1.0)
+	return SPEED * (1.0 - paralysis_cut()) * (1.0 + Gifts.total(gifts, "speed_mult")) * screw_mult("speed_up") * (1.0 - slow_amt) * (1.0 + law_speed if law_t > 0.0 else 1.0)
 
 
 func attack_cycle() -> float:
-	return ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult")) / screw_mult("attack_speed_up")
+	return ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult")) / screw_mult("attack_speed_up") / maxf(0.05, 1.0 - paralysis_cut())
 
 
 ## 깨진 안경 (가방에 있으면, 사용자 지정): 자신보다 공격 속도와 이동 속도가 모두 느린 적에게 피해 +10%

@@ -378,6 +378,15 @@ const DEFS := {
 		"radius": 12.0, "faction": "abnormality", "knock_resist": 0.8,
 		"inflict": ["burn", 3, 2], "inflict_extra": [["sinking", 3, 2]], "blue_drip": true,
 	},
+	# 걷는 진주 (사용자 지정: 체력 1229, 거울 던전 '이상한 기척' 방에서만 등장, 처치 보상 생체 맹독 바이알).
+	# 공격: 사용할 때 자신에게 호흡 위력 +3·횟수 +3 (사용자 확인: 공격마다 쌓임), 적중 시 녹색 유충 3·마비 3 (사용자 확인).
+	# 속도·피해·사거리·반경 등 나머지 수치는 게임 오리지널.
+	"walking_pearl": {
+		"name": "걷는 진주", "art": "walking_pearl", "hp": 1229, "speed": 30.0, "damage": 20,
+		"attack": "melee", "range": 40.0, "hit_range": 46.0, "windup": 0.8, "recover": 1.0,
+		"radius": 13.0, "faction": "abnormality", "knock_resist": 0.9, "no_drop": true,
+		"self_poise": [3, 3], "inflict": ["larva", 3, 1], "inflict_extra": [["paralysis", 3, 1]],
+	},
 	# 사용자 지정 (아직 넣지 마): 동백 — 2페이즈.
 	# 1페이즈 로보토미 E.G.O::여우비: 보호막 1600 으로 시작, 적중 시 침잠. 체력이 1 미만으로 내려갈 피해를 받으면 1 에서 멈추고 페이즈 변경.
 	# 2페이즈 개화 E.G.O::동백: 적중 시 개화 1 + 침잠. (피해·침잠 수치 3/2·보스 처리는 게임 오리지널)

@@ -31,11 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang", "ricardo"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang", "ricardo", "walking_pearl"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
 	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
-	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106), "dongrang_twist": Vector2i(116, 86), "withering_dongrang": Vector2i(120, 100), "ricardo": Vector2i(64, 48)}
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106), "dongrang_twist": Vector2i(116, 86), "withering_dongrang": Vector2i(120, 100), "ricardo": Vector2i(64, 48), "walking_pearl": Vector2i(116, 76)}
 
 
 static func has(key: String) -> bool:
@@ -113,6 +113,8 @@ static func painter(key: String) -> Callable:
 		return _kromer2
 	if key == "ricardo":
 		return _ricardo
+	if key == "walking_pearl":
+		return _walking_pearl
 	if key == "n_mid_hammer":
 		return _small_hammer.bind(true)
 	return _soldier.bind(key == "k_extract2")
@@ -3088,3 +3090,171 @@ static func _ricardo(img: Image, pose: String) -> void:
 	if pose == "crouch":  # 주먹에 모이는 보라 빛
 		_p(img, int(ff.x) + 1, int(ff.y) - 2, Color("#f0c8ff"))
 		_p(img, int(ff.x) - 1, int(ff.y) - 2, RC_GLASS)
+
+
+# ───────────────────────── 걷는 진주 (사용자 지정 환상체, 거울 던전 '이상한 기척' 방) ─────────────────────────
+# 사용자 제공 그림·영상을 참고만 해서 새로 그림: 어둡게 얼룩진 큰 조개 껍데기, 마디진 긴 검은 거미 다리와 발톱,
+# 껍데기 테두리를 따라 박힌 흰 눈, 입 속의 옅은 진주, 흘러내리는 초록 점액. 공격 때 윗껍데기가 위로 열리고
+# (안쪽은 크림색 골), 점액을 앞으로 뿜는다. 오른쪽을 본다.
+
+const WP_SHELL := Color("#3a3428")
+const WP_SHELL_DK := Color("#1e1a14")
+const WP_MOTTLE := [Color("#5a4e36"), Color("#2c2a1e"), Color("#4a4a30"), Color("#6a5a40")]
+const WP_INNER := Color("#d8ccaa")
+const WP_INNER_DK := Color("#a89a78")
+const WP_LEG := Color("#0e0e10")
+const WP_LEG_HI := Color("#2a2a30")
+const WP_SLIME := Color("#6ae03a")
+const WP_SLIME_DK := Color("#2a7a1a")
+const WP_SLIME_HI := Color("#c8ff8a")
+const WP_PEARL := Color("#e8e4dc")
+
+
+## 마디진 거미 다리: 몸 → 높은 무릎 → 땅의 발, 끝에 발톱
+static func _wp_leg(img: Image, root: Vector2, knee: Vector2, foot: Vector2, back: bool) -> void:
+	var c := WP_LEG if not back else Color("#18181c")
+	EnemyArt._ln(img, root, knee, c, 2)
+	EnemyArt._ln(img, knee, foot, c, 1)
+	_p(img, int(knee.x), int(knee.y) - 1, WP_LEG_HI)  # 무릎 마디
+	_p(img, int(knee.x) + 1, int(knee.y), c)
+	var mid := (knee + foot) * 0.5
+	_p(img, int(mid.x) + 1, int(mid.y), c)  # 가운데 마디
+	var out := signf(foot.x - root.x)
+	EnemyArt._ln(img, foot, foot + Vector2(3.0 * out, 1), c)  # 발톱
+	EnemyArt._ln(img, foot, foot + Vector2(-2.0 * out, 1), c)
+
+
+## 얼룩진 껍데기 반쪽 (타원 안을 무늬로 채움)
+static func _wp_valve(img: Image, c: Vector2, rx: float, ry: float, seed_v: int) -> void:
+	EnemyArt._ellipse(img, c.x, c.y, rx + 1.0, ry + 1.0, WP_SHELL_DK)
+	for y in range(int(c.y - ry), int(c.y + ry) + 1):
+		for x in range(int(c.x - rx), int(c.x + rx) + 1):
+			var d := Vector2((x + 0.5 - c.x) / rx, (y + 0.5 - c.y) / ry)
+			if d.length() > 1.0:
+				continue
+			var n := sin(x * 0.9 + seed_v) * cos(y * 1.3 - seed_v * 0.7) + sin((x + y) * 0.45 + seed_v * 2.0)
+			var col := WP_SHELL
+			if n > 0.9:
+				col = WP_MOTTLE[(x * 3 + y + seed_v) % 4]
+			elif n < -0.9:
+				col = WP_MOTTLE[1]
+			if d.length() > 0.86:
+				col = col.darkened(0.3)
+			# 껍데기 결: 가장자리를 따라 동심 줄
+			if absf(fmod(d.length() * 5.0, 1.0) - 0.5) < 0.07 and d.length() > 0.4:
+				col = col.darkened(0.25)
+			_p(img, x, y, col)
+
+
+static func _wp_drip(img: Image, x: int, y: int, ln: int) -> void:
+	for k in ln:
+		_p(img, x, y + k, WP_SLIME if k < ln - 1 else WP_SLIME_HI)
+		if k > 1:
+			_p(img, x - 1, y + k - 1, WP_SLIME_DK)
+	_p(img, x, y + ln + 1, WP_SLIME)
+
+
+static func _walking_pearl(img: Image, pose: String) -> void:
+	var gy := 72
+	var hurt := pose == "hurt"
+	var open := {"raised": 1.0, "swing": 0.85, "swung": 0.55}.get(pose, 0.0) as float
+	var bob := {"rest1": 1, "walk1": -1, "raised": -3, "swing": 2, "swung": 1, "hurt": 2}.get(pose, 0) as int
+	var lean := {"swing": 4, "swung": 3, "raised": -3, "hurt": -2}.get(pose, 0) as int
+	var bx := 56 + lean
+	var by := 46 + bob
+	var step := 1.0 if pose == "walk1" else (-0.6 if pose == "rest1" else 0.0)
+	# 다리 8개: 뒤쪽 넷(어둡게) 먼저, 앞쪽 넷 나중 — 몸보다 훨씬 높이 올라간 무릎, 넓게 벌어진 발
+	var legs := [
+		[Vector2(-12, 3), Vector2(-32, -26), Vector2(-50, 0)], [Vector2(-5, 5), Vector2(-18, -30), Vector2(-32, 0)],
+		[Vector2(6, 5), Vector2(22, -30), Vector2(34, 0)], [Vector2(13, 3), Vector2(34, -26), Vector2(52, 0)],
+	]
+	for back in [true, false]:
+		for i in legs.size():
+			var L: Array = legs[i]
+			var sh := Vector2(-3, -2) if back else Vector2(3, 2)
+			var swing_x := step * (4.0 if (i % 2 == 0) == back else -4.0)
+			var root := Vector2(bx, by) + (L[0] as Vector2) + sh * 0.5
+			var knee := Vector2(bx, by) + (L[1] as Vector2) + sh + Vector2(swing_x * 0.5, 0)
+			var foot := Vector2(bx + (L[2] as Vector2).x + sh.x + swing_x, gy - (0 if back else -1) - (3 if back else 1))
+			if pose == "raised" and not back:  # 껍데기를 여는 동안 앞다리로 버팀
+				knee.y -= 3
+			_wp_leg(img, root, knee, foot, back)
+		if back:
+			# 아래 껍데기 (몸통)
+			_wp_valve(img, Vector2(bx, by + 4), 22.0, 10.0, 3)
+	# 입 속: 초록 점액 덩어리와 진주 (어두운 점액 + 밝은 거품·윤곽)
+	var mouth := Vector2(bx + 6, by - 2)
+	var mh := 1.5 + open * 4.0
+	EnemyArt._ellipse(img, mouth.x, mouth.y + 1, 14.0, mh + 1.0, Color("#16300e"))
+	EnemyArt._ellipse(img, mouth.x + 1, mouth.y + 1, 12.0, mh, WP_SLIME_DK)
+	for k in 9:  # 덩어리진 점액 알갱이
+		var q := mouth + Vector2(-10 + k * 2.6, sin(k * 1.7) * mh * 0.6)
+		_p(img, int(q.x), int(q.y), WP_SLIME if k % 3 else WP_SLIME_HI)
+		_p(img, int(q.x) + 1, int(q.y), WP_SLIME)
+	EnemyArt._ellipse(img, mouth.x + 8, mouth.y - open * 1.5, 2.6 + open * 0.6, 2.6 + open * 0.6, WP_PEARL if not hurt else Color.WHITE)  # 진주
+	_p(img, int(mouth.x + 7), int(mouth.y - 1 - open * 1.5), Color.WHITE)
+	_p(img, int(mouth.x + 9), int(mouth.y + 1 - open * 1.5), Color("#b8b0a4"))
+	# 윗껍데기: 닫혀 있으면 몸을 덮는 얼룩 껍데기, 열리면 뒤쪽 경첩을 축으로 위로 솟아 크림색 안쪽 골이 보인다
+	var hinge := Vector2(bx - 17, by - 1)
+	if open <= 0.0:
+		_wp_valve(img, Vector2(bx - 1, by - 5), 22.0, 8.0, 7)
+		_r(img, bx + 12, by - 1, 8, 2, WP_SLIME_DK)  # 껍데기 틈으로 새는 점액
+		_p(img, bx + 14, by - 1, WP_SLIME_HI)
+	else:
+		_wp_open_valve(img, hinge, deg_to_rad(-90.0 + (1.0 - open) * 40.0), 30.0 + open * 6.0, 11.0)
+	# 테두리를 따라 박힌 흰 눈 (아래 껍데기 윗선)
+	for k in 7:
+		var ex := bx - 15 + k * 5
+		var ey := by - 1 + int(absf(k - 3) * 0.6)
+		_r(img, ex, ey, 2, 2, Color.WHITE if not hurt else Color("#ffb0b0"))
+		_p(img, ex + 1, ey + 1, Color("#202018"))  # 눈동자
+	# 흘러내리는 초록 점액 (입·껍데기 아래로)
+	_wp_drip(img, bx + 12, by + 2, 6 + int(open * 4))
+	_wp_drip(img, bx + 3, by + 6, 8)
+	_wp_drip(img, bx - 8, by + 8, 5)
+	_wp_drip(img, bx + 17, by + 4, 4)
+	# 발밑에 고인 점액
+	for x in range(bx - 14, bx + 20):
+		if (x * 7) % 5 != 0:
+			_p(img, x, gy - 1, WP_SLIME_DK)
+	_r(img, bx - 6, gy - 2, 8, 1, WP_SLIME)
+	if pose == "swing" or pose == "swung":  # 입에서 앞으로 뿜는 점액 덩어리 (굵게 부풀며 퍼진다)
+		var reach := 20.0 if pose == "swing" else 13.0
+		var i := 0.0
+		while i < reach:
+			var q := mouth + Vector2(12 + i, -1 - i * 0.2 + sin(i * 0.9) * 2.0)
+			var r := 2.2 + i / reach * 3.5
+			EnemyArt._ellipse(img, q.x, q.y, r + 0.8, r + 0.6, Color("#16300e"))
+			EnemyArt._ellipse(img, q.x, q.y, r, r * 0.85, WP_SLIME_DK)
+			_p(img, int(q.x - r * 0.4), int(q.y - r * 0.5), WP_SLIME)
+			_p(img, int(q.x), int(q.y - r * 0.7), WP_SLIME_HI)
+			i += 3.0
+
+
+## 열린 윗껍데기: 경첩에서 ang 방향으로 길쭉한 타원 반쪽. 안쪽은 크림색, 경첩에서 퍼지는 골, 가장자리는 어두운 얼룩 테
+static func _wp_open_valve(img: Image, hinge: Vector2, ang: float, length: float, width: float) -> void:
+	var ax := Vector2(cos(ang), sin(ang))
+	var side := Vector2(-ax.y, ax.x)
+	var c := hinge + ax * length * 0.5
+	var rx := length * 0.5
+	var ry := width
+	for y in range(int(c.y - length), int(c.y + length) + 1):
+		for x in range(int(c.x - length), int(c.x + length) + 1):
+			var d := Vector2(x + 0.5, y + 0.5) - c
+			var u := d.dot(ax) / rx
+			var v := d.dot(side) / ry
+			var r := Vector2(u, v).length()
+			if r > 1.0:
+				continue
+			var col := WP_INNER
+			var from_h := Vector2(x + 0.5, y + 0.5) - hinge
+			var rib := sin(atan2(from_h.dot(side), from_h.dot(ax)) * 22.0)
+			if rib > 0.55:
+				col = WP_INNER_DK
+			if r > 0.8:
+				col = WP_MOTTLE[(x + y * 3) % 4] if r < 0.9 else WP_SHELL_DK
+			_p(img, x, y, col)
+	var tip := hinge + ax * length
+	for k in 3:  # 끝의 이빨 같은 돌기
+		var q := tip - ax * (2 + k * 3) + side * (width * 0.75 - k)
+		_p(img, int(q.x), int(q.y), Color.WHITE)
