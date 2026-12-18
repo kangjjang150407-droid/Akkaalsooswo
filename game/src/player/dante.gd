@@ -116,6 +116,13 @@ const FREEZE_HITS := 7          ## 얼어버린 노예·깨어난 이웃: 7회 �
 const FREEZE_TIME := 5.0        ## 5초 동안 얼어붙음
 var damage_down := 0.0
 var gifts: Array = []  ## 거울 던전 E.G.O 기프트 (던전 안에서만)
+var skill_ctx := ""  ## 지금 쓰는 중인 스킬: "card" / "ego" / "" (화상 기프트가 카드·E.G.O만 보려고)
+var karma_mult := 1.0  ## 업화 조각: 화상을 거는 E.G.O를 쓰는 동안의 피해 배율
+var _butterfly_busy := false
+var _ash_t := Gifts.ASH_TICK
+var last_flame_shard := {}  ## 테스트용 {used, dmg}
+var last_butterfly: Array = []  ## 테스트용: 대상마다 나눠 준 위력
+var last_ash := 0  ## 테스트용: 재에서 재로로 화상을 건 적 수
 var freeze_hits := 0
 var frozen_t := 0.0
 var slow_amt := 0.0  ## 이동 속도 감소 비율 (K사 드론 스캔)
@@ -256,6 +263,11 @@ func get_move_input() -> Vector2:
 func _physics_process(delta: float) -> void:
 	if not alive:
 		return
+	if gifts.has("ash_to_ash"):
+		_ash_t -= delta
+		if _ash_t <= 0.0:
+			_ash_t = Gifts.ASH_TICK
+			ash_to_ash()
 	_attack_cd = maxf(0.0, _attack_cd - delta * (1.0 - paralysis_cut()))  # 마비: 공격 속도 감소
 	_dodge_cd = maxf(0.0, _dodge_cd - delta)
 	for k: String in ego_cd:
@@ -646,6 +658,13 @@ func hit_sinner() -> String:
 
 
 func try_card(i: int) -> int:
+	skill_ctx = "card"
+	var r := _try_card(i)
+	skill_ctx = ""
+	return r
+
+
+func _try_card(i: int) -> int:
 	if not alive or is_frozen() or _dodge_t > 0.0 or not cards.can_play(i):
 		return -1
 	var pre := Cards.get_def(str(cards.hand[i]))
@@ -1170,6 +1189,27 @@ func try_ego(slot: int) -> int:
 func try_ego_id(id: String) -> int:
 	if id == "" or Ego.get_def(id).is_empty() or not alive or is_frozen() or _dodge_t > 0.0 or float(ego_cd.get(id, 0.0)) > 0.0:
 		return -1
+	skill_ctx = "ego"
+	karma_mult = karma_ego_mult(Ego.get_def(id))
+	if karma_mult > 1.0:
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -50), "업화 조각 ×%.2f" % karma_mult, Color("#ff7a2a"))
+		Gfx.flash(get_parent(), global_position + Vector2(0, -8), Color("#ff6a20"), 1.0, 1.4, 0.4)
+	var r := _try_ego_id(id)
+	skill_ctx = ""
+	karma_mult = 1.0
+	return r
+
+
+## 업화 조각: 화상 위력·횟수를 거는 E.G.O면 (1 + (위력+횟수+소모 정신력)%) × 1.5. 아니면 1.
+## 어느날 갑자기는 화상이 뽑혔을 때만 (그 자리에서 karma_sudden 으로 켠다). E.G.O는 지금 정신력을 쓰지 않아 소모 정신력은 0.
+func karma_ego_mult(d: Dictionary) -> float:
+	if not gifts.has("karma_shard") or not d.has("burn"):
+		return 1.0
+	var bu: Array = d["burn"]
+	return (1.0 + (int(bu[0]) + int(bu[1])) / 100.0) * (1.0 + Gifts.KARMA_UP)
+
+
+func _try_ego_id(id: String) -> int:
 	var d := Ego.get_def(id)
 	ego_cd[id] = float(d["cooldown"])
 	_brig_attack()
@@ -1836,6 +1876,9 @@ func try_ego_id(id: String) -> int:
 			return 0
 		var pool: Array = d["debuffs"]
 		var kind := str(pool[_rng.randi_range(0, pool.size() - 1)])
+		if kind == "burn" and gifts.has("karma_shard"):  # 업화 조각: 화상이 뽑혔을 때
+			karma_mult = (1.0 + (int(d["potency"]) + int(d["count"])) / 100.0) * (1.0 + Gifts.KARMA_UP)
+			DamageNumber.spawn(fx, global_position + Vector2(0, -50), "업화 조각 ×%.2f" % karma_mult, Color("#ff7a2a"))
 		SuddenlyVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -8), Enemy.STATUS_COLORS[kind])
 		GameAudio.play("swing_heavy")
 		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
@@ -2091,6 +2134,7 @@ func recover_stagger(v: float) -> void:
 
 ## 전투(스테이지·던전 방)를 새로 시작할 때: 흐트러짐 초기화, '피해 안 받음' 다시 켬.
 func begin_fight() -> void:
+	_ash_t = Gifts.ASH_TICK
 	reset_stage_items()  # 두정갑 누적·환 섭취 수·골든타임 (전투마다)
 	gaze = 0  # 시선·전부를 보는 시선은 그 전투에서만 (게임 오리지널)
 	all_seeing = 0
@@ -2316,7 +2360,7 @@ func attack_mult() -> float:
 	sack *= 1.0 + rio_up if rio_t > 0.0 else 1.0  # 이문정주: 10초간 자신의 피해량 +10%
 	var gz := 1.0 + gaze * GAZE_DMG  # 시선: 1당 가하는 피해량 +10%
 	gz *= 1.0 + awe_stacks * AWE_STEP if inventory != null and inventory.has_relic("awe") else 1.0  # 경외심: 적중마다 +1%
-	return gz * (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * relic_atk_mult() * chain * sack * screw_mult("self_up") * (1.0 + equip_dealt_up())
+	return karma_mult * gz * (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * relic_atk_mult() * chain * sack * screw_mult("self_up") * (1.0 + equip_dealt_up())
 
 
 const POISE_CRIT := 1.2  ## 호흡 치명타 피해 배율 (원작 규칙)
@@ -2985,3 +3029,76 @@ func _die() -> void:
 	var tw := create_tween()
 	tw.tween_property(_sprite, "rotation", deg_to_rad(90.0 if not _sprite.flip_h else -90.0), 0.25)
 	tw.parallel().tween_property(_sprite, "modulate", Color(0.6, 0.6, 0.6, 0.8), 0.25)
+
+
+# ───────────────── 화상 기프트 (사용자 지정) ─────────────────
+
+## 불꽃의 편린: 카드·E.G.O가 화상인 적에게 적중하면 화상 횟수 절반(최대 5)을 소모해 위력×소모 횟수 추가 피해
+func flame_shard_hit(en: Enemy) -> void:
+	if not en.status.has("burn"):
+		return
+	var cnt := int(en.status["burn"]["count"])
+	var used := mini(Gifts.FLAME_SHARD_MAX, cnt / 2)
+	if used <= 0:
+		return
+	var pot := en.status_potency("burn")
+	en.status["burn"]["count"] = cnt - used
+	if int(en.status["burn"]["count"]) <= 0:
+		en.status.erase("burn")
+	en.queue_redraw()
+	var dmg := pot * used
+	last_flame_shard = {"used": used, "dmg": dmg}
+	var fx := get_parent()
+	var pos := en.global_position + Vector2(0, -10)
+	Gfx.flash(fx, pos, Color("#ff9a3a"), 1.2, 1.2, 0.3)
+	Gfx.burst(fx, pos, Color("#ffcf6a"), 12, 80.0, 0.45, 1.6)
+	DamageNumber.spawn(fx, en.global_position + Vector2(0, -48), "불꽃의 편린 -%d" % used, Color("#ffb040"))
+	var ctx := skill_ctx
+	skill_ctx = ""  # 추가 피해가 다시 불꽃의 편린을 부르지 않게
+	en.take_hit(dmg, Vector2.ZERO)
+	skill_ctx = ctx
+
+
+## 지옥나비의 꿈: 모든 적에게 화상 위력 3을 무작위로 나누어 부여 (1씩 3번 뽑기)
+func butterfly_spread() -> void:
+	if _butterfly_busy:
+		return
+	var pool: Array = []
+	for e: Node in get_tree().get_nodes_in_group("enemies"):
+		if e is Enemy and (e as Enemy).is_alive():
+			pool.append(e)
+	if pool.is_empty():
+		return
+	_butterfly_busy = true
+	var share := {}
+	for i in Gifts.BUTTERFLY_POTENCY:
+		var en: Enemy = pool[_rng.randi_range(0, pool.size() - 1)]
+		share[en] = int(share.get(en, 0)) + 1
+	last_butterfly = []
+	var fx := get_parent()
+	for en: Enemy in share:
+		en.apply_status("burn", int(share[en]))
+		last_butterfly.append(int(share[en]))
+		ButterflyFx.spawn(fx, global_position + Vector2(0, -16), en.global_position + Vector2(0, -12))
+	DamageNumber.spawn(fx, global_position + Vector2(0, -56), "지옥나비의 꿈", Color("#ff6a4a"))
+	_butterfly_busy = false
+
+
+## 재에서 재로: 살아 있는 적이 모두 화상이면 적 전체에 화상 위력 2
+func ash_to_ash() -> void:
+	last_ash = 0
+	var all: Array = []
+	for e: Node in get_tree().get_nodes_in_group("enemies"):
+		if e is Enemy and (e as Enemy).is_alive():
+			if not (e as Enemy).status.has("burn"):
+				return
+			all.append(e)
+	if all.is_empty():
+		return
+	var fx := get_parent()
+	for en: Enemy in all:
+		en.apply_status("burn", Gifts.ASH_POTENCY)
+		Gfx.burst(fx, en.global_position + Vector2(0, -6), Color("#8a7a70"), 10, 40.0, 0.6, 1.4)
+		Gfx.burst(fx, en.global_position + Vector2(0, -10), Color("#ff8a3a"), 6, 60.0, 0.4, 1.2)
+	last_ash = all.size()
+	DamageNumber.spawn(fx, global_position + Vector2(0, -56), "재에서 재로", Color("#c8b0a0"))

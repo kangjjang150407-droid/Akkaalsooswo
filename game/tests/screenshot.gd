@@ -492,6 +492,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			SpiralVfx.spawn(fx, "awaken", player.global_position + Vector2(0, -24))
 		"pearl_larva":
 			PearlVfx.spawn(fx, "larva", player.global_position + Vector2(0, -12))
+		"butterfly":  # 지옥나비의 꿈 (화상 기프트)
+			ButterflyFx.spawn(fx, player.global_position + Vector2(-40, -16), player.global_position + Vector2(40, -10))
 		"pearl_venom":
 			PearlVfx.spawn(fx, "venom", player.global_position + Vector2(-40, -8), Vector2.RIGHT, 0.0, player.global_position + Vector2(40, -8))
 		"libdeath":  # 도서관 사망 (노란 빛 조각)

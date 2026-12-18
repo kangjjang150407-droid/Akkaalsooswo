@@ -41,6 +41,7 @@ var display_name := ""
 var risk := ""
 var radius := 6.0
 var max_hp := 34
+var last_bonfire := false  ## 테스트용: 만년 화롯불로 화상이 한 번 더 발동
 var hard_dmg := 0.0    ## 고난: 가하는 피해량 +
 var hard_taken := 0.0  ## 고난: 받는 피해량 -
 var hard_hp := 0.0     ## 고난: 최대 체력 + (변신해도 유지)
@@ -275,6 +276,12 @@ func _target() -> Node2D:
 
 
 ## 단테 가방에 이 획득 장비가 있는지 (흑단 브로치: 가방에 있으면 효과)
+## 거울 던전 E.G.O 기프트를 가졌는지
+func _player_gift(id: String) -> bool:
+	var p := _target() as Dante
+	return p != null and p.gifts.has(id)
+
+
 func _player_holds(id: String) -> bool:
 	var p := _target() as Dante
 	return p != null and p.inventory != null and p.inventory.has_relic(id)
@@ -326,7 +333,12 @@ func _physics_process(delta: float) -> void:
 		_burn_t -= delta
 		if _burn_t <= 0.0:
 			_burn_t = BURN_TICK
+			var twice := int(status["burn"]["count"]) >= 3 and _player_gift("eternal_bonfire")  # 만년 화롯불: 횟수 3 이상이면 1회 더
 			_trigger_status("burn")
+			if twice and status.has("burn") and is_alive():
+				last_bonfire = true
+				Gfx.burst(get_parent(), global_position + Vector2(0, -10), Color("#ffb040"), 10, 50.0, 0.4, 1.4)
+				_trigger_status("burn")
 			if not is_alive():
 				return
 	_spawn_cd = maxf(0.0, _spawn_cd - delta)
@@ -991,6 +1003,13 @@ func _update_visual(to: Vector2, delta: float) -> void:
 func take_hit(amount: int, dir: Vector2) -> void:
 	if state == State.DEAD or state == State.TRANSFORM:
 		return
+	_take_hit_inner(amount, dir)
+	var pl0 := _target() as Dante
+	if pl0 != null and pl0.skill_ctx != "" and is_alive() and pl0.gifts.has("flame_shard"):  # 불꽃의 편린 (카드·E.G.O 적중)
+		pl0.flame_shard_hit(self)
+
+
+func _take_hit_inner(amount: int, dir: Vector2) -> void:
 	if status.has("sinking") and _frost_frame != Engine.get_process_frames() and _player_holds("frost_trace"):  # 서릿발 자국: 침잠 상태인 적이 맞으면 침잠 위력 2 (공격당 한 번)
 		_frost_frame = Engine.get_process_frames()
 		apply_status("sinking", int(FROST_TRACE[1]))
@@ -1087,6 +1106,8 @@ func take_hit(amount: int, dir: Vector2) -> void:
 func apply_status(kind: String, potency: int, count: int = 0) -> void:
 	if not is_alive() or potency <= 0 or not STATUS_NAMES.has(kind):
 		return
+	if kind == "burn":
+		_butterfly_check()
 	if kind == "burn" and not status.has("burn"):
 		_burn_t = BURN_TICK
 	if kind == "burn":
@@ -1119,6 +1140,15 @@ func add_status_count(kind: String, n: int) -> void:
 	queue_redraw()
 
 
+## 지옥나비의 꿈: 이미 화상·특수 화상인 적에게 카드·E.G.O로 화상·특수 화상을 걸면 단테가 전체에 위력 3 분배
+func _butterfly_check() -> void:
+	if not (status.has("burn") or match_c > 0):
+		return
+	var p := _target() as Dante
+	if p != null and p.gifts.has("hell_butterfly") and p.skill_ctx != "":
+		p.butterfly_spread()
+
+
 ## 화상·특수 화상을 거는 공격에 맞음: 4번째 성냥불이 있으면 위력 +5 (같은 공격(같은 프레임)에는 한 번만)
 func match_on_burn_attack() -> void:
 	if match_c <= 0 or not is_alive():
@@ -1135,6 +1165,7 @@ func match_on_burn_attack() -> void:
 func add_match(potency: int, count: int) -> void:
 	if not is_alive() or (potency <= 0 and count <= 0):
 		return
+	_butterfly_check()
 	if match_c > 0:
 		match_on_burn_attack()  # 특수 화상을 거는 공격도 위력 +5 (공격당 1회)
 	match_p = mini(MATCH_P_CAP, match_p + maxi(0, potency))

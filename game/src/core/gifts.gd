@@ -13,7 +13,19 @@ const DEFS := {
 	"spare_change": {"name": "잔돈 주머니", "desc": "방을 정리할 때마다 안 +15", "ahn_on_clear": 15},
 	# 사용자 지정 기프트(이름·효과·문신 모양 아이콘): 원작 확인 안 됨 → 게임 오리지널로 취급
 	"wishing_power": {"name": "소망력", "desc": "공격 적중 시 피해량 +3%", "atk_mult": 0.03},
+	# 사용자 지정 화상 기프트 5종 (이름·효과 사용자 제공, 실시간 처리 방식은 사용자 확인)
+	"eternal_bonfire": {"name": "만년 화롯불", "desc": "화상 횟수 3 이상인 적은 화상이 1회 더 발동 (횟수 -1)"},
+	"flame_shard": {"name": "불꽃의 편린", "desc": "카드·E.G.O 적중 시 화상 횟수 절반(최대 5) 소모, 위력×소모 횟수 추가 피해"},
+	"ash_to_ash": {"name": "재에서 재로", "desc": "3초마다, 모든 적이 화상이면 적 전체에 화상 위력 2"},
+	"hell_butterfly": {"name": "지옥나비의 꿈", "desc": "화상·특수 화상인 적에게 카드·E.G.O로 화상·특수 화상을 걸면 모든 적에게 화상 위력 3 무작위 분배"},
+	"karma_shard": {"name": "업화 조각", "desc": "화상을 거는 E.G.O: 최종 피해 +(화상 위력+횟수+소모 정신력)%, 피해량 +50%"},
 }
+
+const FLAME_SHARD_MAX := 5  ## 불꽃의 편린: 한 번에 소모하는 화상 횟수 최대
+const ASH_TICK := 3.0  ## 재에서 재로: 확인 주기 (사용자 지정 3초)
+const ASH_POTENCY := 2
+const BUTTERFLY_POTENCY := 3
+const KARMA_UP := 0.5  ## 업화 조각: 피해량 +50%
 
 
 static func name_of(id: String) -> String:

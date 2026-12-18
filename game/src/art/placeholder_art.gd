@@ -482,6 +482,8 @@ static func gift_icon(id: String) -> ImageTexture:
 			_px(img, 10, 4, ink); _px(img, 9, 3, ink); _px(img, 10, 8, ink); _px(img, 9, 9, ink)
 			_px(img, 6, 1, ink); _px(img, 6, 10, ink)
 			return
+		if _burn_gift_icon(img, id):
+			return
 		var cols := {"sharp_spring": "#c8a040", "thick_coat": "#5a4a3a", "bloodthirst": "#a01818",
 			"quick_steps": "#50a0d0", "quick_hands": "#d08040", "rewound": "#8a6ac4", "spare_change": "#c9a227"}
 		var c := Color(str(cols.get(id, "#7a7a90")))
@@ -489,6 +491,54 @@ static func gift_icon(id: String) -> ImageTexture:
 		_disc(img, 6, 6, 3.8, c)
 		_px(img, 4, 4, c.lightened(0.5))
 	)
+
+
+## 화상 기프트 5종 아이콘 (12x12, 사용자 지정 기프트. 모양은 게임 오리지널)
+static func _burn_gift_icon(img: Image, id: String) -> bool:
+	var dark := Color("#2a0c0c")
+	var fire := Color("#ff6a20")
+	var hot := Color("#ffd060")
+	match id:
+		"eternal_bonfire":  # 장작 두 개 위로 솟는 불길
+			for x in range(2, 10):
+				_px(img, x, 10 - (x - 2) / 4, Color("#6a3a1a")); _px(img, x, 8 + (x - 2) / 4, Color("#4a2810"))
+			for y in range(2, 9):
+				var w := (y - 2) / 2
+				for x in range(6 - w, 7 + w):
+					_px(img, x, y, fire if absi(x - 6) == w else hot)
+			_px(img, 6, 1, fire)
+		"flame_shard":  # 비스듬히 깨진 불꽃 결정 조각 두 개
+			for y in range(1, 11):
+				var w := int(minf(y - 1, 10 - y) * 0.7)
+				var cx := 4 + y / 3
+				for x in range(cx - w, cx + w + 1):
+					_px(img, x, y, fire if absi(x - cx) == w else (hot if x < cx else Color("#ff9a3a")))
+			for y in range(6, 11):
+				_px(img, 10, y, fire if y in [6, 10] else hot)
+				_px(img, 9, y, fire if y > 7 else Color(0, 0, 0, 0))
+		"ash_to_ash":  # 잿더미와 꺼지지 않은 불씨
+			_disc(img, 6, 9, 4.2, Color("#5a5450"))
+			_disc(img, 6, 9, 2.6, Color("#7a726a"))
+			_px(img, 5, 8, fire); _px(img, 7, 9, hot); _px(img, 6, 7, fire)
+			_px(img, 4, 4, Color("#9a928a")); _px(img, 8, 3, Color("#8a827a")); _px(img, 6, 2, Color("#aaa29a"))
+		"hell_butterfly":  # 검붉은 날개에 불꽃 테를 두른 나비
+			for side: int in [-1, 1]:
+				_disc(img, 6 + side * 3, 4, 2.6, dark); _disc(img, 6 + side * 2, 8, 2.0, dark)
+				_px(img, 6 + side * 4, 2, fire); _px(img, 6 + side * 5, 4, fire); _px(img, 6 + side * 3, 10, fire)
+				_px(img, 6 + side * 3, 4, Color("#c02a1a"))
+			for y in range(3, 10):
+				_px(img, 6, y, hot)
+		"karma_shard":  # 어두운 유리 조각 안에서 타오르는 업화
+			for y in range(1, 11):
+				var w := int(minf(y, 11 - y) * 0.75)
+				for x in range(6 - w, 7 + w):
+					_px(img, x, y, dark if absi(x - 6) == w else Color("#7a1810"))
+			for y in range(4, 9):
+				_px(img, 6, y, hot if y in [6, 7] else fire)
+			_px(img, 5, 6, fire); _px(img, 7, 6, fire); _px(img, 5, 8, fire); _px(img, 7, 7, fire); _px(img, 4, 7, Color("#c03018")); _px(img, 8, 7, Color("#c03018"))
+		_:
+			return false
+	return true
 
 
 ## 시계 얼굴 아이콘 (HUD 초상화용, 14x14). 빨간 테 + 노란 바늘 + 불꽃 한 점.

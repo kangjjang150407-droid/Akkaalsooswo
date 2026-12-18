@@ -2585,6 +2585,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _pearl_tests(main, player, hud)
 	await _spiral_tests(main, player, hud)
 	await _hardship_tests(main, player, hud)
+	await _burn_gift_tests(main, player, hud)
 
 
 func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
@@ -4883,4 +4884,109 @@ func _hardship_tests(main: Node, player: Dante, hud: Hud) -> void:
 	main.start_dungeon(22)
 	_ok(main.dungeon.hardships.is_empty(), "던전이 끝나면 고난 초기화")
 	main.end_dungeon(false)
+	await _frames(2)
+
+
+## 화상 E.G.O 기프트 5종 (사용자 지정)
+func _burn_gift_tests(main: Node, player: Dante, _hud: Hud) -> void:
+	print("== 화상 기프트")
+	main.start_stage(0)
+	await _frames(3)
+	for id: String in ["eternal_bonfire", "flame_shard", "ash_to_ash", "hell_butterfly", "karma_shard"]:
+		_ok(Gifts.DEFS.has(id) and PlaceholderArt.gift_icon(id) != null, "기프트 %s 있음 (아이콘)" % Gifts.name_of(id))
+	var a := Enemy.create("backstreet_rat", 31)
+	var b := Enemy.create("backstreet_rat", 32)
+	for en: Enemy in [a, b]:
+		player.get_parent().add_child(en)
+		en.set_physics_process(false)
+		en.max_hp = 5000
+		en.hp = 5000
+	a.global_position = player.global_position + Vector2(300, 0)
+	b.global_position = player.global_position + Vector2(-300, 0)
+	var keep := _solo([a, b])
+	player.gifts.clear()
+	# 만년 화롯불: 화상 횟수 3 이상이면 화상이 1회 더 발동 (횟수 -1)
+	player.gifts.append("eternal_bonfire")
+	a.apply_status("burn", 5, 3)
+	a._burn_t = 0.0
+	var h0 := a.hp
+	a._physics_process(0.016)
+	_ok(a.status_count("burn") == 1 and h0 - a.hp == 10 and a.last_bonfire, "만년 화롯불: 화상 5·3 → 두 번 발동, 피해 10, 횟수 1 (%d, %d)" % [h0 - a.hp, a.status_count("burn")])
+	a.last_bonfire = false
+	a._burn_t = 0.0
+	h0 = a.hp
+	a._physics_process(0.016)
+	_ok(not a.last_bonfire and h0 - a.hp == 5, "횟수 3 미만이면 한 번만")
+	player.gifts.clear()
+	a.status.clear()
+	# 불꽃의 편린: 카드·E.G.O 적중 시 화상 횟수 절반(최대 5) 소모, 위력×소모 횟수 추가 피해
+	player.gifts.append("flame_shard")
+	a.apply_status("burn", 4, 6)
+	player.skill_ctx = "card"
+	h0 = a.hp
+	a.take_hit(10, Vector2.RIGHT)
+	player.skill_ctx = ""
+	_ok(a.status_count("burn") == 3 and int(player.last_flame_shard["dmg"]) == 12 and h0 - a.hp >= 22, "불꽃의 편린: 화상 4·6 → 횟수 3 소모, 추가 피해 12 (%d)" % (h0 - a.hp))
+	a.status.clear()
+	a.apply_status("burn", 2, 20)
+	player.skill_ctx = "ego"
+	a.take_hit(1, Vector2.RIGHT)
+	player.skill_ctx = ""
+	_ok(int(player.last_flame_shard["used"]) == 5 and a.status_count("burn") == 15, "최대 5 소모 (20 → 15)")
+	player.last_flame_shard = {}
+	a.take_hit(1, Vector2.RIGHT)
+	_ok(player.last_flame_shard.is_empty() and a.status_count("burn") == 15, "기본 공격(스킬 아님)은 발동 안 함")
+	player.gifts.clear()
+	a.status.clear()
+	# 재에서 재로: 3초마다, 모든 적이 화상이면 적 전체에 화상 위력 2
+	player.gifts.append("ash_to_ash")
+	a.apply_status("burn", 3, 2)
+	player.ash_to_ash()
+	_ok(player.last_ash == 0 and a.status_potency("burn") == 3, "화상이 아닌 적이 있으면 발동 안 함")
+	b.apply_status("burn", 1, 2)
+	player._ash_t = 0.001
+	player._physics_process(0.016)
+	_ok(player.last_ash == 2 and a.status_potency("burn") == 5 and b.status_potency("burn") == 3 and is_equal_approx(player._ash_t, Gifts.ASH_TICK), "모두 화상 → 전체 화상 위력 +2, 3초 주기")
+	player.gifts.clear()
+	a.status.clear()
+	b.status.clear()
+	# 지옥나비의 꿈: 화상(또는 특수 화상)인 적에게 카드·E.G.O로 화상을 걸면 모든 적에게 화상 위력 3 무작위 분배
+	player.gifts.append("hell_butterfly")
+	a.apply_status("burn", 2, 2)
+	player.skill_ctx = "card"
+	a.apply_status("burn", 4, 0)
+	player.skill_ctx = ""
+	var tot := a.status_potency("burn") + b.status_potency("burn")
+	var sum := 0
+	for v: int in player.last_butterfly:
+		sum += v
+	_ok(sum == 3 and tot == 2 + 4 + 3, "지옥나비의 꿈: 화상 걸린 적에게 화상 → 위력 3 분배 (합 %d)" % tot)
+	player.last_butterfly = []
+	b.status.clear()
+	player.skill_ctx = "card"
+	b.apply_status("burn", 2, 1)
+	player.skill_ctx = ""
+	_ok(player.last_butterfly.is_empty(), "화상이 없던 적에게 처음 건 화상은 발동 안 함")
+	b.add_match(5, 1)
+	player.skill_ctx = "ego"
+	b.add_match(5, 0)
+	player.skill_ctx = ""
+	_ok(not player.last_butterfly.is_empty(), "특수 화상(4번째 성냥불)도 발동")
+	player.last_butterfly = []
+	a.apply_status("burn", 1)
+	_ok(player.last_butterfly.is_empty(), "스킬이 아닌 화상 부여는 발동 안 함")
+	player.gifts.clear()
+	# 업화 조각: 화상을 거는 E.G.O → 최종 피해 +(위력+횟수+소모 정신력)%, 피해량 +50%
+	player.gifts.append("karma_shard")
+	var km := player.karma_ego_mult(Ego.get_def("samra_yeomsang"))
+	_ok(is_equal_approx(km, 1.08 * 1.5) and is_equal_approx(player.karma_ego_mult(Ego.get_def("representation_emitter")), 1.0), "업화 조각: 삼라염상(화상 5·3) ×%.2f, 화상 없는 E.G.O ×1" % km)
+	var base := player.attack_mult()
+	player.karma_mult = km
+	_ok(is_equal_approx(player.attack_mult(), base * km), "E.G.O를 쓰는 동안 피해 배율에 곱해짐")
+	player.karma_mult = 1.0
+	player.gifts.clear()
+	player.skill_ctx = ""
+	_unsolo(keep)
+	a.queue_free()
+	b.queue_free()
 	await _frames(2)
