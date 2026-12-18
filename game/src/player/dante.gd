@@ -117,6 +117,9 @@ const FREEZE_TIME := 5.0        ## 5초 동안 얼어붙음
 var damage_down := 0.0
 var gifts: Array = []  ## 거울 던전 E.G.O 기프트 (던전 안에서만)
 var skill_ctx := ""  ## 지금 쓰는 중인 스킬: "card" / "ego" / "" (화상 기프트가 카드·E.G.O만 보려고)
+var skill_burns := false  ## 지금 스킬이 화상·화상 횟수·특수 화상을 거는지 (작열우모·편광·불빛꽃)
+var _plume_done: Array = []  ## 작열우모: 이번 공격에서 이미 발동한 대상
+var last_plume := ""  ## 테스트용: "add" / "double"
 var karma_mult := 1.0  ## 업화 조각: 화상을 거는 E.G.O를 쓰는 동안의 피해 배율
 var _butterfly_busy := false
 var _ash_t := Gifts.ASH_TICK
@@ -659,8 +662,11 @@ func hit_sinner() -> String:
 
 func try_card(i: int) -> int:
 	skill_ctx = "card"
+	skill_burns = i >= 0 and i < cards.hand.size() and Cards.inflicts_burn(Cards.get_def(str(cards.hand[i])))
+	_plume_done.clear()
 	var r := _try_card(i)
 	skill_ctx = ""
+	skill_burns = false
 	return r
 
 
@@ -1190,12 +1196,15 @@ func try_ego_id(id: String) -> int:
 	if id == "" or Ego.get_def(id).is_empty() or not alive or is_frozen() or _dodge_t > 0.0 or float(ego_cd.get(id, 0.0)) > 0.0:
 		return -1
 	skill_ctx = "ego"
+	skill_burns = Ego.get_def(id).has("burn")  # 어느날 갑자기는 화상이 뽑혔을 때 그 자리에서 켠다
+	_plume_done.clear()
 	karma_mult = karma_ego_mult(Ego.get_def(id))
 	if karma_mult > 1.0:
 		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -50), "업화 조각 ×%.2f" % karma_mult, Color("#ff7a2a"))
 		Gfx.flash(get_parent(), global_position + Vector2(0, -8), Color("#ff6a20"), 1.0, 1.4, 0.4)
 	var r := _try_ego_id(id)
 	skill_ctx = ""
+	skill_burns = false
 	karma_mult = 1.0
 	return r
 
@@ -1876,6 +1885,7 @@ func _try_ego_id(id: String) -> int:
 			return 0
 		var pool: Array = d["debuffs"]
 		var kind := str(pool[_rng.randi_range(0, pool.size() - 1)])
+		skill_burns = kind == "burn"
 		if kind == "burn" and gifts.has("karma_shard"):  # 업화 조각: 화상이 뽑혔을 때
 			karma_mult = (1.0 + (int(d["potency"]) + int(d["count"])) / 100.0) * (1.0 + Gifts.KARMA_UP)
 			DamageNumber.spawn(fx, global_position + Vector2(0, -50), "업화 조각 ×%.2f" % karma_mult, Color("#ff7a2a"))
@@ -3102,3 +3112,38 @@ func ash_to_ash() -> void:
 		Gfx.burst(fx, en.global_position + Vector2(0, -10), Color("#ff8a3a"), 6, 60.0, 0.4, 1.2)
 	last_ash = all.size()
 	DamageNumber.spawn(fx, global_position + Vector2(0, -56), "재에서 재로", Color("#c8b0a0"))
+
+
+## 편광·불빛꽃: 화상을 거는 공격이 이 대상에게 주는 피해 배율
+func burn_gift_mult(en: Enemy) -> float:
+	var m := 1.0
+	if gifts.has("polarized") and en.has_sp() and sp - en.sp >= Gifts.POLAR_GAP:  # 정신력이 없는 적은 발동 안 함 (사용자 확인)
+		m *= 1.0 + Gifts.POLAR_UP
+	if gifts.has("glow_flower") and en.status.has("burn") and en.max_hp > 0 and float(en.hp) <= float(en.max_hp) * en.status_potency("burn") / 100.0:
+		m *= 1.0 + Gifts.GLOW_UP
+		if not _plume_done.has(["glow", en]):
+			_plume_done.append(["glow", en])
+			Gfx.flash(get_parent(), en.global_position + Vector2(0, -10), Color("#ffe08a"), 1.2, 1.2, 0.3)
+			DamageNumber.spawn(get_parent(), en.global_position + Vector2(0, -52), "불빛꽃", Color("#ffe08a"))
+	return m
+
+
+## 작열우모: 화상을 거는 공격이 적중하면 (대상마다 공격당 한 번) 화상 위력 3, 화상 20 이상이면 대상 화상 위력 2배
+func plume_hit(en: Enemy) -> void:
+	if _plume_done.has(en):
+		return
+	_plume_done.append(en)
+	var ctx := skill_ctx
+	skill_ctx = ""  # 기프트가 거는 화상은 스킬 효과가 아님 (지옥나비 등이 다시 부르지 않게)
+	var fx := get_parent()
+	if en.status_potency("burn") >= Gifts.PLUME_DOUBLE_AT:
+		en.apply_status("burn", en.status_potency("burn"))
+		last_plume = "double"
+		Gfx.flash(fx, en.global_position + Vector2(0, -10), Color("#ff4a10"), 1.6, 1.6, 0.4)
+		Gfx.burst(fx, en.global_position + Vector2(0, -10), Color("#ff7a2a"), 18, 90.0, 0.5, 2.0)
+		DamageNumber.spawn(fx, en.global_position + Vector2(0, -56), "작열우모 화상 ×2", Color("#ff6a2a"))
+	else:
+		en.apply_status("burn", Gifts.PLUME_POTENCY)
+		last_plume = "add"
+		Gfx.burst(fx, en.global_position + Vector2(0, -12), Color("#ffb040"), 8, 50.0, 0.4, 1.4)
+	skill_ctx = ctx

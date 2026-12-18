@@ -536,6 +536,27 @@ static func _burn_gift_icon(img: Image, id: String) -> bool:
 			for y in range(4, 9):
 				_px(img, 6, y, hot if y in [6, 7] else fire)
 			_px(img, 5, 6, fire); _px(img, 7, 6, fire); _px(img, 5, 8, fire); _px(img, 7, 7, fire); _px(img, 4, 7, Color("#c03018")); _px(img, 8, 7, Color("#c03018"))
+		"scorch_plume":  # 불붙은 깃털
+			for y in range(1, 11):
+				_px(img, 3 + y * 6 / 10, y, Color("#ffe0a0"))  # 깃대
+				var w := mini(y, 11 - y) / 2 + 1
+				for k in range(1, w + 1):
+					_px(img, 3 + y * 6 / 10 + k, y - 1, fire if k == w else hot)
+					_px(img, 3 + y * 6 / 10 - k, y + 1, Color("#c03018") if k == w else fire)
+		"polarized":  # 한쪽은 밝고 한쪽은 어두운 렌즈 + 지나가는 빛줄기
+			_disc(img, 6, 6, 4.6, Color("#3a2a20"))
+			for y in range(1, 12):
+				for x in range(1, 12):
+					if Vector2(x - 6, y - 6).length() <= 4.2 and x + y < 12:
+						_px(img, x, y, Color("#ffd890"))
+			for i in 11:
+				_px(img, i, 6 + (i - 5) / 3, fire)
+		"glow_flower":  # 빛나는 꽃잎 다섯 장
+			for k in 5:
+				var a := TAU * k / 5.0 - PI / 2.0
+				_disc(img, 6 + cos(a) * 3.2, 6 + sin(a) * 3.2, 1.8, Color("#ffcf6a"))
+			_disc(img, 6, 6, 1.6, fire)
+			_px(img, 6, 6, Color("#fff4c0"))
 		_:
 			return false
 	return true

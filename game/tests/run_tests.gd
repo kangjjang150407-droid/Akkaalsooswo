@@ -4985,6 +4985,60 @@ func _burn_gift_tests(main: Node, player: Dante, _hud: Hud) -> void:
 	_ok(is_equal_approx(player.attack_mult(), base * km), "E.G.O를 쓰는 동안 피해 배율에 곱해짐")
 	player.karma_mult = 1.0
 	player.gifts.clear()
+	# 작열우모: 화상을 거는 공격 적중 → 화상 위력 3, 화상 20 이상이면 대상 화상 2배 (대상마다 공격당 한 번)
+	for id: String in ["scorch_plume", "polarized", "glow_flower"]:
+		_ok(Gifts.DEFS.has(id) and PlaceholderArt.gift_icon(id) != null, "기프트 %s 있음 (아이콘)" % Gifts.name_of(id))
+	player.gifts.append("scorch_plume")
+	a.status.clear()
+	player.skill_ctx = "card"
+	player.skill_burns = true
+	player._plume_done.clear()
+	a.take_hit(1, Vector2.RIGHT)
+	a.take_hit(1, Vector2.RIGHT)
+	_ok(a.status_potency("burn") == 3 and player.last_plume == "add", "작열우모: 화상 위력 +3, 같은 공격 두 번째 적중은 발동 안 함 (%d)" % a.status_potency("burn"))
+	a.apply_status("burn", 19)
+	player._plume_done.clear()
+	a.take_hit(1, Vector2.RIGHT)
+	_ok(a.status_potency("burn") == 44 and player.last_plume == "double", "화상 22 → 2배 44 (%d)" % a.status_potency("burn"))
+	player.skill_burns = false
+	player._plume_done.clear()
+	var p0 := a.status_potency("burn")
+	a.take_hit(1, Vector2.RIGHT)
+	_ok(a.status_potency("burn") == p0, "화상을 걸지 않는 공격은 발동 안 함")
+	player.skill_ctx = ""
+	player.gifts.clear()
+	a.status.clear()
+	# 편광: 대상보다 정신력 30 이상 높으면 화상 공격 피해 +7.5%, 정신력 없는 적은 발동 안 함
+	player.gifts.append("polarized")
+	player.set_sp(40)
+	a.sp = 5
+	_ok(a.has_sp() and is_equal_approx(player.burn_gift_mult(a), 1.075), "편광: 정신력 40 vs 5 → ×1.075")
+	a.sp = 15
+	_ok(is_equal_approx(player.burn_gift_mult(a), 1.0), "정신력 차이 25 → 발동 안 함")
+	var ab := Enemy.create("walking_pearl", 3)
+	_ok(not ab.has_sp() and is_equal_approx(player.burn_gift_mult(ab), 1.0), "정신력 없는 환상체 → 발동 안 함")
+	ab.free()
+	player.set_sp(0)
+	a.sp = 0
+	player.gifts.clear()
+	# 불빛꽃: 대상 체력이 최대 체력의 (화상 위력)% 이하면 ×1.5
+	player.gifts.append("glow_flower")
+	a.max_hp = 1000
+	a.hp = 300
+	a.apply_status("burn", 30, 2)
+	_ok(is_equal_approx(player.burn_gift_mult(a), 1.5), "불빛꽃: 체력 30%, 화상 30 → ×1.5")
+	a.hp = 310
+	_ok(is_equal_approx(player.burn_gift_mult(a), 1.0), "체력 31% → 발동 안 함")
+	a.hp = 300
+	player.skill_ctx = "card"
+	player.skill_burns = true
+	var hb := a.hp
+	a.take_hit(100, Vector2.RIGHT)
+	player.skill_ctx = ""
+	player.skill_burns = false
+	_ok(hb - a.hp == int(round(150 * a.damage_taken_mult())), "화상 카드 적중 100 → %d" % (hb - a.hp))
+	player.gifts.clear()
+	a.status.clear()
 	player.skill_ctx = ""
 	_unsolo(keep)
 	a.queue_free()
