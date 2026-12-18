@@ -479,6 +479,12 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		"fluid_sac": player.try_ego_id("fluid_sac")
 		"pink_desire": player.try_ego_id("pink_desire")
 		"ripper": player.try_ego_id("dimension_ripper")
+		"smirk":
+			SmirkVfx.spawn(player, Vector2(0, -14), 3.0)
+		"dg_wither":
+			DongrangVfx.spawn(player.get_parent(), "wither", player.global_position + Vector2(10, 4), Vector2.LEFT, 28.0)
+		"dg_dash":
+			DongrangVfx.spawn(player.get_parent(), "dash", player.global_position + Vector2(-20, -4), Vector2.RIGHT, 30.0)
 		"self_destruct":
 			SelfDestructVfx.spawn(player.get_parent(), player.global_position + Vector2(-45, -12), false)
 			SelfDestructVfx.spawn(player.get_parent(), player.global_position + Vector2(45, -12), true)
@@ -614,6 +620,18 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.12, 0.32, 0.45, 0.62, 0.8, 1.1, 1.35, 1.55]
 	if name == "ripper":
 		marks = [0.1, 0.25, 0.48, 0.7, 1.05, 1.22, 1.4, 1.65]
+	if name == "en_ego_fox_rain":
+		marks = [0.06, 0.14, 0.24, 0.34, 0.45, 0.65, 0.95, 1.3]
+	if name == "en_bloom_camellia":
+		marks = [0.06, 0.15, 0.25, 0.35, 0.47, 0.56, 0.72, 0.95]
+	if name == "en_dongrang_twist":
+		marks = [0.03, 0.08, 0.14, 0.22, 0.32, 0.45, 0.6, 0.8]
+	if name == "smirk":
+		marks = [0.04, 0.1, 0.18, 0.28, 0.45, 0.9, 2.0, 2.8]
+	if name == "dg_wither":
+		marks = [0.06, 0.14, 0.22, 0.28, 0.36, 0.5, 0.7, 0.95]
+	if name == "dg_dash":
+		marks = [0.04, 0.1, 0.16, 0.24, 0.32, 0.4, 0.5, 0.58]
 	if name == "self_destruct":
 		marks = [0.03, 0.08, 0.14, 0.22, 0.32, 0.45, 0.6, 0.8]
 	if name == "thorn":

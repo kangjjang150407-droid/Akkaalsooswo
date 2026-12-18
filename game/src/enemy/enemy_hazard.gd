@@ -69,6 +69,10 @@ func _fire() -> void:
 	var fk: String = fx_kind if fx_kind != "" else str({"ring": "ring", "line": "line"}.get(kind, "erupt"))
 	if fk == "g_vortex":  # 노쇠한 G사 부장: 검은 소용돌이 + 금빛 가시 고리 (영상 흐름 참고)
 		GManagerVortexVfx.spawn(get_parent(), global_position, radius)
+	elif fk == "wither":  # 마름: 갈색 반원 붓질 + 솟구치는 검은 판자 (영상 흐름 참고)
+		var o: Object = owner_ref.get_ref()
+		var dd := (global_position - (o as Node2D).global_position) if o is Node2D else Vector2.RIGHT
+		DongrangVfx.spawn(get_parent(), "wither", global_position, dd, radius)
 	else:
 		EnemyAttackVfx.hazard(get_parent(), fk, global_position, color, radius, dir, length)
 	var target := get_tree().get_first_node_in_group("player") as Node2D

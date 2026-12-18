@@ -2287,8 +2287,8 @@ static func _ego_fox_rain(img: Image, pose: String) -> void:
 	var bob := 1 if pose == "rest1" else 0
 	var lift := 1 if pose == "walk1" else 0
 	var hurt := pose == "hurt"
-	var cx := 44 + (-1 if hurt else 0) + {"swing": 2, "swung": 2, "raised": -1}.get(pose, 0) as int
-	var top := 36 + bob
+	var cx := 44 + (-1 if hurt else 0) + {"swing": 3, "swung": 3, "raised": -2}.get(pose, 0) as int
+	var top := 36 + bob + {"swung": 2, "raised": -1}.get(pose, 0) as int
 	# 등 뒤 찢어진 우산 (몸보다 먼저)
 	_fr_canopy(img, Vector2(cx - 3, top + 4), 30.0, 22.0, -0.25 if not hurt else -0.4, 7)
 	# 장화
@@ -2325,10 +2325,10 @@ static func _ego_fox_rain(img: Image, pose: String) -> void:
 	if hurt:
 		_r(img, cx + 2, top + 7, 3, 1, Color("#ffffff"))
 	# 접은 우산: 평소 아래로 비스듬히 → 예고 때 뒤로 당겨 겨눔 → 앞으로 찌름
-	var tab := {
-		"raised": [Vector2(cx - 2, top + 18), Vector2(1, -0.12)],
-		"swing": [Vector2(cx + 8, top + 18), Vector2(1, 0.02)],
-		"swung": [Vector2(cx + 10, top + 19), Vector2(1, 0.08)],
+	var tab := {  # 머리 위로 높이 들어 뒤로 젖힘 → 앞 위에서 내리그음 → 끝이 바닥을 향함 (사용자 제공 영상 참고)
+		"raised": [Vector2(cx - 1, top + 2), Vector2(0.35, -1)],
+		"swing": [Vector2(cx + 9, top + 8), Vector2(1, 0.25)],
+		"swung": [Vector2(cx + 9, top + 16), Vector2(0.08, 1)],
 	}
 	var sp: Array = tab.get(pose, [Vector2(cx + 6, top + 20), Vector2(-1, 0.62)])
 	_fr_umbrella(img, sp[0], (sp[1] as Vector2).normalized())
@@ -2379,8 +2379,8 @@ static func _bloom_camellia(img: Image, pose: String) -> void:
 	var bob := 1 if pose == "rest1" else 0
 	var lift := 1 if pose == "walk1" else 0
 	var hurt := pose == "hurt"
-	var cx := 48 + (-1 if hurt else 0)
-	var top := 30 + bob
+	var cx := 48 + (-1 if hurt else 0) + {"raised": -2, "swing": 4, "swung": 3}.get(pose, 0) as int
+	var top := 30 + bob + {"swing": 1, "swung": 2}.get(pose, 0) as int
 	var sway := {"raised": -2.0, "swing": 2.0, "swung": 1.0, "hurt": -1.0}.get(pose, 0.0) as float
 	# 등의 가지 (몸보다 먼저)
 	var back := Vector2(cx - 2, top + 12)
@@ -2422,11 +2422,14 @@ static func _bloom_camellia(img: Image, pose: String) -> void:
 	_cm_flowers(img, Vector2(cx + 4, top - 1), 3.5, 32)
 	_cm_flowers(img, Vector2(cx - 5, top + 2), 3.0, 33)
 	# 오른팔 + 가지 무기: 평소 아래로 비스듬히 → 예고 때 머리 위로 → 앞으로 휘두름
-	var tab := {
-		"raised": [Vector2(cx + 8, top + 2), Vector2(-0.5, -1)],
-		"swing": [Vector2(cx + 14, top + 14), Vector2(1, -0.2)],
-		"swung": [Vector2(cx + 13, top + 20), Vector2(1, 0.65)],
+	var tab := {  # 뒤로 크게 감음 → 몸을 숙이며 앞으로 길게 찌름 → 비스듬히 베어 내림 (사용자 제공 영상 참고)
+		"raised": [Vector2(cx + 9, top + 4), Vector2(0.4, -1)],
+		"swing": [Vector2(cx + 15, top + 14), Vector2(1, -0.05)],
+		"swung": [Vector2(cx + 13, top + 20), Vector2(0.75, 0.75)],
 	}
+	if pose in ["swing", "swung"]:  # 휘두를 때 겉옷 자락이 뒤로 날림
+		for k in 4:
+			_r(img, cx - 12 - k * 2, top + 22 + k * 4, 4, 4, CM_ROBE if k % 2 == 0 else CM_ROBE_DK)
 	var sp: Array = tab.get(pose, [Vector2(cx + 13, top + 20), Vector2(0.55, 0.85)])
 	var grip: Vector2 = sp[0]
 	var d: Vector2 = (sp[1] as Vector2).normalized()
@@ -2719,7 +2722,7 @@ static func _dongrang_twist(img: Image, pose: String) -> void:
 	var dx := {"raised": -3, "swing": 4, "swung": 3, "hurt": -1}.get(pose, 0) as int
 	var step := 2 if pose == "walk1" else 0
 	var bx := 50 + dx
-	var by := 50 + bob
+	var by := 50 + bob + {"swing": 2, "swung": 3, "raised": -1}.get(pose, 0) as int  # 돌진할 때 몸을 낮춤
 	# 꼬리 (뒤로 길게, 끝에 술)
 	for i in 30:
 		var q := _bez(Vector2(bx - 22, by - 6), Vector2(bx - 34, by - 26), Vector2(bx - 42, by - 10), i / 29.0)
@@ -2756,8 +2759,8 @@ static func _dongrang_twist(img: Image, pose: String) -> void:
 		var q := _bez(Vector2(bx + 10, by - 30), Vector2(bx - 4, by - 42), Vector2(bx - 18, by - 30), i / 25.0)
 		_r(img, int(q.x), int(q.y) + int(sin(i * 0.6) * 1.5), 2, 2, DR_VINE)
 	# 머리: 흰 갈기 + 기울어진 겨자색 네모 머리 + 뿔 + 송곳니 입
-	var hx := bx + 16
-	var hy := by - 26 + (2 if hurt else 0)
+	var hx := bx + 16 + {"swing": 4, "swung": 3, "raised": -1}.get(pose, 0) as int  # 예고 때 머리를 치켜들고 → 물 때 앞으로 내밂
+	var hy := by - 26 + (2 if hurt else 0) + {"raised": -5, "swing": 3, "swung": 2}.get(pose, 0) as int
 	for k in 10:  # 짙은 잎이 섞인 갈기
 		var a := TAU * k / 10.0
 		EnemyArt._ln(img, Vector2(hx, hy), Vector2(hx, hy) + Vector2.from_angle(a) * 13.0, DR_VINE, 2)
@@ -2770,9 +2773,14 @@ static func _dongrang_twist(img: Image, pose: String) -> void:
 	_dr_spots(img, hx - 7, hy - 10, 17, 15, 9)
 	_r(img, hx - 1, hy - 6, 2, 3, Color("#f0ece4"))  # 뿔
 	_p(img, hx, hy - 7, Color("#f0ece4"))
-	_r(img, hx + 3, hy + 6, 7, 3, Color("#5a0a0a"))  # 벌린 입
-	for k in 3:
+	var mh := {"raised": 7, "swing": 9, "swung": 2}.get(pose, 3) as int  # 입을 크게 벌렸다가 → 물고 다묾
+	_r(img, hx + 3, hy + 6, 8, mh, Color("#5a0a0a"))  # 벌린 입
+	if mh > 4:
+		_r(img, hx + 4, hy + 7, 6, mh - 2, Color("#2a0404"))
+	for k in 4:
 		_p(img, hx + 4 + k * 2, hy + 6, Color("#f0ece4"))
+		if mh > 3:
+			_p(img, hx + 4 + k * 2, hy + 5 + mh, Color("#f0ece4"))
 	if hurt:
 		_r(img, hx + 2, hy - 3, 3, 1, Color("#ffffff"))
 	# 밧줄 + 꽃 덩이 철퇴: 평소 앞쪽 바닥에 → 예고 때 뒤로 끌어당김 → 돌진하며 앞으로 휘두름
@@ -2818,8 +2826,8 @@ static func _withering_dongrang(img: Image, pose: String) -> void:
 	var bob := 1 if pose == "rest1" else 0
 	var lift := 1 if pose == "walk1" else 0
 	var hurt := pose == "hurt"
-	var cx := 40 + (-1 if hurt else 0)
-	var top := 40 + bob
+	var cx := 40 + (-1 if hurt else 0) + {"raised": -2, "swing": 3, "swung": 4}.get(pose, 0) as int  # 쟁기를 들며 뒤로 젖혔다가 → 내리찍으며 앞으로 숙임
+	var top := 40 + bob + {"raised": -2, "swing": 1, "swung": 3}.get(pose, 0) as int
 	# 장화 + 다리
 	for lx: int in [cx - 7, cx + 1]:
 		var l := lift if lx == cx - 7 else 0

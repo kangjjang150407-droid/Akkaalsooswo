@@ -32,7 +32,7 @@ const STYLE := {
 	"n_small_hammer": ["blunt", "#ff4a3a"], "n_mid_hammer": ["heavy", "#ff3a3a"], "guido": ["thrust", "#ff2a3a"],
 	"kromer": ["thrust", "#f0d060"], "kromer2": ["claw", "#ff3a3a"],
 	"four_beast": ["claw", "#ff3a3a"], "heretic_inquisitor": ["heavy", "#ff5a7a"], "writhing_beast": ["claw", "#9ae04a"],
-	"pierre": ["slash", "#ff3a4a"], "jack": ["heavy", "#c81a24"], "k_drone": ["thrust", "#5aff3a"], "k_regen_drone": ["thrust", "#6aff3a"], "iron_machine": ["blunt", "#ffa83a"], "saw_machine": ["slash", "#e8c070"], "rose_spanner_vet": ["blunt", "#e8c84a"], "rose_spanner_shaky": ["slash", "#4ad8c0"], "nikolai": ["heavy", "#c8f04a"], "ego_slosh": ["heavy", "#3ae8a0"], "ego_hongjeok": ["blunt", "#f0a03a"], "ego_hongjeok_marir": ["blunt", "#f0a03a"], "t_collector3": ["heavy", "#ff9a2a"], "brazen_bull": ["heavy", "#ff6a2a"], "ego_fox_rain": ["thrust", "#6ac8b8"], "bloom_camellia": ["goldloop", "#ffc81a"], "gentleman_fairy": ["blunt", "#3ae8a0"], "no_one_cries": ["blunt", "#f0a03a"], "dongrang_twist": ["heavy", "#c83a2a"], "withering_dongrang": ["heavy", "#a8783a"], "ricardo": ["heavy", "#c84aff"],
+	"pierre": ["slash", "#ff3a4a"], "jack": ["heavy", "#c81a24"], "k_drone": ["thrust", "#5aff3a"], "k_regen_drone": ["thrust", "#6aff3a"], "iron_machine": ["blunt", "#ffa83a"], "saw_machine": ["slash", "#e8c070"], "rose_spanner_vet": ["blunt", "#e8c84a"], "rose_spanner_shaky": ["slash", "#4ad8c0"], "nikolai": ["heavy", "#c8f04a"], "ego_slosh": ["heavy", "#3ae8a0"], "ego_hongjeok": ["blunt", "#f0a03a"], "ego_hongjeok_marir": ["blunt", "#f0a03a"], "t_collector3": ["heavy", "#ff9a2a"], "brazen_bull": ["heavy", "#ff6a2a"], "ego_fox_rain": ["foxrain", "#6ac8b8"], "bloom_camellia": ["bloomloop", "#ffc81a"], "gentleman_fairy": ["blunt", "#3ae8a0"], "no_one_cries": ["blunt", "#f0a03a"], "dongrang_twist": ["dgburst", "#c83a2a"], "withering_dongrang": ["heavy", "#a8783a"], "ricardo": ["heavy", "#c84aff"],
 }
 
 var style := "slash"
@@ -50,7 +50,14 @@ static func style_of(key: String) -> Array:
 ## 근접 공격을 휘두르는 순간 (맞든 안 맞든).
 static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: float, boss: bool, style_override: String = "") -> EnemyAttackVfx:
 	var st := style_of(key)
-	var v := _make(parent, style_override if style_override != "" else str(st[0]), Color(st[1]), pos, d, reach_v, boss)
+	var st0 := style_override if style_override != "" else str(st[0])
+	if st0 == "foxrain" or st0 == "bloomloop":  # 동백: 전용 연출 (CamelliaAttackVfx)
+		CamelliaAttackVfx.spawn(parent, pos, d, reach_v, st0 == "bloomloop")
+		return null
+	if st0 == "dgburst":  # 동랑 (뒤틀림): 물기 적중 — 검붉은 가시 폭발 (DongrangVfx)
+		DongrangVfx.spawn(parent, "burst", pos + d * reach_v * 0.9 + Vector2(0, -12), d, 22.0)
+		return null
+	var v := _make(parent, st0, Color(st[1]), pos, d, reach_v, boss)
 	v.life = {"slash": 0.34, "heavy": 0.45, "blunt": 0.45, "thrust": 0.32, "claw": 0.34, "nail": 0.7, "smoke": 0.45, "gbrush": 0.7, "redclaw": 0.65, "goldsmear": 0.6, "maggot": 0.9, "rbthrust": 0.45, "rbspin": 0.85, "icecres": 0.55, "pinkswirl": 0.5, "dustdash": 0.55, "cyancres": 0.75, "goldloop": 0.7}.get(v.style, 0.38)
 	var tip := pos + d * reach_v * 0.9 + Vector2(0, -8)
 	match v.style:

@@ -2988,6 +2988,35 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	player.hp = player.max_hp
 	_ok(sd.max_hp == 3105 and sd_loss == 62 and sd.last_self_destruct == 62 and sd_no_heal, "자기 파괴 (동랑 뒤틀림, 체력 %d): 공격마다 최대 체력의 2%% (-%d), 50%% 이상이면 적중해도 회복 없음" % [sd.max_hp, sd_loss])
 	_ok(sd_no_loss and sd_heal == 311 and sd.last_self_salvation == 311, "자기 구제: 체력 50%% 미만이면 자기 파괴 없음, 공격 적중 시 최대 체력의 10%% 회복 (+%d)" % sd_heal)
+	# 동랑 2페이즈 (마름) 체력 2094, 구인회 (이상의 E.G.O·카드에 맞으면 정신력 -5), 비릿한 웃음 (최솟값이면 0으로, 3초간 받는 피해 -20%)
+	var wd := Enemy.create("withering_dongrang", 15)
+	en.get_parent().add_child(wd)
+	wd.set_physics_process(false)
+	wd.global_position = player.global_position + Vector2(40, 0)
+	var keep_skill: Dictionary = player.last_skill
+	var wd_m0 := wd.damage_taken_mult()
+	player.last_skill = {"sinner": "yi_sang"}
+	wd.take_hit(1, Vector2.ZERO)
+	var gi_ys := wd.sp
+	player.last_skill = {"sinner": "faust"}
+	wd.sp = 0
+	wd.take_hit(1, Vector2.ZERO)
+	var gi_other := wd.sp
+	player.last_skill = {"sinner": "yi_sang"}
+	player._basic_hitting = true
+	wd.sp = 0
+	wd.take_hit(1, Vector2.ZERO)
+	var gi_basic := wd.sp
+	player._basic_hitting = false
+	wd.sp = -44
+	wd.take_hit(1, Vector2.ZERO)
+	var sm_sp := wd.sp
+	var sm_t := wd.smirk_t
+	var wd_m1 := wd.damage_taken_mult()
+	player.last_skill = keep_skill
+	wd.queue_free()
+	_ok(wd.max_hp == 2094 and gi_ys == -5 and gi_other == -2 and gi_basic == -2, "구인회 (동랑 2페이즈, 체력 %d): 이상의 카드·E.G.O에 맞으면 정신력 -5 (%d), 다른 수감자 -2 (%d), 기본 공격 -2 (%d)" % [wd.max_hp, gi_ys, gi_other, gi_basic])
+	_ok(sm_sp == 0 and is_equal_approx(sm_t, 3.0) and wd.last_smirk == 1 and is_equal_approx(wd_m1, wd_m0 * 0.8), "비릿한 웃음: 정신력이 최솟값(-45)이 되면 0으로 돌아오고 3초간 받는 피해 -20%% (배율 %.2f → %.2f)" % [wd_m0, wd_m1])
 	# 리카르도 (아직 스테이지에 넣지 않음): 일반 공격 = 출혈·화상 + 피해량 30% 추가 피해
 	player.clear_status()
 	player.hp = player.max_hp
@@ -3211,13 +3240,13 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	var en: Enemy = await _one_enemy(main, player)
 	var fx_before := 0
 	for c: Node in en.get_parent().get_children():
-		if c is EnemyAttackVfx:
+		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx:
 			fx_before += 1
 	for k: String in EnemyDB.DEFS:
 		EnemyAttackVfx.swing(en.get_parent(), k, en.global_position, Vector2.LEFT, 28.0, false)
 	var fx_after := 0
 	for c: Node in en.get_parent().get_children():
-		if c is EnemyAttackVfx:
+		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx:
 			fx_after += 1
 	_ok(fx_after - fx_before == EnemyDB.DEFS.size() and EnemyDB.DEFS.keys().all(func(k: String) -> bool: return EnemyAttackVfx.STYLE.has(k) or EnemyDB.DEFS[k]["attack"] == "none"), "적 공격 연출: 모든 적이 무기 모양·색 지정 + 휘두르기 연출")
 	var e2 := Enemy.create("k_extract2", 7)

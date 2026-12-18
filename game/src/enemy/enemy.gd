@@ -502,7 +502,7 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 			var h := EnemyHazard.spawn(_hazard_parent(), self, "circle", global_position + d * 18.0, def["damage"], _t)
 			h.radius = def["hit_range"]
 			h.color = Color("#e0a060")
-			h.fx_kind = "smash"
+			h.fx_kind = "wither" if key == "withering_dongrang" else "smash"  # 마름: 전용 연출 (DongrangVfx)
 
 
 func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: float) -> void:
@@ -541,6 +541,9 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 			_t = LUNGE_TIME
 			_lunge_hit = false
 			_attack_anim_t = LUNGE_TIME
+			if key == "dongrang_twist":  # 동랑 (뒤틀림): 돌진 속도선·흙먼지가 몸을 따라감
+				var dv := DongrangVfx.spawn(self, "dash", global_position, _lunge_dir, 30.0)
+				dv.position = Vector2(0, -4)
 			if _move != def["attack"]:  # pattern 의 돌진: 지금 향한 쪽으로
 				_lunge_dir = to.normalized() if to.length() > 1.0 else _lunge_dir
 				GameAudio.play("warn", 0.0)
