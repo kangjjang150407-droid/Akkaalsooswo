@@ -2208,6 +2208,9 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var deck_save: Dictionary = player.inventory.deck.duplicate()
 	player.inventory.ego_equipped = ["fourth_match_flame_rodya"]
 	player.ego_cd.clear()
+	for n: Node in get_nodes_in_group("enemies"):  # 다른 적이 더 가까우면 그 적을 맞혀 결과가 들쭉날쭉했음
+		if n != rt:
+			(n as Node2D).global_position = player.global_position + Vector2(600, 600)
 	_ok(player.try_ego_id("fourth_match_flame_rodya") == 1 and player.last_match_neg == 1 and rt.status_potency("burn") == 6 and is_equal_approx(rt.match_vuln_t, 10.0) and is_equal_approx(player.match_card_t, 10.0) and rt.match_c == 0, "4번째 성냥불(로쟈): 부정 효과 1종류 계산, 화상 6, 화상 카드 받는 피해 +30%·화상 카드 +20% (10초), 시너지 없으면 성냥불 없음")
 	var burn_def := Cards.effective_def("id_si_grip", {})
 	_ok(Cards.inflicts_burn(burn_def) and is_equal_approx(player.burn_card_mult(burn_def, rt), 1.2 * 1.3) and is_equal_approx(player.burn_card_mult(Cards.get_def("id_dq_mittel"), rt), 1.0), "4번째 성냥불(로쟈): 화상 카드만 ×1.2, 대상이 약해져 있으면 ×1.3 더")
