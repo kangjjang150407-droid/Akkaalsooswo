@@ -2961,6 +2961,33 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	var held_dr := dgr.hp == 100 and dgr.state == Enemy.State.TRANSFORM
 	dgr._finish_transform()
 	_ok(mark_ok and still and held_dr and dgr.key == "withering_dongrang" and dgr.hp == dgr.max_hp, "동랑 뒤틀림: 적중 → 텅 빈 징표 1 + 출혈 3, 체력 100 이하 피해는 100 에서 멈추고 개화 E.G.O::마름으로")
+	# 동랑 뒤틀림 체력 3105, 자기 파괴 (공격마다 최대 체력 2% 잃음) · 자기 구제 (50% 미만이면 자기 파괴 없음, 적중 시 10% 회복)
+	var sd := Enemy.create("dongrang_twist", 14)
+	en.get_parent().add_child(sd)
+	sd.set_physics_process(false)
+	sd._move = "lunge"
+	var sd_hp0 := sd.hp
+	sd._release_attack(player, false, Vector2(300, 0), 999.0)
+	var sd_loss := sd_hp0 - sd.hp
+	var sd_heal_hi := sd.hp
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	sd.deal_damage(player, 1)
+	var sd_no_heal := sd.hp == sd_heal_hi
+	sd.hp = int(sd.max_hp * 0.4)
+	var sd_low := sd.hp
+	sd._release_attack(player, false, Vector2(300, 0), 999.0)
+	var sd_no_loss := sd.hp == sd_low
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	sd.deal_damage(player, 1)
+	var sd_heal := sd.hp - sd_low
+	sd.queue_free()
+	player.clear_status()
+	player.marks.clear()
+	player.hp = player.max_hp
+	_ok(sd.max_hp == 3105 and sd_loss == 62 and sd.last_self_destruct == 62 and sd_no_heal, "자기 파괴 (동랑 뒤틀림, 체력 %d): 공격마다 최대 체력의 2%% (-%d), 50%% 이상이면 적중해도 회복 없음" % [sd.max_hp, sd_loss])
+	_ok(sd_no_loss and sd_heal == 311 and sd.last_self_salvation == 311, "자기 구제: 체력 50%% 미만이면 자기 파괴 없음, 공격 적중 시 최대 체력의 10%% 회복 (+%d)" % sd_heal)
 	# 리카르도 (아직 스테이지에 넣지 않음): 일반 공격 = 출혈·화상 + 피해량 30% 추가 피해
 	player.clear_status()
 	player.hp = player.max_hp

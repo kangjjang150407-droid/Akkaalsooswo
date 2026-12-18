@@ -124,6 +124,8 @@ var match_vuln_t := 0.0
 var seven_vuln := 0.0     ## 뮬리네(세븐 협회 이상): 잠깐 받는 피해 증가 (겹치지 않음)
 var seven_vuln_t := 0.0
 var last_thorns := 0  ## 테스트용: 가시로 돌려준 피해
+var last_self_destruct := 0  ## 테스트용: 자기 파괴로 잃은 체력
+var last_self_salvation := 0  ## 테스트용: 자기 구제로 회복한 체력
 var pink_vuln := 0.0  ## 분홍욕망 (홍루 E.G.O): 받는 피해 증가
 var pink_vuln_t := 0.0
 var _strong_hit := false  ## 리카르도: 지금 주는 피해가 강력한 공격인가
@@ -507,6 +509,15 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 		_trigger_status("bleed")
 		if not is_alive():
 			return
+	if def.has("self_destruct") and not _salvation_on():  # 자기 파괴 (동랑): 공격마다 최대 체력의 2% 를 잃음 (자기 구제 중에는 발동하지 않음)
+		var loss := maxi(1, int(round(max_hp * float(def["self_destruct"]))))
+		hp = maxi(1, hp - loss)
+		last_self_destruct = loss
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -30), "자기 파괴 -%d" % loss, Color("#c84a4a"))
+		SelfDestructVfx.spawn(get_parent(), global_position + Vector2(0, -12), false)
+		if _phase_due():
+			_begin_transform()
+			return
 	match _move:
 		"melee", "nail", "strike":
 			if def.has("strong"):  # 리카르도: 사슬 감은 주먹 → 폭발·모피 후려치기 (RicardoPunchVfx), 체력 50% 미만이면 강력한 공격도
@@ -587,6 +598,11 @@ func deal_damage(target: Node, base: int) -> bool:
 	var hit: bool = target.take_damage(dmg, ((target as Node2D).global_position - global_position).normalized())
 	if not hit:
 		return false
+	if _salvation_on():  # 자기 구제 (동랑): 체력 50% 미만이면 공격 적중 시 최대 체력의 10% 회복
+		var amt := int(round(max_hp * float(def["self_salvation"][1])))
+		last_self_salvation = mini(amt, max_hp - hp)
+		heal_self(amt)
+		SelfDestructVfx.spawn(get_parent(), global_position + Vector2(0, -12), true)
 	if add_dmg > 0:
 		last_ricardo = {"extra": add_dmg, "strong": _strong_hit, "dmg": dmg}
 		DamageNumber.spawn(get_parent(), (target as Node2D).global_position + Vector2(10, -40), "추가 피해 +%d" % add_dmg, Color("#ff8a5a") if not _strong_hit else Color("#d86aff"))
@@ -824,6 +840,11 @@ func heal_self(amount: int) -> void:
 		return
 	hp = mini(max_hp, hp + amount)
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -26), "+%d" % amount, Color("#7bd88f"))
+
+
+## 자기 구제 (동랑, 사용자 지정): 체력이 50% 미만인 동안
+func _salvation_on() -> bool:
+	return def.has("self_salvation") and float(hp) < float(max_hp) * float(def["self_salvation"][0])
 
 
 ## 받는 피해 배율: 단단한 껍질(흑단여왕의 사과), G사 부장의 피해 감소 중첩.

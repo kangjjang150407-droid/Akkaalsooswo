@@ -421,12 +421,15 @@ const DEFS := {
 	# 사용자 지정 (아직 넣지 마): 동랑 — 2페이즈.
 	# 뒤틀림 페이즈: 돌진, 적중 시 텅 빈 징표 + 출혈. 체력이 100 이하라면 100 미만으로 내려가지 않고 페이즈 변경.
 	# 개화 E.G.O::마름 페이즈: 무기를 내려침, 적중 시 씨앗 + 출혈.
-	# 텅 빈 징표: 수치당 받는 피해량 +1% / 씨앗: 수치가 5 이상이면 사망 (나무들이 몸에 자라남). 출혈 3·2, 징표·씨앗 1, 체력·피해는 게임 오리지널
+	# 텅 빈 징표: 수치당 받는 피해량 +1% / 씨앗: 수치가 5 이상이면 사망 (나무들이 몸에 자라남). 출혈 3·2, 징표·씨앗 1, 피해·마름 체력은 게임 오리지널
+	# 뒤틀림 체력 3105 (사용자 지정). 패시브 '자기 파괴' (사용자 지정): 공격마다 최대 체력의 2% 를 잃음.
+	# 패시브 '자기 구제' (사용자 지정): 체력이 50% 미만이면 자기 파괴가 발동하지 않고, 공격 적중 시 최대 체력의 10% 회복.
 	"dongrang_twist": {
-		"name": "동랑 (뒤틀림)", "art": "dongrang_twist", "hp": 700, "speed": 52.0, "damage": 19,
+		"name": "동랑 (뒤틀림)", "art": "dongrang_twist", "hp": 3105, "speed": 52.0, "damage": 19,
 		"attack": "lunge", "range": 80.0, "hit_range": 24.0, "windup": 0.7, "recover": 0.9,
 		"radius": 12.0, "boss": true, "knock_resist": 0.8, "phase_at": 100,
 		"inflict": ["bleed", 3, 2], "mark_on_hit": ["empty_mark", 1], "transform_into": "withering_dongrang",
+		"self_destruct": 0.02, "self_salvation": [0.5, 0.1],
 	},
 	"withering_dongrang": {
 		"name": "개화 E.G.O::마름", "art": "withering_dongrang", "hp": 850, "speed": 46.0, "damage": 20,

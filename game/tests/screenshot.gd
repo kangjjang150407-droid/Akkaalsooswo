@@ -479,6 +479,9 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		"fluid_sac": player.try_ego_id("fluid_sac")
 		"pink_desire": player.try_ego_id("pink_desire")
 		"ripper": player.try_ego_id("dimension_ripper")
+		"self_destruct":
+			SelfDestructVfx.spawn(player.get_parent(), player.global_position + Vector2(-45, -12), false)
+			SelfDestructVfx.spawn(player.get_parent(), player.global_position + Vector2(45, -12), true)
 		"thorn":
 			ThornVfx.spawn(player.get_parent(), player.global_position + Vector2(60, -10), player.global_position + Vector2(0, -10))
 		"soda":
@@ -611,6 +614,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.12, 0.32, 0.45, 0.62, 0.8, 1.1, 1.35, 1.55]
 	if name == "ripper":
 		marks = [0.1, 0.25, 0.48, 0.7, 1.05, 1.22, 1.4, 1.65]
+	if name == "self_destruct":
+		marks = [0.03, 0.08, 0.14, 0.22, 0.32, 0.45, 0.6, 0.8]
 	if name == "thorn":
 		marks = [0.03, 0.07, 0.1, 0.14, 0.2, 0.28, 0.35, 0.42]
 	if name == "soda":
