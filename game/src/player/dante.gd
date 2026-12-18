@@ -170,6 +170,7 @@ var overheat_t := 0.0  ## 과충전(W사 파우스트) 사용 후 행동 불가 
 var last_overcharge_used := [0, 0]  ## 테스트용: 과충전이 소모한 [충전 위력, 충전 횟수]
 var _oc_count := 0  ## 이번 과충전 카드가 소모한 충전 횟수 (피해 +2%씩)
 var _oc_pot := 0
+var last_blaze_stagger := 0.0  ## 테스트용: 홍염권 흐트러짐 피해
 var last_tea_poise := 0  ## 테스트용: 차가 식기 전에...로 얻은 호흡 위력 (카드마다 0부터)  ## 이번 과충전 카드가 소모한 충전 위력 (흐트러짐 피해 x2)
 var charge_bonus := 0.0  ## 차원의 틈: 이번 사용에서 충전 소모로 얻은 피해 증가 (15 → +50%, 10 → +25%)
 var field_c := 0  ## 충전 역장 수치 (차원의 틈 처치 시 +5)
@@ -652,6 +653,7 @@ func try_card(i: int) -> int:
 	_oc_count = 0
 	_oc_pot = 0
 	last_tea_poise = 0
+	last_blaze_stagger = 0.0
 	if d.has("k_amp_gain"):  # 대상 적출 (K사 3등급 적출직 홍루): 사용 시 K사 앰플 +2
 		add_k_amp(int(d["k_amp_gain"]))
 		if not alive:
@@ -747,6 +749,7 @@ func try_card(i: int) -> int:
 			continue
 		var to := en.global_position - origin
 		var dir := to.normalized() if to.length() > 0.01 else facing
+		var tgt_dealt := 0  ## 이 대상에게 준 피해 합 (홍염권 흐트러짐)
 		for h in int(d.get("hits", 1)):
 			if not en.is_alive():
 				break
@@ -756,6 +759,7 @@ func try_card(i: int) -> int:
 			var hp_before := en.hp
 			var was_staggered := en.is_staggered()
 			en.take_hit(dealt, dir * float(d.get("knock", 1.0)))
+			tgt_dealt += maxi(0, hp_before - en.hp) if en.hp <= hp_before else dealt
 			_identity_after_hit(d, en, maxi(0, hp_before - en.hp) if en.hp <= hp_before else dealt, fx)
 			if d.has("low_hp_breath") and low_breath:  # 숨고르기: 체력 25% 미만이면 준 피해의 100%만큼 회복
 				var heal := int(round(float(maxi(0, hp_before - en.hp)) * float(d["low_hp_breath"][3])))
@@ -783,7 +787,14 @@ func try_card(i: int) -> int:
 		var rup_before := en.status_potency("rupture")
 		if d.has("inflicts") and en.is_alive():  # 여러 상태를 대상마다 한 번씩 (자멸적 정화: 화상 3, 출혈 3)
 			for inf: Array in d["inflicts"]:
-				en.apply_status(str(inf[0]), int(inf[1]) * zealot_bleed_mult(d, str(inf[0])) * letter_status_mult(str(inf[0])))
+				en.apply_status(str(inf[0]), int(inf[1]) * zealot_bleed_mult(d, str(inf[0])) * letter_status_mult(str(inf[0])), int(inf[2]) if inf.size() > 2 else 0)
+		if d.has("blaze_fist") and en.is_alive():  # 홍염권: 화상을 건 뒤 대상의 화상 횟수가 6 이상이면 준 피해의 30%만큼 흐트러짐 피해
+			var bf: Array = d["blaze_fist"]
+			if en.status_count("burn") >= int(bf[0]) and tgt_dealt > 0:
+				var stg := float(tgt_dealt) * float(bf[1])
+				en.add_stagger(stg)
+				last_blaze_stagger = stg
+				DamageNumber.spawn(fx, en.global_position + Vector2(0, -44), "흐트러짐 +%d" % int(round(stg)), Color("#ff9a3a"))
 		if d.has("tea_poise") and en.is_alive():  # 차가 식기 전에... (프로파일링 패시브): 이 카드로 건 파열만큼 호흡 위력, 횟수 +1
 			var rup_gain := en.status_potency("rupture") - rup_before
 			if rup_gain > 0:
@@ -813,6 +824,9 @@ func try_card(i: int) -> int:
 			en.add_nail(int(d["nail"]) + (1 if zealot_boost(d) else 0))  # 완전함: N사 광신도 공격의 못 +1
 		Gfx.burst(fx, en.global_position + Vector2(0, -8), tint, 10, 60.0, 0.35, 1.6)
 		hits += 1
+	if hits > 0 and d.has("hit_sp"):  # 홍염권: 적중하면 정신력 +6 (카드마다 한 번, 조건 없음)
+		set_sp(sp + int(d["hit_sp"]))
+		DamageNumber.spawn(fx, global_position + Vector2(14, -50), "정신력 +%d" % int(d["hit_sp"]), Color("#8ab0e8"))
 	if hits > 0 and d.has("hit_charge"):  # 차원의 틈: 적중하면 충전(위력) 3 (카드마다 한 번)
 		add_charge_p(int(d["hit_charge"]))
 	if d.has("overcharge_all"):  # 과충전(W사 파우스트): 사용 후 5초간 행동 불가
@@ -1003,6 +1017,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			FaustProfilingVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_hl_kurokumo":  # 구름 파열: 먹빛 잔상 돌진 → 주황 가로 베기·먹물 초승달·돌 조각 → 먹물 소용돌이 두 번 → 구름 무늬 흰 사선 베기·흙먼지 → 발차기 (HongLuCloudburstVfx)
 			HongLuCloudburstVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_hl_liu":  # 홍염권: 돌진 흙먼지 → 주먹에서 주황·노랑 별꽃 폭발 → 앞으로 뻗는 불덩이 → 올려치기 세로 불꽃 혀·큰 햇살 폭발 → 주먹에 남은 불꽃 → 뛰어올라 내려찍기·흙먼지 (HongLuBlazeFistVfx)
+			HongLuBlazeFistVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_hl_kcorp":  # 대상 적출: 언월도 끌며 돌진·흙먼지 → 머리 위 가로 회전 고리·회색 바람 → 큰 초록 초승달·주황 불티·초록 안개 → 초록 속도선·노랑 빛줄기 찌르기 → 두 번째 초승달·초록 방울 (HongLuExciseVfx)
 			HongLuExciseVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_fa_zwei":  # 치안 수호: 붉은 잔상 → 몸을 휘감는 노랑·파랑 호·흙먼지 → 노란 겹줄기 돌진 → 주황 불티 → 큰 노란 초승달·주황 가로선 → 파랑·노랑 사선 베기·돌 조각 (FaustLawVfx)
