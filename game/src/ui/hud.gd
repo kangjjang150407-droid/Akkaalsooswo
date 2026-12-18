@@ -373,6 +373,7 @@ func _layout() -> void:
 		{"id": "ego2", "center": br - Vector2(96, 118), "r": 15.0, "label": "", "enabled": true},
 		{"id": "ego3", "center": br - Vector2(56, 128), "r": 15.0, "label": "", "enabled": true},
 		{"id": "rewind", "center": br - Vector2(18, 108), "r": 17.0, "label": "되감기", "enabled": true},
+		{"id": "veil", "center": br - Vector2(162, 52), "r": 14.0, "label": "장막", "enabled": true},  # J사 장막 장착 시에만
 	]
 	_qs_rects.clear()
 	var total := QUICKSLOTS * SLOT + (QUICKSLOTS - 1) * SLOT_GAP
@@ -444,6 +445,8 @@ func _hit_test(pos: Vector2) -> String:
 	var best := ""
 	var best_d := INF
 	for b: Dictionary in _buttons:
+		if not _button_shown(b):
+			continue
 		var d: float = pos.distance_to(b["center"])
 		if d <= b["r"] + 6.0 and d < best_d:
 			best = b["id"]
@@ -479,6 +482,9 @@ func _on_press(target: String, pos: Vector2, index: int) -> void:
 				show_toast("빈 E.G.O 칸: 가방에서 장착하세요")
 			elif player.try_ego(slot) < 0 and player.ego_cooldown_ratio(slot) > 0.0:
 				show_toast("%s 대기 중" % Ego.name_of(eid))
+		"veil":
+			if player.try_veil() < 0:
+				show_toast("장막 대기 중 (%d초)" % ceili(player.veil_cd) if player.veil_cd > 0.0 else "지금은 장막을 쓸 수 없습니다")
 		"rewind":
 			if player.try_rewind() < 0:
 				show_toast("시계 되감기를 모두 썼습니다" if player.rewind_charges <= 0 else "지금은 되감을 수 없습니다")
@@ -510,7 +516,15 @@ func _joy_release() -> void:
 func _quickslot_ids() -> Array:
 	if player == null:
 		return []
-	return player.inventory.ids_of_type("consumable").slice(0, QUICKSLOTS)
+	# 생존 아이템(K사 앰플)은 치명상 때 저절로 쓰이므로 빠른 칸에 두지 않는다
+	return player.inventory.ids_of_type("consumable").filter(func(id: String) -> bool: return not ItemDB.get_item(id).get("revive", false)).slice(0, QUICKSLOTS)
+
+
+## 조건부 버튼 (장막은 J사 장막을 장착하고 있을 때만 보인다)
+func _button_shown(b: Dictionary) -> bool:
+	if b["id"] == "veil":
+		return player != null and Crafting.has_equipped(player.inventory, "j_veil")
+	return true
 
 
 func _use_quickslot(i: int) -> void:
@@ -716,16 +730,25 @@ func show_menu(title: String, body: String, options: Array) -> void:
 		b.add_theme_color_override("font_color", UiTheme.COL_DIM)
 		box.add_child(b)
 	_menu_options = options
+	var holder: Container = box
+	if options.size() > 9:  # 항목이 많으면 (제작대 구매 등) 두 줄로 놓아 화면 밖으로 넘치지 않게
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 5)
+		grid.add_theme_constant_override("v_separation", 4)
+		box.add_child(grid)
+		holder = grid
+		panel.custom_minimum_size = Vector2(560, 0)
 	for i in options.size():
 		var o: Array = options[i]
 		var btn := Button.new()
 		btn.text = o[0]
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.custom_minimum_size = Vector2(0, 22)
+		btn.custom_minimum_size = Vector2(275 if holder != box else 0, 22)
 		btn.disabled = o.size() > 2 and not bool(o[2])
 		btn.pressed.connect(_click)
 		btn.pressed.connect(choose_menu.bind(i))
-		box.add_child(btn)
+		holder.add_child(btn)
 	_menu.set_meta("body", body)
 	get_tree().paused = true
 
@@ -962,6 +985,12 @@ func status_entries() -> Array:
 		out.append(["치안 수호 (%.0f초)" % ceilf(player.law_t), Color("#f0d060")])
 	if player.hammer_guard_t > 0.0:
 		out.append(["받는 피해 -%d%% (%.0f초)" % [int(round(player.hammer_guard * 100.0)), ceilf(player.hammer_guard_t)], Color("#d8c8b8")])
+	if player.brig_stacks > 0 and Crafting.has_equipped(player.inventory, "s_brigandine"):
+		out.append(["두정갑 가하는 피해 +%d%%" % player.brig_stacks, Color("#c8b090")])
+	if player.pill_count > 0:
+		out.append(["H사 고급 환 %d/6" % player.pill_count, Color("#e05040") if player.pill_count >= 5 else Color("#d8c8a0")])
+	if player.veil_t > 0.0:
+		out.append(["장막 은신 (%.0f초)" % ceilf(player.veil_t), Color("#b8c8e8")])
 	for mk: String in player.marks:
 		out.append(["%s %d" % [Dante.MARK_NAMES[mk], player.marks[mk]] + ("/%d" % Dante.SEED_DEATH if mk == "seed" else " (받는 피해 +%d%%)" % player.marks[mk]), Dante.MARK_COLORS[mk]])
 	if player.bloom > 0:
@@ -1047,6 +1076,8 @@ func _draw_joystick() -> void:
 func _draw_buttons() -> void:
 	var held := _touches.values()
 	for b: Dictionary in _buttons:
+		if not _button_shown(b):
+			continue
 		var c: Vector2 = b["center"]
 		var r: float = b["r"]
 		var enabled: bool = b["enabled"]
@@ -1061,6 +1092,10 @@ func _draw_buttons() -> void:
 			ratio = player.dodge_cooldown_ratio()
 		elif str(b["id"]).begins_with("ego"):
 			ratio = player.ego_cooldown_ratio(int(str(b["id"]).substr(3)) - 1)
+		elif b["id"] == "veil":
+			ratio = player.veil_cd / float(ItemDB.get_item("j_veil")["veil"][1])
+			if player.is_veiled():  # 은신 중: 남은 시간 고리
+				draw_arc(c, r + 2, -PI / 2, -PI / 2 + TAU * player.veil_t / float(ItemDB.get_item("j_veil")["veil"][0]), 24, Color("#b8c8e8"), 2.0)
 		if ratio > 0.0:
 			draw_arc(c, r - 3, -PI / 2, -PI / 2 + TAU * ratio, 24, Color(0, 0, 0, 0.6), 4.0)
 		var col := UiTheme.COL_TEXT if enabled else Color(1, 1, 1, 0.3)

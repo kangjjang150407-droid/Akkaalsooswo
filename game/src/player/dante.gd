@@ -284,6 +284,8 @@ func _physics_process(delta: float) -> void:
 	guard_t = maxf(0.0, guard_t - delta)
 	hammer_guard_t = maxf(0.0, hammer_guard_t - delta)
 	_invuln_t = maxf(0.0, _invuln_t - delta)
+	veil_t = maxf(0.0, veil_t - delta)
+	veil_cd = maxf(0.0, veil_cd - delta)
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
 	if slow_t > 0.0:
 		slow_t = maxf(0.0, slow_t - delta)
@@ -338,6 +340,8 @@ func _physics_process(delta: float) -> void:
 		try_ego(2)
 	if InputMap.has_action("rewind") and Input.is_action_just_pressed("rewind"):
 		try_rewind()
+	if InputMap.has_action("veil") and Input.is_action_just_pressed("veil"):
+		try_veil()
 	for ci in Cards.HAND:
 		var act := "card_%d" % (ci + 1)
 		if InputMap.has_action(act) and Input.is_action_just_pressed(act):
@@ -407,6 +411,8 @@ func _update_visual(delta: float, input: Vector2) -> void:
 		m = Color(1.0, 0.35, 0.35, 1)
 	elif _invuln_t > 0.0 and int(_invuln_t * 20.0) % 2 == 0:
 		m = Color(1, 1, 1, 0.6)
+	if veil_t > 0.0:  # J사 장막: 은신 중엔 몸이 희미하게 일렁인다
+		m.a *= 0.28 + 0.1 * sin(Time.get_ticks_msec() * 0.012)
 	_sprite.modulate = m
 
 
@@ -479,6 +485,7 @@ func try_attack() -> int:
 		_attack_cd = ATTACK_COOLDOWN
 		npc.interact()
 		return 0
+	_brig_attack()
 	_attack_cd = ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult")) / screw_mult("attack_speed_up") / (1.0 + law_speed if law_t > 0.0 else 1.0)
 	if status.has("bleed"):  # 출혈: 움직여 공격하면 상처가 벌어진다
 		_trigger_status("bleed")
@@ -527,7 +534,7 @@ func try_attack() -> int:
 			continue
 		if dist > 6.0 and rad_to_deg(absf(facing.angle_to(to))) > ATTACK_ARC_DEG:
 			continue
-		var dmg := maxi(1, int(round((_rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)) * attack_mult() * poise_roll((e as Node2D).global_position))))
+		var dmg := maxi(1, int(round(_rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) * attack_mult() * poise_roll((e as Node2D).global_position))))
 		_basic_hitting = true
 		e.take_hit(dmg, to.normalized() if dist > 0.01 else facing)
 		_basic_hitting = false
@@ -535,8 +542,6 @@ func try_attack() -> int:
 	if hits > 0:
 		cards.add_light(Cards.LIGHT_ON_HIT)
 		shake_requested.emit(1.5)
-		if Crafting.wear(inventory, "weapon"):
-			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "무기 부서짐!", Color("#e8a040"))
 	return hits
 
 
@@ -629,6 +634,7 @@ func try_card(i: int) -> int:
 		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "호흡 %d 필요 (지금 %d)" % [int(pre["poise_req"]), poise_p], Color("#8ab0e8"))
 		return -1
 	var id := cards.play(i)
+	_brig_attack()
 	var d := Cards.effective_def(id, inventory.deck)
 	var key: String = d["sinner"]
 	last_skill = {"kind": "card", "id": id, "sinner": key, "name": Cards.name_of(id), "range": float(d.get("range", ATTACK_RANGE)),
@@ -743,7 +749,7 @@ func try_card(i: int) -> int:
 	if whip_self:  # 정신 채찍이 자신을 때린다: 카드 피해만큼 피해 + 침잠 4 + 같은 양의 흐트러짐
 		last_whip_self_dmg = 0
 		for h in int(d.get("hits", 1)):
-			var sb := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var sb := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 			var sd := maxi(1, int(round(sb * float(d["mult"]) * attack_mult())))
 			var hp0 := hp
 			take_damage(sd, -facing)
@@ -780,7 +786,7 @@ func try_card(i: int) -> int:
 		for h in int(d.get("hits", 1)):
 			if not en.is_alive():
 				break
-			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 			var mult := float(d["mult"]) * identity_mult(d, en, fx) * sun_card_mult(d) * burn_card_mult(d, en) * impurity_mult(d, en) * completeness_mult(d, en) * glasses_mult(en) * spicy
 			var dealt := maxi(1, int(round(base * mult * attack_mult() * poise_roll(en.global_position))))
 			var hp_before := en.hp
@@ -876,8 +882,6 @@ func try_card(i: int) -> int:
 		shake_requested.emit(2.5)
 		Gfx.flash(fx, global_position + facing * 20.0 + Vector2(0, -10), tint, 1.0, 1.0, 0.2)
 		Gfx.hit_stop(get_tree(), 0.05)
-		if Crafting.wear(inventory, "weapon"):
-			DamageNumber.spawn(fx, global_position + Vector2(0, -52), "무기 부서짐!", Color("#e8a040"))
 	return hits
 
 
@@ -1148,6 +1152,7 @@ func try_ego_id(id: String) -> int:
 		return -1
 	var d := Ego.get_def(id)
 	ego_cd[id] = float(d["cooldown"])
+	_brig_attack()
 	last_skill = {"kind": "ego", "id": id, "sinner": str(d.get("sinner", "")), "name": Ego.name_of(id),
 		"range": float(d.get("range", d.get("radius", 48.0))), "mult": float(d.get("mult", 1.5)), "t": Time.get_ticks_msec()}
 	var n := 0
@@ -1164,7 +1169,7 @@ func try_ego_id(id: String) -> int:
 				if Ego.is_upgraded(id):  # 강화 (스테이지 4 클리어): 디버프를 건 뒤 피해
 					var en := e as Enemy
 					var to := en.global_position - global_position
-					var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+					var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 					en.take_hit(maxi(1, int(round(base * float(d["upgrade_mult"]) * attack_mult()))), to.normalized() if to.length() > 0.01 else facing)
 					Gfx.burst(get_parent(), en.global_position + Vector2(0, -8), Color("#c8ccd8"), 8, 60.0, 0.4, 1.4)
 		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "E.G.O 오감도" + (" (강화)" if Ego.is_upgraded(id) else ""), Color("#d8d8e0"))
@@ -1186,7 +1191,7 @@ func try_ego_id(id: String) -> int:
 			if to.length() > r + en.radius:
 				continue
 			var near := 1.0 - clampf(to.length() / r, 0.0, 1.0)
-			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 			var dmg := maxi(1, int(round(base * float(d["mult"]) * (1.0 + float(d["close_bonus"]) * near) * attack_mult())))
 			en.take_hit(dmg, to.normalized() if to.length() > 0.01 else facing)
 			Gfx.burst(fx, en.global_position + Vector2(0, -8), Color("#ffe0a0"), 10, 70.0, 0.4, 1.6)
@@ -1216,7 +1221,7 @@ func try_ego_id(id: String) -> int:
 		facing = to.normalized() if to.length() > 0.01 else facing
 		SancreVfx.spawn(fx, global_position + Vector2(0, -12), target.global_position + Vector2(0, -10))
 		GameAudio.play("swing_heavy")
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		var hp0 := target.hp
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
 		var dealt := maxi(0, hp0 - target.hp) if target.hp <= hp0 else hp0  # 버티기로 회복하면 깎인 만큼
@@ -1250,7 +1255,7 @@ func try_ego_id(id: String) -> int:
 		var shares := Ego.split_evenly(int(d["bleed_total"]), hits.size())
 		for i in hits.size():
 			var en: Enemy = hits[i]
-			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 			var to := en.global_position - global_position
 			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), to.normalized() * 1.2 if to.length() > 0.01 else facing)
 			if en.is_alive() and int(shares[i]) > 0:
@@ -1277,7 +1282,7 @@ func try_ego_id(id: String) -> int:
 		GameAudio.play("swing_heavy")
 		var sk: Array = d["sinking"]
 		for en: Enemy in hits:
-			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 			var to := en.global_position - global_position
 			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), to.normalized() * 1.2 if to.length() > 0.01 else facing)
 			if en.is_alive():
@@ -1310,7 +1315,7 @@ func try_ego_id(id: String) -> int:
 		ChainVfx.spawn(fx, global_position + Vector2(0, -10), ends)
 		GameAudio.play("swing_heavy")
 		for en: Enemy in cands:
-			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 			var to := en.global_position - global_position
 			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), to.normalized() * 0.5 if to.length() > 0.01 else facing)
 			if en.is_alive():
@@ -1337,7 +1342,7 @@ func try_ego_id(id: String) -> int:
 			return 0
 		BodysackVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -8))
 		GameAudio.play("swing_heavy")
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.2)
 		if target.is_alive():
 			target.apply_sack(float(d["target_slow"]), float(d["duration"]))
@@ -1363,7 +1368,7 @@ func try_ego_id(id: String) -> int:
 			return 0
 		HarpoonVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -8))
 		GameAudio.play("swing_heavy")
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), -facing * 0.8)  # 줄을 당겨 단테 쪽으로 끌린다
 		if target.is_alive():
 			target.apply_harpoon(float(d["target_slow"]), float(d["duration"]))
@@ -1404,7 +1409,7 @@ func try_ego_id(id: String) -> int:
 				continue
 			if absf(rel.dot(facing.orthogonal())) > float(d["width"]) + en.radius:
 				continue
-			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 1.5)
 			if en.is_alive():
 				en.apply_status(st_kind, int(st[0]), int(st[1]))
@@ -1428,7 +1433,7 @@ func try_ego_id(id: String) -> int:
 		var bonus := Ego.branch_bonus(target.sp, d)
 		BranchVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -8), bonus > 0.0)
 		GameAudio.play("swing_heavy")
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * (1.0 + bonus) * attack_mult()))), facing * 2.0)
 		last_branch_bonus = bonus
 		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 지식나무의 가지", Color("#c8c070"))
@@ -1452,7 +1457,7 @@ func try_ego_id(id: String) -> int:
 			return 0
 		MatchSlashVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -10))
 		GameAudio.play("swing_heavy")
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * (1.0 + float(d["dmg_up"])) * attack_mult() * match_ego_mult()))), facing * 2.0)
 		if target.is_alive():
 			var bu: Array = d["burn"]
@@ -1479,7 +1484,7 @@ func try_ego_id(id: String) -> int:
 			return 0
 		LegerVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -8))
 		GameAudio.play("swing_heavy")
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
 		last_tremor_burst = 0
 		if target.is_alive():
@@ -1514,7 +1519,7 @@ func try_ego_id(id: String) -> int:
 			var en := e as Enemy
 			if en == null or not en.is_alive() or en.global_position.distance_to(center) - en.radius > float(d["area"]):
 				continue
-			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), Vector2(0, -1))
 			if en.is_alive():
 				en.apply_status("rupture", int(ru[0]), int(ru[1]))
@@ -1539,7 +1544,7 @@ func try_ego_id(id: String) -> int:
 		RimeVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -6))
 		GameAudio.play("swing_heavy")
 		GameAudio.play("freeze", 0.0)
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
 		last_tremor_burst = 0
 		if target.is_alive():
@@ -1570,7 +1575,7 @@ func try_ego_id(id: String) -> int:
 			var to := en.global_position - global_position
 			if to.length() - en.radius > r:
 				continue
-			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), to.normalized() if to.length() > 0.01 else facing)
 			Gfx.burst(fx, en.global_position + Vector2(0, -8), Color("#5ae0b8"), 8, 60.0, 0.4, 1.4)
 			sun_vfx.add_hit(en.global_position)
@@ -1615,7 +1620,7 @@ func try_ego_id(id: String) -> int:
 		GameAudio.play("swing_heavy")
 		var neg := target.negative_count()
 		last_match_neg = neg
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * (1.0 + float(d["neg_bonus"]) * neg) * attack_mult() * match_ego_mult()))), facing * 2.0)
 		if target.is_alive():
 			var bu: Array = d["burn"]
@@ -1642,7 +1647,7 @@ func try_ego_id(id: String) -> int:
 			return 0
 		PinkDesireVfx.spawn(fx, global_position, target.global_position, facing)
 		GameAudio.play("swing_heavy")
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
 		if target.is_alive():
 			target.add_pink_vuln(float(d["vuln"]), float(d["vuln_t"]))
@@ -1669,7 +1674,7 @@ func try_ego_id(id: String) -> int:
 		add_charge_p(int(d["charge"]))
 		DimensionRipperVfx.spawn(fx, global_position, target.global_position, facing)
 		GameAudio.play("swing_heavy")
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
 		if target.is_alive():
 			target.add_rift(int(d["rift"]))
@@ -1704,7 +1709,7 @@ func try_ego_id(id: String) -> int:
 			last_soda_crit = crit > 1.0
 			soda_vfx.crit = last_soda_crit
 			var bonus := (1.0 + float(d["crit_bonus"])) if last_soda_crit else 1.0
-			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 			target.take_hit(maxi(1, int(round(base * float(d["mult"]) * crit * bonus * attack_mult()))), facing * 2.0)
 			if last_soda_crit:
 				DamageNumber.spawn(fx, target.global_position + Vector2(0, -46), "크리티컬! 피해량 +500%", Color("#ffe04a"))
@@ -1730,7 +1735,7 @@ func try_ego_id(id: String) -> int:
 		add_poise(int(po[0]), int(po[1]))
 		OutisSunshowerVfx.spawn(fx, target.global_position, facing)
 		GameAudio.play("swing_heavy")
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
 		last_tremor_burst = 0
 		if target.is_alive():
@@ -1758,7 +1763,7 @@ func try_ego_id(id: String) -> int:
 			return 0
 		ScrewVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -10))
 		GameAudio.play("swing_heavy")
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 3.0)
 		screw_t = float(d["duration"])  # 강화는 때린 뒤부터
 		screw_def = d
@@ -1785,7 +1790,7 @@ func try_ego_id(id: String) -> int:
 		GameAudio.play("swing_heavy")
 		var bu: Array = d["burn"]
 		for en: Enemy in hits:
-			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 			var to := en.global_position - global_position
 			en.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult() * match_ego_mult()))), to.normalized() * 1.2 if to.length() > 0.01 else facing)
 			if en.is_alive():
@@ -1812,7 +1817,7 @@ func try_ego_id(id: String) -> int:
 		var kind := str(pool[_rng.randi_range(0, pool.size() - 1)])
 		SuddenlyVfx.spawn(fx, global_position + Vector2(0, -10), target.global_position + Vector2(0, -8), Enemy.STATUS_COLORS[kind])
 		GameAudio.play("swing_heavy")
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
 		if target.is_alive():
 			target.apply_status(kind, int(d["potency"]), int(d["count"]))
@@ -1838,7 +1843,7 @@ func try_ego_id(id: String) -> int:
 		facing = to.normalized() if to.length() > 0.01 else facing
 		SamraVfx.spawn(fx, target.global_position + Vector2(0, -8))
 		GameAudio.play("swing_heavy")
-		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX)
 		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 1.5)
 		if target.is_alive():
 			var bn: Array = d["burn"]
@@ -1909,8 +1914,8 @@ func try_dodge() -> bool:
 func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	if not alive or _invuln_t > 0.0:
 		return false
-	# 방어구: 받는 피해 감소(최소 1), 기프트 배율
-	amount = maxi(1, int(round((amount - Crafting.defense_bonus(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * relic_taken_mult() * (1.0 - guard_amount if guard_t > 0.0 else 1.0)) * screw_mult("taken_up")))
+	# 장비·괴문자: 받는 피해량 감소 (더해서, 사용자 지정), 기프트 배율
+	amount = maxi(1, int(round(amount * maxf(0.0, 1.0 - Crafting.taken_down(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * relic_taken_mult() * (1.0 - guard_amount if guard_t > 0.0 else 1.0)) * screw_mult("taken_up")))
 	if sun_guard_t > 0.0:  # 여우비: 받는 피해 -30%
 		amount = maxi(1, int(round(amount * (1.0 - sun_guard))))
 	if law_t > 0.0:  # 치안 수호: 받는 피해 -10%
@@ -1942,19 +1947,18 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 			GameAudio.play("player_hurt")
 			return true
 	unhurt = false
-	if Crafting.wear(inventory, "armor"):
-		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "방어구 부서짐!", Color("#e8a040"))
 	hp = maxi(0, hp - amount)
 	_invuln_t = HURT_INVULN
 	_hurt_flash = 0.12
 	_hurt_anim_t = 0.18
-	set_sp(sp - 2)
+	take_sp_damage(2)
 	GameAudio.play("player_hurt")
 	hp_changed.emit(hp, max_hp)
 	shake_requested.emit(3.0)
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -22), str(amount), Color("#ff6b6b"))
 	if hp == 0:
-		_die()
+		if not _try_revive():
+			_die()
 		return true
 	_add_stagger(amount)
 	if status.has("rupture"):  # 파열: 맞을 때마다 추가 피해
@@ -1985,8 +1989,7 @@ func _trigger_sinking() -> void:
 	if int(st["count"]) <= 0:
 		status.erase("sinking")
 	if sp > -SP_MAX:
-		var spd := pot * petal_mult()  # 꽃잎 (동백 2페이즈): 침잠으로 받는 정신력 피해 ×2
-		set_sp(sp - spd)
+		var spd := take_sp_damage(pot * petal_mult())  # 꽃잎 (동백 2페이즈): 침잠으로 받는 정신력 피해 ×2
 		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -30), "정신력 -%d" % spd, STATUS_COLORS["sinking"])
 		return
 	_sinking_damage(pot)
@@ -2012,7 +2015,7 @@ func thorn_damage(n: int, from: Vector2) -> void:
 	hp_changed.emit(hp, max_hp)
 	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -26), "가시 %d" % n, Color("#e8506a"))
 	ThornVfx.spawn(get_parent(), from + Vector2(0, -10), global_position + Vector2(0, -10))
-	if hp == 0:
+	if hp == 0 and not _try_revive():
 		_die()
 
 
@@ -2022,7 +2025,7 @@ func _sinking_damage(pot: int) -> void:
 	_hurt_flash = 0.08
 	hp_changed.emit(hp, max_hp)
 	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -28), str(pot), STATUS_COLORS["sinking"])
-	if hp == 0:
+	if hp == 0 and not _try_revive():
 		_die()
 
 
@@ -2065,6 +2068,7 @@ func recover_stagger(v: float) -> void:
 
 ## 전투(스테이지·던전 방)를 새로 시작할 때: 흐트러짐 초기화, '피해 안 받음' 다시 켬.
 func begin_fight() -> void:
+	reset_stage_items()  # 두정갑 누적·환 섭취 수·골든타임 (전투마다)
 	chain_t = 0.0
 	rio_t = 0.0
 	law_t = 0.0
@@ -2182,7 +2186,7 @@ func attack_mult() -> float:
 	var chain := 1.0 - chain_down if chain_t > 0.0 else 1.0  # 타인의 사슬: 자신의 피해량 -20%
 	var sack := 1.0 + sack_up if sack_t > 0.0 else 1.0  # 시체자루: 자신의 피해량 +20%
 	sack *= 1.0 + rio_up if rio_t > 0.0 else 1.0  # 이문정주: 10초간 자신의 피해량 +10%
-	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * relic_atk_mult() * chain * sack * screw_mult("self_up")
+	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * relic_atk_mult() * chain * sack * screw_mult("self_up") * (1.0 + equip_dealt_up())
 
 
 const POISE_CRIT := 1.2  ## 호흡 치명타 피해 배율 (원작 규칙)
@@ -2445,7 +2449,7 @@ func _trigger_status(kind: String) -> void:
 	hp_changed.emit(hp, max_hp)
 	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -28), str(dmg), STATUS_COLORS[kind])
 	GameAudio.play("player_hurt", 0.15)
-	if hp == 0:
+	if hp == 0 and not _try_revive():
 		_die()
 
 
@@ -2460,7 +2464,7 @@ func take_fixed_damage(amount: int, col: Color = Color("#ff6b6b")) -> void:
 	shake_requested.emit(4.0)
 	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -32), str(amount), col)
 	GameAudio.play("player_hurt", 0.1)
-	if hp == 0:
+	if hp == 0 and not _try_revive():
 		_die()
 
 
@@ -2477,6 +2481,98 @@ func instant_kill(label: String = "") -> bool:
 	GameAudio.play("player_hurt")
 	_die()
 	return true
+
+
+# ───────────────── 제작대 아이템 (사용자 지정) ─────────────────
+var brig_stacks := 0     ## S사 두정갑: 이번 스테이지에 한 공격 수 (공격마다 피해량 +1%)
+var pill_count := 0      ## H사 고급 환: 이번 전투에서 먹은 수
+var golden_used := false ## T사 골든타임: 이번 전투에서 썼는지
+var veil_t := 0.0        ## J사 장막: 남은 은신 시간
+var veil_cd := 0.0       ## J사 장막: 남은 대기 시간
+var last_revive := ""    ## 테스트용: 마지막으로 살려 준 아이템 id
+var last_can := 0        ## 테스트용: 마지막 경험 통조림 정신력 변화
+
+
+## 스테이지(전투)가 시작될 때: 두정갑 누적·환 섭취 수·골든타임을 되돌린다.
+func reset_stage_items() -> void:
+	brig_stacks = 0
+	pill_count = 0
+	golden_used = false
+	veil_t = 0.0
+
+
+## 장비·괴문자로 가하는 피해량 증가 합 (사용자 지정: 서로 더한다). S사 두정갑 누적 포함.
+func equip_dealt_up() -> float:
+	var up := Crafting.dealt_up(inventory)
+	if Crafting.has_equipped(inventory, "s_brigandine"):
+		up += brig_stacks * float(ItemDB.get_item("s_brigandine")["per_attack_up"])
+	return up
+
+
+## S사 두정갑: 공격마다 피해량 +1% (한 스테이지 동안 쌓임)
+func _brig_attack() -> void:
+	if Crafting.has_equipped(inventory, "s_brigandine"):
+		brig_stacks += 1
+
+
+## 정신력 피해: 최고급 월광석이면 -50%. 월광석은 받은 정신력 피해만큼 내구도가 깎인다. 받은 양을 돌려준다.
+func take_sp_damage(n: int) -> int:
+	if n <= 0:
+		return 0
+	var got := maxi(0, int(round(n * maxf(0.0, 1.0 - Crafting.sp_taken_down(inventory)))))
+	set_sp(sp - got)
+	if got > 0 and inventory != null and Crafting.sp_wear(inventory, got):
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -52), "월광석이 탁해져 부서졌다", Color("#c8b060"))
+	return got
+
+
+## 체력이 1 미만이 되는 피해: T사 골든타임 (가방, 전투당 1회) → K사 앰플 (가방, 개수 -1) 순서로 막는다. 막았으면 true.
+func _try_revive() -> bool:
+	if inventory == null:
+		return false
+	var by := ""
+	if inventory.has_relic("t_golden") and not golden_used:
+		golden_used = true
+		by = "t_golden"
+		stagger = 0.0
+		stagger_t = 0.0
+	elif inventory.count_of("k_ampoule_item") > 0:
+		inventory.remove("k_ampoule_item", 1)
+		by = "k_ampoule_item"
+	else:
+		return false
+	last_revive = by
+	hp = max_hp
+	_invuln_t = maxf(_invuln_t, 1.0)
+	hp_changed.emit(hp, max_hp)
+	var fx := get_parent()
+	if fx:
+		if by == "t_golden":
+			ItemFxVfx.spawn(fx, global_position + Vector2(0, -12), "golden")
+			DamageNumber.spawn(fx, global_position + Vector2(0, -50), "골든타임! 체력 100%%·흐트러짐 해제", Color("#ffd040"))
+		else:
+			KAmpouleVfx.spawn(fx, self, false)
+			ItemFxVfx.spawn(fx, global_position + Vector2(0, -12), "ampoule")
+			DamageNumber.spawn(fx, global_position + Vector2(0, -50), "K사 앰플! 체력 모두 회복", Color("#6aff3a"))
+	GameAudio.play("heal", 0.0)
+	return true
+
+
+## J사 장막: 버튼을 누르면 5초 은신 (적이 인식 못 함, 공격해도 안 풀림), 대기 1분. 성공하면 0, 아니면 -1.
+func try_veil() -> int:
+	if not alive or not Crafting.has_equipped(inventory, "j_veil") or veil_cd > 0.0:
+		return -1
+	var v: Array = ItemDB.get_item("j_veil")["veil"]
+	veil_t = float(v[0])
+	veil_cd = float(v[1])
+	if get_parent():
+		ItemFxVfx.spawn(get_parent(), global_position + Vector2(0, -12), "veil")
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "장막 은신 %d초" % int(veil_t), Color("#b8c8e8"))
+	return 0
+
+
+func is_veiled() -> bool:
+	return veil_t > 0.0
 
 
 func heal(amount: int) -> void:
@@ -2504,7 +2600,7 @@ func use_item(id: String) -> bool:
 	if not alive or inventory.count_of(id) <= 0:
 		return false
 	var item := ItemDB.get_item(id)
-	if item.get("type", "") != "consumable":
+	if item.get("type", "") != "consumable" or item.get("revive", false):  # K사 앰플은 자동으로 쓰인다
 		return false
 	if item.has("heal"):
 		if hp >= max_hp:
@@ -2512,7 +2608,35 @@ func use_item(id: String) -> bool:
 		heal(int(item["heal"]))
 		GameAudio.play("heal", 0.0)
 	inventory.remove(id, 1)
+	if item.get("pill", false):  # H사 고급 환: 최대 체력 50% 회복, 5회 이상 정신력 -45, 6회 이상 사망
+		pill_count += 1
+		if pill_count >= 6:
+			_pill_death()
+			return true
+		heal(int(round(max_hp * float(item["heal_pct"]))))
+		ItemFxVfx.spawn(get_parent(), global_position + Vector2(0, -12), "pill")
+		GameAudio.play("heal", 0.0)
+		if pill_count >= 5:
+			set_sp(sp - 45)
+			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -50), "정신력 -45", Color("#8ab0e8"))
+	if item.has("can"):  # N사 경험 통조림: 70% 정신력 +15, 30% 정신력 -35
+		var c: Array = item["can"]
+		last_can = int(c[1]) if _rng.randf() < float(c[0]) else int(c[2])
+		set_sp(sp + last_can)
+		ItemFxVfx.spawn(get_parent(), global_position + Vector2(0, -12), "can_good" if last_can > 0 else "can_bad")
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "정신력 %+d" % last_can, Color("#8ab0e8") if last_can > 0 else Color("#c86a8a"))
 	return true
+
+
+## H사 고급 환을 6번 먹으면: 몸에서 두꺼운 식물 줄기들이 자라나며 사망 (피해가 아니라 앰플·골든타임으로 막지 못함)
+func _pill_death() -> void:
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -52), "몸에서 식물 줄기가 자라난다", Color("#7ac85a"))
+	ItemFxVfx.spawn(get_parent(), global_position + Vector2(0, -6), "plant")
+	hp = 0
+	unhurt = false
+	hp_changed.emit(hp, max_hp)
+	shake_requested.emit(5.0)
+	_die()
 
 
 func pick_up(id: String, count: int) -> int:
@@ -2614,7 +2738,7 @@ func add_ampoule(n: int) -> void:
 	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -28), str(dmg), Color("#6aff3a"))
 	Gfx.burst(get_parent(), global_position + Vector2(0, -12), Color("#6aff3a"), 14, 70.0, 0.5, 2.0)
 	GameAudio.play("player_hurt", 0.1)
-	if hp == 0:
+	if hp == 0 and not _try_revive():
 		_die()
 
 
@@ -2663,7 +2787,7 @@ func add_interlock(n: int) -> void:
 		Shockwave.spawn(get_parent(), global_position + Vector2(0, -10), 34.0, 0.016, 0.35)
 	Gfx.burst(get_parent(), global_position + Vector2(0, -12), Color("#f0b040"), 16, 90.0, 0.5, 2.0)
 	GameAudio.play("player_hurt", 0.0)
-	if hp == 0:
+	if hp == 0 and not _try_revive():
 		_die()
 
 

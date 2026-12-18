@@ -178,9 +178,10 @@ func _run() -> void:
 	await _frames(40)
 
 	# 소모품
-	player.inventory.add("bandage", 2)
-	player.hp = 50
-	_ok(player.use_item("bandage") and player.hp == 75, "붕대 사용 시 체력 +25")
+	player.inventory.add("h_pill", 1)
+	player.hp = 10
+	_ok(player.use_item("h_pill") and player.hp == mini(player.max_hp, 10 + int(round(player.max_hp * 0.5))) and player.pill_count == 1, "H사 고급 환: 최대 체력 50%% 회복 (%d/%d)" % [player.hp, player.max_hp])
+	player.reset_stage_items()
 
 	# HUD 터치: 조이스틱 드래그
 	var zone: Rect2 = hud._joy_zone
@@ -561,10 +562,10 @@ func _code_tests(main: Node, player: Dante, hud: Hud) -> void:
 		all_items = all_items and player.inventory.count_of(id) >= ItemDB.max_stack(id)
 	_ok(all_items, "관리자: 모든 아이템을 한 칸씩 가득 받음")
 	_ok(Ego.SLOTS.all(func(eid: String) -> bool: return player.inventory.owns_ego(eid)) and Cards.IDENTITY_ORDER.all(func(cid: String) -> bool: return int(player.inventory.cards_owned.get(cid, 0)) == Cards.COPY_MAX), "관리자: E.G.O 전부·인격 카드 전부 받음")
-	player.inventory.remove("bandage", 3)
+	player.inventory.remove("h_pill", 3)
 	main.start_stage(3)
 	await _frames(2)
-	_ok(player.inventory.count_of("bandage") == ItemDB.max_stack("bandage"), "관리자: 스테이지 시작 때 아이템 다시 채움")
+	_ok(player.inventory.count_of("h_pill") == ItemDB.max_stack("h_pill"), "관리자: 스테이지 시작 때 아이템 다시 채움")
 	_ok(hud.stage_buttons.size() == main.STAGES.size() and hud.stage_buttons[5].text == "2-1", "스테이지 선택 격자: %d칸 (2-1 포함)" % hud.stage_buttons.size())
 	var cl0: Array = Checkpoint.cleared.duplicate()
 	Checkpoint.cleared = []
@@ -588,7 +589,7 @@ func _code_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(main.stage_id() == "1-1" and not Codes.is_admin(), "원래대로 (1-1, 권한 해제)")
 
 
-## 4단계: 제작대(제작·장착·강화), 거울 던전(갈림길·전투·상점·정예·기프트·보스·쓰러짐), 보스 흐트러짐.
+## 4단계: 제작대(구매·장착·괴문자), 거울 던전(갈림길·전투·상점·정예·기프트·보스·쓰러짐), 보스 흐트러짐.
 func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 4단계: 제작대·거울 던전·흐트러짐")
 	paused = false
@@ -601,17 +602,21 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(_npc("workbench") != null, "버스 안 제작대")
 	await _talk(player, hud, "workbench")
 	_ok(hud.is_menu_open() and hud.menu_title() == "제작대" and paused, "제작대 → 제작 메뉴 (일시정지)")
-	player.inventory.add("scrap_metal", 30)
-	player.inventory.add("cloth_scrap", 20)
-	player.inventory.add("ahn", 500)
-	hud.choose_menu_text("장비 제작")
-	_ok(hud.menu_title() == "장비 제작" and hud.menu_labels().size() == 8 and str(hud.menu_labels()[6]).begins_with("생강꽃, 안경") and str(hud.menu_labels()[5]).begins_with("완전함") and str(hud.menu_labels()[4]).begins_with("서릿발 자국"), "제작 목록 (%s)" % ", ".join(hud.menu_labels()))
-	var daggers := player.inventory.count_of("workshop_dagger")
-	hud.choose_menu_text("공방 단검")
-	_ok(player.inventory.count_of("workshop_dagger") == daggers + 1 and hud.menu_body().begins_with("공방 단검 제작 완료."), "공방 단검 제작")
-	hud.choose_menu_text("천 조끼")
+	player.inventory.add("ahn", 300000)
+	var wb_ahn0 := player.inventory.count_of("ahn")
+	hud.choose_menu_text("아이템 구매")
+	_ok(hud.menu_title() == "아이템 구매" and hud.menu_labels().size() == Crafting.SHOP_ORDER.size() + 1 and Crafting.SHOP_ORDER.size() == 12, "구매 목록 12종 (%s)" % ", ".join(hud.menu_labels()))
+	hud.choose_menu_text("X사 합금 몽둥이")
+	_ok(player.inventory.count_of("x_club") == 1 and player.inventory.count_of("ahn") == wb_ahn0 - 20000 and hud.menu_body().begins_with("X사 합금 몽둥이 구매 완료."), "X사 합금 몽둥이 구매 (광기 20000)")
+	hud.choose_menu_text("R사 파워드 아머 슈트")
+	hud.choose_menu_text("J사 장막")
+	hud.choose_menu_text("Q사 공격 강화 괴문자")
+	_ok(player.inventory.count_of("ahn") == wb_ahn0 - 20000 - 5000 - 60000 - 10000 and player.inventory.count_of("q_rune_atk") == 1, "슈트·장막·괴문자 구매")
+	hud.choose_menu_text("뒤로")
+	hud.choose_menu_text("합성")
+	_ok(hud.menu_title() == "합성" and hud.menu_labels().size() == 4 and str(hud.menu_labels()[2]).begins_with("생강꽃, 안경") and str(hud.menu_labels()[1]).begins_with("완전함") and str(hud.menu_labels()[0]).begins_with("서릿발 자국"), "합성 목록 (%s)" % ", ".join(hud.menu_labels()))
 	hud.close_menu()
-	for id: String in ["workshop_dagger", "cloth_vest"]:
+	for id: String in ["x_club", "r_suit"]:
 		for i in player.inventory.size:
 			var sl: Variant = player.inventory.slots[i]
 			if sl != null and sl["id"] == id:
@@ -621,16 +626,26 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 				hud.inventory_panel._use_selected()
 				hud.inventory_panel.visible = false
 				break
-	_ok(player.inventory.equipment["weapon"]["id"] == "workshop_dagger" and player.inventory.equipment["armor"]["id"] == "cloth_vest", "단검·조끼 장착")
+	_ok(player.inventory.equipment["weapon"]["id"] == "x_club" and player.inventory.equipment["armor"]["id"] == "r_suit", "몽둥이·슈트 장착")
+	_ok(is_equal_approx(player.equip_dealt_up(), 1.1) and is_equal_approx(Crafting.taken_down(player.inventory), 0.1), "몽둥이 +100%% + 슈트 +10%% = 가하는 피해 +110%%, 받는 피해 -10%%")
 	player._invuln_t = 0.0
 	var hp0 := player.hp
 	player.take_damage(10)
-	_ok(hp0 - player.hp == 8, "조끼: 받는 피해 10 → %d" % (hp0 - player.hp))
-	_ok(player.inventory.equipment["armor"]["dur"] == 79, "맞으면 방어구 내구도 -1")
+	_ok(hp0 - player.hp == 9, "슈트: 받는 피해 10 → %d" % (hp0 - player.hp))
 	main.open_workbench()
-	hud.choose_menu_text("강화")
-	hud.choose_menu_text("무기 +1")
-	_ok(player.inventory.equipment["weapon"]["lv"] == 1 and Crafting.attack_bonus(player.inventory) == 4, "제작대에서 무기 +1 강화")
+	hud.choose_menu_text("괴문자 새기기")
+	hud.choose_menu_text("Q사 공격 강화 괴문자")
+	_ok(player.inventory.equipment["weapon"]["rune"] == "q_rune_atk" and player.inventory.count_of("q_rune_atk") == 0 and is_equal_approx(player.equip_dealt_up(), 1.8), "몽둥이에 공격 괴문자 → 가하는 피해 +180%%")
+	_ok(Crafting.describe(player.inventory.equipment["weapon"]).contains("[공격 괴문자]"), "괴문자 표시 (%s)" % Crafting.describe(player.inventory.equipment["weapon"]))
+	hud.close_menu()
+	# 장비는 가방으로 되돌리고, 던전에선 피해 수치에 영향 없는 J사 장막만 낀다
+	player.inventory.unequip("weapon")
+	for i in player.inventory.size:
+		var sl2: Variant = player.inventory.slots[i]
+		if sl2 != null and sl2["id"] == "j_veil":
+			player.inventory.equip_from(i)
+			break
+	_ok(player.inventory.equipment["armor"]["id"] == "j_veil" and player.inventory.equipment["weapon"] == null and is_zero_approx(player.equip_dealt_up()), "장막 장착 (몽둥이는 가방으로, 새긴 괴문자 유지: %s)" % str(player.inventory.count_of("x_club")))
 	hud.close_menu()
 
 	# 거울 던전
@@ -1132,7 +1147,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(Inventory.short_num(1) == "1" and Inventory.short_num(10) == "10" and Inventory.short_num(100) == "100" and Inventory.short_num(1000) == "1k" and Inventory.short_num(1500) == "1.5k" and Inventory.short_num(9999) == "9.9k" and Inventory.short_num(10000) == "10k" and Inventory.short_num(12345) == "12k" and Inventory.short_num(150000) == "150k", "광기 단위 표시: 1·10·100·1k·10k (최댓값 없음)")
 	var old_inv := Inventory.new()
 	old_inv.load_dict({"size": 40, "slots": [{"id": "ahn", "count": 300}, {"id": "scrap_metal", "count": 2}, {"id": "ahn", "count": 9999}]})
-	_ok(old_inv.count_of("ahn") == 10299 and old_inv.used_slots() == 1, "광기: 예전 저장의 가방 속 안은 광기로 옮김")
+	_ok(old_inv.count_of("ahn") == 10299 and old_inv.used_slots() == 0, "광기: 예전 저장의 가방 속 안은 광기로 옮김 (없어진 고철은 버림)")
 	_ok(hud.lunacy_text() == Inventory.short_num(player.inventory.count_of("ahn")), "광기: 화면 위 숫자 (%s)" % hud.lunacy_text())
 	# 장미스패너 공방 대표 로쟈 '한탕 해볼까' (미연결, 스테이지 4 클리어 후 거울 상점)
 	var rsd := Cards.get_def("id_ro_rose")
@@ -1367,12 +1382,14 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.inventory.remove("impurity", 1)
 	_ok(Cards.inflicts_bleed(im_d) and not Cards.inflicts_bleed(im_plain) and is_equal_approx(im_off, 1.0) and is_equal_approx(im_on, 1.15) and is_equal_approx(im_nobleed_card, 1.0) and is_equal_approx(im_low, 1.25) and is_equal_approx(im_no_status, 1.0) and (main.CHAPTER_ITEM_REWARDS.get("3", []) as Array).has("impurity") and PlaceholderArt.item_icon("impurity") != null, "불결함: 출혈 카드로 출혈 상태인 적 ×%.2f, 체력 33%% 이하 ×%.2f, 출혈 없는 카드·출혈 없는 적은 ×1, 스테이지 3 클리어 보상" % [im_on, im_low])
 	# 완전함 (사용자 지정 획득 장비): 불결함 + 못과 망치의 책 합성. 출혈 공격 적중 시 못 2~3, N사 광신도 공격 피해 +125%·출혈 ×2·못 +1, 기계 융화 생명체에게 +50% 더
+	player.stagger = 0.0  # 앞 테스트에서 맞은 피해로 쌓인 흐트러짐 정리 (예전엔 천 조끼가 피해를 줄여 안 쌓였다)
+	player.stagger_t = 0.0
 	var cp_inv := player.inventory
 	for rid: String in ["completeness", "impurity", "nail_book"]:
 		cp_inv.remove(rid, cp_inv.count_of(rid))
 	cp_inv.add("impurity", 1)
 	cp_inv.add("nail_book", 1)
-	var cp_msg := Crafting.craft(cp_inv, "completeness", 1)
+	var cp_msg := Crafting.craft(cp_inv, "completeness")
 	var cp_crafted := cp_inv.has_relic("completeness") and cp_inv.count_of("impurity") == 0 and cp_inv.count_of("nail_book") == 0
 	var cp_z := Cards.get_def("id_dq_mittel")
 	var cp_plain := Cards.get_def("id_ys_camellia")
@@ -1474,7 +1491,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 		gl_inv.remove(rid, gl_inv.count_of(rid))
 	gl_inv.add("ginger_branch", 1)
 	gl_inv.add("broken_glasses", 1)
-	var gl_msg := Crafting.craft(gl_inv, "ginger_letter", 1)
+	var gl_msg := Crafting.craft(gl_inv, "ginger_letter")
 	var gl_crafted := gl_inv.has_relic("ginger_letter") and gl_inv.count_of("ginger_branch") == 0 and gl_inv.count_of("broken_glasses") == 0
 	var gl_def_save: Dictionary = rt.def
 	rt.def = rt.def.duplicate()
@@ -1947,7 +1964,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.hp = 9999
 	rt.global_position = player.global_position + Vector2(600, 600)
 	_ok(bf_hits >= 1 and int(bf_burn[0]) == 4 and int(bf_burn[1]) == 4 and bf_sp == 6, "홍염권: 적중 시 화상 위력 %d·횟수 %d, 정신력 +6 (%d)" % [int(bf_burn[0]), int(bf_burn[1]), bf_sp])
-	_ok(is_zero_approx(bf_first) and bf_second > 0.0 and is_equal_approx(bf_stg, bf_second), "홍염권: 화상 횟수 6 미만이면 흐트러짐 없음, 두 번째(횟수 8)는 준 피해의 30%만큼 흐트러짐 (+%.1f)" % bf_second)
+	_ok(is_zero_approx(bf_first) and bf_second > 0.0 and is_equal_approx(bf_stg, bf_second), "홍염권: 화상 횟수 6 미만이면 흐트러짐 없음, 두 번째(횟수 8)는 준 피해의 30%%만큼 흐트러짐 (+%.1f)" % bf_second)
 	# 남부 디에치 협회 4과 홍루 '순환하는 지식' (처음부터 거울 상점, 3성)
 	_ok(MirrorShop.catalog([]).has("id_hl_dieci") and MirrorShop.price_of("id_hl_dieci") == 1300 and IdentityArt.pose_texture("id_hl_dieci", "strike") != null, "순환하는 지식: 처음부터 거울 상점 3성 1300")
 	var dk_sp_save := player.sp
@@ -2329,7 +2346,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await create_timer(1.3).timeout
 	await _frames(2)
 	_ok(main.in_bus and player.alive and player.hp == player.max_hp and player.gifts.is_empty() and not hud._over_panel.visible and not main.in_dungeon, "던전에서 쓰러짐 → 게임 오버 없이 버스로, 기프트 잃음")
-	_ok(player.inventory.equipment["weapon"]["id"] == "workshop_dagger", "장비·재료는 남음")
+	_ok(player.inventory.equipment["armor"]["id"] == "j_veil" and player.inventory.count_of("x_club") == 1, "장비는 남음")
 	# 마지막 층 보스 → 돌파 보상
 	main.start_dungeon(7)
 	main.dungeon.floor_no = 3
@@ -2447,10 +2464,10 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	var ft_inv := player.inventory
 	for rid: String in ["frost_trace", "frozen_cry", "haunted_shoes"]:
 		ft_inv.remove(rid, ft_inv.count_of(rid))
-	var ft_no := Crafting.craft(ft_inv, "frost_trace", 1)
+	var ft_no := Crafting.craft(ft_inv, "frost_trace")
 	ft_inv.add("frozen_cry", 1)
 	ft_inv.add("haunted_shoes", 1)
-	var ft_msg := Crafting.craft(ft_inv, "frost_trace", 1)
+	var ft_msg := Crafting.craft(ft_inv, "frost_trace")
 	var ft_crafted := ft_inv.has_relic("frost_trace") and ft_inv.count_of("frozen_cry") == 0 and ft_inv.count_of("haunted_shoes") == 0
 	player.status.erase("sinking")
 	main.start_stage(0)
@@ -3309,7 +3326,7 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	var hp_k := player.hp
 	kr.deal_damage(player, 50)
 	var dealt := hp_k - player.hp
-	_ok(dealt >= int(round(50 * kr.damage_mult() * 1.2)) - Crafting.defense_bonus(player.inventory) - 1 and player.status_potency("bleed") == 21, "크로머: 출혈 18 → 피해량 +20%%, 적중 시 출혈 3 (18 → 21) (%d)" % dealt)
+	_ok(dealt >= int(round(50 * kr.damage_mult() * 1.2)) - 1 and player.status_potency("bleed") == 21, "크로머: 출혈 18 → 피해량 +20%%, 적중 시 출혈 3 (18 → 21) (%d)" % dealt)
 	# 1페이즈 공격: 못 박기 ↔ 못 던지기
 	var moves: Array = []
 	for k in 3:
@@ -3877,6 +3894,149 @@ func _stage3_tests(main: Node, player: Dante, hud: Hud) -> void:
 
 
 ## 스테이지 4: 구성·배경·음악, 4-18·4-21 페이즈 변경 → 배경 변경 (사용자 지정).
+## 제작대 개편 아이템 효과 (사용자 지정)
+func _shop_item_tests(_main: Node, player: Dante, _hud: Hud) -> void:
+	print("== 제작대 개편: 아이템 효과")
+	paused = false
+	var host := player.get_parent()
+	# 1) 생존: T사 골든타임 (가방, 전투당 1회) → K사 앰플 (개수 -1) 순서
+	var d2 := Dante.new()
+	host.add_child(d2)
+	d2.global_position = player.global_position + Vector2(400, 400)
+	d2.inventory.add("t_golden", 1)
+	d2.inventory.add("k_ampoule_item", 2)
+	d2.stagger = 30.0
+	d2._invuln_t = 0.0
+	d2.take_damage(99999)
+	_ok(d2.alive and d2.hp == d2.max_hp and d2.last_revive == "t_golden" and d2.golden_used and d2.stagger == 0.0 and d2.inventory.count_of("k_ampoule_item") == 2, "T사 골든타임: 치명상 → 체력 100%%, 흐트러짐 해제 (앰플은 그대로)")
+	d2._invuln_t = 0.0
+	d2.take_damage(99999)
+	_ok(d2.alive and d2.hp == d2.max_hp and d2.last_revive == "k_ampoule_item" and d2.inventory.count_of("k_ampoule_item") == 1, "골든타임은 전투당 1회 → 다음 치명상은 K사 앰플 (개수 -1)")
+	_ok(not d2.use_item("k_ampoule_item"), "K사 앰플은 직접 쓰지 않음 (치명상 때 자동)")
+	d2._invuln_t = 0.0
+	d2.take_damage(99999)
+	d2._invuln_t = 0.0
+	d2.take_damage(99999)
+	_ok(not d2.alive and d2.inventory.count_of("k_ampoule_item") == 0, "앰플이 없으면 쓰러짐")
+	d2.revive()
+	d2.begin_fight()
+	_ok(not d2.golden_used, "새 전투: 골든타임 다시 쓸 수 있음")
+	d2.queue_free()
+	# 2) H사 고급 환: 5번째 정신력 -45, 6번째 식물 줄기 사망 (앰플로 못 막음)
+	var d3 := Dante.new()
+	host.add_child(d3)
+	d3.global_position = player.global_position + Vector2(400, 400)
+	d3.inventory.add("h_pill", 6)
+	d3.inventory.add("k_ampoule_item", 1)
+	for k in 4:
+		d3.hp = 1
+		d3.use_item("h_pill")
+	_ok(d3.pill_count == 4 and d3.sp == 0 and d3.hp == 1 + int(round(d3.max_hp * 0.5)), "환 4번: 정신력 그대로 (%d)" % d3.sp)
+	d3.set_sp(20)
+	d3.use_item("h_pill")
+	_ok(d3.pill_count == 5 and d3.sp == 20 - 45, "환 5번째: 정신력 -45 (%d)" % d3.sp)
+	d3.use_item("h_pill")
+	await _frames(2)
+	var plant := false
+	for n in host.get_children():
+		if n is ItemFxVfx and n.kind == "plant":
+			plant = true
+	_ok(not d3.alive and d3.hp == 0 and plant and d3.inventory.count_of("k_ampoule_item") == 1, "환 6번째: 몸에서 식물 줄기가 자라나 사망 (앰플로 못 막음)")
+	d3.queue_free()
+	# 3) N사 경험 통조림: 정신력 +15 또는 -35
+	var d4 := Dante.new()
+	host.add_child(d4)
+	d4.global_position = player.global_position + Vector2(400, 400)
+	d4.inventory.add("n_can", 10)
+	d4.inventory.add("n_can", 10)
+	d4.inventory.add("n_can", 10)
+	var seen := {}
+	var can_ok := true
+	for k in 30:
+		d4.set_sp(0)
+		d4.use_item("n_can")
+		seen[d4.last_can] = true
+		can_ok = can_ok and d4.sp == d4.last_can and (d4.last_can == 15 or d4.last_can == -35)
+	_ok(can_ok and seen.has(15) and seen.has(-35) and d4.inventory.count_of("n_can") == 0, "N사 경험 통조림: 정신력 +15 / -35 (%s)" % str(seen.keys()))
+	d4.queue_free()
+	# 4) J사 장막: 5초 은신, 대기 60초, 적이 인식하지 못함
+	var d5 := Dante.new()
+	host.add_child(d5)
+	d5.global_position = player.global_position + Vector2(400, 400)
+	_ok(d5.try_veil() < 0, "장막을 안 끼면 은신 못 함")
+	d5.inventory.add_instance("j_veil")
+	d5.inventory.equip_from(0)
+	_ok(d5.try_veil() == 0 and d5.is_veiled() and is_equal_approx(d5.veil_t, 5.0) and is_equal_approx(d5.veil_cd, 60.0) and d5.try_veil() < 0, "J사 장막: 5초 은신, 대기 60초")
+	d5.queue_free()
+	player.revive()
+	player.hp = player.max_hp
+	var rat := Enemy.create("backstreet_rat", 3)
+	host.add_child(rat)
+	rat.global_position = player.global_position + Vector2(40, 0)
+	player.veil_t = 5.0
+	await _frames(12)
+	_ok(rat.state == Enemy.State.IDLE, "은신한 단테는 적이 인식하지 못함 (상태 %d)" % rat.state)
+	player.veil_t = 0.0
+	await _frames(12)
+	_ok(rat.state != Enemy.State.IDLE, "은신이 끝나면 다시 쫓아옴 (상태 %d)" % rat.state)
+	# 5) S사 두정갑: 공격마다 +1% (스테이지 동안), 대상 체력 1% 미만이면 +100%
+	var keep := player.inventory.to_dict()
+	player.inventory.equipment["armor"] = {"id": "s_brigandine", "rune": "", "dur": 0}
+	player.reset_stage_items()
+	player._brig_attack()
+	player._brig_attack()
+	player._brig_attack()
+	_ok(is_equal_approx(player.equip_dealt_up(), 0.03), "두정갑: 공격 3번 → 가하는 피해 +3%%")
+	player.reset_stage_items()
+	_ok(player.equip_dealt_up() == 0.0, "두정갑: 새 스테이지에서 초기화")
+	rat.max_hp = 100000
+	rat.hp = 500
+	rat.take_hit(10, Vector2.RIGHT)
+	_ok(rat.hp == 480, "두정갑: 체력 1%% 미만 대상에게 피해 +100%% (10 → %d)" % (500 - rat.hp))
+	rat.hp = 50000
+	rat.take_hit(10, Vector2.RIGHT)
+	_ok(rat.hp == 49990, "두정갑: 체력이 많으면 보너스 없음")
+	_ok(is_equal_approx(Crafting.taken_down(player.inventory), 0.4), "두정갑: 받는 피해 -40%%")
+	rat.queue_free()
+	# 6) X사 합금 몽둥이: 피해량의 99% 만큼 흐트러짐 피해
+	player.inventory.equipment["armor"] = null
+	var b1 := Enemy.create("g_manager_old", 3)
+	var b2 := Enemy.create("g_manager_old", 3)
+	host.add_child(b1)
+	host.add_child(b2)
+	b1.global_position = player.global_position + Vector2(-300, 300)
+	b2.global_position = player.global_position + Vector2(300, 300)
+	b1.take_hit(40, Vector2.RIGHT)
+	player.inventory.equipment["weapon"] = {"id": "x_club", "rune": "", "dur": 0}
+	b2.take_hit(40, Vector2.RIGHT)
+	_ok(b2.is_boss() and absf((b2.stagger - b1.stagger) - 40.0 * 0.99) < 1.01, "X사 합금 몽둥이: 피해 40 → 흐트러짐 +%.1f" % (b2.stagger - b1.stagger))
+	b1.queue_free()
+	b2.queue_free()
+	# 7) M사 최고급 월광석: 받는 피해 -50%, 정신력 피해 -50%, 받은 정신력 피해만큼 내구도 -
+	player.inventory.equipment["weapon"] = null
+	player.inventory.equipment["armor"] = {"id": "moonstone_high", "rune": "", "dur": 10000}
+	player.set_sp(0)
+	player._invuln_t = 0.0
+	var hpm := player.hp
+	player.take_damage(10)
+	_ok(hpm - player.hp == 5 and player.sp == -1 and player.inventory.equipment["armor"]["dur"] == 9999, "최고급 월광석: 피해 10 → %d, 정신력 -2 → %d, 내구도 %d" % [hpm - player.hp, player.sp, player.inventory.equipment["armor"]["dur"]])
+	player.inventory.equipment["armor"]["dur"] = 0
+	player._invuln_t = 0.0
+	hpm = player.hp
+	player.take_damage(10)
+	_ok(hpm - player.hp == 10, "부서진 월광석은 효과 없음 (수리 필요)")
+	player.inventory.load_dict(keep)
+	player.set_sp(0)
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	# 아이콘
+	var icons_ok := true
+	for id: String in Crafting.SHOP_ORDER:
+		var ic := PlaceholderArt.item_icon(id)
+		icons_ok = icons_ok and ic != null and ic.get_width() == 12 and ic.get_image().get_pixel(6, 6).a > 0.0
+	_ok(icons_ok, "새 아이템 12종 아이콘")
+
+
 func _chapter4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 스테이지 4 구성")
 	var want := {
@@ -4246,16 +4406,16 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(hud.stage_label == "1-2", "HUD 표기: 스테이지 1-2")
 
 	_ok(Checkpoint.stage_index == 1 and FileAccess.file_exists(Checkpoint.PATH), "스테이지 시작 시 체크포인트 저장 (1-2)")
-	player.inventory.add("bandage", 1)
+	player.inventory.add("n_can", 1)
 	main.start_stage(2)
 	await _frames(2)
 	_ok(GameAudio.instance().current_track == "facility", "1-3 배경음악: 지부 곡")
-	var bandages := player.inventory.count_of("bandage")
+	var bandages := player.inventory.count_of("n_can")
 	Checkpoint.stage_index = -1
 	_ok(Checkpoint.load_file() and Checkpoint.stage_index == 2, "체크포인트 파일에서 스테이지 1-3 읽기")
 	var inv_check := Inventory.new(1)
 	inv_check.load_dict(Checkpoint.inventory_data)
-	_ok(inv_check.count_of("bandage") == bandages, "체크포인트에 가방 저장 (붕대 %d)" % bandages)
+	_ok(inv_check.count_of("n_can") == bandages, "체크포인트에 가방 저장 (통조림 %d)" % bandages)
 	_ok(hud.checkpoint_label == "1-3", "HUD 체크포인트 표기 1-3")
 	_ok(main.map.theme == "facility" and get_nodes_in_group("map_deco").size() > 10 and main.map.poles.is_empty(), "1-3 배경: D-02 지부 테마로 맵 교체 (장식 %d)" % get_nodes_in_group("map_deco").size())
 	_ok(main.map.is_floor(main.map.spawn_cell) and player.position.distance_to(main.map.spawn_position()) < 1.0, "맵 교체 후 단테는 시작 지점")
@@ -4365,6 +4525,7 @@ func _stage_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _stage2_tests(main, player, hud)
 	await _stage3_tests(main, player, hud)
 	await _chapter4_tests(main, player, hud)
+	await _shop_item_tests(main, player, hud)
 	paused = false
 	hud._clear_panel.visible = false
 	player._invuln_t = 0.0

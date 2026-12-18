@@ -1,5 +1,5 @@
 extends RefCounted
-## 4단계 단위 테스트: 장비(장착·내구도·저장), 제작대(제작·강화·수리), E.G.O 기프트, 거울 던전 진행.
+## 4단계 단위 테스트: 제작대 개편(구매·장비 합산·괴문자·월광석 내구도·수리), E.G.O 기프트, 거울 던전 진행.
 
 
 func _check(errors: Array, cond: bool, msg: String) -> void:
@@ -7,61 +7,79 @@ func _check(errors: Array, cond: bool, msg: String) -> void:
 		errors.append(msg)
 
 
-func test_craft_needs_materials_and_tier() -> Array:
+func test_buy_with_lunacy() -> Array:
 	var e: Array = []
 	var inv := Inventory.new(10)
-	_check(e, Crafting.craft(inv, "workshop_dagger", 1).begins_with("재료가 부족"), "재료 없으면 실패")
-	inv.add("scrap_metal", 10)
-	inv.add("ahn", 200)
-	_check(e, Crafting.craft(inv, "workshop_dagger", 1) == "공방 단검 제작 완료.", "단검 제작")
-	_check(e, inv.count_of("scrap_metal") == 6 and inv.count_of("ahn") == 170, "재료 소모 (고철 %d, 안 %d)" % [inv.count_of("scrap_metal"), inv.count_of("ahn")])
-	_check(e, inv.count_of("workshop_dagger") == 1, "가방에 들어감")
-	_check(e, Crafting.craft(inv, "workshop_sword", 1) == "아직 만들 수 없는 장비입니다.", "2단계 레시피는 잠김")
+	_check(e, Crafting.buy(inv, "x_club").begins_with("광기가 부족"), "광기 없으면 실패")
+	inv.add("ahn", 100000)
+	_check(e, Crafting.buy(inv, "x_club") == "X사 합금 몽둥이 구매 완료." and inv.count_of("ahn") == 80000, "몽둥이 20000")
+	_check(e, Crafting.buy(inv, "k_ampoule_item").ends_with("구매 완료.") and inv.count_of("ahn") == 75000 and inv.count_of("k_ampoule_item") == 1, "K사 앰플 5000")
+	_check(e, Crafting.buy(inv, "moonstone_low").ends_with("구매 완료.") and inv.count_of("ahn") == 72500, "하급 월광석 2500")
+	_check(e, Crafting.buy(inv, "nope") == "팔지 않는 아이템입니다.", "없는 상품")
+	var prices := {"k_ampoule_item": 5000, "moonstone_low": 2500, "moonstone_high": 50000, "h_pill": 35000, "j_veil": 60000, "n_can": 5000,
+		"q_rune_atk": 10000, "q_rune_def": 10000, "r_suit": 5000, "s_brigandine": 40000, "t_golden": 40000, "x_club": 20000}
+	for id: String in prices:
+		_check(e, Crafting.price_of(id) == int(prices[id]) and Crafting.SHOP_ORDER.has(id), "가격 %s" % id)
+	for id: String in ["bandage", "scrap_metal", "cloth_scrap", "rusty_knife", "workshop_dagger", "workshop_sword", "cloth_vest", "patched_coat"]:
+		_check(e, not ItemDB.has_item(id), "기존 아이템 제거 %s" % id)
 	return e
 
 
-func test_equip_wear_and_bonus() -> Array:
+func test_equip_sum_and_rune() -> Array:
 	var e: Array = []
 	var inv := Inventory.new(10)
-	inv.add_instance("workshop_dagger")
-	inv.add_instance("cloth_vest")
-	_check(e, Crafting.attack_bonus(inv) == 0, "맨손 보너스 0")
-	_check(e, inv.equip_from(0) and Crafting.attack_bonus(inv) == 3, "단검 장착 → 공격 +3")
-	_check(e, inv.slots[0] == null, "장착하면 가방 칸이 빔")
-	_check(e, inv.equip_from(1) and Crafting.defense_bonus(inv) == 2, "조끼 장착 → 방어 +2")
-	inv.add_instance("rusty_knife")
+	inv.add_instance("x_club")
+	inv.add_instance("s_brigandine")
+	_check(e, Crafting.dealt_up(inv) == 0.0 and Crafting.taken_down(inv) == 0.0, "맨몸 0")
+	_check(e, inv.equip_from(0) and is_equal_approx(Crafting.dealt_up(inv), 1.0), "몽둥이 +100%")
+	_check(e, inv.equip_from(1) and is_equal_approx(Crafting.taken_down(inv), 0.4), "두정갑 -40%")
+	inv.add("q_rune_def", 1)
+	inv.add("q_rune_atk", 2)
+	_check(e, Crafting.engrave(inv, "q_rune_def").contains("새겼습니다") and is_equal_approx(Crafting.taken_down(inv), 0.7), "방어 괴문자 → 방어구: -40% + -30% = -70%")
+	_check(e, Crafting.engrave(inv, "q_rune_atk").contains("새겼습니다") and is_equal_approx(Crafting.dealt_up(inv), 1.7), "공격 괴문자 → 무기: +100% + +70%")
+	_check(e, Crafting.engrave(inv, "q_rune_atk").contains("이미 괴문자"), "한 장비에 괴문자 하나")
+	_check(e, inv.count_of("q_rune_atk") == 1, "실패하면 괴문자 안 씀")
+	inv.unequip("weapon")
+	_check(e, Crafting.dealt_up(inv) == 0.0, "벗으면 무기 효과 없음")
 	var i := 0
 	for k in inv.size:
-		if inv.slots[k] != null and inv.slots[k]["id"] == "rusty_knife":
+		if inv.slots[k] != null and inv.slots[k]["id"] == "x_club":
 			i = k
+	_check(e, str(inv.slots[i].get("rune", "")) == "q_rune_atk", "새긴 괴문자는 그 장비에 남음 (가방)")
 	inv.equip_from(i)
-	_check(e, inv.equipment["weapon"]["id"] == "rusty_knife" and inv.count_of("workshop_dagger") == 1, "바꿔 끼면 이전 장비는 가방으로")
-	inv.equipment["weapon"]["dur"] = 1
-	_check(e, Crafting.wear(inv, "weapon") and Crafting.attack_bonus(inv) == 0, "내구도 0 → 부서져 보너스 없음")
-	_check(e, Crafting.describe(inv.equipment["weapon"]).contains("부서짐"), "부서짐 표시")
-	var d := inv.to_dict()
+	_check(e, is_equal_approx(Crafting.dealt_up(inv), 1.7), "다시 끼면 괴문자 효과 그대로")
 	var inv2 := Inventory.new(10)
-	inv2.load_dict(JSON.parse_string(JSON.stringify(d)))
-	_check(e, inv2.equipment["armor"]["id"] == "cloth_vest" and inv2.equipment["weapon"]["dur"] == 0, "장비도 저장·불러오기 (JSON 왕복)")
+	inv2.load_dict(JSON.parse_string(JSON.stringify(inv.to_dict())))
+	_check(e, inv2.equipment["weapon"]["rune"] == "q_rune_atk" and inv2.equipment["armor"]["rune"] == "q_rune_def", "괴문자도 저장·불러오기 (JSON 왕복)")
+	var inv3 := Inventory.new(10)
+	inv3.load_dict({"size": 10, "slots": [{"id": "bandage", "count": 3}], "equipment": {"weapon": {"id": "workshop_dagger", "lv": 2, "dur": 40}, "armor": null}})
+	_check(e, inv3.used_slots() == 0 and inv3.equipment["weapon"] == null, "예전 저장의 없어진 장비·붕대는 버림")
 	return e
 
 
-func test_upgrade_and_repair() -> Array:
+func test_moonstone_wear_and_repair() -> Array:
 	var e: Array = []
 	var inv := Inventory.new(10)
-	inv.add_instance("workshop_dagger")
+	inv.add_instance("moonstone_low")
+	_check(e, inv.slots[0]["dur"] == 1000, "하급 월광석 내구도 1000")
 	inv.equip_from(0)
-	inv.add("scrap_metal", 2)
-	inv.add("ahn", 100)
-	_check(e, Crafting.upgrade(inv, "weapon").ends_with("강화 성공."), "강화 +1")
-	_check(e, Crafting.attack_bonus(inv) == 4 and inv.count_of("scrap_metal") == 0 and inv.count_of("ahn") == 80, "강화 수치·비용")
-	_check(e, Crafting.upgrade(inv, "weapon").begins_with("재료가 부족"), "재료 없으면 강화 실패")
-	inv.equipment["weapon"]["lv"] = Crafting.MAX_LEVEL
-	_check(e, Crafting.upgrade(inv, "weapon").begins_with("이미 최대"), "최대 강화")
-	inv.equipment["weapon"]["dur"] = 50
-	_check(e, Crafting.repair_cost(inv.equipment["weapon"]) == 30, "수리비 = 모자란 내구도 × 1안")
-	_check(e, Crafting.repair(inv).begins_with("장비를 모두 수리") and inv.equipment["weapon"]["dur"] == 80 and inv.count_of("ahn") == 50, "수리")
+	_check(e, is_equal_approx(Crafting.taken_down(inv), 0.25) and Crafting.sp_taken_down(inv) == 0.0, "하급: 받는 피해 -25%")
+	_check(e, not Crafting.sp_wear(inv, 30) and inv.equipment["armor"]["dur"] == 970, "정신력 피해 30 → 내구도 -30")
+	_check(e, Crafting.sp_wear(inv, 5000) and inv.equipment["armor"]["dur"] == 0 and Crafting.is_broken(inv.equipment["armor"]), "내구도 0 → 부서짐")
+	_check(e, Crafting.taken_down(inv) == 0.0 and Crafting.describe(inv.equipment["armor"]).contains("부서짐"), "부서지면 효과 없음")
+	inv.add("ahn", 999)
+	_check(e, Crafting.repair(inv).begins_with("광기가 부족"), "수리비 모자람")
+	inv.add("ahn", 1)
+	_check(e, Crafting.repair_cost(inv.equipment["armor"]) == 1000 and Crafting.repair(inv).begins_with("장비를 모두 수리") and inv.equipment["armor"]["dur"] == 1000 and inv.count_of("ahn") == 0, "수리 (광기 1000)")
 	_check(e, Crafting.repair(inv) == "수리할 장비가 없습니다.", "멀쩡하면 수리 안 함")
+	var inv2 := Inventory.new(10)
+	inv2.add_instance("moonstone_high")
+	inv2.equip_from(0)
+	_check(e, inv2.equipment["armor"]["dur"] == 10000 and is_equal_approx(Crafting.taken_down(inv2), 0.5) and is_equal_approx(Crafting.sp_taken_down(inv2), 0.5), "최고급: 내구도 10000, 받는 피해 -50%, 정신력 피해 -50%")
+	var inv3 := Inventory.new(10)
+	inv3.add_instance("r_suit")
+	inv3.equip_from(0)
+	_check(e, Crafting.repair_cost(inv3.equipment["armor"]) == 0 and not Crafting.sp_wear(inv3, 50) and is_equal_approx(Crafting.dealt_up(inv3), 0.1), "슈트는 내구도 없음, 가하는 +10%")
 	return e
 
 

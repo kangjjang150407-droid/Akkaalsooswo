@@ -331,7 +331,7 @@ func _physics_process(delta: float) -> void:
 			smoke_support()
 	_knock = _knock.move_toward(Vector2.ZERO, 700.0 * delta)
 	var target := _target()
-	var target_alive: bool = target != null and target.get("alive") == true
+	var target_alive: bool = target != null and target.get("alive") == true and not (target.has_method("is_veiled") and target.call("is_veiled"))  # J사 장막: 은신한 단테는 인식하지 못한다
 	var to := (target.global_position - global_position) if target else Vector2.ZERO
 	var dist := to.length()
 	var speed: float = move_speed()
@@ -764,7 +764,10 @@ func _on_hit_effects(target: Node) -> void:
 	if def.has("target_dmg_down") and target.has_method("add_damage_down"):  # 마리아치: 대상 피해량 감소
 		target.add_damage_down(float(def["target_dmg_down"]))
 	if def.has("target_sp_down") and target.has_method("set_sp"):  # 철공회 조직원: 대상 정신력 감소
-		target.set_sp(int(target.get("sp")) - int(def["target_sp_down"]))
+		if target.has_method("take_sp_damage"):
+			target.take_sp_damage(int(def["target_sp_down"]))
+		else:
+			target.set_sp(int(target.get("sp")) - int(def["target_sp_down"]))
 		DamageNumber.spawn(p, tpos + Vector2(10, -40), "정신력 -%d" % int(def["target_sp_down"]), Color("#8ab0e8"))
 	if def.has("bleed_execute") and target.has_method("take_fixed_damage"):  # 귀도: 출혈이 쌓이면 못을 박아 고정 피해
 		var be: Array = def["bleed_execute"]
@@ -945,8 +948,16 @@ func take_hit(amount: int, dir: Vector2) -> void:
 		_frost_frame = Engine.get_process_frames()
 		apply_status("sinking", int(FROST_TRACE[1]))
 	var dmg := maxi(1, int(round(amount * damage_taken_mult())))
+	var pl := _target() as Dante
+	var pinv: Inventory = pl.inventory if pl != null else null
+	if Crafting.has_equipped(pinv, "s_brigandine") and float(hp) < float(max_hp) * float(ItemDB.get_item("s_brigandine")["low_hp_bonus"][0]):
+		# S사 두정갑: 대상의 체력이 1% 미만이면 가하는 피해량 +100% (다른 장비 피해 증가와 더한다)
+		var base := 1.0 + pl.equip_dealt_up()
+		dmg = maxi(1, int(round(dmg * (base + float(ItemDB.get_item("s_brigandine")["low_hp_bonus"][1])) / base)))
 	var shielded := shield > 0
 	hp = maxi(0, hp - _absorb(dmg))
+	if Crafting.has_equipped(pinv, "x_club"):  # X사 합금 몽둥이: 피해량의 99% 만큼 흐트러짐 피해
+		add_stagger(dmg * float(ItemDB.get_item("x_club")["stagger_ratio"]))
 	if def.has("thorns"):  # 가시 (동백 1페이즈): 받은 피해(보호막에 막힌 것 포함)의 50% 를 때린 단테에게 돌려줌
 		var th := _target()
 		var back := int(round(dmg * float(def["thorns"])))
@@ -970,9 +981,9 @@ func take_hit(amount: int, dir: Vector2) -> void:
 		state = State.CHASE
 	if def.has("hurt_inflict") and hp > 0 and _hurt_inflict_cd <= 0.0:  # 온전한 인간을 꿈꾸는 크로머: 맞으면 때린 쪽에 출혈
 		var hi: Array = def["hurt_inflict"]
-		var pl := _target()
-		if pl and pl.has_method("apply_status"):
-			pl.apply_status(hi[0], int(hi[1]), int(hi[2]))
+		var hp_pl := _target()
+		if hp_pl and hp_pl.has_method("apply_status"):
+			hp_pl.apply_status(hi[0], int(hi[1]), int(hi[2]))
 			_hurt_inflict_cd = float(hi[3])
 	if def.get("mimic", false) and hp > 0 and _mimic_cd <= 0.0:  # 나아가려 하는 이단 심문관: 자신을 피격한 기술을 모방해 반격
 		var mp := _target()

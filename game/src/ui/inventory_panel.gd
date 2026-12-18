@@ -262,11 +262,11 @@ func _show_detail() -> void:
 	_desc.text = str(item.get("description", ""))
 	var is_eq: bool = item.get("type", "") == "equipment"
 	if is_eq:
-		var inst := {"id": s["id"], "lv": int(s.get("lv", 0)), "dur": int(s.get("dur", int(item.get("durability", 1))))}
-		_meta.text = "장비 · " + Crafting.describe(inst)
+		var inst := {"id": s["id"], "rune": str(s.get("rune", "")), "dur": int(s.get("dur", int(item.get("durability", 0))))}
+		_meta.text = "%s · %s" % ["무기" if str(item.get("slot", "")) == "weapon" else "방어구", Crafting.describe(inst)]
 	_desc.text += "\n\n장착 중\n무기: %s\n방어구: %s" % [Crafting.describe(player.inventory.equipment["weapon"]), Crafting.describe(player.inventory.equipment["armor"])]
 	_use_btn.text = "장착" if is_eq else "사용"
-	_use_btn.disabled = item.get("type", "") != "consumable" and not is_eq
+	_use_btn.disabled = (item.get("type", "") != "consumable" or item.get("revive", false)) and not is_eq  # K사 앰플은 자동으로 쓰인다
 
 
 func _use_selected() -> void:
@@ -292,4 +292,5 @@ static func _type_name(t: String) -> String:
 		"consumable": return "소모품"
 		"equipment": return "장비"
 		"relic": return "획득 장비 (가방에 있으면 효과)"
+		"rune": return "괴문자 (제작대에서 새김)"
 	return t

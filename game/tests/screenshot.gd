@@ -20,8 +20,8 @@ func _run() -> void:
 	for i in 10:
 		await physics_frame
 	var player: Dante = main.player
-	player.inventory.add("bandage", 3)
-	player.inventory.add("scrap_metal", 7)
+	player.inventory.add("h_pill", 3)
+	player.inventory.add("n_can", 7)
 	if mode == "busfield":  # 1-1 을 정리하면 필드에 버스가 도착
 		main.start_stage(0)
 		for i in 2:
@@ -113,12 +113,11 @@ func _run() -> void:
 	if mode == "inventory":
 		hud._toggle_inventory()
 		hud.inventory_panel._select(0)
-	if mode == "workbench":  # 버스 제작대: 장비 제작 목록
-		player.inventory.add("cloth_scrap", 6)
-		player.inventory.add("ahn", 120)
+	if mode == "workbench":  # 버스 제작대: 아이템 구매 목록
+		player.inventory.add("ahn", 45000)
 		main.bus_next = 5
 		main.open_workbench()
-		hud.choose_menu_text("장비 제작")
+		hud.choose_menu_text("아이템 구매")
 	if mode == "dungeon_map":  # 거울 던전 갈림길
 		main.start_dungeon(11)
 		player.gifts.append("sharp_spring")
@@ -481,6 +480,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		"ripper": player.try_ego_id("dimension_ripper")
 		"smirk":
 			SmirkVfx.spawn(player, Vector2(0, -14), 3.0)
+		"it_golden", "it_ampoule", "it_veil", "it_pill", "it_plant", "it_can_good", "it_can_bad":
+			ItemFxVfx.spawn(player.get_parent(), player.global_position + Vector2(0, -6 if name == "it_plant" else -12), name.substr(3))
 		"dg_wither":
 			DongrangVfx.spawn(player.get_parent(), "wither", player.global_position + Vector2(10, 4), Vector2.LEFT, 28.0)
 		"dg_dash":
@@ -628,6 +629,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.03, 0.08, 0.14, 0.22, 0.32, 0.45, 0.6, 0.8]
 	if name == "smirk":
 		marks = [0.04, 0.1, 0.18, 0.28, 0.45, 0.9, 2.0, 2.8]
+	if name.begins_with("it_"):
+		marks = [0.05, 0.12, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0] if name != "it_plant" else [0.1, 0.3, 0.5, 0.7, 0.9, 1.2, 1.6, 2.1]
 	if name == "dg_wither":
 		marks = [0.06, 0.14, 0.22, 0.28, 0.36, 0.5, 0.7, 0.95]
 	if name == "dg_dash":

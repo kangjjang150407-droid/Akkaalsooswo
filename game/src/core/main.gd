@@ -609,54 +609,56 @@ func _restart(from_start: bool = false) -> void:
 	get_tree().reload_current_scene()
 
 
-# ───────────────────────── 제작대 (4단계) ─────────────────────────
-
-## 해금 단계: 스테이지 2에 도달했으면(또는 관리자) 2단계 레시피까지.
-func craft_tier() -> int:
-	return 2 if Codes.is_admin() or bus_next >= 5 or Checkpoint.stage_index >= 5 else 1
-
+# ───────────────────────── 제작대 (사용자 지정 개편: 구매·괴문자·수리·합성) ─────────────────────────
 
 func open_workbench(msg: String = "") -> void:
 	var inv := player.inventory
-	var body := "무기: %s\n방어구: %s\n광기 %s · 고철 %d · 천 조각 %d" % [Crafting.describe(inv.equipment["weapon"]), Crafting.describe(inv.equipment["armor"]), Inventory.short_num(inv.count_of("ahn")), inv.count_of("scrap_metal"), inv.count_of("cloth_scrap")]
+	var body := "무기: %s\n방어구: %s\n광기 %s" % [Crafting.describe(inv.equipment["weapon"]), Crafting.describe(inv.equipment["armor"]), Inventory.short_num(inv.count_of("ahn"))]
 	if msg != "":
 		body = msg + "\n\n" + body
 	hud.show_menu("제작대", body, [
-		["장비 제작", _workbench_craft],
-		["강화", _workbench_upgrade],
+		["아이템 구매", _workbench_shop],
+		["괴문자 새기기", _workbench_engrave],
 		["수리 (광기 %d)" % (Crafting.repair_cost(inv.equipment["weapon"]) + Crafting.repair_cost(inv.equipment["armor"])), func() -> void: open_workbench(Crafting.repair(player.inventory))],
+		["합성", _workbench_craft],
 		["닫기", null],
 	])
+
+
+func _workbench_shop(msg: String = "") -> void:
+	var inv := player.inventory
+	var opts: Array = []
+	for id: String in Crafting.SHOP_ORDER:
+		var price := Crafting.price_of(id)
+		var have := inv.count_of(id)
+		opts.append(["%s — 광기 %s%s" % [ItemDB.display_name(id), Inventory.short_num(price), (" (가진 것 %d)" % have) if have > 0 else ""], func() -> void:
+			_workbench_shop(Crafting.buy(player.inventory, id)), inv.count_of("ahn") >= price])
+	opts.append(["뒤로", open_workbench])
+	hud.show_menu("아이템 구매", (msg + "\n" if msg != "" else "") + "광기 %s · 장비는 가방에서 '장착'한다." % Inventory.short_num(inv.count_of("ahn")), opts)
+
+
+func _workbench_engrave(msg: String = "") -> void:
+	var inv := player.inventory
+	var opts: Array = []
+	for id: String in ["q_rune_atk", "q_rune_def"]:
+		var slot := str(ItemDB.get_item(id)["rune_slot"])
+		var e: Variant = inv.equipment[slot]
+		var where := "무기" if slot == "weapon" else "방어구"
+		var ok: bool = inv.count_of(id) > 0 and e != null and str(e.get("rune", "")) == ""
+		opts.append(["%s (%d개) → %s %s" % [ItemDB.display_name(id), inv.count_of(id), where, Crafting.describe(e)], func() -> void:
+			_workbench_engrave(Crafting.engrave(player.inventory, id)), ok])
+	opts.append(["뒤로", open_workbench])
+	hud.show_menu("괴문자 새기기", (msg + "\n" if msg != "" else "") + "공격 괴문자는 장착한 무기에, 방어 괴문자는 장착한 방어구에 새긴다. 새긴 괴문자는 그 장비에 남는다.", opts)
 
 
 func _workbench_craft(msg: String = "") -> void:
 	var opts: Array = []
 	for id: String in Crafting.RECIPE_ORDER:
 		var r: Dictionary = Crafting.RECIPES[id]
-		if not Crafting.unlocked(id, craft_tier()):
-			opts.append(["%s — 스테이지 2에서 해금" % ItemDB.display_name(id), null, false])
-			continue
 		opts.append(["%s — %s" % [ItemDB.display_name(id), Crafting.cost_text(r["cost"])], func() -> void:
-			_workbench_craft(Crafting.craft(player.inventory, id, craft_tier())), Crafting.has_cost(player.inventory, r["cost"])])
+			_workbench_craft(Crafting.craft(player.inventory, id)), Crafting.has_cost(player.inventory, r["cost"])])
 	opts.append(["뒤로", open_workbench])
-	hud.show_menu("장비 제작", (msg + "\n" if msg != "" else "") + "만든 장비는 가방에서 '장착'한다. (레시피는 게임 오리지널)", opts)
-
-
-func _workbench_upgrade(msg: String = "") -> void:
-	var opts: Array = []
-	for k: String in ["weapon", "armor"]:
-		var e: Variant = player.inventory.equipment[k]
-		var label := "무기" if k == "weapon" else "방어구"
-		if e == null:
-			opts.append(["%s: 장착 안 함" % label, null, false])
-		elif int(e["lv"]) >= Crafting.MAX_LEVEL:
-			opts.append(["%s: %s — 최대 강화" % [label, Crafting.describe(e)], null, false])
-		else:
-			var cost := Crafting.upgrade_cost(e)
-			opts.append(["%s +1 — %s" % [label, Crafting.cost_text(cost)], func() -> void:
-				_workbench_upgrade(Crafting.upgrade(player.inventory, k)), Crafting.has_cost(player.inventory, cost)])
-	opts.append(["뒤로", open_workbench])
-	hud.show_menu("강화 (최대 +%d, 단계마다 +%d)" % [Crafting.MAX_LEVEL, Crafting.LEVEL_STAT], msg, opts)
+	hud.show_menu("합성", (msg + "\n" if msg != "" else "") + "획득 장비 두 개를 합쳐 새 획득 장비를 만든다.", opts)
 
 
 # ───────────────────────── 거울 던전 (4단계) ─────────────────────────
@@ -740,10 +742,7 @@ func _dungeon_shop(msg: String = "") -> void:
 		var g := Gifts.pick(player.gifts, 1, dungeon.rng)
 		dungeon.shop_gift = g[0] if not g.is_empty() else "-"
 	var inv := player.inventory
-	var opts: Array = [["붕대 — 광기 %d" % MirrorDungeon.SHOP_BANDAGE, func() -> void:
-		inv.remove("ahn", MirrorDungeon.SHOP_BANDAGE)
-		inv.add("bandage", 1)
-		_dungeon_shop("붕대를 샀다."), inv.count_of("ahn") >= MirrorDungeon.SHOP_BANDAGE]]
+	var opts: Array = []
 	if dungeon.shop_gift != "-":
 		var gid := dungeon.shop_gift
 		opts.append(["기프트 %s(%s) — 광기 %d" % [Gifts.name_of(gid), Gifts.desc_of(gid), MirrorDungeon.SHOP_GIFT], func() -> void:

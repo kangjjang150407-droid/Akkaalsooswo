@@ -10,15 +10,9 @@ extends RefCounted
 
 const DROP_COMMON := [
 	["ahn", 5, 15, 1.0],
-	["scrap_metal", 1, 3, 0.7],
-	["cloth_scrap", 1, 2, 0.5],
-	["bandage", 1, 1, 0.18],
-	["rusty_knife", 1, 1, 0.05],
 ]
 const DROP_BOSS := [
 	["ahn", 60, 120, 1.0],
-	["scrap_metal", 3, 6, 1.0],
-	["bandage", 1, 2, 0.8],
 ]
 
 const DEFS := {

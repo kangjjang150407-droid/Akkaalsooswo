@@ -152,6 +152,10 @@ func load_dict(d: Dictionary) -> void:
 			lu += int((sl as Dictionary).get("count", 0))
 			slots[i] = null
 	lunacy = maxi(0, lu)
+	for i in size:  # 없어진 예전 아이템 (제작대 개편: 장비·붕대·재료) 은 버린다
+		var sv: Variant = slots[i]
+		if sv is Dictionary and not ItemDB.has_item(str((sv as Dictionary).get("id", ""))):
+			slots[i] = null
 	cards_owned = _int_dict(d.get("cards_owned", Cards.starter_owned()))
 	deck = _int_dict(d.get("deck", Cards.starter_deck()))
 	# 가진 E.G.O: 저장에 없으면(예전 저장) 처음 것만. 처음부터 가지는 E.G.O 는 늘 넣는다 (새로 추가된 것 포함).
@@ -177,13 +181,13 @@ func load_dict(d: Dictionary) -> void:
 	if eq is Dictionary:
 		for k: String in equipment:
 			var v: Variant = (eq as Dictionary).get(k)
-			if v is Dictionary:
-				equipment[k] = {"id": str(v["id"]), "lv": int(v.get("lv", 0)), "dur": int(v.get("dur", 0))}
+			if v is Dictionary and ItemDB.has_item(str(v["id"])):  # 없어진 예전 장비 (제작대 개편) 는 버린다
+				equipment[k] = {"id": str(v["id"]), "rune": str(v.get("rune", "")), "dur": int(v.get("dur", 0))}
 	changed.emit()
 
 
 # ───────────────── 장비 (4단계) ─────────────────
-## 장착 중인 장비: "weapon"/"armor" → {"id", "lv"(강화), "dur"(내구도)} 또는 null.
+## 장착 중인 장비: "weapon"/"armor" → {"id", "rune"(새긴 괴문자, 없으면 ""), "dur"(내구도)} 또는 null.
 ## 가방과 함께 to_dict 로 저장되므로 체크포인트에도 같이 남는다.
 var equipment := {"weapon": null, "armor": null}
 ## 획득 장비 (흑단 브로치 등): 가방에 있으면 효과가 켜진다 (사용자 지정)
@@ -250,11 +254,11 @@ static func _int_dict(v: Variant) -> Dictionary:
 	return out
 
 
-## 장비를 한 개(강화·내구도 정보 포함) 빈 칸에 넣는다. 넣으면 true.
-func add_instance(id: String, lv: int = 0, dur: int = -1) -> bool:
+## 장비를 한 개(괴문자·내구도 정보 포함) 빈 칸에 넣는다. 넣으면 true.
+func add_instance(id: String, rune: String = "", dur: int = -1) -> bool:
 	for i in size:
 		if slots[i] == null:
-			slots[i] = {"id": id, "count": 1, "lv": lv, "dur": dur if dur >= 0 else int(ItemDB.get_item(id).get("durability", 1))}
+			slots[i] = {"id": id, "count": 1, "rune": rune, "dur": dur if dur >= 0 else int(ItemDB.get_item(id).get("durability", 0))}
 			changed.emit()
 			return true
 	return false
@@ -269,10 +273,10 @@ func equip_from(i: int) -> bool:
 	var slot_name := str(item.get("slot", ""))
 	if item.get("type", "") != "equipment" or not equipment.has(slot_name):
 		return false
-	var inst := {"id": s["id"], "lv": int(s.get("lv", 0)), "dur": int(s.get("dur", int(item.get("durability", 1))))}
+	var inst := {"id": s["id"], "rune": str(s.get("rune", "")), "dur": int(s.get("dur", int(item.get("durability", 0))))}
 	var old: Variant = equipment[slot_name]
 	equipment[slot_name] = inst
-	slots[i] = null if old == null else {"id": old["id"], "count": 1, "lv": old["lv"], "dur": old["dur"]}
+	slots[i] = null if old == null else {"id": old["id"], "count": 1, "rune": str(old.get("rune", "")), "dur": old["dur"]}
 	changed.emit()
 	return true
 
@@ -282,7 +286,7 @@ func unequip(slot_name: String) -> bool:
 	var old: Variant = equipment.get(slot_name)
 	if old == null:
 		return false
-	if not add_instance(old["id"], old["lv"], old["dur"]):
+	if not add_instance(old["id"], str(old.get("rune", "")), old["dur"]):
 		return false
 	equipment[slot_name] = null
 	changed.emit()

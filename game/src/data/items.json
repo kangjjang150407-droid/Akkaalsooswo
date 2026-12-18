@@ -11,84 +11,153 @@
       "lore_source": "사용자 지정 (안 대신 광기)"
     },
     {
-      "id": "scrap_metal",
-      "name": "고철",
-      "type": "material",
-      "stack": 99,
-      "description": "뒷골목에서 흔히 굴러다니는 금속 조각. 장비 제작 재료.",
-      "lore_status": "original"
-    },
-    {
-      "id": "cloth_scrap",
-      "name": "천 조각",
-      "type": "material",
-      "stack": 99,
-      "description": "찢어진 옷감. 방어구 제작 재료.",
-      "lore_status": "original"
-    },
-    {
-      "id": "bandage",
-      "name": "붕대",
+      "id": "k_ampoule_item",
       "type": "consumable",
+      "name": "K사 앰플",
       "stack": 10,
-      "heal": 25,
-      "description": "체력을 25 회복한다.",
-      "lore_status": "original"
-    },
-    {
-      "id": "rusty_knife",
-      "name": "녹슨 단검",
-      "type": "equipment",
-      "stack": 1,
-      "description": "뒷골목 쥐가 쓰던 단검. 공격 피해 +1.",
+      "revive": true,
+      "description": "가방에 있으면 자동으로 쓰인다: 체력이 1 미만으로 내려가는 피해를 받을 때 1 미만으로 내려가지 않고 체력을 모두 회복, 개수 1 감소.",
+      "appearance": "흰 병, 검은 테두리, 연두 띠에 초록 K, 초록 약물, 흰 마개 (사용자 제공 그림 참고)",
       "lore_status": "original",
-      "slot": "weapon",
-      "atk": 1,
-      "durability": 40
+      "lore_source": "사용자 지정 (이름·가격·효과, 제작대에서 구매). 원작 확인 안 됨"
     },
     {
-      "id": "workshop_dagger",
-      "name": "공방 단검",
+      "id": "moonstone_low",
       "type": "equipment",
-      "stack": 1,
-      "slot": "weapon",
-      "atk": 3,
-      "durability": 80,
-      "description": "버스 제작대에서 고철로 두드려 만든 단검. 공격 피해 +3.",
-      "lore_status": "original"
-    },
-    {
-      "id": "workshop_sword",
-      "name": "공방 장검",
-      "type": "equipment",
-      "stack": 1,
-      "slot": "weapon",
-      "atk": 6,
-      "durability": 100,
-      "description": "고철과 천을 감아 만든 긴 칼. 공격 피해 +6.",
-      "lore_status": "original"
-    },
-    {
-      "id": "cloth_vest",
-      "name": "천 조끼",
-      "type": "equipment",
-      "stack": 1,
       "slot": "armor",
-      "def": 2,
-      "durability": 80,
-      "description": "천 조각을 겹쳐 꿰맨 조끼. 받는 피해 -2.",
-      "lore_status": "original"
+      "name": "M사 하급 월광석",
+      "stack": 1,
+      "taken_down": 0.25,
+      "durability": 1000,
+      "sp_wear": true,
+      "description": "금빛으로 빛나는 매끈한 광석. 정신 공격을 받을 때마다 색이 탁해진다고 한다. 받는 피해량 -25%. 정신력 피해를 받을 때마다 받은 만큼 내구도 감소.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 (이름·가격·효과, 제작대에서 구매). 원작 확인 안 됨"
     },
     {
-      "id": "patched_coat",
-      "name": "덧댄 코트",
+      "id": "moonstone_high",
       "type": "equipment",
-      "stack": 1,
       "slot": "armor",
-      "def": 4,
-      "durability": 100,
-      "description": "고철 판을 덧댄 코트. 받는 피해 -4.",
-      "lore_status": "original"
+      "name": "M사 최고급 월광석",
+      "stack": 1,
+      "taken_down": 0.5,
+      "sp_taken_down": 0.5,
+      "durability": 10000,
+      "sp_wear": true,
+      "description": "하급 월광석보다 더욱 빛나며 웬만해서는 색이 탁해지지 않는다. 정신력 피해 -50%, 받는 피해량 -50%. 정신력 피해를 받을 때마다 받은 만큼 내구도 감소.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 (이름·가격·효과, 제작대에서 구매). 원작 확인 안 됨"
+    },
+    {
+      "id": "h_pill",
+      "type": "consumable",
+      "name": "H사 고급 환",
+      "stack": 10,
+      "heal_pct": 0.5,
+      "pill": true,
+      "description": "붕대가 씌워진 동그란 환. 먹으면 최대 체력의 50% 회복. 한 전투에서 5회 이상 먹으면 정신력 -45, 6회 이상 먹으면 몸에서 두꺼운 식물 줄기들이 자라나며 사망.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 (이름·가격·효과, 제작대에서 구매). 원작 확인 안 됨"
+    },
+    {
+      "id": "j_veil",
+      "type": "equipment",
+      "slot": "armor",
+      "name": "J사 장막",
+      "stack": 1,
+      "veil": [
+        5.0,
+        60.0
+      ],
+      "description": "장착하면 버튼을 눌러 5초 동안 투명해진다. 그동안 적들이 인식하지 못한다 (공격해도 풀리지 않음). 대기 시간 1분.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 (이름·가격·효과, 제작대에서 구매). 원작 확인 안 됨"
+    },
+    {
+      "id": "n_can",
+      "type": "consumable",
+      "name": "N사 경험 통조림",
+      "stack": 10,
+      "can": [
+        0.7,
+        15,
+        -35
+      ],
+      "description": "통조림. 먹으면 70% 확률로 정신력 +15, 30% 확률로 정신력 -35.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 (이름·가격·효과, 제작대에서 구매). 원작 확인 안 됨"
+    },
+    {
+      "id": "q_rune_atk",
+      "type": "rune",
+      "rune_slot": "weapon",
+      "name": "Q사 공격 강화 괴문자",
+      "stack": 10,
+      "dmg_up": 0.7,
+      "description": "제작대에서 장착한 무기에 새긴다. 새긴 무기를 끼고 있으면 피해량 +70%. 괴문자는 그 무기에 남는다.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 (이름·가격·효과, 제작대에서 구매). 원작 확인 안 됨"
+    },
+    {
+      "id": "q_rune_def",
+      "type": "rune",
+      "rune_slot": "armor",
+      "name": "Q사 방어 강화 괴문자",
+      "stack": 10,
+      "taken_down": 0.3,
+      "description": "제작대에서 장착한 방어구에 새긴다. 새긴 방어구를 입고 있으면 받는 피해량 -30%. 괴문자는 그 방어구에 남는다.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 (이름·가격·효과, 제작대에서 구매). 원작 확인 안 됨"
+    },
+    {
+      "id": "r_suit",
+      "type": "equipment",
+      "slot": "armor",
+      "name": "R사 파워드 아머 슈트",
+      "stack": 1,
+      "dmg_up": 0.1,
+      "taken_down": 0.1,
+      "description": "R사 인격들의 옷을 닮은 강화복. 가하는 피해량 +10%, 받는 피해량 -10%.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 (이름·가격·효과, 제작대에서 구매). 원작 확인 안 됨"
+    },
+    {
+      "id": "s_brigandine",
+      "type": "equipment",
+      "slot": "armor",
+      "name": "S사 두정갑",
+      "stack": 1,
+      "taken_down": 0.4,
+      "per_attack_up": 0.01,
+      "low_hp_bonus": [
+        0.01,
+        1.0
+      ],
+      "description": "두정갑. 받는 피해량 -40%. 공격마다 가하는 피해량 +1% (한 스테이지 동안 쌓임). 대상의 체력이 1% 미만이면 가하는 피해량 +100%.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 (이름·가격·효과, 제작대에서 구매). 원작 확인 안 됨"
+    },
+    {
+      "id": "t_golden",
+      "type": "relic",
+      "name": "T사 골든타임",
+      "stack": 1,
+      "golden": true,
+      "description": "가방에 있으면: 체력이 1 미만으로 내려가는 피해를 받을 때 1 미만으로 내려가지 않고 체력 100% 회복 및 흐트러짐 해제 (전투당 1회).",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 (이름·가격·효과, 제작대에서 구매). 원작 확인 안 됨"
+    },
+    {
+      "id": "x_club",
+      "type": "equipment",
+      "slot": "weapon",
+      "name": "X사 합금 몽둥이",
+      "stack": 1,
+      "dmg_up": 1.0,
+      "stagger_ratio": 0.99,
+      "description": "빛나는 강철 몽둥이. 가하는 피해량 +100%, 피해량의 99%만큼 흐트러짐 피해.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 (이름·가격·효과, 제작대에서 구매). 원작 확인 안 됨"
     },
     {
       "id": "ebony_brooch",

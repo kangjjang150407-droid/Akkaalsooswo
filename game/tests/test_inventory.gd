@@ -10,18 +10,18 @@ func _check(errors: Array, cond: bool, msg: String) -> void:
 func test_add_stacks_into_existing_slot() -> Array:
 	var e: Array = []
 	var inv := Inventory.new(5)
-	_check(e, inv.add("scrap_metal", 10) == 0, "10개 넣기 실패")
-	_check(e, inv.add("scrap_metal", 5) == 0, "5개 추가 실패")
+	_check(e, inv.add("h_pill", 4) == 0, "4개 넣기 실패")
+	_check(e, inv.add("h_pill", 5) == 0, "5개 추가 실패")
 	_check(e, inv.used_slots() == 1, "같은 아이템은 한 칸에 쌓여야 함 (used=%d)" % inv.used_slots())
-	_check(e, inv.count_of("scrap_metal") == 15, "총 개수 15여야 함")
+	_check(e, inv.count_of("h_pill") == 9, "총 개수 9여야 함")
 	return e
 
 
 func test_overflow_returns_leftover() -> Array:
 	var e: Array = []
 	var inv := Inventory.new(2)
-	# rusty_knife 는 stack 1 → 2칸이면 2개까지만
-	var left := inv.add("rusty_knife", 3)
+	# x_club 는 stack 1 → 2칸이면 2개까지만
+	var left := inv.add("x_club", 3)
 	_check(e, left == 1, "남은 개수 1이어야 함 (left=%d)" % left)
 	_check(e, inv.used_slots() == 2, "2칸이 차야 함")
 	return e
@@ -30,9 +30,9 @@ func test_overflow_returns_leftover() -> Array:
 func test_stack_limit_splits_slots() -> Array:
 	var e: Array = []
 	var inv := Inventory.new(5)
-	inv.add("bandage", 25)  # stack 10 → 10, 10, 5
-	_check(e, inv.used_slots() == 3, "붕대 25개는 3칸 (used=%d)" % inv.used_slots())
-	_check(e, inv.count_of("bandage") == 25, "붕대 총 25개")
+	inv.add("k_ampoule_item", 25)  # stack 10 → 10, 10, 5
+	_check(e, inv.used_slots() == 3, "앰플 25개는 3칸 (used=%d)" % inv.used_slots())
+	_check(e, inv.count_of("k_ampoule_item") == 25, "앰플 총 25개")
 	return e
 
 
@@ -47,11 +47,11 @@ func test_unknown_item_rejected() -> Array:
 func test_remove() -> Array:
 	var e: Array = []
 	var inv := Inventory.new(5)
-	inv.add("bandage", 12)
-	_check(e, not inv.remove("bandage", 13), "부족하면 빼지 않아야 함")
-	_check(e, inv.count_of("bandage") == 12, "실패한 제거 후 개수 유지")
-	_check(e, inv.remove("bandage", 11), "11개 제거 성공해야 함")
-	_check(e, inv.count_of("bandage") == 1, "1개 남아야 함")
+	inv.add("k_ampoule_item", 12)
+	_check(e, not inv.remove("k_ampoule_item", 13), "부족하면 빼지 않아야 함")
+	_check(e, inv.count_of("k_ampoule_item") == 12, "실패한 제거 후 개수 유지")
+	_check(e, inv.remove("k_ampoule_item", 11), "11개 제거 성공해야 함")
+	_check(e, inv.count_of("k_ampoule_item") == 1, "1개 남아야 함")
 	_check(e, inv.used_slots() == 1, "빈 칸은 정리되어야 함")
 	return e
 
@@ -59,11 +59,11 @@ func test_remove() -> Array:
 func test_move_swap_and_merge() -> Array:
 	var e: Array = []
 	var inv := Inventory.new(4)
-	inv.add("scrap_metal", 5)  # 0
-	inv.add("cloth_scrap", 2)  # 1
+	inv.add("h_pill", 5)  # 0
+	inv.add("n_can", 2)  # 1
 	inv.move(0, 1)
-	_check(e, inv.slots[0]["id"] == "cloth_scrap" and inv.slots[1]["id"] == "scrap_metal", "다른 아이템은 맞바꿔야 함")
-	inv.slots[3] = {"id": "scrap_metal", "count": 4}
+	_check(e, inv.slots[0]["id"] == "n_can" and inv.slots[1]["id"] == "h_pill", "다른 아이템은 맞바꿔야 함")
+	inv.slots[3] = {"id": "h_pill", "count": 4}
 	inv.move(3, 1)
 	_check(e, inv.slots[3] == null and inv.slots[1]["count"] == 9, "같은 아이템은 합쳐야 함")
 	return e

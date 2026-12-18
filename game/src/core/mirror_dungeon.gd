@@ -32,10 +32,9 @@ const FLOOR_DEFS := [
 		"boss": [["iron_boss", 1], ["iron_fat", 2], ["iron_fit", 2]]},
 ]
 
-const SHOP_BANDAGE := 15
 const SHOP_GIFT := 60
-const FLOOR_REWARD := {"ahn": 130, "scrap_metal": 3, "cloth_scrap": 2}  ## 사용자 지정: 1층마다 광기 +130
-const FINISH_REWARD := {"ahn": 280, "scrap_metal": 6, "cloth_scrap": 4}  ## 마지막 층: 층 보상 130 + 돌파 보너스 150
+const FLOOR_REWARD := {"ahn": 130}  ## 사용자 지정: 1층마다 광기 +130
+const FINISH_REWARD := {"ahn": 280}  ## 마지막 층: 층 보상 130 + 돌파 보너스 150
 
 var floor_no := 1         ## 1..FLOORS
 var step := 0             ## 이번 층에서 지난 방 수
@@ -152,10 +151,7 @@ func path_text() -> String:
 
 ## 보물 방: [[아이템, 개수], ...]
 func treasure() -> Array:
-	var out: Array = [["ahn", rng.randi_range(40, 80)], ["scrap_metal", rng.randi_range(2, 4)], ["cloth_scrap", rng.randi_range(1, 3)]]
-	if rng.randf() < 0.25:
-		out.append(["workshop_dagger" if rng.randf() < 0.5 else "cloth_vest", 1])
-	return out
+	return [["ahn", rng.randi_range(40, 80)]]
 
 
 ## 이상한 기척: 다가가면 반반 확률로 기프트 / 피해. true 면 좋은 쪽.

@@ -224,43 +224,96 @@ static func item_icon(id: String) -> ImageTexture:
 		match id:
 			"ahn":  # 광기: 붉은 장미 (사용자 제공 아이콘을 참고해 새로 그림)
 				_rose(img, 12)
-			"scrap_metal":
-				_rect(img, 2, 4, 8, 5, Color("#8a8f96"))
-				_rect(img, 3, 3, 4, 2, Color("#a9aeb5"))
-				_rect(img, 7, 8, 3, 2, Color("#6c7076"))
-			"cloth_scrap":
-				_rect(img, 2, 2, 8, 8, Color("#b9a98a"))
-				_rect(img, 2, 5, 8, 1, Color("#8f8167"))
-				_px(img, 9, 9, Color(0, 0, 0, 0))
-			"bandage":
-				_rect(img, 1, 3, 10, 6, Color("#ece8e0"))
-				_rect(img, 5, 3, 2, 6, Color("#c03535"))
-				_rect(img, 3, 5, 6, 2, Color("#c03535"))
-			"rusty_knife":
-				_rect(img, 5, 1, 2, 7, Color("#a39b8f"))
-				_rect(img, 5, 1, 1, 7, Color("#c7c0b4"))
-				_rect(img, 3, 8, 6, 1, Color("#4a3a2a"))
-				_rect(img, 5, 9, 2, 3, Color("#6b4f2e"))
-			"workshop_dagger":
-				_rect(img, 5, 1, 2, 7, Color("#c8ccd0"))
-				_rect(img, 5, 1, 1, 7, Color("#e8ecf0"))
-				_rect(img, 3, 8, 6, 1, Color("#8a6a3a"))
-				_rect(img, 5, 9, 2, 3, Color("#3a2a1a"))
-			"workshop_sword":
-				for k in 9:
-					_px(img, 2 + k, 9 - k, Color("#d8dce0"))
-					_px(img, 3 + k, 9 - k, Color("#9aa0a8"))
-				_rect(img, 1, 8, 4, 1, Color("#8a6a3a"))
-				_rect(img, 0, 10, 2, 2, Color("#b9a98a"))
-			"cloth_vest":
-				_rect(img, 2, 2, 8, 9, Color("#b9a98a"))
-				_rect(img, 5, 2, 2, 4, Color(0, 0, 0, 0))
-				_rect(img, 2, 6, 8, 1, Color("#8f8167"))
-			"patched_coat":
-				_rect(img, 2, 1, 8, 10, Color("#5a4a3a"))
-				_rect(img, 3, 3, 3, 3, Color("#8a8f96"))
-				_rect(img, 6, 7, 3, 3, Color("#8a8f96"))
-				_rect(img, 5, 1, 2, 4, Color("#3a2a1a"))
+			"k_ampoule_item":  # K사 앰플: 흰 병 + 굵은 검은 외곽선 + 연두 띠의 초록 K + 초록 액체 + 흰 뚜껑 (사용자 제공 그림 참고해 새로 그림)
+				var ol := Color("#101010")
+				_rect(img, 3, 0, 6, 12, ol)
+				_rect(img, 4, 1, 4, 2, Color("#f4f4f0"))  # 뚜껑
+				_rect(img, 3, 3, 6, 1, ol)
+				_rect(img, 4, 4, 4, 7, Color("#e8ece8"))  # 흰 병
+				_rect(img, 4, 8, 4, 3, Color("#3ac85a"))  # 초록 액체
+				_rect(img, 4, 8, 4, 1, Color("#7af08a"))
+				_rect(img, 4, 4, 4, 3, Color("#b8f040"))  # 연두 띠
+				_px(img, 5, 4, Color("#1a8a2a")); _px(img, 5, 5, Color("#1a8a2a")); _px(img, 5, 6, Color("#1a8a2a"))  # K
+				_px(img, 6, 5, Color("#1a8a2a")); _px(img, 7, 4, Color("#1a8a2a")); _px(img, 7, 6, Color("#1a8a2a"))
+				_px(img, 4, 9, Color(1, 1, 1, 0.8))
+			"moonstone_low":  # M사 하급 월광석: 매끈하게 금빛으로 빛나지만 흐린 기가 도는 원석
+				_disc(img, 6, 6.5, 4.8, Color("#5a4a20"))
+				_disc(img, 6, 6.5, 4.0, Color("#c8a040"))
+				_disc(img, 5, 5.5, 2.4, Color("#e8c868"))
+				_rect(img, 6, 7, 3, 2, Color("#9a8a70"))  # 흐린 얼룩
+				_px(img, 3, 8, Color("#9a8a70")); _px(img, 8, 5, Color("#a89878"))
+				_px(img, 4, 4, Color("#fff4c0"))
+			"moonstone_high":  # M사 최고급 월광석: 더 밝게 빛나고 흐린 기가 드물다
+				_disc(img, 6, 6.5, 5.2, Color("#fff0a0", 0.35))
+				_disc(img, 6, 6.5, 4.6, Color("#7a6020"))
+				_disc(img, 6, 6.5, 3.8, Color("#f0c850"))
+				_disc(img, 5, 5.5, 2.4, Color("#fff0a0"))
+				_px(img, 8, 8, Color("#c8b890"))
+				_px(img, 4, 4, Color(1, 1, 1)); _px(img, 5, 4, Color("#fffbe0"))
+				_px(img, 1, 2, Color("#fff4c0")); _px(img, 10, 10, Color("#fff4c0"))
+			"h_pill":  # H사 고급 환: 붕대로 감싼 둥근 환
+				_disc(img, 6, 6, 4.9, Color("#3a2a1a"))
+				_disc(img, 6, 6, 4.1, Color("#8a5a2a"))
+				for k in 3:  # 붕대 띠
+					_rect(img, 2, 3 + k * 3, 9, 1, Color("#ece4d0"))
+				_rect(img, 3, 4, 2, 1, Color("#ece4d0"))
+				_px(img, 10, 4, Color("#ece4d0")); _px(img, 11, 5, Color("#d8ccb0"))
+				_px(img, 4, 2, Color("#c88a4a"))
+			"j_veil":  # J사 장막: 접힌 반투명 장막 천
+				for x in range(1, 11):
+					var wave := int(round(sin(x * 1.1) * 1.0))
+					_rect(img, x, 2 + wave, 1, 8, Color("#8a9ab8", 0.55 + 0.25 * float(x % 2)))
+				_rect(img, 1, 1, 10, 1, Color("#3a3a4a"))
+				_px(img, 1, 0, Color("#c8b060")); _px(img, 10, 0, Color("#c8b060"))
+				_px(img, 3, 5, Color("#dce4f4")); _px(img, 7, 6, Color("#dce4f4"))
+			"n_can":  # N사 경험 통조림
+				_rect(img, 2, 2, 8, 9, Color("#202020"))
+				_rect(img, 3, 3, 6, 7, Color("#a8acb0"))
+				_rect(img, 3, 5, 6, 3, Color("#c84a2a"))
+				_px(img, 5, 6, Color("#f0e0b0")); _px(img, 6, 6, Color("#f0e0b0"))
+				_rect(img, 3, 2, 6, 1, Color("#d8dce0"))
+				_px(img, 4, 3, Color(1, 1, 1))
+			"q_rune_atk":  # Q사 공격 강화 괴문자: 붉게 빛나는 뒤틀린 글자 판
+				_rect(img, 1, 1, 10, 10, Color("#1a1014"))
+				_rect(img, 2, 2, 8, 8, Color("#3a1a20"))
+				for q: Vector2i in [Vector2i(3, 3), Vector2i(4, 4), Vector2i(5, 5), Vector2i(6, 4), Vector2i(7, 3), Vector2i(5, 6), Vector2i(5, 7), Vector2i(4, 8), Vector2i(6, 8), Vector2i(8, 6)]:
+					_px(img, q.x, q.y, Color("#ff4a3a"))
+				_px(img, 5, 5, Color("#ffd0a0"))
+			"q_rune_def":  # Q사 방어 강화 괴문자: 푸르게 빛나는 뒤틀린 글자 판
+				_rect(img, 1, 1, 10, 10, Color("#10141a"))
+				_rect(img, 2, 2, 8, 8, Color("#1a2a3a"))
+				for q: Vector2i in [Vector2i(3, 4), Vector2i(4, 3), Vector2i(5, 3), Vector2i(6, 3), Vector2i(7, 4), Vector2i(7, 5), Vector2i(5, 5), Vector2i(3, 6), Vector2i(4, 7), Vector2i(5, 8), Vector2i(6, 7), Vector2i(7, 6)]:
+					_px(img, q.x, q.y, Color("#4ac8ff"))
+				_px(img, 5, 5, Color("#d0f0ff"))
+			"r_suit":  # R사 파워드 아머 슈트: 검은 전투복 + 붉은 띠 (R사 인격 복장 참고, 새로 그림)
+				_rect(img, 3, 1, 6, 10, Color("#1a1a20"))
+				_rect(img, 1, 2, 2, 6, Color("#24242c")); _rect(img, 9, 2, 2, 6, Color("#24242c"))
+				_rect(img, 4, 2, 4, 3, Color("#3a3a46"))
+				_rect(img, 3, 6, 6, 1, Color("#c82a2a"))
+				_rect(img, 5, 1, 2, 1, Color("#0a0a0e"))
+				_px(img, 4, 3, Color("#6a6a7a"))
+			"s_brigandine":  # S사 두정갑: 천 위에 박힌 징
+				_rect(img, 2, 1, 8, 10, Color("#4a2a1a"))
+				_rect(img, 3, 2, 6, 8, Color("#7a3a22"))
+				for y in [3, 5, 7, 9]:
+					for x in [3, 5, 7]:
+						_px(img, x + (1 if y % 4 == 1 else 0), y - 1, Color("#e0d0a0"))
+				_rect(img, 5, 1, 2, 2, Color("#2a1a10"))
+			"t_golden":  # T사 골든타임: 금빛 회중시계
+				_disc(img, 6, 6.5, 5.0, Color("#6a4a10"))
+				_disc(img, 6, 6.5, 4.2, Color("#f0c040"))
+				_disc(img, 6, 6.5, 3.2, Color("#fff4d0"))
+				_rect(img, 5, 0, 2, 2, Color("#f0c040"))
+				_rect(img, 6, 4, 1, 3, Color("#2a1a08")); _rect(img, 6, 6, 2, 1, Color("#2a1a08"))
+				_px(img, 4, 4, Color(1, 1, 1))
+			"x_club":  # X사 합금 몽둥이: 빛나는 강철 몽둥이
+				for k in 8:
+					_px(img, 1 + k, 10 - k, Color("#5a6068"))
+					_px(img, 2 + k, 10 - k, Color("#9aa4b0"))
+				_disc(img, 9, 2.5, 2.6, Color("#c8e0f8"))
+				_disc(img, 9, 2.5, 1.6, Color("#f4fbff"))
+				_rect(img, 0, 10, 2, 2, Color("#3a2a1a"))
+				_px(img, 11, 0, Color("#d8f0ff")); _px(img, 7, 0, Color("#a8d0f8"))
 			"ebony_brooch":  # 흑단 브로치: 비스듬한 흰 톱니 테 + 검은 외곽선 + 보라 보석 + 아래 흰 고리 (사용자 제공 아이콘 참고해 새로 그림)
 				var ol := Color("#121014")
 				var wh := Color("#ece4d8")
