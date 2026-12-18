@@ -1098,7 +1098,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	minv.cards_owned = Cards.starter_owned()
 	_ok(not MirrorShop.catalog().has("id_hc_sunshower") and MirrorShop.catalog().has("id_gr_gcorp") and MirrorShop.price_of("id_gr_gcorp") == 1300 and MirrorShop.price_of("id_ou_gcorp") == 650 and MirrorShop.price_of("id_ro_rose") == 1300 and MirrorShop.price_of("id_ry_chef") == 1300 and MirrorShop.price_of("id_ro_mittel") == 650, "거울 상점: 3성 카드 1300·2성 카드 650 (보류 카드 제외)")
 	var three := MirrorShop.THREE_STAR.filter(func(id: String) -> bool: return Cards.is_identity(id))
-	_ok(three.size() == 15 and Cards.IDENTITY_ORDER.filter(func(id: String) -> bool: return MirrorShop.stars_of(id) == 2).size() == Cards.IDENTITY_ORDER.size() - 15 and MirrorShop.stars_of("id_me_rose") == 2, "거울 상점: 3성 15종(동백 이상·W사 돈키호테·순록팀·리우 4과 이스마엘·W사 이상·세븐 4과 파우스트·K사 홍루 포함), 나머지 인격은 2성")
+	_ok(three.size() == 16 and Cards.IDENTITY_ORDER.filter(func(id: String) -> bool: return MirrorShop.stars_of(id) == 2).size() == Cards.IDENTITY_ORDER.size() - 16 and MirrorShop.stars_of("id_me_rose") == 2, "거울 상점: 3성 16종(동백 이상·W사 돈키호테·순록팀·리우 4과 이스마엘·W사 이상·세븐 4과 파우스트·K사 홍루·디에치 홍루 포함), 나머지 인격은 2성")
 	minv.add("ahn", 1200)
 	var merr := MirrorShop.buy(minv, "id_gr_gcorp")
 	_ok(merr != "" and minv.count_of("ahn") == 1200 and not MirrorShop.owns(minv, "id_gr_gcorp"), "거울 상점: 광기가 모자라면 못 산다 (%s)" % merr)
@@ -1948,8 +1948,8 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + Vector2(600, 600)
 	_ok(bf_hits >= 1 and int(bf_burn[0]) == 4 and int(bf_burn[1]) == 4 and bf_sp == 6, "홍염권: 적중 시 화상 위력 %d·횟수 %d, 정신력 +6 (%d)" % [int(bf_burn[0]), int(bf_burn[1]), bf_sp])
 	_ok(is_zero_approx(bf_first) and bf_second > 0.0 and is_equal_approx(bf_stg, bf_second), "홍염권: 화상 횟수 6 미만이면 흐트러짐 없음, 두 번째(횟수 8)는 준 피해의 30%만큼 흐트러짐 (+%.1f)" % bf_second)
-	# 남부 디에치 협회 4과 홍루 '순환하는 지식' (처음부터 거울 상점, 2성)
-	_ok(MirrorShop.catalog([]).has("id_hl_dieci") and MirrorShop.price_of("id_hl_dieci") == 650 and IdentityArt.pose_texture("id_hl_dieci", "strike") != null, "순환하는 지식: 처음부터 거울 상점 2성 650")
+	# 남부 디에치 협회 4과 홍루 '순환하는 지식' (처음부터 거울 상점, 3성)
+	_ok(MirrorShop.catalog([]).has("id_hl_dieci") and MirrorShop.price_of("id_hl_dieci") == 1300 and IdentityArt.pose_texture("id_hl_dieci", "strike") != null, "순환하는 지식: 처음부터 거울 상점 3성 1300")
 	var dk_sp_save := player.sp
 	var dk_k: Array = []
 	for v: int in [45, 29, 0, -25]:
