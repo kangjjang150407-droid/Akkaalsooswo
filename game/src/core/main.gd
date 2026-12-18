@@ -426,6 +426,8 @@ func apply_gfx() -> void:
 
 
 func _register(e: Enemy) -> void:
+	if in_dungeon and dungeon != null and not dungeon.hardships.is_empty():  # 거울 던전 고난 (사용자 지정)
+		e.apply_hardship(dungeon.hardship_total())
 	e.died.connect(_on_enemy_died)
 	e.summoned.connect(_on_enemy_summoned)
 	e.phase_changed.connect(_on_enemy_phase_changed, CONNECT_DEFERRED)
@@ -695,7 +697,7 @@ func show_dungeon_map() -> void:
 	for r: String in dungeon.choices:
 		opts.append([MirrorDungeon.ROOM_NAMES[r], _enter_room.bind(r), true, MirrorDungeon.ROOM_DESC.get(r, ""), r])
 	opts.append(["던전 포기 (버스로)", func() -> void: end_dungeon(false), true, "", "leave", true])
-	var body := "%s\n%s" % [dungeon.path_text(), _gift_text()]
+	var body := "%s\n%s\n%s" % [dungeon.path_text(), _gift_text(), dungeon.hardship_text()]
 	hud.show_screen("map", "거울 던전 %d층 — 방 %d/%d" % [dungeon.floor_no, dungeon.step + 1, MirrorDungeon.STEPS], body, opts,
 		_dg_extra({"path": dungeon.path.duplicate(), "step": dungeon.step, "steps": MirrorDungeon.STEPS, "floor": dungeon.floor_no, "floors": MirrorDungeon.FLOORS}))
 
@@ -777,16 +779,21 @@ func _dungeon_shop(msg: String = "") -> void:
 
 
 ## 기프트 n 개 중 하나 고르기 (정예 보상·이상한 기척).
-func _offer_gifts(line: String, n: int = 3) -> void:
+func _offer_gifts(line: String, n: int = 3, hardship: bool = false) -> void:
 	var picks := Gifts.pick(player.gifts, n, dungeon.rng)
 	if picks.is_empty():
-		hud.show_screen("gift", "E.G.O 기프트", line + "\n(더 얻을 기프트가 없다)", [["계속", _next_room, true, "", "leave", true]], _dg_extra())
+		var hd := dungeon.roll_hardship() if hardship else ""
+		hud.show_screen("gift", "E.G.O 기프트", line + "\n(더 얻을 기프트가 없다)", [["계속", func() -> void:
+			_take_hardship(hd)
+			_next_room(), true, "", "leave", hd == "", MirrorDungeon.hardship_label(hd) if hd != "" else ""]], _dg_extra())
 		return
 	var opts: Array = []
 	for g: String in picks:
+		var hd := dungeon.roll_hardship() if hardship else ""
 		opts.append([Gifts.name_of(g), func() -> void:
 			player.gifts.append(g)
-			_next_room(), true, Gifts.desc_of(g), "gift"])
+			_take_hardship(hd)
+			_next_room(), true, Gifts.desc_of(g), "gift", false, MirrorDungeon.hardship_label(hd) if hd != "" else ""])
 	hud.show_screen("gift", "E.G.O 기프트 선택", line + "\n하나를 고른다. 던전 안에서만 유지된다.", opts, _dg_extra())
 
 
@@ -795,10 +802,12 @@ func _offer_card(line: String) -> void:
 	var opts: Array = []
 	for id: String in Cards.pick(3, dungeon.rng):
 		var cid := id
+		var hd := dungeon.roll_hardship()
 		opts.append(["%s · %s" % [Cards.sinner_of(cid), Cards.name_of(cid)], func() -> void:
+			_take_hardship(hd)
 			player.inventory.cards_owned[cid] = int(player.inventory.cards_owned.get(cid, 0)) + 1
 			hud.show_toast("카드 %s 을(를) 얻었다 (도상구축에서 덱에 넣기)" % Cards.name_of(cid))
-			_next_room(), true, str(Cards.get_def(cid)["desc"]), "card"])
+			_next_room(), true, str(Cards.get_def(cid)["desc"]), "card", false, MirrorDungeon.hardship_label(hd)])
 	hud.show_screen("card", "카드 보상", line + "\n카드 한 장을 고른다. 버스의 도상구축에서 덱에 넣을 수 있다.", opts, _dg_extra())
 
 
@@ -857,11 +866,22 @@ func _dungeon_room_cleared() -> void:
 					eline += " %s 을(를) 얻었다." % ItemDB.display_name("awe")
 				else:
 					eline += " 가방이 가득 차 %s 을(를) 챙기지 못했다." % ItemDB.display_name("awe")
-		_offer_gifts(eline)
+		_offer_gifts(eline, 3, true)
 	elif dungeon.current == "boss":
 		_offer_card("층 보스를 쓰러뜨렸다.")
 	else:
-		hud.show_screen("combat", "전투 정리", "방을 정리했다. 전리품을 챙겼다.", [["계속", _next_room, true, "다음 갈림길로", "leave"]], _dg_extra())
+		var hd := dungeon.roll_hardship()
+		hud.show_screen("combat", "전투 정리", "방을 정리했다. 전리품을 챙겼다.\n보상에는 고난이 따라붙는다. 그 던전이 끝날 때까지 적이 강해진다.", [["계속", func() -> void:
+			_take_hardship(hd)
+			_next_room(), true, "다음 갈림길로", "leave", false, MirrorDungeon.hardship_label(hd)]], _dg_extra())
+
+
+## 고난을 받는다: 그 던전이 끝날 때까지 이후 전투의 적에게 적용 (사용자 지정)
+func _take_hardship(id: String) -> void:
+	if id == "" or dungeon == null:
+		return
+	dungeon.add_hardship(id)
+	hud.show_toast("고난 %s — %s" % [MirrorDungeon.HARDSHIPS[id]["name"], MirrorDungeon.HARDSHIPS[id]["desc"]])
 
 
 ## 던전을 나온다: 기프트는 사라지고 재료·장비는 남는다 (설계서 4.3).

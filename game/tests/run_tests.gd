@@ -685,8 +685,10 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player._invuln_t = 9999.0
 	_kill_all()
 	await _frames(3)
-	_ok(hud.menu_title() == "전투 정리", "전투 방 정리 → 전리품 챙김")
+	_ok(hud.menu_title() == "전투 정리" and str(hud._menu_options[0][6]).contains("고난"), "전투 방 정리 → 전리품 챙김, 보상에 고난이 붙음")
 	hud.choose_menu_text("계속")
+	_ok(main.dungeon.hardships.size() == 1, "전투 보상을 받으면 고난 1개 (%s)" % main.dungeon.hardship_text())
+	main.dungeon.hardships.clear()  # 아래 수치 시험은 고난 없이
 	_ok(hud.menu_title().begins_with("거울 던전 1층 — 방 2/5"), "다음 갈림길 (%s)" % hud.menu_title())
 	# 상점
 	hud.close_menu()
@@ -2582,6 +2584,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _stage3_preview_tests(main, player)
 	await _pearl_tests(main, player, hud)
 	await _spiral_tests(main, player, hud)
+	await _hardship_tests(main, player, hud)
 
 
 func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
@@ -4810,3 +4813,74 @@ func _spiral_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _frames(3)
 	player.clear_status()
 	player.hp = player.max_hp
+
+
+## 거울 던전 고난 (사용자 지정): 적이 받음, 클리어 보상마다 붙음, 던전 끝까지, 더해서 쌓임
+func _hardship_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 고난")
+	var md := MirrorDungeon.new(3)
+	_ok(MirrorDungeon.HARDSHIPS.size() == 4 and md.hardships.is_empty() and md.hardship_text() == "고난: 없음", "고난 4종, 던전 시작 때는 없음")
+	for id: String in ["toughness", "might", "destruction", "tenacity", "might"]:
+		md.add_hardship(id)
+	var t := md.hardship_total()
+	_ok(is_equal_approx(t["hp"], 0.3) and is_equal_approx(t["dmg"], 0.3 + 0.5 + 0.1 + 0.3) and is_equal_approx(t["taken"], 0.075), "더해서 쌓임: 체력 +30%%, 피해 +120%%, 받는 피해 -7.5%% (%s)" % str(t))
+	_ok(md.hardship_text() == "고난: 강인함, 강력함 ×2, 파괴력, 완강함", "갈림길 표시: %s" % md.hardship_text())
+	# 적에게 적용
+	var base := Enemy.create("backstreet_rat", 5)
+	var e := Enemy.create("backstreet_rat", 5)
+	var one := MirrorDungeon.new(3)
+	one.add_hardship("toughness")
+	e.apply_hardship(one.hardship_total())
+	_ok(e.max_hp == int(round(base.max_hp * 1.3)) and e.hp == e.max_hp, "강인함: 적 최대 체력 +30%% (%d → %d)" % [base.max_hp, e.max_hp])
+	for pair: Array in [["might", 1.3, 1.0], ["destruction", 1.5, 1.0], ["tenacity", 1.1, 0.925]]:
+		var x := Enemy.create("backstreet_rat", 5)
+		var h := MirrorDungeon.new(3)
+		h.add_hardship(pair[0])
+		x.apply_hardship(h.hardship_total())
+		_ok(is_equal_approx(x.damage_mult(), base.damage_mult() * float(pair[1])) and is_equal_approx(x.damage_taken_mult(), base.damage_taken_mult() * float(pair[2])) and x.max_hp == base.max_hp,
+			"%s: 가하는 피해 ×%.2f, 받는 피해 ×%.3f" % [MirrorDungeon.HARDSHIPS[pair[0]]["name"], float(pair[1]), float(pair[2])])
+		x.free()
+	var hit := Enemy.create("backstreet_rat", 5)
+	var th := MirrorDungeon.new(3)
+	th.add_hardship("tenacity")
+	hit.apply_hardship(th.hardship_total())
+	player.get_parent().add_child(hit)
+	hit.set_physics_process(false)
+	hit.global_position = player.global_position + Vector2(400, 0)
+	hit.hp = 1000
+	hit.max_hp = 1000
+	hit.take_hit(200, Vector2.RIGHT)
+	_ok(1000 - hit.hp == 185, "완강함: 200 피해 → %d" % (1000 - hit.hp))
+	hit.queue_free()
+	base.free()
+	e.free()
+	# 던전: 보상 선택지마다 고난, 고르면 쌓이고 이후 적에게 적용, 새 던전에서는 없음
+	main.start_dungeon(21)
+	await _frames(2)
+	main._offer_card("층 보스를 쓰러뜨렸다.")
+	var all_tag := true
+	for o: Array in hud._menu_options:
+		all_tag = all_tag and o.size() > 6 and str(o[6]).contains("고난")
+	_ok(hud._menu_options.size() == 3 and all_tag, "층 보스 카드 3장 모두 고난이 붙음")
+	hud.choose_menu(0)
+	main._offer_gifts("정예를 쓰러뜨렸다.", 3, true)
+	all_tag = true
+	for o: Array in hud._menu_options:
+		all_tag = all_tag and o.size() > 6 and str(o[6]).contains("고난")
+	_ok(all_tag, "정예 기프트 선택지 모두 고난이 붙음")
+	hud.choose_menu(0)
+	_ok(main.dungeon.hardships.size() == 2 and hud.menu_body().contains("고난: "), "보상 2번 → 고난 2개, 갈림길에 표시 (%s)" % main.dungeon.hardship_text())
+	main._offer_gifts("기척이 사라진 자리에 무언가 남았다.", 1)
+	_ok(not str(hud._menu_options[0][6]).contains("고난"), "이상한 기척 기프트에는 고난 없음")
+	hud.close_menu()
+	main.dungeon.hardships = ["toughness", "toughness"]
+	var r := Enemy.create("backstreet_rat", 9)
+	main._register(r)
+	_ok(r.max_hp == int(round(EnemyDB.get_def("backstreet_rat")["hp"] * 1.6)), "던전 안 새 적: 강인함 ×2 → 최대 체력 +60%% (%d)" % r.max_hp)
+	r.free()
+	main.end_dungeon(true)
+	await _frames(2)
+	main.start_dungeon(22)
+	_ok(main.dungeon.hardships.is_empty(), "던전이 끝나면 고난 초기화")
+	main.end_dungeon(false)
+	await _frames(2)

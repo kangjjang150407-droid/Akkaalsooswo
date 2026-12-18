@@ -41,6 +41,9 @@ var display_name := ""
 var risk := ""
 var radius := 6.0
 var max_hp := 34
+var hard_dmg := 0.0    ## 고난: 가하는 피해량 +
+var hard_taken := 0.0  ## 고난: 받는 피해량 -
+var hard_hp := 0.0     ## 고난: 최대 체력 + (변신해도 유지)
 var hp := 34
 var state := State.IDLE
 var rng := RandomNumberGenerator.new()
@@ -194,7 +197,7 @@ func _apply_def() -> void:
 	display_name = def["name"]
 	risk = def.get("risk", "")
 	radius = def["radius"]
-	max_hp = def["hp"]
+	max_hp = int(round(int(def["hp"]) * (1.0 + hard_hp)))
 	hp = max_hp
 	shield = int(def.get("shield", 0))
 	shield_max = shield
@@ -723,8 +726,18 @@ func deal_damage(target: Node, base: int) -> bool:
 
 
 ## 주는 피해 배율: 피해량 증가 누적 × 정신력.
+## 거울 던전 고난 (사용자 지정): 최대 체력 +, 가하는 피해 +, 받는 피해 -
+func apply_hardship(t: Dictionary) -> void:
+	hard_dmg = float(t.get("dmg", 0.0))
+	hard_taken = float(t.get("taken", 0.0))
+	hard_hp = float(t.get("hp", 0.0))
+	if hard_hp > 0.0:
+		max_hp = int(round(max_hp * (1.0 + hard_hp)))
+		hp = max_hp
+
+
 func damage_mult() -> float:
-	var m := (1.0 + dmg_bonus) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + charge * float(def.get("charge_dmg", 0.0)))
+	var m := (1.0 + dmg_bonus) * (1.0 + hard_dmg) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + charge * float(def.get("charge_dmg", 0.0)))
 	if crow_t > 0.0:
 		m *= 1.0 - crow_weaken
 	m *= 1.0 - weaken
@@ -913,7 +926,7 @@ func _salvation_on() -> bool:
 
 ## 받는 피해 배율: 단단한 껍질(흑단여왕의 사과), G사 부장의 피해 감소 중첩.
 func damage_taken_mult() -> float:
-	var m := float(def.get("defense", 1.0)) * (1.0 - G_BUFF_STEP * g_buff_stacks)
+	var m := float(def.get("defense", 1.0)) * (1.0 - G_BUFF_STEP * g_buff_stacks) * maxf(0.1, 1.0 - hard_taken)
 	if def.has("endure") and endure_used >= int(def["endure"]):  # 버티기를 다 쓰면 받는 피해 +100%
 		m *= ENDURE_TAKEN_MULT
 	if state == State.STAGGER:
@@ -1619,7 +1632,7 @@ func _finish_transform() -> void:
 	display_name = def["name"]
 	risk = def.get("risk", risk)
 	radius = def["radius"]
-	max_hp = def["hp"]
+	max_hp = int(round(int(def["hp"]) * (1.0 + hard_hp)))
 	hp = max_hp
 	shield = int(def.get("shield", 0))
 	shield_max = shield

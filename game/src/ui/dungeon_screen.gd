@@ -70,8 +70,11 @@ func _build() -> void:
 	var per_row := mini(big.size(), 4)
 	var rows := ceili(float(big.size()) / maxf(1.0, per_row))
 	var cw := clampf((vp.x - 60.0 - (per_row - 1) * 10.0) / maxf(1.0, per_row), 110.0, 180.0)
-	var ch := 118.0 if rows <= 1 else 74.0
-	var top := 150.0 if kind == "map" else 132.0
+	var has_hard := false  # 고난이 붙은 보상 (option[6]): 카드 아래에 붉은 줄로
+	for i: int in big:
+		has_hard = has_hard or (options[i].size() > 6 and str(options[i][6]) != "")
+	var ch := (118.0 + (30.0 if has_hard else 0.0)) if rows <= 1 else 74.0
+	var top := 160.0 if kind == "map" else 132.0
 	if rows > 1:
 		top = 120.0
 	_card_rects.clear()
@@ -115,6 +118,17 @@ func _build() -> void:
 			d.add_theme_color_override("font_color", UiTheme.COL_DIM if _enabled(big[n]) else Color(1, 1, 1, 0.25))
 			d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			box.add_child(d)
+		var hard := str(options[big[n]][6]) if options[big[n]].size() > 6 else ""
+		if hard != "":
+			var hl := Label.new()
+			hl.text = hard
+			hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			hl.add_theme_color_override("font_color", Color("#e86a5a"))
+			hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hl.position = Vector2(4, ch - 36)
+			hl.size = Vector2(cw - 8, 34)
+			btn.add_child(hl)
 	# 작은 버튼: 아래 왼쪽부터
 	var sx := 16.0
 	for i: int in small:

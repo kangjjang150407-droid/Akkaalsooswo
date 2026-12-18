@@ -41,6 +41,16 @@ const SHOP_GIFT := 60
 const FLOOR_REWARD := {"ahn": 130}  ## 사용자 지정: 1층마다 광기 +130
 const FINISH_REWARD := {"ahn": 280}  ## 마지막 층: 층 보상 130 + 돌파 보너스 150
 
+## 고난 (사용자 지정): 클리어 보상마다 하나씩 붙고, 받으면 그 던전이 끝날 때까지 적이 강해진다. 여러 개는 더해서 쌓인다.
+## hp: 적 최대 체력 +, dmg: 적이 가하는 피해량 +, taken: 적이 받는 피해량 -
+const HARDSHIPS := {
+	"toughness": {"name": "강인함", "desc": "적 최대 체력 +30%", "hp": 0.3, "dmg": 0.0, "taken": 0.0},
+	"might": {"name": "강력함", "desc": "적 피해량 +30%", "hp": 0.0, "dmg": 0.3, "taken": 0.0},
+	"destruction": {"name": "파괴력", "desc": "적 피해량 +50%", "hp": 0.0, "dmg": 0.5, "taken": 0.0},
+	"tenacity": {"name": "완강함", "desc": "적 받는 피해 -7.5% · 피해 +10%", "hp": 0.0, "dmg": 0.1, "taken": 0.075},
+}
+
+var hardships: Array = []  ## 받은 고난 id (중복 가능)
 var floor_no := 1         ## 1..FLOORS
 var step := 0             ## 이번 층에서 지난 방 수
 var path: Array = []      ## 이번 층에서 고른 방 유형
@@ -190,3 +200,41 @@ func pearl_def() -> Dictionary:
 		"id": "던전 %d-%d" % [floor_no, step + 1], "area": "거울 던전 %d층 · 이상한 기척" % floor_no,
 		"short": "거울 던전 %d층" % floor_no, "theme": "pearl_swamp", "regions": [], "enemies": [["walking_pearl", 1]],
 	}
+
+
+## 보상에 붙일 고난 하나를 무작위로 (게임 오리지널: 4종 같은 확률)
+func roll_hardship() -> String:
+	var keys := HARDSHIPS.keys()
+	return keys[rng.randi_range(0, keys.size() - 1)]
+
+
+func add_hardship(id: String) -> void:
+	if HARDSHIPS.has(id):
+		hardships.append(id)
+
+
+## 받은 고난의 합 {hp, dmg, taken}
+func hardship_total() -> Dictionary:
+	var t := {"hp": 0.0, "dmg": 0.0, "taken": 0.0}
+	for id: String in hardships:
+		for k: String in t:
+			t[k] += float(HARDSHIPS[id][k])
+	return t
+
+
+static func hardship_label(id: String) -> String:
+	return "고난 · %s\n%s" % [HARDSHIPS[id]["name"], HARDSHIPS[id]["desc"]]
+
+
+## 갈림길 화면 줄: "고난: 강인함 ×2, 파괴력"
+func hardship_text() -> String:
+	if hardships.is_empty():
+		return "고난: 없음"
+	var counts := {}
+	for id: String in hardships:
+		counts[id] = int(counts.get(id, 0)) + 1
+	var parts: Array[String] = []
+	for id: String in HARDSHIPS:
+		if counts.has(id):
+			parts.append(HARDSHIPS[id]["name"] + (" ×%d" % counts[id] if counts[id] > 1 else ""))
+	return "고난: " + ", ".join(parts)

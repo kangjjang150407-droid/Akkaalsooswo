@@ -133,6 +133,12 @@ func _run() -> void:
 		main.start_dungeon(11)
 		player.gifts.append("sharp_spring")
 		main._offer_gifts("정예를 쓰러뜨렸다.")
+	if mode == "dungeon_clear":  # 일반 전투 방 정리 (고난이 붙은 보상)
+		main.start_dungeon(11)
+		main.dungeon.hardships = ["might", "toughness"]
+		main.dungeon.rng.seed = 4
+		main.dungeon.current = "combat"
+		main._dungeon_room_cleared()
 	if mode == "dungeon_card":
 		main.start_dungeon(11)
 		main._offer_card("층 보스를 쓰러뜨렸다.")
