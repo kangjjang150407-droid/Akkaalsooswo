@@ -26,7 +26,7 @@ const THEME_TRACK := {
 	# 스테이지 4 (게임 오리지널 배정): 연구소는 시설 곡, 로보토미 지부·환상체 방은 환상체 곡, 과거는 도시 곡.
 	# 4-18 동백은 '알싸한 꽃향기가 느껴지는' 곡, 4-21 동랑은 '새가 날아가려고 애쓰다 자유를 찾는 것 같은' 곡 (사용자 요청 전용 곡)
 	"kcorp_lab": "facility", "kcorp_lab_dark": "facility", "kcorp_lab_ruined": "facility",
-	"lobotomy_branch": "abnormality", "brazen_altar": "abnormality", "fairy_grotto": "abnormality", "talisman_hall": "abnormality", "pearl_swamp": "abnormality", "spiral_blood": "abnormality",
+	"lobotomy_branch": "abnormality", "brazen_altar": "abnormality", "fairy_grotto": "abnormality", "talisman_hall": "abnormality", "pearl_swamp": "abnormality", "spiral_blood": "abnormality", "karma_gate": "abnormality",
 	"the_past": "city", "duel_plaza": "camellia", "spicy_flowers": "camellia", "ego_depth_dusk": "dongrang", "ego_depth_sunset": "dongrang",
 	# 도서관 스테이지 1 (다리 위 네온 도시): 도시적인 곡 (사용자 요청)
 	"library_bridge": "city",

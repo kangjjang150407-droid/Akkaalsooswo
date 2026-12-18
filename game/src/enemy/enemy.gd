@@ -41,6 +41,10 @@ var display_name := ""
 var risk := ""
 var radius := 6.0
 var max_hp := 34
+var karma := 0  ## 업보 (나는 비워내느니 전투)
+static var karma_src: Node = null  ## 지금 take_hit 을 부르는 공격자가 적이면 그 적 (없으면 단테)
+var _karma_tgt: Node2D = null  ## 나는 비워내느니: 이번에 노리는 대상
+var last_karma_target: Node = null  ## 테스트용
 var last_bonfire := false  ## 테스트용: 만년 화롯불로 화상이 한 번 더 발동
 var hard_dmg := 0.0    ## 고난: 가하는 피해량 +
 var hard_taken := 0.0  ## 고난: 받는 피해량 -
@@ -454,6 +458,12 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 			cpos = Vector2(0, -22)
 		EnemyAttackVfx.charge(self, key, cpos, _t, is_boss() or def["attack"] in ["shockwave", "ebony", "smash"])
 	match _move:
+		"karma":  # 나는 비워내느니: 피아식별불가, 업보가 가장 높은 대상을 노린다 (예고: 대상 위 붉은 조준 원)
+			_karma_tgt = karma_pick()
+			last_karma_target = _karma_tgt
+			if _karma_tgt != null:
+				RedBuddhaVfx.spawn(_hazard_parent(), "scope", global_position + Vector2(0, -30), _karma_tgt, _t)
+				GameAudio.play("warn", 0.0)
 		"nail_throw":  # 크로머: 못을 던진다 (예고: 바닥에 일직선 표시)
 			var h := EnemyHazard.spawn(_hazard_parent(), self, "line", global_position + Vector2(0, -6), def["damage"], _t)
 			h.dir = to.normalized() if to.length() > 1.0 else Vector2.RIGHT
@@ -568,6 +578,8 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 				EnemyAttackVfx.swing(get_parent(), key, global_position, to.normalized() if to.length() > 1.0 else (Vector2.LEFT if _sprite.flip_h else Vector2.RIGHT), float(def["hit_range"]), is_boss(), sty)
 				if target_alive and dist <= float(def["hit_range"]):
 					deal_damage(target, def["damage"])
+		"karma":
+			karma_strike()
 		"lunge":
 			state = State.ATTACK
 			_t = LUNGE_TIME
@@ -586,6 +598,65 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 			pass  # 범위 공격은 EnemyHazard 가 판정한다
 	state = State.RECOVER
 	_t = def["recover"]
+
+
+## 업보 (사용자 지정): 수치당 받는 피해 +1%, 108이 되는 즉시 사망
+func add_karma(n: int) -> void:
+	if n <= 0 or not is_alive():
+		return
+	karma += n
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "업보 %d" % karma, Karma.COLOR)
+	queue_redraw()
+	if karma >= Karma.DEATH:
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -52), "업보 108", Karma.COLOR)
+		RedBuddhaVfx.spawn(get_parent(), "karma_death", global_position + Vector2(0, -12))
+		hp = 0
+		_die()
+
+
+## 나는 비워내느니: 단테와 다른 적 가운데 업보가 가장 높은 대상 (같으면 무작위)
+func karma_pick() -> Node2D:
+	var pool: Array = []
+	var best := -1
+	var cands: Array = []
+	var pl := _target()
+	if pl != null and pl.get("alive") == true:
+		cands.append(pl)
+	for e: Node in get_tree().get_nodes_in_group("enemies"):
+		if e is Enemy and e != self and (e as Enemy).is_alive():
+			cands.append(e)
+	for c: Node2D in cands:
+		var k := int(c.get("karma"))
+		if k > best:
+			best = k
+			pool = [c]
+		elif k == best:
+			pool.append(c)
+	if pool.is_empty():
+		return null
+	return pool[rng.randi_range(0, pool.size() - 1)]
+
+
+## 나는 비워내느니 공격: 노린 대상에게 피해, 적중 시 업보 10 (순환하는 업보로 자기 업보도 옮긴다)
+func karma_strike() -> void:
+	var t := _karma_tgt
+	_karma_tgt = null
+	if t == null or not is_instance_valid(t) or t.get("alive") == false or (t is Enemy and not (t as Enemy).is_alive()):
+		return
+	var at := t.global_position + Vector2(0, -10)
+	RedBuddhaVfx.spawn(get_parent(), "strike", at)
+	var hit := false
+	if t is Enemy:
+		var en := t as Enemy
+		karma_src = self
+		var hp0 := en.hp
+		en.take_hit(maxi(1, int(round(float(def["damage"]) * damage_mult()))), (en.global_position - global_position).normalized())
+		karma_src = null
+		hit = en.hp < hp0 or not en.is_alive()
+	else:
+		hit = deal_damage(t, def["damage"])
+	if hit:
+		t.call("add_karma", int(def.get("karma_hit", Karma.STEP)))
 
 
 ## 끌어당겨 섭취 (온전한 인간을 꿈꾸는 크로머, 사용자 지정: 즉사 — 피해야 한다).
@@ -646,6 +717,7 @@ func deal_damage(target: Node, base: int) -> bool:
 	var hit: bool = target.take_damage(dmg, ((target as Node2D).global_position - global_position).normalized())
 	if not hit:
 		return false
+	Karma.transfer(get_tree(), self, target)  # 순환하는 업보
 	if crit:
 		poise_c -= 1
 		if poise_c <= 0:
@@ -938,7 +1010,7 @@ func _salvation_on() -> bool:
 
 ## 받는 피해 배율: 단단한 껍질(흑단여왕의 사과), G사 부장의 피해 감소 중첩.
 func damage_taken_mult() -> float:
-	var m := float(def.get("defense", 1.0)) * (1.0 - G_BUFF_STEP * g_buff_stacks) * maxf(0.1, 1.0 - hard_taken)
+	var m := float(def.get("defense", 1.0)) * (1.0 - G_BUFF_STEP * g_buff_stacks) * maxf(0.1, 1.0 - hard_taken) * (1.0 + karma * Karma.DMG_PER)
 	if def.has("endure") and endure_used >= int(def["endure"]):  # 버티기를 다 쓰면 받는 피해 +100%
 		m *= ENDURE_TAKEN_MULT
 	if state == State.STAGGER:
@@ -1007,6 +1079,7 @@ func take_hit(amount: int, dir: Vector2) -> void:
 	if pl0 != null and pl0.skill_ctx != "" and pl0.skill_burns:  # 편광·불빛꽃: 화상을 거는 공격의 피해량
 		amount = maxi(1, int(round(amount * pl0.burn_gift_mult(self))))
 	_take_hit_inner(amount, dir)
+	Karma.transfer(get_tree(), karma_src if karma_src != null else pl0, self)  # 순환하는 업보
 	if pl0 != null and pl0.skill_ctx != "" and pl0.skill_burns and is_alive() and pl0.gifts.has("scorch_plume"):  # 작열우모
 		pl0.plume_hit(self)
 	if pl0 != null and pl0.skill_ctx != "" and is_alive() and pl0.gifts.has("flame_shard"):  # 불꽃의 편린 (카드·E.G.O 적중)
@@ -1569,9 +1642,9 @@ func _draw() -> void:
 	if harpoon_t > 0.0:  # 작살이 꽂힘: 몸에 비스듬한 작살대 + 청록 물빛
 		draw_line(Vector2(-radius - 6.0, -radius - 2.0), Vector2(radius * 0.4, -radius * 0.2), Color(0.25, 0.2, 0.15), 1.5)
 		draw_arc(Vector2(0, 2), radius + 3.0, 0, TAU, 16, Color(0.3, 0.85, 0.8, 0.6), 1.0)
-	if status.is_empty() and nail <= 0 and match_c <= 0 and maggot <= 0 and rift <= 0 and poise_c <= 0:
+	if status.is_empty() and nail <= 0 and match_c <= 0 and maggot <= 0 and rift <= 0 and poise_c <= 0 and karma <= 0:
 		return
-	var x := -float(status.size() + (1 if nail > 0 else 0) + (1 if match_c > 0 else 0) + (1 if maggot > 0 else 0) + (1 if rift > 0 else 0) + (1 if poise_c > 0 else 0)) * 7.0 + 1.0
+	var x := -float(status.size() + (1 if nail > 0 else 0) + (1 if match_c > 0 else 0) + (1 if maggot > 0 else 0) + (1 if rift > 0 else 0) + (1 if poise_c > 0 else 0) + (1 if karma > 0 else 0)) * 7.0 + 1.0
 	var font := ThemeDB.fallback_font
 	for k: String in ["bleed", "rupture", "burn", "sinking", "tremor", "paralysis"]:
 		if not status.has(k):
@@ -1581,6 +1654,13 @@ func _draw() -> void:
 		draw_rect(Rect2(pos + Vector2(1, 1), Vector2(3, 6)), STATUS_COLORS[k])
 		draw_string(font, pos + Vector2(5, 7), str(status_potency(k)), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1))
 		x += 14.0
+	if karma > 0:  # 업보: 붉은 칸에 작은 원 (108에 가까울수록 칸이 붉게 찬다)
+		var kpos := Vector2(x, -radius * 2.0 - 26.0)
+		draw_rect(Rect2(kpos, Vector2(14, 8)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(kpos, Vector2(14.0 * minf(1.0, karma / float(Karma.DEATH)), 8)), Color(0.6, 0.05, 0.08, 0.6))
+		draw_arc(kpos + Vector2(2.5, 4), 2.0, 0, TAU, 8, Karma.COLOR, 1.0)
+		draw_string(font, kpos + Vector2(5, 7), str(karma), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 0.8, 0.8))
+		x += 16.0
 	if poise_c > 0:  # 호흡: 청록 칸에 바람 줄기 두 개
 		var ppos := Vector2(x, -radius * 2.0 - 26.0)
 		draw_rect(Rect2(ppos, Vector2(12, 8)), Color(0, 0, 0, 0.6))

@@ -388,6 +388,15 @@ const DEFS := {
 		"radius": 12.0, "faction": "abnormality", "boss": true, "knock_resist": 1.0, "no_drop": true,
 		"gaze_on_hit": 1, "all_seeing_at": 0.3, "gaze_dmg": [1.0, 0.5], "inflict": ["bleed", 8, 10],
 	},
+	# 나는 비워내느니 (사용자 지정: 체력 1864, 거울 던전 층 보스 방에서만 등장).
+	# 순환하는 업보·이끌려라(아이드·귀도·노쇠한 G사 부장 아군)·첫번째 업보·피아식별불가 공격(업보가 가장 높은 대상, 적중 시 업보 10)은 사용자 지정.
+	# 움직이지 않는 석상, 공격 피해·예비 동작·회복 시간 등 나머지 수치는 게임 오리지널.
+	"red_buddha": {
+		"name": "나는 비워내느니", "art": "red_buddha", "hp": 1864, "speed": 0.0, "damage": 22,
+		"attack": "karma", "range": 9999.0, "hit_range": 9999.0, "windup": 1.4, "recover": 2.2,
+		"radius": 14.0, "faction": "abnormality", "boss": true, "knock_resist": 1.0, "no_drop": true,
+		"karma_hit": 10, "allies": [["mariachi_aid", 1], ["guido", 1], ["g_manager_old", 1]], "first_karma": 1,
+	},
 	# 걷는 진주 (사용자 지정: 체력 1229, 거울 던전 '이상한 기척' 방에서만 등장, 처치 보상 생체 맹독 바이알).
 	# 공격: 사용할 때 자신에게 호흡 위력 +3·횟수 +3 (사용자 확인: 공격마다 쌓임), 적중 시 녹색 유충 3·마비 3 (사용자 확인).
 	# 속도·피해·사거리·반경 등 나머지 수치는 게임 오리지널.

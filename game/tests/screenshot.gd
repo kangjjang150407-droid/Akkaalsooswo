@@ -486,6 +486,16 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		"spiral_gaze":
 			SpiralVfx.spawn(fx, "gaze", player.global_position + Vector2(-30, -34))
 			SpiralVfx.spawn(fx, "gaze_burst", player.global_position + Vector2(30, -12))
+		"buddha":  # 나는 비워내느니: 조준 원 → 적중
+			var rb := Enemy.create("red_buddha", 7)
+			player.get_parent().add_child(rb)
+			rb.global_position = player.global_position + Vector2(-110, -10)
+			rb.set_physics_process(false)
+			player._invuln_t = 9999.0
+			RedBuddhaVfx.spawn(fx, "scope", rb.global_position + Vector2(0, -30), player, 0.6)
+			get_root().get_tree().create_timer(0.6).timeout.connect(func() -> void: RedBuddhaVfx.spawn(fx, "strike", player.global_position + Vector2(0, -10)))
+		"buddha_death":
+			RedBuddhaVfx.spawn(fx, "karma_death", player.global_position + Vector2(0, -12))
 		"spiral_all":
 			SpiralVfx.spawn(fx, "all_seeing", player.global_position + Vector2(0, -12))
 		"spiral_awaken":
@@ -744,6 +754,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.08, 0.2, 0.3, 0.6, 0.7, 0.84, 0.95, 1.12]
 	if name == "spiral":
 		marks = [0.05, 0.15, 0.22, 0.3, 0.45, 0.6, 0.8, 1.1]
+	if name == "buddha":
+		marks = [0.1, 0.3, 0.5, 0.62, 0.7, 0.85, 1.1, 1.5]
 	if name == "pearl":
 		marks = [0.05, 0.15, 0.25, 0.35, 0.5, 0.75, 1.1, 1.6]
 	if name == "ricardo_punch":

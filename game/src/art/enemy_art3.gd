@@ -31,11 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang", "ricardo", "walking_pearl", "contempt_spiral"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang", "ricardo", "walking_pearl", "contempt_spiral", "red_buddha"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
 	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
-	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106), "dongrang_twist": Vector2i(116, 86), "withering_dongrang": Vector2i(120, 100), "ricardo": Vector2i(64, 48), "walking_pearl": Vector2i(116, 76), "contempt_spiral": Vector2i(88, 104)}
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106), "dongrang_twist": Vector2i(116, 86), "withering_dongrang": Vector2i(120, 100), "ricardo": Vector2i(64, 48), "walking_pearl": Vector2i(116, 76), "contempt_spiral": Vector2i(88, 104), "red_buddha": Vector2i(76, 108)}
 
 
 static func has(key: String) -> bool:
@@ -117,6 +117,8 @@ static func painter(key: String) -> Callable:
 		return _walking_pearl
 	if key == "contempt_spiral":
 		return _contempt_spiral
+	if key == "red_buddha":
+		return _red_buddha
 	if key == "n_mid_hammer":
 		return _small_hammer.bind(true)
 	return _soldier.bind(key == "k_extract2")
@@ -3387,3 +3389,118 @@ static func _contempt_spiral(img: Image, pose: String) -> void:
 		for k in 3:
 			var tip := root + Vector2.from_angle(-0.5 + k * 0.4 + aim) * 32.0
 			_r(img, int(tip.x), int(tip.y), 2, 2, CS_GOLD_HI)
+
+
+# ───────────────── 나는 비워내느니 (사용자 지정 환상체, 참고 그림을 보고 새로 그림) ─────────────────
+# 깨진 돌 고리를 등에 진, 피 얼룩진 회색 석상. 관을 쓰고 한쪽 눈만 붉게 빛나며, 한 손을 들어 올렸다.
+# 아래는 테두리에 무늬가 있는 청동 그릇 받침과 기둥 받침.
+const RB_INK := Color("#0a0808")
+const RB_STONE := Color("#5e5a58")
+const RB_STONE_HI := Color("#8a8480")
+const RB_STONE_DK := Color("#3a3634")
+const RB_BLOOD := Color("#6a1414")
+const RB_BLOOD_HI := Color("#9a2020")
+const RB_BRONZE := Color("#5a4030")
+const RB_BRONZE_HI := Color("#8a6a48")
+const RB_EYE := Color("#ff2a2a")
+
+
+static func _red_buddha(img: Image, pose: String) -> void:
+	var bob := {"rest1": -1, "raised": -2, "swing": 0, "swung": 0, "hurt": 1}.get(pose, 0) as int
+	var cx := 38
+	var hurt := pose == "hurt"
+	var glow := pose in ["raised", "swing"]
+	# 등 뒤의 깨진 돌 고리 (조각 사이가 끊김)
+	var rc := Vector2(cx, 44 + bob)
+	for k in 22:
+		if k in [3, 4, 15]:  # 떨어져 나간 자리
+			continue
+		var a0 := -PI * 0.5 + TAU * k / 22.0 + 0.04
+		var a1 := a0 + TAU / 22.0 - 0.1
+		for r in range(30, 36):
+			for t in 6:
+				var a := lerpf(a0, a1, t / 5.0)
+				var c := RB_INK if r == 30 or r == 35 else (RB_STONE_HI if r == 31 else RB_STONE_DK)
+				_p(img, int(rc.x + cos(a) * r), int(rc.y + sin(a) * r), c)
+	# 기둥 받침 (맨 아래)
+	_r(img, cx - 15, 94, 30, 14, RB_INK)
+	_r(img, cx - 14, 95, 28, 12, RB_BRONZE)
+	for x in range(cx - 13, cx + 14, 5):
+		_r(img, x, 97, 2, 8, RB_BRONZE_HI)
+	_r(img, cx - 14, 103, 28, 1, RB_INK)
+	# 청동 그릇 받침: 위가 넓은 사발 + 테두리 톱니 무늬
+	EnemyArt._ellipse(img, cx, 82, 26.0, 13.0, RB_INK)
+	EnemyArt._ellipse(img, cx, 82, 25.0, 12.0, RB_BRONZE)
+	EnemyArt._ellipse(img, cx, 79, 22.0, 6.0, RB_BRONZE_HI)
+	_r(img, cx - 26, 72, 53, 6, RB_INK)
+	_r(img, cx - 25, 73, 51, 4, RB_BRONZE_HI)
+	for x in range(cx - 24, cx + 25, 4):
+		_r(img, x, 74, 2, 2, RB_INK)
+	for x in range(cx - 20, cx + 21, 6):
+		_r(img, x, 84, 3, 3, RB_INK)
+	# 앉은 몸: 넓게 퍼진 다리 위 법의 (아래가 넓은 사다리꼴)
+	var by := 38 + bob
+	for y in range(by, 74):
+		var t := float(y - by) / float(74 - by)
+		var w := int(lerpf(10.0, 24.0, t))
+		_r(img, cx - w - 1, y, w * 2 + 3, 1, RB_INK)
+		_r(img, cx - w, y, w * 2 + 1, 1, RB_STONE)
+		_r(img, cx - w, y, maxi(1, w / 2), 1, RB_STONE_HI)  # 빛 받는 왼쪽
+		_r(img, cx + w - maxi(1, w / 3), y, maxi(1, w / 3) + 1, 1, RB_STONE_DK)  # 그늘진 오른쪽
+	# 무릎 (가로로 길게)
+	EnemyArt._ellipse(img, cx, 68, 25.0, 6.0, RB_INK)
+	EnemyArt._ellipse(img, cx, 67, 24.0, 5.0, RB_STONE_HI)
+	# 법의 주름 (어두운 사선)
+	for k in 3:  # 아래로 퍼지는 큰 주름 세 줄
+		EnemyArt._ln(img, Vector2(cx - 3 + k * 3, by + 12), Vector2(cx - 12 + k * 12, 64), RB_STONE_DK)
+	EnemyArt._ln(img, Vector2(cx - 8, by + 4), Vector2(cx + 6, by + 16), RB_STONE_DK)  # 어깨에서 비스듬히 걸친 가사 자락
+	EnemyArt._ln(img, Vector2(cx - 8, by + 5), Vector2(cx + 6, by + 17), RB_STONE_HI)
+	# 피 얼룩 (가슴·무릎·받침)
+	for sp: Array in [[cx + 4, by + 10, 4.0, 3.0], [cx - 10, 64, 5.0, 2.5], [cx + 12, 60, 3.0, 4.0], [cx - 4, by + 20, 2.5, 3.5], [cx + 16, 80, 4.0, 2.0], [cx - 18, 76, 3.0, 2.0]]:
+		EnemyArt._ellipse(img, float(sp[0]), float(sp[1]), float(sp[2]), float(sp[3]), RB_BLOOD)
+		_p(img, int(sp[0]) - 1, int(sp[1]) - 1, RB_BLOOD_HI)
+	for k in 4:  # 흘러내린 핏줄기
+		var x0 := cx - 12 + k * 8
+		EnemyArt._ln(img, Vector2(x0, by + 14 + k * 3), Vector2(x0 + 1, by + 24 + k * 4), RB_BLOOD)
+	# 머리 위로 늘어진 두건 + 관
+	var hy := 20 + bob + (1 if hurt else 0)
+	EnemyArt._ellipse(img, cx, hy + 12, 10.0, 12.0, RB_INK)
+	EnemyArt._ellipse(img, cx, hy + 12, 9.0, 11.0, RB_STONE)
+	_r(img, cx - 10, hy + 12, 3, 16, RB_STONE_DK)  # 늘어진 두건 자락
+	_r(img, cx + 8, hy + 12, 3, 16, RB_STONE_DK)
+	# 관: 위가 들쭉날쭉한 띠
+	_r(img, cx - 8, hy - 1, 17, 6, RB_INK)
+	_r(img, cx - 7, hy, 15, 4, RB_STONE_HI)
+	for k in 4:
+		_r(img, cx - 7 + k * 4, hy - 4 - (k % 2) * 2, 3, 4 + (k % 2) * 2, RB_INK)
+		_r(img, cx - 6 + k * 4, hy - 3 - (k % 2) * 2, 1, 3 + (k % 2) * 2, RB_STONE_HI)
+	# 얼굴: 눈 감은 쪽 선 + 붉게 빛나는 한쪽 눈
+	EnemyArt._ellipse(img, cx, hy + 11, 6.0, 7.0, RB_STONE_HI)
+	EnemyArt._ln(img, Vector2(cx - 5, hy + 9), Vector2(cx - 1, hy + 9), RB_INK)
+	EnemyArt._ln(img, Vector2(cx - 2, hy + 15), Vector2(cx + 2, hy + 15), RB_STONE_DK)  # 미소
+	var ey := Vector2(cx + 3, hy + 9)
+	var er := 3.2 if glow else 2.6
+	EnemyArt._ellipse(img, ey.x, ey.y, er + 1.0, er + 1.0, RB_INK)
+	EnemyArt._ellipse(img, ey.x, ey.y, er, er, RB_EYE)
+	_p(img, int(ey.x), int(ey.y), Color("#ffe0d0"))
+	if glow:  # 공격 전: 눈 둘레에 붉은 빛 번짐
+		for k in 8:
+			var a := TAU * k / 8.0
+			_p(img, int(ey.x + cos(a) * (er + 2.5)), int(ey.y + sin(a) * (er + 2.5)), Color(1.0, 0.2, 0.2, 0.7))
+	# 들어 올린 손 (보는 쪽 왼편): 손바닥을 펴고 손가락 세 개를 세운다
+	var lift := {"raised": -6, "swing": -3, "swung": 0, "hurt": 2}.get(pose, 0) as int
+	var hx := cx - 16
+	var hyy := by + 2 + lift
+	EnemyArt._ln(img, Vector2(cx - 9, by + 14), Vector2(hx + 2, hyy + 8), RB_INK, 3)  # 팔
+	EnemyArt._ln(img, Vector2(cx - 9, by + 14), Vector2(hx + 2, hyy + 8), RB_STONE)
+	_r(img, hx - 3, hyy, 8, 9, RB_INK)
+	_r(img, hx - 2, hyy + 1, 6, 7, RB_STONE_HI)
+	for f in 3:
+		_r(img, hx - 3 + f * 3, hyy - 6 + (1 if f == 1 else 0), 3, 7, RB_INK)
+		_r(img, hx - 2 + f * 3, hyy - 5 + (1 if f == 1 else 0), 1, 5, RB_STONE_HI)
+	# 깨진 금 (몸 곳곳의 검은 균열)
+	for cr: Array in [[cx + 6, by + 4, cx + 10, by + 12], [cx - 14, 56, cx - 8, 62], [cx + 14, 50, cx + 18, 58]]:
+		EnemyArt._ln(img, Vector2(cr[0], cr[1]), Vector2(cr[2], cr[3]), RB_INK)
+	if hurt:  # 맞음: 돌 부스러기
+		for k in 5:
+			_p(img, cx - 20 + k * 9, 30 + (k * 7) % 11, RB_STONE_HI)

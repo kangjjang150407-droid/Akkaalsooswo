@@ -116,6 +116,7 @@ const FREEZE_HITS := 7          ## 얼어버린 노예·깨어난 이웃: 7회 �
 const FREEZE_TIME := 5.0        ## 5초 동안 얼어붙음
 var damage_down := 0.0
 var gifts: Array = []  ## 거울 던전 E.G.O 기프트 (던전 안에서만)
+var karma := 0  ## 업보 (나는 비워내느니 전투, 사용자 지정)
 var skill_ctx := ""  ## 지금 쓰는 중인 스킬: "card" / "ego" / "" (화상 기프트가 카드·E.G.O만 보려고)
 var skill_burns := false  ## 지금 스킬이 화상·화상 횟수·특수 화상을 거는지 (작열우모·편광·불빛꽃)
 var _plume_done: Array = []  ## 작열우모: 이번 공격에서 이미 발동한 대상
@@ -1989,7 +1990,7 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	if not alive or _invuln_t > 0.0:
 		return false
 	# 장비·괴문자: 받는 피해량 감소 (더해서, 사용자 지정), 기프트 배율
-	amount = maxi(1, int(round(amount * maxf(0.0, 1.0 - Crafting.taken_down(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * relic_taken_mult() * (1.0 - guard_amount if guard_t > 0.0 else 1.0)) * screw_mult("taken_up")))
+	amount = maxi(1, int(round(amount * (1.0 + karma * Karma.DMG_PER) * maxf(0.0, 1.0 - Crafting.taken_down(inventory)) * (1.0 + Gifts.total(gifts, "taken_mult")) * relic_taken_mult() * (1.0 - guard_amount if guard_t > 0.0 else 1.0)) * screw_mult("taken_up")))
 	if sun_guard_t > 0.0:  # 여우비: 받는 피해 -30%
 		amount = maxi(1, int(round(amount * (1.0 - sun_guard))))
 	if law_t > 0.0:  # 치안 수호: 받는 피해 -10%
@@ -2144,6 +2145,7 @@ func recover_stagger(v: float) -> void:
 
 ## 전투(스테이지·던전 방)를 새로 시작할 때: 흐트러짐 초기화, '피해 안 받음' 다시 켬.
 func begin_fight() -> void:
+	karma = 0
 	_ash_t = Gifts.ASH_TICK
 	reset_stage_items()  # 두정갑 누적·환 섭취 수·골든타임 (전투마다)
 	gaze = 0  # 시선·전부를 보는 시선은 그 전투에서만 (게임 오리지널)
@@ -2338,6 +2340,7 @@ func status_count(kind: String) -> int:
 
 func clear_status() -> void:
 	status.clear()
+	karma = 0
 	gaze = 0
 	all_seeing = 0
 	all_seeing_t = 0.0
@@ -3147,3 +3150,17 @@ func plume_hit(en: Enemy) -> void:
 		last_plume = "add"
 		Gfx.burst(fx, en.global_position + Vector2(0, -12), Color("#ffb040"), 8, 50.0, 0.4, 1.4)
 	skill_ctx = ctx
+
+
+## 업보 (사용자 지정): 수치당 받는 피해 +1%, 108이 되는 즉시 사망
+func add_karma(n: int) -> void:
+	if n <= 0 or not alive:
+		return
+	karma += n
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "업보 %d" % karma, Karma.COLOR)
+	if karma >= Karma.DEATH:
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -56), "업보 108", Karma.COLOR)
+		RedBuddhaVfx.spawn(get_parent(), "karma_death", global_position + Vector2(0, -12))
+		hp = 0
+		hp_changed.emit(hp, max_hp)
+		_die()

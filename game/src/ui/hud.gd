@@ -987,6 +987,8 @@ func status_entries() -> Array:
 				out.append(["%s %d" % [Dante.STATUS_NAMES[k], player.status_potency(k)], Dante.STATUS_COLORS[k]])
 			else:
 				out.append(["%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)], Dante.STATUS_COLORS[k]])
+	if player.karma > 0:  # 나는 비워내느니: 업보
+		out.append(["업보 %d/%d" % [player.karma, Karma.DEATH], Karma.COLOR])
 	if player.gaze > 0:  # 경멸의 나선: 시선 / 전부를 보는 시선
 		out.append(["시선 %d/%d" % [player.gaze, Dante.GAZE_BURST], Dante.GAZE_COLOR])
 	if player.all_seeing > 0:

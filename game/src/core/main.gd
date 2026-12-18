@@ -709,6 +709,8 @@ func _enter_room(room: String) -> void:
 		"combat", "elite", "boss":
 			var st := dungeon.fight_def(room)
 			_spawn_fight(st, true)
+			if dungeon.buddha_fight:
+				_begin_karma_fight()
 			if room == "boss":
 				GameAudio.music("boss")
 			hud.show_toast("%s — %s" % [st["area"], MirrorDungeon.ROOM_NAMES[room]])
@@ -748,6 +750,21 @@ func _enter_room(room: String) -> void:
 							hud.show_screen("event", "이상한 기척", "무언가가 할퀴고 사라졌다. (체력 -25%, 출혈)", [["계속", _next_room, true, "", "leave", true]], _dg_extra()), true, "기프트를 얻거나, 다치거나, 싸운다", "event"],
 				["모른 척 지나간다", _next_room, true, "아무 일도 일어나지 않는다", "leave"],
 			], _dg_extra())
+
+
+## 나는 비워내느니 전투 시작: 첫번째 업보 — 무작위 캐릭터(단테·적 모두)에게 업보 1 (사용자 지정)
+func _begin_karma_fight() -> void:
+	var pool: Array = [player]
+	for e: Node in get_tree().get_nodes_in_group("enemies"):
+		if e is Enemy and (e as Enemy).is_alive():
+			pool.append(e)
+	var who: Node = pool[rng.randi_range(0, pool.size() - 1)]
+	who.call("add_karma", int(EnemyDB.get_def(Karma.BOSS_KEY).get("first_karma", 1)))
+	last_first_karma = who
+	hud.show_toast("나는 비워내느니 — 첫번째 업보")
+
+
+var last_first_karma: Node = null  ## 테스트용
 
 
 ## 이상한 기척 → 걷는 진주 (사용자 지정 환상체). 쓰러뜨리면 생체 맹독 바이알

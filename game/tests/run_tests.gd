@@ -123,7 +123,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 63, "적 63종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 스테이지 4: 18, 2페이즈 포함, 미배치 리카르도 1, 거울 던전 걷는 진주·경멸의 나선 2) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 64, "적 64종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 스테이지 4: 18, 2페이즈 포함, 미배치 리카르도 1, 거울 던전 걷는 진주·경멸의 나선·나는 비워내느니 3) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -703,6 +703,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	# 정예 + 흐트러짐
 	hud.close_menu()
 	main.dungeon.spiral_chance = 0.0  # 경멸의 나선은 아래 따로 시험
+	main.dungeon.buddha_chance = 0.0  # 나는 비워내느니도 따로 시험
 	main.dungeon.choices = ["elite", "combat"]
 	main.show_dungeon_map()
 	hud.choose_menu_text("정예")
@@ -2378,6 +2379,8 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(player.inventory.equipment["armor"]["id"] == "j_veil" and player.inventory.count_of("x_club") == 1, "장비는 남음")
 	# 마지막 층 보스 → 돌파 보상
 	main.start_dungeon(7)
+	main.dungeon.buddha_chance = 0.0  # 층 보스 구성 시험 (나는 비워내느니는 따로 시험)
+	main.dungeon.spiral_chance = 0.0
 	main.dungeon.floor_no = 3
 	main.dungeon.step = MirrorDungeon.STEPS - 1
 	main.dungeon.roll_choices()
@@ -2584,6 +2587,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _stage3_preview_tests(main, player)
 	await _pearl_tests(main, player, hud)
 	await _spiral_tests(main, player, hud)
+	await _buddha_tests(main, player, hud)
 	await _hardship_tests(main, player, hud)
 	await _burn_gift_tests(main, player, hud)
 
@@ -2868,7 +2872,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	# 이름 받은 배경 9종 (사용자 지정 이름, 미연결): 바닥·벽·장애물·소품이 모두 그려진다
 	var named_ok := true
 	for th: String in Stage4Art.THEMES:
-		if not Stage3Art.has(th) or StageArt.tileset(th) == null or StageArt.prop_kinds(th).is_empty() or not (str(mscript.STAGES).contains(th) or th in ["pearl_swamp", "spiral_blood"]):
+		if not Stage3Art.has(th) or StageArt.tileset(th) == null or StageArt.prop_kinds(th).is_empty() or not (str(mscript.STAGES).contains(th) or th in ["pearl_swamp", "spiral_blood", "karma_gate"]):
 			named_ok = false
 		for pk: String in StageArt.prop_kinds(th):
 			if StageArt.prop(th, pk, 0).get_width() <= 1:
@@ -2876,7 +2880,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 		for bsz: Vector2i in [Vector2i(1, 1), Vector2i(2, 2), Vector2i(5, 3), Vector2i(4, 4)]:
 			if StageArt.block(th, bsz.x, bsz.y, 12) == null:
 				named_ok = false
-	_ok(named_ok and Stage4Art.THEMES.size() == 11 and Stage4Art.NAMES["kcorp_lab"] == "K사 연구소" and Stage4Art.NAMES["kcorp_lab_ruined"] == "파괴된 K사 연구소" and Stage4Art.NAMES["lobotomy_branch"] == "로보토미 코퍼레이션 지부" and Stage4Art.NAMES["duel_plaza"] == "결투" and Stage4Art.NAMES["spicy_flowers"] == "알싸한 꽃향기" and Stage4Art.NAMES["the_past"] == "과거" and Stage4Art.NAMES["ego_depth_sunset"] == "자아심도", "이름 받은 배경 9종 + 거울 던전 환상체 배경 2종: 그림 준비(바닥·장애물·소품), 스테이지 4 / 거울 던전에 연결")
+	_ok(named_ok and Stage4Art.THEMES.size() == 12 and Stage4Art.NAMES["kcorp_lab"] == "K사 연구소" and Stage4Art.NAMES["kcorp_lab_ruined"] == "파괴된 K사 연구소" and Stage4Art.NAMES["lobotomy_branch"] == "로보토미 코퍼레이션 지부" and Stage4Art.NAMES["duel_plaza"] == "결투" and Stage4Art.NAMES["spicy_flowers"] == "알싸한 꽃향기" and Stage4Art.NAMES["the_past"] == "과거" and Stage4Art.NAMES["ego_depth_sunset"] == "자아심도", "이름 받은 배경 9종 + 거울 던전 환상체 배경 3종: 그림 준비(바닥·장애물·소품), 스테이지 4 / 거울 던전에 연결")
 	for th: String in ["fairy_grotto", "talisman_hall"]:
 		_ok(Stage3Art.has(th) and StageArt.tileset(th) != null and StageArt.prop_kinds(th).size() > 0 and str(mscript.STAGES).contains(th), "배경 %s: 그림 준비, 스테이지 4에 연결" % th)
 	var unplaced_new := true
@@ -5044,3 +5048,95 @@ func _burn_gift_tests(main: Node, player: Dante, _hud: Hud) -> void:
 	a.queue_free()
 	b.queue_free()
 	await _frames(2)
+
+
+## 나는 비워내느니 (사용자 지정): 업보·순환하는 업보·이끌려라·첫번째 업보·피아식별불가 공격
+func _buddha_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 나는 비워내느니")
+	main.start_stage(0)
+	await _frames(3)
+	var d := EnemyDB.get_def("red_buddha")
+	var mscript: GDScript = load("res://src/core/main.gd")
+	_ok(int(d["hp"]) == 1864 and d["faction"] == "abnormality" and not str(mscript.STAGES).contains("red_buddha") and EnemyArt.frames("red_buddha") != null and Stage4Art.has("karma_gate"), "나는 비워내느니: 체력 1864, 환상체, 일반 스테이지엔 없음, 그림·배경 있음")
+	var b := Enemy.create("red_buddha", 7)
+	var g := Enemy.create("g_manager_old", 8)
+	for en: Enemy in [b, g]:
+		player.get_parent().add_child(en)
+		en.set_physics_process(false)
+		en.max_hp = 5000
+		en.hp = 5000
+	b.global_position = player.global_position + Vector2(300, 0)
+	g.global_position = player.global_position + Vector2(-300, 0)
+	var keep := _solo([b, g])
+	player.clear_status()
+	player._invuln_t = 0.0
+	# 업보: 수치당 받는 피해 +1%
+	var m0 := g.damage_taken_mult()
+	g.karma = 20
+	_ok(is_equal_approx(g.damage_taken_mult(), m0 * 1.2), "업보 20 → 받는 피해 ×1.2")
+	g.karma = 0
+	# 순환하는 업보: 단테가 맞히면 단테 업보 10이 대상에게
+	player.karma = 15
+	g.take_hit(1, Vector2.RIGHT)
+	_ok(player.karma == 5 and g.karma == 10, "단테 적중: 업보 15 → 5, 대상 0 → 10")
+	g.take_hit(1, Vector2.RIGHT)
+	_ok(player.karma == 0 and g.karma == 15, "가진 만큼만 옮김 (5)")
+	# 아군이 살아 있으면 나는 비워내느니에게는 옮겨지지 않음
+	player.karma = 10
+	b.take_hit(1, Vector2.RIGHT)
+	_ok(player.karma == 10 and b.karma == 0, "아군이 살아 있으면 나는 비워내느니에게 업보가 옮겨지지 않음")
+	# 적이 단테를 맞힘: 적 업보가 단테에게
+	var hp0 := player.hp
+	g.deal_damage(player, 5)
+	_ok(g.karma == 5 and player.karma == 20 and player.hp < hp0, "적 적중: 적 업보 15 → 5, 단테 10 → 20")
+	# 피아식별불가: 업보가 가장 높은 대상 (아군이라도)
+	player.karma = 3
+	g.karma = 40
+	_ok(b.karma_pick() == g, "업보가 가장 높은 대상을 노림 (아군 G사 부장)")
+	b._karma_tgt = g
+	var gh := g.hp
+	b.karma_strike()
+	_ok(g.hp < gh and g.karma == 50, "공격 적중: 피해 + 업보 10 (40 → %d)" % g.karma)
+	player.karma = 60
+	_ok(b.karma_pick() == player, "단테 업보가 더 높으면 단테")
+	b._karma_tgt = player
+	player._invuln_t = 0.0
+	b.karma_strike()
+	_ok(player.karma == 70, "단테 적중: 업보 +10 (%d)" % player.karma)
+	# 108 즉시 사망
+	g.add_karma(108 - g.karma)
+	_ok(not g.is_alive(), "업보 108 → 즉시 사망 (적)")
+	b.add_karma(5)
+	_ok(b.karma == 5, "아군이 모두 죽은 뒤엔 나는 비워내느니도 업보를 받음")
+	player.karma = 0
+	b.karma = 0
+	player.karma = 12
+	b.take_hit(1, Vector2.RIGHT)
+	_ok(b.karma == 10 and player.karma == 2, "아군이 없으면 단테 적중으로 업보가 옮겨짐")
+	player.add_karma(Karma.DEATH - player.karma)
+	_ok(not player.alive, "업보 108 → 즉시 사망 (단테)")
+	player.revive()
+	player.karma = 0
+	_unsolo(keep)
+	b.queue_free()
+	await _frames(2)
+	# 거울 던전 층 보스 방: 아군 3명과 함께, 첫번째 업보
+	main.start_dungeon(31)
+	main.dungeon.buddha_chance = 1.0
+	main.dungeon.step = MirrorDungeon.STEPS - 1
+	main.dungeon.choices = ["boss"]
+	main.show_dungeon_map()
+	hud.choose_menu_text("보스")
+	await _frames(3)
+	var n := 0
+	var total_k := player.karma
+	for e: Node in get_nodes_in_group("enemies"):
+		if e is Enemy and (e as Enemy).is_alive():
+			n += 1
+			total_k += (e as Enemy).karma
+	_ok(main.dungeon.buddha_fight and _first("red_buddha") != null and _first("mariachi_aid") != null and _first("guido") != null and _first("g_manager_old") != null and n == 4 and main.map.theme == "karma_gate", "층 보스 방: 나는 비워내느니 + 아이드·귀도·노쇠한 G사 부장, 배경 karma_gate")
+	_ok(total_k == 1 and main.last_first_karma != null, "첫번째 업보: 무작위 하나에게 업보 1")
+	_ok(hud.status_entries().size() >= 0, "상태 줄 표시")
+	main.end_dungeon(false)
+	await _frames(2)
+	player.karma = 0

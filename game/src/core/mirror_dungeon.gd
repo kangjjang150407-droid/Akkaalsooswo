@@ -138,6 +138,9 @@ func finish_room() -> bool:
 ## 경멸의 나선 (사용자 지정: 정예 방으로 등장). 정예 방에서 나올 확률은 게임 오리지널
 var spiral_chance := 0.3
 var spiral_fight := false  ## 이번 정예가 경멸의 나선인가 (처치 보상: 경외심)
+## 나는 비워내느니 (사용자 지정: 층 보스 방으로 등장). 층 보스 방에서 나올 확률은 게임 오리지널
+var buddha_chance := 0.3
+var buddha_fight := false
 
 
 func fight_def(room: String) -> Dictionary:
@@ -145,6 +148,7 @@ func fight_def(room: String) -> Dictionary:
 	var enemies: Array = []
 	var theme: String = fd["theme"]
 	spiral_fight = false
+	buddha_fight = false
 	match room:
 		"elite":
 			enemies = (fd["elite"] as Array).duplicate(true)
@@ -154,6 +158,10 @@ func fight_def(room: String) -> Dictionary:
 				spiral_fight = true
 		"boss":
 			enemies = (fd["boss"] as Array).duplicate(true)
+			if rng.randf() < buddha_chance:  # 이끌려라: 아이드·귀도·노쇠한 G사 부장이 아군으로 함께 나온다
+				enemies = [["red_buddha", 1]] + (EnemyDB.get_def("red_buddha")["allies"] as Array).duplicate(true)
+				theme = "karma_gate"
+				buddha_fight = true
 		_:
 			var pool: Array = (fd["pool"] as Array).duplicate()
 			var a: String = pool.pop_at(rng.randi_range(0, pool.size() - 1))
