@@ -171,6 +171,8 @@ var last_match_fixed := 0  ## 4번째 성냥불 (료슈) 마지막 고정 피해
 var unhurt := true      ## 이번 전투(스테이지·던전 방)에서 아직 피해를 받지 않았다
 var chain_t := 0.0      ## 타인의 사슬: 단테가 주는 피해 감소 남은 시간
 var chain_down := 0.0
+var fish_t := 0.0       ## 단수어 공격: 단테가 주는 피해 감소 남은 시간 (사용자 지정: 4초간 -60%)
+var fish_down := 0.0
 var rio_t := 0.0  ## 이문정주: 대상이 죽거나 흐트러지면 10초간 주는 피해 증가 남은 시간
 var rio_up := 0.0
 var sack_t := 0.0       ## 시체자루: 단테가 주는 피해 증가 남은 시간
@@ -287,6 +289,7 @@ func _physics_process(delta: float) -> void:
 		law_t = maxf(0.0, law_t - delta)
 		cards.light = minf(Cards.LIGHT_MAX, cards.light + Cards.LIGHT_REGEN * delta * law_speed)
 	chain_t = maxf(0.0, chain_t - delta)
+	fish_t = maxf(0.0, fish_t - delta)
 	if all_seeing > 0:  # 전부를 보는 시선: 30초마다 고정 피해
 		all_seeing_t += delta
 		if all_seeing_t >= ALL_SEEING_TICK:
@@ -2152,6 +2155,7 @@ func begin_fight() -> void:
 	all_seeing = 0
 	all_seeing_t = 0.0
 	chain_t = 0.0
+	fish_t = 0.0
 	rio_t = 0.0
 	law_t = 0.0
 	sack_t = 0.0
@@ -2369,6 +2373,7 @@ func clear_status() -> void:
 ## 주는 피해 배율: 마리아치 피해량 감소 × 정신력.
 func attack_mult() -> float:
 	var chain := 1.0 - chain_down if chain_t > 0.0 else 1.0  # 타인의 사슬: 자신의 피해량 -20%
+	chain *= 1.0 - fish_down if fish_t > 0.0 else 1.0  # 단수어 공격: 4초간 피해량 -60%
 	var sack := 1.0 + sack_up if sack_t > 0.0 else 1.0  # 시체자루: 자신의 피해량 +20%
 	sack *= 1.0 + rio_up if rio_t > 0.0 else 1.0  # 이문정주: 10초간 자신의 피해량 +10%
 	var gz := 1.0 + gaze * GAZE_DMG  # 시선: 1당 가하는 피해량 +10%
@@ -3023,6 +3028,7 @@ func revive() -> void:
 	stagger = 0.0
 	stagger_t = 0.0
 	damage_down = 0.0
+	fish_t = 0.0
 	freeze_hits = 0
 	_invuln_t = 1.0
 	_sprite.rotation = 0.0
@@ -3164,3 +3170,12 @@ func add_karma(n: int) -> void:
 		hp = 0
 		hp_changed.emit(hp, max_hp)
 		_die()
+
+
+## 단수어 공격 적중 (사용자 지정): 주는 피해량 v 만큼 감소, dur 초 (다시 맞으면 시간이 새로 시작, 겹치지 않음 — 게임 오리지널)
+func add_fish_down(v: float, dur: float) -> void:
+	if not alive:
+		return
+	fish_down = v
+	fish_t = dur
+	DamageNumber.spawn(get_parent(), global_position + Vector2(14, -52), "피해량 -%d%%" % int(round(v * 100.0)), Color("#ff5a5a"))

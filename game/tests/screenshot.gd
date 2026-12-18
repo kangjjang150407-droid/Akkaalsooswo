@@ -473,6 +473,26 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			ws.flip_h = false
 			ws.play("attack")
 			PearlVfx.spawn(fx, "attack", wp.global_position, Vector2.RIGHT, 46.0)
+		"fish", "fish_cannon":  # 단수어: 피 광선 (일반 공격) / 혈사포 예고 → 발사 (강력한 공격)
+			var df := Enemy.create("dansu_fish", 7)
+			player.get_parent().add_child(df)
+			df.global_position = player.global_position + Vector2(-90, 0)
+			df.set_physics_process(false)
+			player._invuln_t = 9999.0
+			var dfs: AnimatedSprite2D = df.get("_sprite")
+			dfs.flip_h = false
+			var mouth := df.global_position + Vector2(28, -24)
+			var aim := player.global_position + Vector2(0, -10)
+			if name == "fish":
+				dfs.play("attack")
+				DansuVfx.spawn(fx, "beam", mouth, aim - mouth, (aim - mouth).length())
+			else:
+				dfs.play("windup")
+				var cv := DansuVfx.spawn(df, "charge", df.global_position, Vector2.RIGHT, 0.0, 0.5)
+				cv.position = Vector2(26, -26)
+				get_root().get_tree().create_timer(0.5).timeout.connect(func() -> void:
+					dfs.play("attack")
+					DansuVfx.spawn(fx, "cannon", mouth, aim - mouth, (aim - mouth).length()))
 		"spiral":  # 경멸의 나선 공격 (그림 + 광선 연출)
 			var cs := Enemy.create("contempt_spiral", 7)
 			player.get_parent().add_child(cs)
@@ -756,6 +776,10 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.05, 0.15, 0.22, 0.3, 0.45, 0.6, 0.8, 1.1]
 	if name == "buddha":
 		marks = [0.1, 0.3, 0.5, 0.62, 0.7, 0.85, 1.1, 1.5]
+	if name == "fish":
+		marks = [0.03, 0.1, 0.18, 0.3, 0.45, 0.6, 0.8, 1.05]
+	if name == "fish_cannon":
+		marks = [0.1, 0.3, 0.5, 0.6, 0.75, 0.9, 1.2, 1.6]
 	if name == "pearl":
 		marks = [0.05, 0.15, 0.25, 0.35, 0.5, 0.75, 1.1, 1.6]
 	if name == "ricardo_punch":

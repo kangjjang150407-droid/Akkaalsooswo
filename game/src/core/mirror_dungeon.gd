@@ -188,8 +188,8 @@ func treasure() -> Array:
 	return [["ahn", rng.randi_range(40, 80)]]
 
 
-## 이상한 기척: 다가가면 기프트 / 피해 / 걷는 진주 (사용자 지정: 걷는 진주는 이 방에서 나온다. 확률은 게임 오리지널)
-const EVENT_ODDS := {"gift": 0.4, "hurt": 0.3, "pearl": 0.3}
+## 이상한 기척: 다가가면 기프트 / 피해 / 걷는 진주 / 단수어 (사용자 지정: 걷는 진주·단수어는 이 방에서 나온다. 확률은 게임 오리지널)
+const EVENT_ODDS := {"gift": 0.4, "hurt": 0.3, "pearl": 0.15, "fish": 0.15}
 var pearl_fight := false  ## 이번 방의 전투가 걷는 진주인가 (처치 보상: 생체 맹독 바이알)
 
 
@@ -199,7 +199,9 @@ func event_roll() -> String:
 		return "gift"
 	if r < float(EVENT_ODDS["gift"]) + float(EVENT_ODDS["hurt"]):
 		return "hurt"
-	return "pearl"
+	if r < float(EVENT_ODDS["gift"]) + float(EVENT_ODDS["hurt"]) + float(EVENT_ODDS["pearl"]):
+		return "pearl"
+	return "fish"
 
 
 ## 걷는 진주 전투 (한 마리)
@@ -207,6 +209,14 @@ func pearl_def() -> Dictionary:
 	return {
 		"id": "던전 %d-%d" % [floor_no, step + 1], "area": "거울 던전 %d층 · 이상한 기척" % floor_no,
 		"short": "거울 던전 %d층" % floor_no, "theme": "pearl_swamp", "regions": [], "enemies": [["walking_pearl", 1]],
+	}
+
+
+## 단수어 전투 (한 마리, 보상은 지정되지 않아 없음)
+func fish_def() -> Dictionary:
+	return {
+		"id": "던전 %d-%d" % [floor_no, step + 1], "area": "거울 던전 %d층 · 이상한 기척" % floor_no,
+		"short": "거울 던전 %d층" % floor_no, "theme": "deep_water", "regions": [], "enemies": [["dansu_fish", 1]],
 	}
 
 

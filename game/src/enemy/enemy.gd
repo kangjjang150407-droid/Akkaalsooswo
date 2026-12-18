@@ -430,6 +430,8 @@ func _keep_on_floor() -> void:
 
 ## pattern: [[공격 이름, 사거리], ...] 을 차례로 쓴다 (크로머). 없으면 def["attack"] / def["range"].
 func _next_move() -> Array:
+	if def.has("fish") and fish_cannon_ready():  # 단수어 '혈사포 준비': 대상 출혈 40 이상이면 강력한 공격
+		return ["cannon", float(def["fish"]["cannon_range"])]
 	if def.has("pattern"):
 		var pt: Array = def["pattern"]
 		return pt[_pattern_i % pt.size()]
@@ -458,6 +460,13 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 			cpos = Vector2(0, -22)
 		EnemyAttackVfx.charge(self, key, cpos, _t, is_boss() or def["attack"] in ["shockwave", "ebony", "smash"])
 	match _move:
+		"cannon":  # 단수어 혈사포: 양팔을 벌리고 몸 앞에 붉은 빛이 모인다 (예고를 조금 더 길게, 게임 오리지널)
+			_t += float(def["fish"]["cannon_windup"])
+			var fd := to.normalized() if to.length() > 1.0 else Vector2.RIGHT
+			var cv := DansuVfx.spawn(self, "charge", global_position, fd, 0.0, _t)
+			cv.position = Vector2(signf(fd.x if absf(fd.x) > 0.01 else 1.0) * 26.0, -26)
+			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -48), "혈사포 준비", Color("#ff3a3a"))
+			GameAudio.play("warn", 0.0)
 		"karma":  # 나는 비워내느니: 피아식별불가, 업보가 가장 높은 대상을 노린다 (예고: 대상 위 붉은 조준 원)
 			_karma_tgt = karma_pick()
 			last_karma_target = _karma_tgt
@@ -580,6 +589,8 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 					deal_damage(target, def["damage"])
 		"karma":
 			karma_strike()
+		"cannon":
+			fish_cannon(target, to)
 		"lunge":
 			state = State.ATTACK
 			_t = LUNGE_TIME
@@ -598,6 +609,32 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 			pass  # 범위 공격은 EnemyHazard 가 판정한다
 	state = State.RECOVER
 	_t = def["recover"]
+
+
+## 단수어 '혈사포 준비' (사용자 지정): 대상(단테)의 출혈이 40 이상인가
+func fish_cannon_ready() -> bool:
+	var pl := _target()
+	return pl != null and pl.has_method("status_potency") and int(pl.status_potency("bleed")) >= int(def["fish"]["cannon_at"])
+
+
+var last_fish := {}  ## 테스트용: 마지막 단수어 적중 {move, mult, bleed_given}
+
+
+## 단수어 강력한 공격: 붉은 가시 구체를 쏜다. 날아가는 동안 대상이 겨눈 자리에서 벗어나면 빗나간다
+func fish_cannon(target: Node2D, to: Vector2) -> void:
+	var fd := to.normalized() if to.length() > 1.0 else (Vector2.LEFT if _sprite.flip_h else Vector2.RIGHT)
+	var mouth := global_position + Vector2(signf(fd.x if absf(fd.x) > 0.01 else 1.0) * 28.0, -24)
+	var aim := target.global_position + Vector2(0, -10) if target != null else mouth + fd * 80.0
+	DansuVfx.spawn(get_parent(), "cannon", mouth, aim - mouth, (aim - mouth).length())
+	GameAudio.play("swing_heavy", 0.0)
+	if target == null:
+		return
+	var aim_feet := target.global_position
+	get_tree().create_timer(DansuVfx.CANNON_FLY, false).timeout.connect(func() -> void:
+		if is_alive() and is_instance_valid(target) and target.get("alive") == true and target.global_position.distance_to(aim_feet) <= 22.0:
+			_move = "cannon"
+			deal_damage(target, def["damage"])
+	)
 
 
 ## 업보 (사용자 지정): 수치당 받는 피해 +1%, 108이 되는 즉시 사망
@@ -697,6 +734,9 @@ func deal_damage(target: Node, base: int) -> bool:
 			mult *= 1.0 + float(gd[0])
 		elif (target as Dante).gaze > 0:
 			mult *= 1.0 + float(gd[1])
+	var fish_cannon_hit := def.has("fish") and _move == "cannon"
+	if fish_cannon_hit and target.has_method("status_potency"):  # 단수어 강력한 공격: 대상 출혈 1당 피해량 +10%
+		mult *= 1.0 + int(target.status_potency("bleed")) * float(def["fish"]["cannon_per"])
 	var crit := poise_c > 0 and poise_p > 0 and rng.randf() < minf(1.0, poise_p * 0.05)
 	if crit:  # 호흡 치명타 (단테와 같은 규칙: 확률 위력×5%, 피해 ×1.2, 횟수 -1)
 		mult *= Dante.POISE_CRIT
@@ -748,6 +788,15 @@ func deal_damage(target: Node, base: int) -> bool:
 		st_col = STATUS_COLORS.get(st_kind, st_col)
 	var tp := (target as Node2D).global_position
 	EnemyAttackVfx.hit_player(get_parent(), key, tp + Vector2(0, -10), (tp - global_position).normalized(), is_boss(), st_col)
+	if def.has("fish"):  # 단수어 적중 효과 (사용자 지정)
+		var fs: Dictionary = def["fish"]
+		var given := 0
+		if not fish_cannon_hit and target.has_method("add_fish_down"):  # 공격: 대상 피해량 4초간 -60%
+			target.add_fish_down(float(fs["down"]), float(fs["down_t"]))
+		if rng.randf() < float(fs["chance"]) and target.has_method("apply_status"):  # 50% 확률로 출혈 25 / 강력한 공격은 50
+			given = int(fs["cannon_bleed"]) if fish_cannon_hit else int(fs["bleed"])
+			target.apply_status("bleed", given, 1)
+		last_fish = {"move": _move, "mult": mult, "bleed_given": given, "dmg": dmg}
 	if def.has("interlock_on_hit") and target.has_method("add_interlock"):  # T사 징수직: 맞물리는 피해
 		var extra_lock := 0
 		if def.has("interlock_tremor") and int(target.status_potency("tremor")) >= int(def["interlock_tremor"][0]):

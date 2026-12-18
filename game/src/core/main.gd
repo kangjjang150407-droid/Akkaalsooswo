@@ -743,6 +743,8 @@ func _enter_room(room: String) -> void:
 						_offer_gifts("기척이 사라진 자리에 무언가 남았다.", 1)
 					elif ev == "pearl":
 						_start_pearl_fight()
+					elif ev == "fish":
+						_start_fish_fight()
 					else:
 						player.take_damage(maxi(1, player.max_hp / 4))
 						player.apply_status("bleed", 2, 2)
@@ -774,6 +776,14 @@ func _start_pearl_fight() -> void:
 	_spawn_fight(dungeon.pearl_def(), true)
 	GameAudio.music("boss")
 	hud.show_toast("기척의 정체 — 걷는 진주")
+
+
+## 이상한 기척 → 단수어 (사용자 지정 환상체). 처치 보상은 지정되지 않아 일반 전투 방처럼 끝난다
+func _start_fish_fight() -> void:
+	hud.close_menu()
+	_spawn_fight(dungeon.fish_def(), true)
+	GameAudio.music("boss")
+	hud.show_toast("기척의 정체 — 단수어")
 
 
 func _dungeon_shop(msg: String = "") -> void:
@@ -873,6 +883,8 @@ func _dungeon_room_cleared() -> void:
 		elif not player.inventory.has_relic("bio_venom_vial"):
 			line += "\n가방이 가득 차 %s 을(를) 챙기지 못했다." % ItemDB.display_name("bio_venom_vial")
 		hud.show_screen("treasure", "이상한 기척", line, [["계속", _next_room, true, "다음 갈림길로", "leave"]], _dg_extra())
+	elif dungeon.current == "event":  # 단수어: 처치 보상은 지정되지 않음
+		hud.show_screen("treasure", "이상한 기척", "단수어를 쓰러뜨렸다.", [["계속", _next_room, true, "다음 갈림길로", "leave"]], _dg_extra())
 	elif dungeon.current == "elite":
 		var eline := "정예를 쓰러뜨렸다."
 		if dungeon.spiral_fight:  # 경멸의 나선 처치 보상 (사용자 지정): 경외심

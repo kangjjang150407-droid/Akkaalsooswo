@@ -1031,6 +1031,8 @@ func status_entries() -> Array:
 		out.append(["이동 속도 -%d%%" % int(round(player.slow_amt * 100.0)), Color("#5aff3a")])
 	if player.damage_down > 0.0:
 		out.append(["피해량 -%d%%" % int(round(player.damage_down * 100.0)), Color("#e8a040")])
+	if player.fish_t > 0.0:  # 단수어 공격
+		out.append(["피해량 -%d%% %.0f초" % [int(round(player.fish_down * 100.0)), ceilf(player.fish_t)], Color("#ff5a5a")])
 	if player.chain_t > 0.0:
 		out.append(["사슬 피해량 -%d%% %.0f초" % [int(round(player.chain_down * 100.0)), ceilf(player.chain_t)], Color("#c8a080")])
 	if player.screw_t > 0.0:
