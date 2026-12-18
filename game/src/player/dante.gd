@@ -1001,6 +1001,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			YiSangRiftVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]), charge_bonus)
 		"id_fa_seven":  # 프로파일링: 녹색 잔상 → 주황 불티 찌르기 → 청록 엇갈림 베기·분석 고리 → 세로 청록 고리 → 각진 청록 수정 베기·주황 가로선·돌 조각 → 검은 번짐 속 청록 꿰뚫기 → 마지막 각진 베기 (FaustProfilingVfx)
 			FaustProfilingVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_hl_kurokumo":  # 구름 파열: 먹빛 잔상 돌진 → 주황 가로 베기·먹물 초승달·돌 조각 → 먹물 소용돌이 두 번 → 구름 무늬 흰 사선 베기·흙먼지 → 발차기 (HongLuCloudburstVfx)
+			HongLuCloudburstVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_hl_kcorp":  # 대상 적출: 언월도 끌며 돌진·흙먼지 → 머리 위 가로 회전 고리·회색 바람 → 큰 초록 초승달·주황 불티·초록 안개 → 초록 속도선·노랑 빛줄기 찌르기 → 두 번째 초승달·초록 방울 (HongLuExciseVfx)
 			HongLuExciseVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_fa_zwei":  # 치안 수호: 붉은 잔상 → 몸을 휘감는 노랑·파랑 호·흙먼지 → 노란 겹줄기 돌진 → 주황 불티 → 큰 노란 초승달·주황 가로선 → 파랑·노랑 사선 베기·돌 조각 (FaustLawVfx)

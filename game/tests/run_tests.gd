@@ -1882,6 +1882,43 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.hp = player.max_hp
 	player.inventory.deck = ex_deck_save
 	_ok(ex_off and ex_on and ex_dead, "3등급 적출직: 대상 적출이 덱에 있으면 붕괴 앰플 → K사 앰플 (2+2 = 4 이면 사망), 없으면 붕괴 앰플 그대로")
+	# 흑운회 와카슈 홍루 '구름 파열' (처음부터 거울 상점, 2성) + 마비
+	_ok(MirrorShop.catalog([]).has("id_hl_kurokumo") and MirrorShop.price_of("id_hl_kurokumo") == 650 and IdentityArt.pose_texture("id_hl_kurokumo", "strike") != null, "구름 파열: 처음부터 거울 상점 2성 650")
+	rt.status.clear()
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 30.0
+	var cb_spd0 := rt.move_speed()
+	var cb_act0 := rt.action_rate()
+	var cb_dmg0 := rt.damage_mult()
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_hl_kurokumo"
+	var cb_hits := player.try_card(0)
+	var cb_bleed := rt.status_potency("bleed")
+	var cb_para := rt.status_potency("paralysis")
+	_ok(cb_hits >= 1 and cb_bleed >= 3 and cb_para == 5, "구름 파열: 적중 시 출혈 %d, 마비 %d" % [cb_bleed, cb_para])
+	var cb_ok := is_equal_approx(rt.move_speed(), cb_spd0 * 0.75) and is_equal_approx(rt.action_rate(), cb_act0 * 0.75) and is_equal_approx(rt.damage_mult(), cb_dmg0 * 0.75)
+	rt.apply_status("paralysis", 5)
+	rt.apply_status("paralysis", 5)
+	var cb_cap := rt.status_potency("paralysis") == 10 and is_equal_approx(rt.action_rate(), cb_act0 * 0.5)
+	_ok(cb_ok and cb_cap, "마비: 수치당 이동·공격 속도·피해량 -5% (마비 5 → ×0.75), 최대 10 (×0.5)")
+	# 공격할 때마다 -1, 자기 걸음으로 16픽셀 움직일 때마다 -1
+	rt._move = "melee"
+	rt._release_attack(player, false, Vector2(30, 0), 999.0)
+	await physics_frame
+	var cb_after_atk := rt.status_potency("paralysis")
+	rt.set("_para_dist", 0.0)
+	rt.paralysis_walk(10.0)
+	var cb_walk_a := rt.status_potency("paralysis")
+	rt.paralysis_walk(10.0)
+	var cb_walk_b := rt.status_potency("paralysis")
+	rt.paralysis_walk(16.0 * 20.0)
+	var cb_walk_gone := not rt.status.has("paralysis") and is_equal_approx(rt.action_rate(), cb_act0)
+	rt.state = Enemy.State.CHASE
+	rt.status.clear()
+	rt.hp = 9999
+	rt.global_position = player.global_position + Vector2(600, 600)
+	_ok(cb_after_atk == 9 and cb_walk_a == 9 and cb_walk_b == 8 and cb_walk_gone, "마비: 공격하면 -1 (10 → %d), 자기 걸음 16픽셀마다 -1 (10픽셀 → %d, 20픽셀 → %d), 0이 되면 풀림" % [cb_after_atk, cb_walk_a, cb_walk_b])
 	# W사 2등급 정리 요원 파우스트 '과충전' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_fa_w") and MirrorShop.price_of("id_fa_w") == 650 and IdentityArt.pose_texture("id_fa_w", "strike") != null, "과충전: 처음부터 거울 상점 2성 650")
 	var oc_d := Cards.get_def("id_fa_w")
@@ -3142,7 +3179,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 31 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 31종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 32 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 32종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

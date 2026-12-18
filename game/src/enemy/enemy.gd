@@ -74,8 +74,13 @@ var harpoon_t := 0.0   ## 작살박이: 이동 속도·공격 속도 감소 남�
 var harpoon_slow := 0.0
 const SP_HIT_LOSS := 2  ## 맞을 때마다 정신력 -2 (단테와 같은 규칙, 게임 오리지널 — 사용자 선택)
 const WEAKEN_CAP := 0.5
-const STATUS_COLORS := {"bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "burn": Color("#ff8a3a"), "sinking": Color("#5a7ae8"), "tremor": Color("#e8c84a")}
-const STATUS_NAMES := {"bleed": "출혈", "rupture": "파열", "burn": "화상", "sinking": "침잠", "tremor": "진동"}
+const STATUS_COLORS := {"bleed": Color("#e0404a"), "rupture": Color("#4ad8c0"), "burn": Color("#ff8a3a"), "sinking": Color("#5a7ae8"), "tremor": Color("#e8c84a"), "paralysis": Color("#e8e04a")}
+const STATUS_NAMES := {"bleed": "출혈", "rupture": "파열", "burn": "화상", "sinking": "침잠", "tremor": "진동", "paralysis": "마비"}
+## 마비 (구름 파열 흑운회 와카슈 홍루, 사용자 지정): 수치당 이동·공격 속도·피해량 -5%, 최대 10, 공격·이동마다 -1
+const PARALYSIS_STEP := 0.05
+const PARALYSIS_MAX := 10
+const PARALYSIS_MOVE := 16.0  ## 이동 한 번 = 타일 한 칸(16픽셀)을 자기 걸음으로 움직임 (게임 오리지널 해석)
+var _para_dist := 0.0
 const BURN_TICK := 1.0  ## 적 화상: 1초마다 위력만큼 피해, 횟수 -1 (게임 오리지널)
 var _burn_t := BURN_TICK
 ## 못 (사용자 지정: 특수 출혈. 턴 시작 시 출혈 1을 주고 출혈 횟수가 수치만큼 증가, 턴 종료 시 수치가 절반(소수점 버림)).
@@ -364,6 +369,8 @@ func _physics_process(delta: float) -> void:
 			if _t <= 0.0:
 				_finish_transform()
 	move_and_slide()
+	if status.has("paralysis") and (state == State.IDLE or state == State.CHASE):  # 마비: 자기 걸음으로 한 칸 움직일 때마다 -1
+		paralysis_walk((velocity - _knock).length() * delta)
 	_keep_on_floor()
 	_update_visual(to, delta)
 
@@ -483,6 +490,8 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 
 func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: float) -> void:
 	_attack_anim_t = 0.25
+	if status.has("paralysis"):  # 마비: 공격할 때마다 -1 (이번 공격까지는 마비가 적용된 뒤 줄어든다)
+		call_deferred("reduce_paralysis", 1)
 	if status.has("bleed"):  # 출혈: 공격할 때마다 위력만큼 피해
 		_trigger_status("bleed")
 		if not is_alive():
@@ -655,6 +664,7 @@ func damage_mult() -> float:
 		m *= 1.0 - sun_weaken
 	if chain_t > 0.0:
 		m *= 1.0 - chain_down
+	m *= 1.0 - paralysis_cut()
 	return maxf(0.1, m)
 
 
@@ -949,6 +959,8 @@ func apply_status(kind: String, potency: int, count: int = 0) -> void:
 		potency += 1
 	var st: Dictionary = status.get(kind, {"potency": 0, "count": 0})
 	var cap := 99 + (BURNING_FATE_CAP if kind == "burn" and _player_holds("burning_fate") else 0)  # 불타는 운명: 화상 최댓값 +30
+	if kind == "paralysis":
+		cap = PARALYSIS_MAX
 	st["potency"] = mini(cap, int(st["potency"]) + potency)
 	st["count"] = mini(99, int(st["count"]) + count) if count > 0 else maxi(1, int(st["count"]))
 	status[kind] = st
@@ -1177,8 +1189,34 @@ func attack_cycle() -> float:
 	return (float(def.get("windup", 1.0)) + float(def.get("recover", 1.0))) / maxf(0.05, action_rate())
 
 
+## 마비 수치당 감소율 (최대 10 → 50%)
+func paralysis_cut() -> float:
+	return PARALYSIS_STEP * mini(PARALYSIS_MAX, status_potency("paralysis"))
+
+
+## 마비 -n (공격·이동). 0 이 되면 풀린다.
+func reduce_paralysis(n: int = 1) -> void:
+	if not status.has("paralysis"):
+		return
+	var p := int(status["paralysis"]["potency"]) - n
+	if p <= 0:
+		status.erase("paralysis")
+		_para_dist = 0.0
+	else:
+		status["paralysis"]["potency"] = p
+	queue_redraw()
+
+
+## 마비: 자기 걸음으로 움직인 거리를 쌓아 16픽셀마다 -1
+func paralysis_walk(moved: float) -> void:
+	_para_dist += moved
+	while _para_dist >= PARALYSIS_MOVE and status.has("paralysis"):
+		_para_dist -= PARALYSIS_MOVE
+		reduce_paralysis(1)
+
+
 func action_rate() -> float:
-	var r := 1.0
+	var r := 1.0 - paralysis_cut()
 	if sack_t > 0.0:
 		r *= 1.0 - sack_slow
 	if harpoon_t > 0.0:
@@ -1348,7 +1386,7 @@ func _draw() -> void:
 		return
 	var x := -float(status.size() + (1 if nail > 0 else 0) + (1 if match_c > 0 else 0) + (1 if maggot > 0 else 0) + (1 if rift > 0 else 0)) * 7.0 + 1.0
 	var font := ThemeDB.fallback_font
-	for k: String in ["bleed", "rupture", "burn", "sinking", "tremor"]:
+	for k: String in ["bleed", "rupture", "burn", "sinking", "tremor", "paralysis"]:
 		if not status.has(k):
 			continue
 		var pos := Vector2(x, -radius * 2.0 - 26.0)
