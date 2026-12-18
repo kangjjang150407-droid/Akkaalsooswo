@@ -479,6 +479,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		"fluid_sac": player.try_ego_id("fluid_sac")
 		"pink_desire": player.try_ego_id("pink_desire")
 		"ripper": player.try_ego_id("dimension_ripper")
+		"thorn":
+			ThornVfx.spawn(player.get_parent(), player.global_position + Vector2(60, -10), player.global_position + Vector2(0, -10))
 		"soda":
 			player.soda_test_roll = 0.0
 			player.add_poise(10, 3)
@@ -609,6 +611,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.12, 0.32, 0.45, 0.62, 0.8, 1.1, 1.35, 1.55]
 	if name == "ripper":
 		marks = [0.1, 0.25, 0.48, 0.7, 1.05, 1.22, 1.4, 1.65]
+	if name == "thorn":
+		marks = [0.03, 0.07, 0.1, 0.14, 0.2, 0.28, 0.35, 0.42]
 	if name == "soda":
 		marks = [0.1, 0.3, 0.6, 0.82, 0.92, 1.04, 1.2, 1.45]
 	if name == "fluid_sac":

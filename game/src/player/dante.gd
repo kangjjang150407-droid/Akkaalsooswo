@@ -1975,10 +1975,35 @@ func _trigger_sinking() -> void:
 	if int(st["count"]) <= 0:
 		status.erase("sinking")
 	if sp > -SP_MAX:
-		set_sp(sp - pot)
-		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -30), "정신력 -%d" % pot, STATUS_COLORS["sinking"])
+		var spd := pot * petal_mult()  # 꽃잎 (동백 2페이즈): 침잠으로 받는 정신력 피해 ×2
+		set_sp(sp - spd)
+		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -30), "정신력 -%d" % spd, STATUS_COLORS["sinking"])
 		return
 	_sinking_damage(pot)
+
+
+## 꽃잎 (동백 2페이즈 패시브, 사용자 지정): 살아 있는 개화 E.G.O::동백이 있으면 침잠 정신력 피해 배율
+func petal_mult() -> int:
+	if not is_inside_tree():
+		return 1
+	for e: Node in get_tree().get_nodes_in_group("enemies"):
+		if e is Enemy and (e as Enemy).is_alive() and (e as Enemy).def.has("petal"):
+			return int((e as Enemy).def["petal"])
+	return 1
+
+
+## 가시 (동백 1페이즈 패시브, 사용자 지정): 때린 피해의 일부가 돌아온다. 공격마다 돌아오도록 무적 시간과 상관없이 체력에서 바로 깎임 (게임 오리지널)
+func thorn_damage(n: int, from: Vector2) -> void:
+	if not alive or n <= 0:
+		return
+	hp = maxi(0, hp - n)
+	unhurt = false
+	_hurt_flash = 0.1
+	hp_changed.emit(hp, max_hp)
+	DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-6, 6), -26), "가시 %d" % n, Color("#e8506a"))
+	ThornVfx.spawn(get_parent(), from + Vector2(0, -10), global_position + Vector2(0, -10))
+	if hp == 0:
+		_die()
 
 
 func _sinking_damage(pot: int) -> void:

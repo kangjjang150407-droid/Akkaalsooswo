@@ -2841,13 +2841,40 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	var fr := Enemy.create("ego_fox_rain", 9)
 	en.get_parent().add_child(fr)
 	fr.set_physics_process(false)
+	var th_max0 := player.max_hp
+	player.max_hp = 99999  # 가시(피해 50% 반사)로 단테가 죽지 않게
+	player.hp = 99999
 	var sh0 := fr.shield
+	var th_hp0 := player.hp
 	fr.take_hit(100, Vector2.RIGHT)
+	var th_back := th_hp0 - player.hp
 	var shield_ok := sh0 == 1600 and fr.shield == 1500 and fr.hp == fr.max_hp
+	_ok(int(EnemyDB.get_def("ego_fox_rain")["hp"]) == 500 and int(EnemyDB.get_def("bloom_camellia")["hp"]) == 1465, "동백 체력: 1페이즈 500, 2페이즈 1465")
+	_ok(th_back == 50 and fr.last_thorns == 50, "가시 (동백 1페이즈): 보호막에 막힌 피해 100 의 50%% (%d) 를 단테에게 돌려줌" % th_back)
 	fr.take_hit(5000, Vector2.RIGHT)
+	player.max_hp = th_max0
+	player.hp = player.max_hp
 	var held := fr.hp == 1 and fr.state == Enemy.State.TRANSFORM and fr.shield == 0
 	fr._finish_transform()
 	_ok(shield_ok and held and fr.key == "bloom_camellia" and fr.hp == fr.max_hp and fr.is_alive(), "여우비: 보호막 1600 먼저 깎임, 체력 1 미만 피해는 1 에서 멈추고 개화 E.G.O::동백으로 페이즈 변경")
+	# 꽃잎 (동백 2페이즈): 단테의 침잠 정신력 피해 ×2, 동백 자신은 침잠으로 체력 피해. 2페이즈는 가시 없음
+	player.clear_status()
+	player.set_sp(0)
+	player.apply_status("sinking", 3, 1)
+	player._trigger_sinking()
+	var pe_sp := player.sp
+	var pe_hp0 := player.hp
+	fr.take_hit(10, Vector2.RIGHT)
+	var pe_thorn := pe_hp0 - player.hp
+	fr.status.clear()
+	fr.apply_status("sinking", 5, 1)
+	var pe_fhp := fr.hp
+	var pe_fsp := fr.sp
+	fr._trigger_sinking()
+	_ok(pe_sp == -6 and player.petal_mult() == 2, "꽃잎: 동백 2페이즈가 있으면 단테가 침잠으로 받는 정신력 피해 ×2 (침잠 3 → 정신력 %d)" % pe_sp)
+	_ok(fr.hp == pe_fhp - 5 and fr.sp == pe_fsp and pe_thorn == 0, "꽃잎: 동백은 침잠으로 정신력 대신 체력 -5, 2페이즈는 가시 없음")
+	player.set_sp(0)
+	player.clear_status()
 	# 여우비 적중 → 침잠
 	var fr2 := Enemy.create("ego_fox_rain", 10)
 	en.get_parent().add_child(fr2)
@@ -2883,6 +2910,13 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	player.revive()
 	_ok(player.alive and player.bloom == 0 and not player.bloom_dead and player._sprite.visible, "개화 사망 후 되살아나면 개화 0, 모습 다시 보임")
 	fr.queue_free()
+	await physics_frame
+	player.clear_status()
+	player.set_sp(0)
+	player.apply_status("sinking", 3, 1)
+	player._trigger_sinking()
+	_ok(player.sp == -3 and player.petal_mult() == 1, "꽃잎: 동백이 없으면 침잠 정신력 피해 그대로 (%d)" % player.sp)
+	player.set_sp(0)
 	player.clear_status()
 	player.hp = player.max_hp
 	# 신사 요정: 타격 → 진동 4, 깔아뭉개기 적중 → 진동 폭발
@@ -3837,7 +3871,12 @@ func _chapter4_tests(main: Node, player: Dante, hud: Hud) -> void:
 		var boss4: Enemy = _first(pair[1])
 		var th0: String = main.map.theme
 		boss4.shield = 0
+		var mh4 := player.max_hp
+		player.max_hp = 999999  # 동백 1페이즈 가시(받은 피해 50% 반사)로 단테가 죽지 않게
+		player.hp = player.max_hp
 		boss4.take_hit(99999, Vector2.RIGHT)
+		player.max_hp = mh4
+		player.hp = mh4
 		boss4._finish_transform()
 		await _frames(3)
 		var on_floor: bool = main.map.is_floor(main.map.cell_at(player.global_position)) and main.map.is_floor(main.map.cell_at(boss4.global_position))

@@ -386,18 +386,21 @@ const DEFS := {
 	},
 	# 사용자 지정 (아직 넣지 마): 동백 — 2페이즈.
 	# 1페이즈 로보토미 E.G.O::여우비: 보호막 1600 으로 시작, 적중 시 침잠. 체력이 1 미만으로 내려갈 피해를 받으면 1 에서 멈추고 페이즈 변경.
-	# 2페이즈 개화 E.G.O::동백: 적중 시 개화 1 + 침잠. (체력·피해·침잠 수치 3/2·보스 처리는 게임 오리지널)
+	# 2페이즈 개화 E.G.O::동백: 적중 시 개화 1 + 침잠. (피해·침잠 수치 3/2·보스 처리는 게임 오리지널)
+	# 체력 1페이즈 500·2페이즈 1465 (사용자 지정).
+	# 1페이즈 패시브 '가시' (사용자 지정): 피격 시 받은 피해량의 50% 를 공격자에게 돌려줌 (직접 공격만, 보호막에 막힌 피해 포함 — 사용자 확인).
+	# 2페이즈 패시브 '꽃잎' (사용자 지정): 적(단테)이 침잠으로 받는 정신력 피해 ×2, 동백 자신은 침잠으로 정신력 대신 체력 피해.
 	"ego_fox_rain": {
-		"name": "로보토미 E.G.O::여우비", "art": "ego_fox_rain", "hp": 450, "speed": 50.0, "damage": 15,
+		"name": "로보토미 E.G.O::여우비", "art": "ego_fox_rain", "hp": 500, "speed": 50.0, "damage": 15,
 		"attack": "melee", "range": 26.0, "hit_range": 32.0, "windup": 0.55, "recover": 0.7,
 		"radius": 8.0, "boss": true, "knock_resist": 0.7, "shield": 1600,
-		"inflict": ["sinking", 3, 2], "transform_into": "bloom_camellia",
+		"inflict": ["sinking", 3, 2], "transform_into": "bloom_camellia", "thorns": 0.5,
 	},
 	"bloom_camellia": {
-		"name": "개화 E.G.O::동백", "art": "bloom_camellia", "hp": 900, "speed": 52.0, "damage": 18,
+		"name": "개화 E.G.O::동백", "art": "bloom_camellia", "hp": 1465, "speed": 52.0, "damage": 18,
 		"attack": "melee", "range": 28.0, "hit_range": 34.0, "windup": 0.6, "recover": 0.7,
 		"radius": 9.0, "boss": true, "knock_resist": 0.75,
-		"inflict": ["sinking", 3, 2], "bloom_on_hit": 1,
+		"inflict": ["sinking", 3, 2], "bloom_on_hit": 1, "petal": 2,
 	},
 	# 사용자 지정 (아직 넣지 마): 신사 요정 — 타격하듯 치며 진동 부여 / 깔아뭉개듯 내려눌러 적중 시 진동 폭발 (번갈아 사용).
 	# 진동 수치 4·2, 체력·피해 등은 게임 오리지널

@@ -123,6 +123,7 @@ func add_pink_vuln(v: float, t: float) -> void:
 var match_vuln_t := 0.0
 var seven_vuln := 0.0     ## 뮬리네(세븐 협회 이상): 잠깐 받는 피해 증가 (겹치지 않음)
 var seven_vuln_t := 0.0
+var last_thorns := 0  ## 테스트용: 가시로 돌려준 피해
 var pink_vuln := 0.0  ## 분홍욕망 (홍루 E.G.O): 받는 피해 증가
 var pink_vuln_t := 0.0
 var _strong_hit := false  ## 리카르도: 지금 주는 피해가 강력한 공격인가
@@ -896,6 +897,12 @@ func take_hit(amount: int, dir: Vector2) -> void:
 	var dmg := maxi(1, int(round(amount * damage_taken_mult())))
 	var shielded := shield > 0
 	hp = maxi(0, hp - _absorb(dmg))
+	if def.has("thorns"):  # 가시 (동백 1페이즈): 받은 피해(보호막에 막힌 것 포함)의 50% 를 때린 단테에게 돌려줌
+		var th := _target()
+		var back := int(round(dmg * float(def["thorns"])))
+		last_thorns = back
+		if th and th.has_method("thorn_damage") and back > 0:
+			th.call("thorn_damage", back, global_position)
 	_knock = dir * 150.0 * (1.0 - float(def.get("knock_resist", 0.0)))
 	_flash = 0.08
 	_hurt_t = 0.15 * (1.0 - float(def.get("knock_resist", 0.0)) * 0.7)
@@ -1381,6 +1388,9 @@ func _trigger_sinking() -> void:
 	if int(st["count"]) <= 0:
 		status.erase("sinking")
 	queue_redraw()
+	if def.has("petal"):  # 꽃잎 (동백 2페이즈): 침잠으로 정신력이 아니라 체력 피해를 받음
+		_trigger_status_dmg(pot, STATUS_COLORS["sinking"])
+		return
 	if has_sp() and sp > -SP_MAX:  # 정신력이 없는 환상체는 바로 피해를 받는다
 		sp = maxi(-SP_MAX, sp - pot)
 		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-5, 5), -24), "정신력 -%d" % pot, STATUS_COLORS["sinking"])
