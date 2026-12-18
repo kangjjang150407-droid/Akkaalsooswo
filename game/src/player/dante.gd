@@ -59,6 +59,7 @@ var _guard_drawn := false
 var last_lifesteal := 0
 ## 마지막으로 쓴 공격 기술 (나아가려 하는 이단 심문관이 모방한다): kind basic/card/ego, id, sinner, name, range, mult, t(ms)
 var last_skill := {}
+var _basic_hitting := false  ## 기본 공격 중 (카드·E.G.O 가 아님)
 ## 시계 되감기 (게임 오리지널 규칙): 5초 전의 체력·정신력·상태로 되돌리고 E.G.O 대기 시간을 초기화.
 ## 스테이지마다 1번, 거울 던전은 던전 한 번에 2번.
 const REWIND_SECONDS := 5.0
@@ -527,7 +528,9 @@ func try_attack() -> int:
 		if dist > 6.0 and rad_to_deg(absf(facing.angle_to(to))) > ATTACK_ARC_DEG:
 			continue
 		var dmg := maxi(1, int(round((_rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)) * attack_mult() * poise_roll((e as Node2D).global_position))))
+		_basic_hitting = true
 		e.take_hit(dmg, to.normalized() if dist > 0.01 else facing)
+		_basic_hitting = false
 		hits += 1
 	if hits > 0:
 		cards.add_light(Cards.LIGHT_ON_HIT)
@@ -611,6 +614,13 @@ func reset_cards(seed_value: int = -1) -> void:
 
 
 ## 손패 i 번째 카드를 쓴다. 맞힌 적 수 (방어 카드는 0), 못 쓰면 -1.
+## 지금 적을 때리는 공격의 수감자 (카드·E.G.O). 기본 공격이면 "".
+func hit_sinner() -> String:
+	if _basic_hitting:
+		return ""
+	return str(last_skill.get("sinner", ""))
+
+
 func try_card(i: int) -> int:
 	if not alive or is_frozen() or _dodge_t > 0.0 or not cards.can_play(i):
 		return -1

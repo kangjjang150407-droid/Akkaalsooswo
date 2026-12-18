@@ -128,6 +128,8 @@ var last_self_destruct := 0  ## 테스트용: 자기 파괴로 잃은 체력
 var last_self_salvation := 0  ## 테스트용: 자기 구제로 회복한 체력
 var pink_vuln := 0.0  ## 분홍욕망 (홍루 E.G.O): 받는 피해 증가
 var pink_vuln_t := 0.0
+var smirk_t := 0.0  ## 비릿한 웃음 (동랑 2페이즈): 남은 시간 동안 받는 피해 감소
+var last_smirk := 0  ## 테스트용: 비릿한 웃음 발동 횟수
 var _strong_hit := false  ## 리카르도: 지금 주는 피해가 강력한 공격인가
 var last_ricardo := {}  ## 테스트용: 리카르도 마지막 공격 {"extra": 추가 피해, "strong": 강력한 공격이었나}
 var _pose_anim := ""  ## 잠깐 덮어쓰는 모션 (리카르도 강력한 공격: charge → slam)
@@ -292,6 +294,8 @@ func _physics_process(delta: float) -> void:
 	match_vuln_t = maxf(0.0, match_vuln_t - delta)
 	seven_vuln_t = maxf(0.0, seven_vuln_t - delta)
 	pink_vuln_t = maxf(0.0, pink_vuln_t - delta)
+	smirk_t = maxf(0.0, smirk_t - delta)
+	_check_smirk()
 	_hurt_inflict_cd = maxf(0.0, _hurt_inflict_cd - delta)
 	_mimic_cd = maxf(0.0, _mimic_cd - delta)
 	if sack_t > 0.0:
@@ -843,6 +847,26 @@ func heal_self(amount: int) -> void:
 
 
 ## 자기 구제 (동랑, 사용자 지정): 체력이 50% 미만인 동안
+## 맞을 때 잃는 정신력. 구인회 (동랑 2페이즈): 이상의 E.G.O·카드에 맞으면 -2 대신 -5.
+func _hit_sp_loss() -> int:
+	if def.has("guinhoe"):
+		var pl := _target()
+		if pl and pl.has_method("hit_sinner") and str(pl.call("hit_sinner")) == str(def["guinhoe"][0]):
+			return int(def["guinhoe"][1])
+	return SP_HIT_LOSS
+
+
+## 비릿한 웃음 (동랑 2페이즈): 정신력이 최솟값이 되면 0으로 돌아오고 3초간 받는 피해 -20%.
+func _check_smirk() -> void:
+	if not def.has("smirk") or sp > -SP_MAX or not is_alive():
+		return
+	sp = 0
+	smirk_t = float(def["smirk"][0])
+	last_smirk += 1
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "비릿한 웃음", Color("#c8a0a0"))
+	SmirkVfx.spawn(self, Vector2(0, -14), smirk_t)
+
+
 func _salvation_on() -> bool:
 	return def.has("self_salvation") and float(hp) < float(max_hp) * float(def["self_salvation"][0])
 
@@ -860,6 +884,8 @@ func damage_taken_mult() -> float:
 		m *= 1.0 + seven_vuln
 	if pink_vuln_t > 0.0:  # 분홍욕망: 10초간 받는 피해 +50%
 		m *= 1.0 + pink_vuln
+	if smirk_t > 0.0:  # 비릿한 웃음: 3초간 받는 피해 -20%
+		m *= 1.0 - float(def["smirk"][1])
 	return m
 
 
@@ -935,7 +961,8 @@ func take_hit(amount: int, dir: Vector2) -> void:
 		create_tween().tween_property(_sprite, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	GameAudio.play("hit")
 	if has_sp():
-		sp = maxi(-SP_MAX, sp - SP_HIT_LOSS)
+		sp = maxi(-SP_MAX, sp - _hit_sp_loss())
+		_check_smirk()
 	if state == State.IDLE and def["attack"] != "none":
 		state = State.CHASE
 	if def.has("hurt_inflict") and hp > 0 and _hurt_inflict_cd <= 0.0:  # 온전한 인간을 꿈꾸는 크로머: 맞으면 때린 쪽에 출혈

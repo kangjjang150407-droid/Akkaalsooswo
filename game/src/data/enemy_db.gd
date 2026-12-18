@@ -432,7 +432,8 @@ const DEFS := {
 		"self_destruct": 0.02, "self_salvation": [0.5, 0.1],
 	},
 	"withering_dongrang": {
-		"name": "개화 E.G.O::마름", "art": "withering_dongrang", "hp": 850, "speed": 46.0, "damage": 20,
+		# 체력·구인회·비릿한 웃음은 사용자 제공 (구인회: 이상의 E.G.O·카드에 맞으면 정신력 -2 대신 -5, 비릿한 웃음: 정신력이 최솟값이 되면 0으로, 3초간 받는 피해 -20%)
+		"name": "개화 E.G.O::마름", "art": "withering_dongrang", "hp": 2094, "guinhoe": ["yi_sang", 5], "smirk": [3.0, 0.2], "speed": 46.0, "damage": 20,
 		"attack": "smash", "range": 32.0, "hit_range": 26.0, "windup": 0.7, "recover": 0.8,
 		"radius": 9.0, "boss": true, "knock_resist": 0.75,
 		"inflict": ["bleed", 3, 2], "mark_on_hit": ["seed", 1],
