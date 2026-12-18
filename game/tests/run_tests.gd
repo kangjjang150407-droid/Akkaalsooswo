@@ -22,6 +22,22 @@ func _ok(cond: bool, name: String) -> void:
 		printerr("  FAIL  ", name)
 
 
+## 카드 판정을 한 적에게만: 나머지 적은 잠시 "enemies" 그룹에서 뺀다 (돌아다니던 적이 범위에 들어와 결과가 흔들리는 것 방지).
+func _solo(keep: Node) -> Array:
+	var out: Array = []
+	for n: Node in get_nodes_in_group("enemies"):
+		if n != keep:
+			n.remove_from_group("enemies")
+			out.append(n)
+	return out
+
+
+func _unsolo(list: Array) -> void:
+	for n: Node in list:
+		if is_instance_valid(n):
+			n.add_to_group("enemies")
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await physics_frame
@@ -1949,6 +1965,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.set_sp(0)
 	player.cards.light = 5.0
 	player.cards.hand[0] = "id_hl_liu"
+	var bf_solo := _solo(rt)  # 근처를 돌아다니던 다른 적이 같이 맞으면 홍염권 흐트러짐 값이 그 적 것으로 덮인다
 	var bf_hits := player.try_card(0)
 	var bf_burn := [rt.status_potency("burn"), rt.status_count("burn")]
 	var bf_first := player.last_blaze_stagger
@@ -1958,6 +1975,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.try_card(0)
 	var bf_second := player.last_blaze_stagger
 	var bf_stg := rt.last_added_stagger
+	_unsolo(bf_solo)
 	rt.def = bf_def_save
 	rt.stagger = 0.0
 	rt.status.clear()
@@ -3695,7 +3713,9 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	en.global_position = player.global_position + player.facing * 24.0
 	h.hand[0] = "id_hc_klein"
 	h.light = 5.0
+	var hc_solo := _solo(en)  # 다른 적이 같이 맞으면 적중 수가 2가 된다
 	var hcn := player.try_card(0)
+	_unsolo(hc_solo)
 	_ok(hcn == 1 and en.status_potency("bleed") == 2 and en.nail == 1 and int(Cards.get_def("id_hc_klein")["cost"]) == 1, "미약한 단죄: 출혈 2·못 1")
 	# 철의 단죄: 덱의 N사 광신도(못을 부여하는 카드) 1장당 +5%, 출혈 3·못 2
 	var rd := Cards.get_def("id_ro_mittel")
@@ -3709,7 +3729,9 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	en.global_position = player.global_position + player.facing * 30.0
 	h.hand[0] = "id_ro_mittel"
 	h.light = 5.0
+	var ron_solo := _solo(en)
 	var ron := player.try_card(0)
+	_unsolo(ron_solo)
 	_ok(is_equal_approx(rm, 1.2) and zc == 6 and ron == 1 and en.status_potency("bleed") == 3 and en.nail == 2, "철의 단죄: 광신도 4장 → +20%% (%.2f), 못을 부여하는 카드 6종 모두 광신도, 출혈 3·못 2" % rm)
 	var n_art := ["id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"].all(func(k: String) -> bool: return IdentityArt.pose_texture(k, "strike") != null and IdentityArt.skill_frames(k).get_frame_count("strike") == 8)
 	_ok(n_art and IdentityArt.canvas_size("id_me_gross") == Vector2i(88, 48), "N사 인격 4종: 그림·스킬 동작 8프레임 (뫼르소 거대한 못은 넓은 캔버스)")
