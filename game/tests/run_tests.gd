@@ -1948,6 +1948,36 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	rt.global_position = player.global_position + Vector2(600, 600)
 	_ok(bf_hits >= 1 and int(bf_burn[0]) == 4 and int(bf_burn[1]) == 4 and bf_sp == 6, "홍염권: 적중 시 화상 위력 %d·횟수 %d, 정신력 +6 (%d)" % [int(bf_burn[0]), int(bf_burn[1]), bf_sp])
 	_ok(is_zero_approx(bf_first) and bf_second > 0.0 and is_equal_approx(bf_stg, bf_second), "홍염권: 화상 횟수 6 미만이면 흐트러짐 없음, 두 번째(횟수 8)는 준 피해의 30%만큼 흐트러짐 (+%.1f)" % bf_second)
+	# W사 2등급 정리 요원 홍루 '충전 역장 전개' (처음부터 거울 상점, 2성)
+	_ok(MirrorShop.catalog([]).has("id_hl_w") and MirrorShop.price_of("id_hl_w") == 650 and IdentityArt.pose_texture("id_hl_w", "strike") != null, "충전 역장 전개: 처음부터 거울 상점 2성 650")
+	rt.status.clear()
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + player.facing * 30.0
+	player.field_c = 0
+	player.charge_c = 13
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_hl_w"
+	var hw_hits := player.try_card(0)
+	var hw_field := player.field_c
+	var hw_got := player.last_field_deploy
+	var hw_charge := player.charge_c
+	var hw_rup := rt.status_potency("rupture")
+	player.field_c = 0
+	player.field_shield = 0
+	player.charge_c = 9
+	player.cards.light = 5.0
+	player.cards.hand[0] = "id_hl_w"
+	player.try_card(0)
+	var hw_low := [player.charge_c, player.field_c]
+	player.charge_c = 0
+	player.field_c = 0
+	player.field_shield = 0
+	rt.status.clear()
+	rt.hp = 9999
+	rt.global_position = player.global_position + Vector2(600, 600)
+	_ok(hw_hits >= 1 and hw_got == 6 and hw_field == 6 and hw_charge == 0 and hw_rup == 5, "충전 역장 전개: 충전 13 → 전부 소모(남은 %d)·충전 역장 +%d (%d), 적중 시 파열 %d" % [hw_charge, hw_got, hw_field, hw_rup])
+	_ok(int(hw_low[0]) == 9 and int(hw_low[1]) == 0, "충전 역장 전개: 충전 횟수 10 미만(9)이면 소모·역장 없음 (충전 %d·역장 %d)" % [int(hw_low[0]), int(hw_low[1])])
 	# W사 2등급 정리 요원 파우스트 '과충전' (처음부터 거울 상점, 2성)
 	_ok(MirrorShop.catalog([]).has("id_fa_w") and MirrorShop.price_of("id_fa_w") == 650 and IdentityArt.pose_texture("id_fa_w", "strike") != null, "과충전: 처음부터 거울 상점 2성 650")
 	var oc_d := Cards.get_def("id_fa_w")
@@ -3208,7 +3238,7 @@ func _identity_tests(main: Node, player: Dante, hud: Hud) -> void:
 	print("== 인격 카드 · 적 출혈/파열/정신력 · 단테 흐트러짐")
 	paused = false
 	hud.close_dialog()
-	_ok(Cards.IDENTITY_ORDER.size() == 33 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 33종 정의 + 옷차림")
+	_ok(Cards.IDENTITY_ORDER.size() == 34 and Cards.IDENTITY_ORDER.all(func(id: String) -> bool: return not Cards.get_def(id).is_empty() and IdentityArt.pose_texture(id, "idle") != null), "인격 카드 34종 정의 + 옷차림")
 	_ok(Cards.identities_for_chapter("1").size() == 3 and Cards.identities_for_chapter("2").size() == 2 and Cards.identities_for_chapter("3") == ["id_si_grip", "id_fa_grip", "id_dq_mittel", "id_me_gross", "id_hc_klein", "id_ro_mittel"], "획득: 스테이지 1 클리어 3종, 스테이지 2 클리어 2종, 스테이지 3 클리어 쥐어들 자 싱클레어·쥐는 자 파우스트·N사 중간망치 돈키호테·큰 망치 뫼르소·작은 망치 히스클리프·중간 망치 로쟈")
 	_ok(Cards.sinner_of("id_gr_gcorp") == "G사 일등대리 그레고르" and Cards.name_of("id_hl_kkk") == "난도질", "인격 이름·카드 이름")
 	# 획득

@@ -170,6 +170,7 @@ var overheat_t := 0.0  ## 과충전(W사 파우스트) 사용 후 행동 불가 
 var last_overcharge_used := [0, 0]  ## 테스트용: 과충전이 소모한 [충전 위력, 충전 횟수]
 var _oc_count := 0  ## 이번 과충전 카드가 소모한 충전 횟수 (피해 +2%씩)
 var _oc_pot := 0
+var last_field_deploy := 0  ## 테스트용: 충전 역장 전개로 얻은 충전 역장
 var last_blaze_stagger := 0.0  ## 테스트용: 홍염권 흐트러짐 피해
 var last_tea_poise := 0  ## 테스트용: 차가 식기 전에...로 얻은 호흡 위력 (카드마다 0부터)  ## 이번 과충전 카드가 소모한 충전 위력 (흐트러짐 피해 x2)
 var charge_bonus := 0.0  ## 차원의 틈: 이번 사용에서 충전 소모로 얻은 피해 증가 (15 → +50%, 10 → +25%)
@@ -654,6 +655,14 @@ func try_card(i: int) -> int:
 	_oc_pot = 0
 	last_tea_poise = 0
 	last_blaze_stagger = 0.0
+	last_field_deploy = 0
+	if d.has("field_deploy") and charge_c >= int(d["field_deploy"]):  # 충전 역장 전개 (W사 홍루): 충전 횟수 10 이상이면 전부 소모해 (소모/2) 충전 역장
+		var spent := charge_c
+		charge_c = 0
+		last_field_deploy = int(floorf(float(spent) / 2.0))
+		DamageNumber.spawn(fx, global_position + Vector2(-14, -50), "충전 횟수 -%d" % spent, Color("#7ad8ff"))
+		if last_field_deploy > 0:
+			add_field(last_field_deploy)
 	if d.has("k_amp_gain"):  # 대상 적출 (K사 3등급 적출직 홍루): 사용 시 K사 앰플 +2
 		add_k_amp(int(d["k_amp_gain"]))
 		if not alive:
@@ -1017,6 +1026,8 @@ func _identity_flourish(id: String, origin: Vector2, fx: Node) -> void:
 			FaustProfilingVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_hl_kurokumo":  # 구름 파열: 먹빛 잔상 돌진 → 주황 가로 베기·먹물 초승달·돌 조각 → 먹물 소용돌이 두 번 → 구름 무늬 흰 사선 베기·흙먼지 → 발차기 (HongLuCloudburstVfx)
 			HongLuCloudburstVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
+		"id_hl_w":  # 충전 역장 전개: 푸른 잔상 돌진 → 흰·파랑 번개와 주황 빛줄기 꿰뚫기·돌 조각 → 보라 원반 가로 베기·보라 번개 → 흰 사선 빛 베기·보라 초승달 → 주황 가로 빛줄기·땅을 따라 퍼지는 흰·자홍 폭발·파란 번개 (HongLuWBarrierVfx)
+			HongLuWBarrierVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_hl_liu":  # 홍염권: 돌진 흙먼지 → 주먹에서 주황·노랑 별꽃 폭발 → 앞으로 뻗는 불덩이 → 올려치기 세로 불꽃 혀·큰 햇살 폭발 → 주먹에 남은 불꽃 → 뛰어올라 내려찍기·흙먼지 (HongLuBlazeFistVfx)
 			HongLuBlazeFistVfx.spawn(fx, origin + Vector2(0, -2), facing, float(Cards.get_def(id)["dash"]))
 		"id_hl_kcorp":  # 대상 적출: 언월도 끌며 돌진·흙먼지 → 머리 위 가로 회전 고리·회색 바람 → 큰 초록 초승달·주황 불티·초록 안개 → 초록 속도선·노랑 빛줄기 찌르기 → 두 번째 초승달·초록 방울 (HongLuExciseVfx)
