@@ -417,6 +417,15 @@ const DEFS := {
 		"radius": 13.0, "faction": "abnormality", "knock_resist": 0.9, "no_drop": true,
 		"fish": {"down": 0.6, "down_t": 4.0, "chance": 0.5, "bleed": 25, "cannon_at": 40, "cannon_per": 0.1, "cannon_bleed": 50, "cannon_range": 120.0, "cannon_windup": 0.5},
 	},
+	# 떠돌이 여우 (사용자 지정: 체력 889, 거울 던전 '이상한 기척' 방에서만 등장).
+	# 패시브 '가시': 피격 시 받은 피해량의 60% 를 공격자에게 돌려줌. 공격: 적중 시 파열 3·침잠 3 (사용자 확인: 횟수 2).
+	# (돌진 공격 방식, 속도·피해·사거리·반경·예고 시간, 돌진·회전 연출은 게임 오리지널)
+	"stray_fox": {
+		"name": "떠돌이 여우", "art": "stray_fox", "hp": 889, "speed": 46.0, "damage": 16,
+		"attack": "lunge", "range": 90.0, "hit_range": 26.0, "windup": 0.75, "recover": 0.9,
+		"radius": 11.0, "faction": "abnormality", "knock_resist": 0.8, "no_drop": true,
+		"thorns": 0.6, "inflict": ["rupture", 3, 2], "inflict_extra": [["sinking", 3, 2]],
+	},
 	# 사용자 지정 (아직 넣지 마): 동백 — 2페이즈.
 	# 1페이즈 로보토미 E.G.O::여우비: 보호막 1600 으로 시작, 적중 시 침잠. 체력이 1 미만으로 내려갈 피해를 받으면 1 에서 멈추고 페이즈 변경.
 	# 2페이즈 개화 E.G.O::동백: 적중 시 개화 1 + 침잠. (피해·침잠 수치 3/2·보스 처리는 게임 오리지널)

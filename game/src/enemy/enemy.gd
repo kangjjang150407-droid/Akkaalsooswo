@@ -596,6 +596,9 @@ func _release_attack(target: Node2D, target_alive: bool, to: Vector2, dist: floa
 			_t = LUNGE_TIME
 			_lunge_hit = false
 			_attack_anim_t = LUNGE_TIME
+			if key == "stray_fox":  # 떠돌이 여우: 청록빛이 하얗게 번지는 돌진 자국이 몸을 따라감 (FoxVfx)
+				var fxd := FoxVfx.spawn(self, "dash", global_position, _lunge_dir)
+				fxd.position = Vector2(0, -8)
 			if key == "dongrang_twist":  # 동랑 (뒤틀림): 돌진 속도선·흙먼지가 몸을 따라감
 				var dv := DongrangVfx.spawn(self, "dash", global_position, _lunge_dir, 30.0)
 				dv.position = Vector2(0, -4)
@@ -1160,7 +1163,7 @@ func _take_hit_inner(amount: int, dir: Vector2) -> void:
 		SpiralVfx.spawn(get_parent(), "awaken", global_position + Vector2(0, -24))
 	if Crafting.has_equipped(pinv, "x_club"):  # X사 합금 몽둥이: 피해량의 99% 만큼 흐트러짐 피해
 		add_stagger(dmg * float(ItemDB.get_item("x_club")["stagger_ratio"]))
-	if def.has("thorns"):  # 가시 (동백 1페이즈): 받은 피해(보호막에 막힌 것 포함)의 50% 를 때린 단테에게 돌려줌
+	if def.has("thorns"):  # 가시 (동백 1페이즈 50%, 떠돌이 여우 60%): 받은 피해(보호막에 막힌 것 포함)를 비율만큼 때린 단테에게 돌려줌
 		var th := _target()
 		var back := int(round(dmg * float(def["thorns"])))
 		last_thorns = back

@@ -473,6 +473,19 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			ws.flip_h = false
 			ws.play("attack")
 			PearlVfx.spawn(fx, "attack", wp.global_position, Vector2.RIGHT, 46.0)
+		"fox":  # 떠돌이 여우: 청록 돌진 → 털 바퀴 회전
+			var sf := Enemy.create("stray_fox", 7)
+			player.get_parent().add_child(sf)
+			sf.global_position = player.global_position + Vector2(-80, 0)
+			sf.set_physics_process(false)
+			player._invuln_t = 9999.0
+			var sfs: AnimatedSprite2D = sf.get("_sprite")
+			sfs.flip_h = false
+			sfs.play("attack")
+			var dv := FoxVfx.spawn(sf, "dash", sf.global_position, Vector2.RIGHT)
+			dv.position = Vector2(0, -8)
+			sf.create_tween().tween_property(sf, "global_position", player.global_position + Vector2(-24, 0), 0.3)
+			get_root().get_tree().create_timer(0.3).timeout.connect(func() -> void: FoxVfx.spawn(fx, "spin", player.global_position + Vector2(-8, -10), Vector2.RIGHT))
 		"fish", "fish_cannon":  # 단수어: 피 광선 (일반 공격) / 혈사포 예고 → 발사 (강력한 공격)
 			var df := Enemy.create("dansu_fish", 7)
 			player.get_parent().add_child(df)
@@ -776,6 +789,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.05, 0.15, 0.22, 0.3, 0.45, 0.6, 0.8, 1.1]
 	if name == "buddha":
 		marks = [0.1, 0.3, 0.5, 0.62, 0.7, 0.85, 1.1, 1.5]
+	if name == "fox":
+		marks = [0.05, 0.15, 0.25, 0.35, 0.45, 0.6, 0.8, 1.2]
 	if name == "fish":
 		marks = [0.03, 0.1, 0.18, 0.3, 0.45, 0.6, 0.8, 1.05]
 	if name == "fish_cannon":

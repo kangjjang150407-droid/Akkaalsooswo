@@ -123,7 +123,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 65, "적 65종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 스테이지 4: 18, 2페이즈 포함, 미배치 리카르도 1, 거울 던전 걷는 진주·경멸의 나선·나는 비워내느니·단수어 4) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 66, "적 66종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 스테이지 4: 18, 2페이즈 포함, 미배치 리카르도 1, 거울 던전 걷는 진주·경멸의 나선·나는 비워내느니·단수어·떠돌이 여우 5) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -2589,6 +2589,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _spiral_tests(main, player, hud)
 	await _buddha_tests(main, player, hud)
 	await _fish_tests(main, player, hud)
+	await _fox_tests(main, player, hud)
 	await _hardship_tests(main, player, hud)
 	await _burn_gift_tests(main, player, hud)
 
@@ -2873,7 +2874,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 	# 이름 받은 배경 9종 (사용자 지정 이름, 미연결): 바닥·벽·장애물·소품이 모두 그려진다
 	var named_ok := true
 	for th: String in Stage4Art.THEMES:
-		if not Stage3Art.has(th) or StageArt.tileset(th) == null or StageArt.prop_kinds(th).is_empty() or not (str(mscript.STAGES).contains(th) or th in ["pearl_swamp", "spiral_blood", "karma_gate", "deep_water", "paint_factory"]):
+		if not Stage3Art.has(th) or StageArt.tileset(th) == null or StageArt.prop_kinds(th).is_empty() or not (str(mscript.STAGES).contains(th) or th in ["pearl_swamp", "spiral_blood", "karma_gate", "deep_water", "paint_factory", "umbrella_rain"]):
 			named_ok = false
 		for pk: String in StageArt.prop_kinds(th):
 			if StageArt.prop(th, pk, 0).get_width() <= 1:
@@ -2881,7 +2882,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 		for bsz: Vector2i in [Vector2i(1, 1), Vector2i(2, 2), Vector2i(5, 3), Vector2i(4, 4)]:
 			if StageArt.block(th, bsz.x, bsz.y, 12) == null:
 				named_ok = false
-	_ok(named_ok and Stage4Art.THEMES.size() == 14 and Stage4Art.NAMES["paint_factory"] == "너 맞아볼래? 매우?" and Stage4Art.NAMES["kcorp_lab"] == "K사 연구소" and Stage4Art.NAMES["kcorp_lab_ruined"] == "파괴된 K사 연구소" and Stage4Art.NAMES["lobotomy_branch"] == "로보토미 코퍼레이션 지부" and Stage4Art.NAMES["duel_plaza"] == "결투" and Stage4Art.NAMES["spicy_flowers"] == "알싸한 꽃향기" and Stage4Art.NAMES["the_past"] == "과거" and Stage4Art.NAMES["ego_depth_sunset"] == "자아심도", "이름 받은 배경 9종 + 거울 던전 환상체 배경 4종 + 던전 배경 '너 맞아볼래? 매우?'(3층 정예 방): 그림 준비(바닥·장애물·소품), 스테이지 4 / 거울 던전에 연결")
+	_ok(named_ok and Stage4Art.THEMES.size() == 15 and Stage4Art.NAMES["paint_factory"] == "너 맞아볼래? 매우?" and Stage4Art.NAMES["kcorp_lab"] == "K사 연구소" and Stage4Art.NAMES["kcorp_lab_ruined"] == "파괴된 K사 연구소" and Stage4Art.NAMES["lobotomy_branch"] == "로보토미 코퍼레이션 지부" and Stage4Art.NAMES["duel_plaza"] == "결투" and Stage4Art.NAMES["spicy_flowers"] == "알싸한 꽃향기" and Stage4Art.NAMES["the_past"] == "과거" and Stage4Art.NAMES["ego_depth_sunset"] == "자아심도", "이름 받은 배경 9종 + 거울 던전 환상체 배경 5종 + 던전 배경 '너 맞아볼래? 매우?'(3층 정예 방): 그림 준비(바닥·장애물·소품), 스테이지 4 / 거울 던전에 연결")
 	for th: String in ["fairy_grotto", "talisman_hall"]:
 		_ok(Stage3Art.has(th) and StageArt.tileset(th) != null and StageArt.prop_kinds(th).size() > 0 and str(mscript.STAGES).contains(th), "배경 %s: 그림 준비, 스테이지 4에 연결" % th)
 	var unplaced_new := true
@@ -3295,13 +3296,13 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	var en: Enemy = await _one_enemy(main, player)
 	var fx_before := 0
 	for c: Node in en.get_parent().get_children():
-		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx or c is PearlVfx or c is SpiralVfx or c is DansuVfx:
+		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx or c is PearlVfx or c is SpiralVfx or c is DansuVfx or c is FoxVfx:
 			fx_before += 1
 	for k: String in EnemyDB.DEFS:
 		EnemyAttackVfx.swing(en.get_parent(), k, en.global_position, Vector2.LEFT, 28.0, false)
 	var fx_after := 0
 	for c: Node in en.get_parent().get_children():
-		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx or c is PearlVfx or c is SpiralVfx or c is DansuVfx:
+		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx or c is PearlVfx or c is SpiralVfx or c is DansuVfx or c is FoxVfx:
 			fx_after += 1
 	_ok(fx_after - fx_before == EnemyDB.DEFS.size() and EnemyDB.DEFS.keys().all(func(k: String) -> bool: return EnemyAttackVfx.STYLE.has(k) or EnemyDB.DEFS[k]["attack"] == "none"), "적 공격 연출: 모든 적이 무기 모양·색 지정 + 휘두르기 연출")
 	var e2 := Enemy.create("k_extract2", 7)
@@ -5269,6 +5270,74 @@ func _fish_tests(main: Node, player: Dante, hud: Hud) -> void:
 	main.dungeon.spiral_chance = sc0
 	_ok(str(ed["enemies"]).contains("wanna_hit") and ed["theme"] == "paint_factory" and cd["theme"] == "tunnel" and ed1["theme"] == "backstreet", "너 맞아볼래? 매우? 정예 방 → 배경 '너 맞아볼래? 매우?' (그 층 일반 전투·다른 층 정예는 그대로)")
 	_ok(hud.menu_title() == "이상한 기척" and main.dungeon.hardships.is_empty(), "단수어 처치 → 이상한 기척 화면 (보상·고난 없음)")
+	hud.close_menu()
+	main.end_dungeon(false)
+	player._invuln_t = 0.0
+	await _frames(2)
+	main.start_stage(0)
+	await _frames(2)
+
+
+## 떠돌이 여우 (사용자 지정): 가시 60% / 적중 시 파열 3·침잠 3 (횟수 2)
+func _fox_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 떠돌이 여우")
+	main.start_stage(0)
+	await _frames(3)
+	var d := EnemyDB.get_def("stray_fox")
+	var mscript: GDScript = load("res://src/core/main.gd")
+	_ok(int(d["hp"]) == 889 and d["faction"] == "abnormality" and not str(mscript.STAGES).contains("stray_fox") and EnemyArt.frames("stray_fox") != null and Stage4Art.has("umbrella_rain"), "떠돌이 여우: 체력 889, 환상체, 일반 스테이지엔 없음, 그림·배경 있음")
+	var f := Enemy.create("stray_fox", 7)
+	player.get_parent().add_child(f)
+	f.set_physics_process(false)
+	f.global_position = player.global_position + Vector2(20, 0)
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	var hp0 := player.hp
+	var fhp := f.hp
+	f.take_hit(50, Vector2.RIGHT)
+	var taken := fhp - f.hp
+	_ok(f.last_thorns == int(round(taken * 0.6)) and hp0 - player.hp == f.last_thorns, "가시: 받은 피해 %d 의 60%% = %d 를 단테에게 돌려줌" % [taken, f.last_thorns])
+	player.clear_status()
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	f._move = "lunge"
+	f.deal_damage(player, 1)
+	_ok(player.status_potency("rupture") == 3 and player.status_count("rupture") == 2 and player.status_potency("sinking") == 3 and player.status_count("sinking") == 2, "공격 적중: 파열 3·침잠 3 (횟수 2)")
+	f.state = Enemy.State.CHASE
+	f._move = "lunge"
+	f._release_attack(player, true, Vector2.LEFT, 999.0)
+	var dash := 0
+	for c: Node in f.get_children():
+		if c is FoxVfx:
+			dash += 1
+	EnemyAttackVfx.swing(player.get_parent(), "stray_fox", f.global_position, Vector2.LEFT, 26.0, false)
+	var spin := 0
+	for c: Node in player.get_parent().get_children():
+		if c is FoxVfx and c.kind == "spin":
+			spin += 1
+	_ok(dash >= 1 and spin >= 1, "떠돌이 여우: 청록 돌진 자국 + 털 바퀴 회전 연출")
+	f.queue_free()
+	player.clear_status()
+	player.hp = player.max_hp
+	await _frames(2)
+	main.start_dungeon(14)
+	var kinds := {}
+	for i in 400:
+		kinds[main.dungeon.event_roll()] = true
+	_ok(kinds.has("fox") and kinds.has("fish") and kinds.has("pearl"), "이상한 기척: 떠돌이 여우도 나옴 (%s)" % str(kinds.keys()))
+	main.dungeon.current = "event"
+	main._start_event_foe(main.dungeon.fox_def(), "떠돌이 여우")
+	player._invuln_t = 9999.0
+	await _frames(3)
+	_ok(_first("stray_fox") != null and _enemy_total() == 1 and main.map.theme == "umbrella_rain", "이상한 기척 → 떠돌이 여우 전투 (한 마리, 떠돌이 여우 배경)")
+	var mhp: int = player.max_hp
+	player.max_hp = 999999  # 가시가 처치 피해의 60% 를 돌려주므로 넉넉히
+	player.hp = player.max_hp
+	_kill_all()
+	player.max_hp = mhp
+	player.hp = mhp
+	await _frames(3)
+	_ok(hud.menu_title() == "이상한 기척" and main.dungeon.hardships.is_empty(), "떠돌이 여우 처치 → 이상한 기척 화면 (보상·고난 없음)")
 	hud.close_menu()
 	main.end_dungeon(false)
 	player._invuln_t = 0.0

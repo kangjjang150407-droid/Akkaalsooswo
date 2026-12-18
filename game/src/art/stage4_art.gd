@@ -21,13 +21,15 @@ extends RefCounted
 ##                검은 바위, 흔들리는 해초, 부서진 나무 판자 잔해
 ##  paint_factory: 너 맞아볼래? 매우? (거울 던전 3층 정예 방 배경, 너 맞아볼래? 매우? 가 나오는 곳) — 노랑·초록·빨강·파랑 물감이 마구 튄 어두운 공장 콘크리트 바닥,
 ##                붉은 리벳 테의 컨베이어 벨트, 집게 달린 노란 로봇 팔, 붉은 기계·제어판, 네온 물감이 번진 파란 철골 벽
+##  umbrella_rain: 이름 미정 (떠돌이 여우 배경) — 비에 젖은 어두운 잿빛 길과 물웅덩이, 빗방울 물결, 찢어진 초록 우산이 산처럼
+##                쌓인 더미(앞면에 검은 굴), 접힌 채 서 있는 우산들, 창이 줄지어 난 잿빛 건물 벽과 난간
 
 const T := 16
 const RISE := StageArt.RISE
 const FACADE := StageArt.FACADE
 const TILE := BackstreetArt.Tile
 
-const THEMES := ["kcorp_lab", "kcorp_lab_dark", "kcorp_lab_ruined", "lobotomy_branch", "duel_plaza", "spicy_flowers", "the_past", "ego_depth_dusk", "ego_depth_sunset", "pearl_swamp", "spiral_blood", "karma_gate", "deep_water", "paint_factory"]
+const THEMES := ["kcorp_lab", "kcorp_lab_dark", "kcorp_lab_ruined", "lobotomy_branch", "duel_plaza", "spicy_flowers", "the_past", "ego_depth_dusk", "ego_depth_sunset", "pearl_swamp", "spiral_blood", "karma_gate", "deep_water", "paint_factory", "umbrella_rain"]
 
 ## 사용자가 정한 이름
 const NAMES := {
@@ -45,6 +47,7 @@ const NAMES := {
 	"karma_gate": "이름 미정 (나는 비워내느니 배경)",
 	"deep_water": "이름 미정 (단수어 배경)",
 	"paint_factory": "너 맞아볼래? 매우?",
+	"umbrella_rain": "이름 미정 (떠돌이 여우 배경)",
 }
 
 const PROP_KINDS := {
@@ -62,6 +65,7 @@ const PROP_KINDS := {
 	"karma_gate": ["blood_pool", "blood_pool", "stone_shard", "red_candle"],
 	"deep_water": ["kelp_strand", "kelp_strand", "drift_plank", "sea_bubble", "blue_pebble"],
 	"paint_factory": ["paint_splat", "paint_splat", "paint_can", "bolt_scrap", "claw_part"],
+	"umbrella_rain": ["open_umbrella", "open_umbrella", "closed_umbrella", "wet_rubble", "rain_ring"],
 }
 
 ## [바닥 바탕, 밝은 점, 어두운 점, 강조선, 빛 색, 화면 색조, 안개, 장애물 수]
@@ -79,6 +83,7 @@ const SPEC := {
 	"karma_gate": [Color("#1e1c1e"), Color("#2a2628"), Color("#121012"), Color("#c81c24"), Color("#ff2028"), Color(0.96, 0.8, 0.8), Color(0.9, 0.08, 0.1, 0.10), 10],
 	"deep_water": [Color("#123048"), Color("#1a4262"), Color("#0a1e30"), Color("#7ae0ff"), Color("#4ac0ff"), Color(0.78, 0.92, 1.08), Color(0.2, 0.55, 0.95, 0.14), 10],
 	"paint_factory": [Color("#26282e"), Color("#30323a"), Color("#1a1c22"), Color("#e83040"), Color("#a05aff"), Color(0.94, 0.9, 1.06), Color(0.55, 0.3, 0.95, 0.10), 11],
+	"umbrella_rain": [Color("#262b27"), Color("#2f3530"), Color("#191d1a"), Color("#a8c8a0"), Color("#d0e8b8"), Color(0.86, 0.96, 0.88), Color(0.55, 0.68, 0.58, 0.16), 11],
 	"ego_depth_sunset": [Color("#6a5228"), Color("#8a6a30"), Color("#4a3a1e"), Color("#ffb050"), Color("#ff8a3a"), Color(1.06, 0.86, 0.68), Color(1.0, 0.5, 0.2, 0.10), 8],
 }
 
@@ -112,6 +117,7 @@ static func mote_color(theme: String, i: int) -> Color:
 		"karma_gate": return Color(1.0, 0.15, 0.15, 0.5) if i % 2 == 0 else Color(0.5, 0.45, 0.45, 0.3)  # 붉은 불티·돌먼지
 		"deep_water": return Color(0.75, 0.95, 1.0, 0.5) if i % 2 == 0 else Color(0.4, 0.75, 1.0, 0.35)  # 물방울·떠다니는 부유물
 		"paint_factory": return [Color(1.0, 0.9, 0.2, 0.5), Color(0.3, 1.0, 0.4, 0.45), Color(0.7, 0.4, 1.0, 0.45), Color(1.0, 0.3, 0.3, 0.45)][i % 4]  # 튀는 물감 방울
+		"umbrella_rain": return Color(0.8, 0.9, 0.85, 0.45) if i % 2 == 0 else Color(0.6, 0.75, 0.65, 0.3)  # 빗방울
 	var g: Color = SPEC[theme][4]
 	return Color(g, 0.4) if i % 2 == 0 else Color(1, 1, 1, 0.3)
 
@@ -303,6 +309,18 @@ static func _floor_base(img: Image, ox: int, theme: String, rng: RandomNumberGen
 				_disc(img, ox + rng.randi_range(3, 12), rng.randi_range(3, 12), rng.randf_range(0.8, 1.6), PAINTS[rng.randi_range(0, PAINTS.size() - 1)].darkened(0.25))
 			if variant == 3:  # 물감이 크게 번진 자리: 칸을 가득 채운 보랏빛 파란 물감 (이웃 칸과 이어져 큰 얼룩이 된다)
 				_paint_fill(img, ox, rng, Color("#2e3276"))
+		"umbrella_rain":  # 비에 젖은 어두운 길: 잔 얼룩 + 번들거리는 젖은 자국, 빗방울 물결
+			_speckle(img, Rect2i(ox, 0, T, T), rng, 10, [lt, dk])
+			if variant == 1:
+				_wrap_rect(img, ox, rng.randi_range(0, 15), rng.randi_range(0, 15), rng.randi_range(3, 6), 1, lt.lightened(0.08))  # 젖어 번들거리는 결
+			if variant == 2 and rng.randf() < 0.7:  # 빗방울이 떨어진 작은 물결
+				var q := Vector2i(ox + rng.randi_range(3, 12), rng.randi_range(3, 12))
+				for o: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+					_px(img, q.x + o.x, q.y + o.y, line.darkened(0.45))
+			if variant == 3:  # 물웅덩이: 어둡게 비치는 물 + 빛 반사 + 빗방울 동심원
+				_rect(img, ox, 0, T, T, Color("#16201c"))
+				_speckle(img, Rect2i(ox, 0, T, T), rng, 6, [Color("#1c2a24"), Color("#101814")])
+				_wrap_rect(img, ox, rng.randi_range(0, 15), rng.randi_range(0, 15), rng.randi_range(4, 8), 1, Color("#2e443a"))  # 흐린 빛 반사
 		"ego_depth_dusk", "ego_depth_sunset":  # 마른 풀 (짧은 세로 획)
 			for k in 22:
 				var x := rng.randi_range(0, 15)
@@ -359,6 +377,10 @@ static func floor_override(theme: String, c: Vector2i, w: int, h: int, top_row: 
 			var n := sin(c.x * 0.43 + c.y * 0.17) + sin(c.x * 0.11 - c.y * 0.37) + 0.6 * sin(c.x * 0.9 + c.y * 1.3)
 			if n > 1.35:  # 얼룩마다 색이 다르다: 파랑 / 노랑
 				return TILE.PUDDLE if sin(c.x * 0.07 + c.y * 0.05) > 0.0 else TILE.MANHOLE
+		"umbrella_rain":  # 길 곳곳에 고인 물웅덩이
+			var pn := sin(c.x * 0.37 + c.y * 0.21) + sin(c.x * 0.13 - c.y * 0.41) + 0.5 * sin(c.x * 1.1 + c.y * 0.7)
+			if pn > 1.4:
+				return TILE.PUDDLE
 		"the_past":  # 드문드문 빠진 타일
 			if (c.x * 7 + c.y * 13 + (c.x * c.y) % 5) % 47 == 0:
 				return TILE.PUDDLE
@@ -433,6 +455,11 @@ static func tileset(theme: String) -> ImageTexture:
 				_disc(img, ox + 7, 8, 2.2, Color("#6a6e78"))
 				_disc(img, ox + 7, 8, 0.9, Color("#1a1c22"))
 				_rect(img, ox + 10, 9, 3, 1, Color("#8a8e98"))
+			"umbrella_rain":  # 빗방울 동심원
+				for k in 10:
+					var a := TAU * k / 10.0
+					_px(img, ox + 8 + int(round(cos(a) * 4.0)), 8 + int(round(sin(a) * 2.5)), line.darkened(0.35))
+				_px(img, ox + 8, 8, line.darkened(0.2))
 			"spiral_blood":  # 핏물 위 동그란 잔물결
 				_px(img, ox + 6, 8, Color("#5a1416"))
 				_px(img, ox + 10, 8, Color("#5a1416"))
@@ -476,6 +503,10 @@ static func tileset(theme: String) -> ImageTexture:
 				_px(img, ox + 9, 5, Color("#2a9a44"))
 				_disc(img, ox + 11, 11, 1.3, Color("#b8242e"))
 				_px(img, ox + 5, 6, Color("#6ae88a"))
+			"umbrella_rain":  # 찢겨 떨어진 초록 우산 천 조각
+				_line(img, Vector2(ox + 3, 10), Vector2(ox + 12, 6), Color("#3a5a3a"))
+				_line(img, Vector2(ox + 3, 11), Vector2(ox + 11, 8), Color("#2a4228"))
+				_px(img, ox + 7, 8, Color("#8a7a3a"))
 			"spiral_blood":  # 굳은 검은 핏덩이
 				_disc(img, ox + 8, 9, 2.5, Color("#1a0406"))
 				_px(img, ox + 7, 8, Color("#8a1a1a"))
@@ -543,6 +574,17 @@ static func tileset(theme: String) -> ImageTexture:
 				_rect(img, ox, 0, T, 2, Color("#a01a24"))
 				_rect(img, ox, 0, T, 1, Color("#d83040"))
 				_rect(img, ox, 14, T, 2, Color("#0a0c1a"))
+			"umbrella_rain":  # 잿빛 건물 벽: 줄지은 창, 위쪽 쇠난간
+				_rect(img, ox, 0, T, T, Color("#3a423a"))
+				_speckle(img, Rect2i(ox, 0, T, T), rng, 8, [Color("#444c44"), Color("#2e342e")])
+				_rect(img, ox + 3, 5, 4, 6, Color("#1a201c"))
+				_rect(img, ox + 9, 5, 4, 6, Color("#1a201c"))
+				_rect(img, ox + 3, 5, 4, 1, Color("#5a6a5a"))
+				_rect(img, ox + 9, 5, 4, 1, Color("#5a6a5a"))
+				_rect(img, ox, 0, T, 2, Color("#5a645a"))
+				for x in range(0, T, 4):
+					_px(img, ox + x, 2, Color("#2a302a"))
+				_rect(img, ox, 14, T, 2, Color("#1e231f"))
 			"spiral_blood":  # 어둠 속 금빛 판자 고리 가장자리
 				_rect(img, ox, 0, T, T, Color("#120406"))
 				for x in range(1, T, 3):
@@ -628,6 +670,13 @@ static func block(theme: String, wc: int, hc: int, seed_value: int) -> ImageText
 					_conveyor_machine(img, w, h, rng, glows)
 				else:
 					_robot_arm(img, w, h, rng, glows)
+			"umbrella_rain":
+				if small:
+					_closed_umbrellas(img, w, h, rng, glows)
+				elif seed_value % 3 == 0:
+					_umbrella_mound(img, w, h, rng, glows)
+				else:
+					_rain_building(img, w, h, rng, glows)
 			"spiral_blood":
 				if small:
 					_gold_thorns(img, w, h, rng, glows)
@@ -965,6 +1014,79 @@ static func _wreck_planks(img: Image, w: int, h: int, rng: RandomNumberGenerator
 		_rect(img, x + 3, fy, 1, FACADE - 2, Color("#141008"))
 	_rect(img, 0, fy, w, 1, Color("#2a6a8a"))  # 물빛 테
 	glows.append([Vector2(w / 2, 2), Color("#4ac0ff"), 0.35])
+
+
+## 우산 천 색 (빛바랜 초록, 녹슨 얼룩)
+const UMB_COLS := [Color("#3a5a3a"), Color("#4a6a40"), Color("#2e4a30"), Color("#5a6a3a")]
+
+
+## 위에서 본 펼친 우산 하나: 팔각형 천 + 살대 + 녹슨 얼룩, 가운데 꼭지
+static func _umb_top(img: Image, c: Vector2, r: float, col: Color, rng: RandomNumberGenerator) -> void:
+	var pts := PackedVector2Array()
+	for k in 8:
+		pts.append(c + Vector2.from_angle(TAU * k / 8.0 + 0.2) * r)
+	for y in range(int(c.y - r) - 1, int(c.y + r) + 2):
+		for x in range(int(c.x - r) - 1, int(c.x + r) + 2):
+			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), pts):
+				var sh := col.darkened(0.15) if int(atan2(y - c.y, x - c.x) / (TAU / 8.0) + 8.0) % 2 == 0 else col
+				_px(img, x, y, sh)
+	for k in 8:
+		_line(img, c, pts[k], col.darkened(0.45))
+		_line(img, pts[k], pts[(k + 1) % 8], Color("#141814"))
+	for k in 2:
+		_disc(img, c.x + rng.randf_range(-r * 0.5, r * 0.5), c.y + rng.randf_range(-r * 0.5, r * 0.5), rng.randf_range(0.8, 1.6), Color("#6a4a22"))
+	_px(img, int(c.x), int(c.y), Color("#c8c8b0"))
+
+
+## 찢어진 초록 우산이 산처럼 쌓인 더미: 위는 겹겹이 겹친 우산 천, 앞면 가운데에 검은 굴
+static func _umbrella_mound(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#1e2a1e"), Color("#162016"))
+	for k in maxi(6, w * fy / 28):
+		var c := Vector2(rng.randf_range(4, w - 4), rng.randf_range(4, maxf(5, fy - 3)))
+		_umb_top(img, c, rng.randf_range(4.0, 7.5), UMB_COLS[rng.randi_range(0, UMB_COLS.size() - 1)], rng)
+	for x in range(0, w, 3):  # 앞면: 늘어진 우산 천과 삐죽 나온 살대
+		_rect(img, x, fy, 3, rng.randi_range(4, FACADE - 2), UMB_COLS[rng.randi_range(0, UMB_COLS.size() - 1)].darkened(0.25))
+		if rng.randf() < 0.4:
+			_line(img, Vector2(x, fy + rng.randi_range(2, 6)), Vector2(x + rng.randi_range(-3, 3), fy - 3), Color("#8a8a7a"))
+	var cx := w / 2
+	var hw := mini(w / 3, 14)
+	for y in range(fy + 3, h - 2):  # 검은 굴 (아치)
+		var half := int(hw * sqrt(clampf(1.0 - pow((fy + 3 + FACADE * 0.2 - y) / (FACADE * 0.6), 2.0) * 0.3, 0.0, 1.0)))
+		_rect(img, cx - half, y, half * 2, 1, Color("#060806"))
+	glows.append([Vector2(w / 2, fy / 2), Color("#d0e8b8"), 0.5])
+
+
+## 접힌 채 비스듬히 서 있는 우산들 (작은 장애물)
+static func _closed_umbrellas(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#262b27"), Color("#1a1e1b"))
+	for k in maxi(2, w / 7):
+		var x0 := rng.randf_range(3, w - 3)
+		var col: Color = UMB_COLS[rng.randi_range(0, UMB_COLS.size() - 1)]
+		var top := Vector2(x0 + rng.randf_range(-2, 2), 1)
+		var bot := Vector2(x0, h - 3)
+		for o in [-1, 0, 1]:
+			_line(img, top + Vector2(o * 0.5, 0), bot + Vector2(o * 2.0, -FACADE * 0.4), col if o == 0 else col.darkened(0.3))
+		_line(img, bot + Vector2(0, -FACADE * 0.4), bot, Color("#1a1a16"))  # 꼭지
+		_px(img, int(top.x), 0, Color("#0e100e"))  # 손잡이
+	glows.append([Vector2(w / 2, 2), Color("#d0e8b8"), 0.25])
+
+
+## 잿빛 건물: 위에서 본 지붕(물 고인 자국), 앞면에 창이 줄지어 나고 쇠난간이 가로지른다
+static func _rain_building(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#3a423a"), Color("#4a544a"))
+	if rng.randf() < 0.6:
+		_disc(img, rng.randf_range(4, w - 4), rng.randf_range(3, maxf(4, fy - 3)), rng.randf_range(2.0, 4.0), Color("#24302a"))
+	for x in range(3, w - 5, 7):  # 창
+		_rect(img, x, fy + 3, 4, FACADE - 9, Color("#141a16"))
+		_rect(img, x, fy + 3, 4, 1, Color("#6a7a6a"))
+		if rng.randf() < 0.25:
+			_rect(img, x + 1, fy + 5, 2, 2, Color("#c8d8a0"))  # 불 켜진 창
+	_rect(img, 0, h - 6, w, 1, Color("#2a302a"))  # 난간
+	for x in range(0, w, 4):
+		_rect(img, x, h - 6, 1, 3, Color("#2a302a"))
+	for x in range(1, w - 1, 9):  # 빗물 자국
+		_rect(img, x, fy + 1, 1, rng.randi_range(4, FACADE - 3), Color("#3e483e"))
+	glows.append([Vector2(w / 2, fy + 6), Color("#d0e8b8"), 0.3])
 
 
 ## 칸 하나를 물감으로 가득 채운다 (가장자리 없이 이어지도록 잔 얼룩·밝은 방울만)
@@ -1316,6 +1438,36 @@ static func prop(theme: String, kind: String, variant: int = 0) -> ImageTexture:
 				_line(img, Vector2(6, 4), Vector2(10, 2), Color("#c82a34"))
 				_line(img, Vector2(6, 4), Vector2(9, 7), Color("#c82a34"))
 				_px(img, 6, 4, Color("#3a3c44"))
+			)
+		"open_umbrella":  # 바닥에 떨어진 펼친 우산 (위에서 본 모습)
+			return PlaceholderArt._make(key, 16, 16, func(img: Image) -> void:
+				var r2 := RandomNumberGenerator.new()
+				r2.seed = 77 + variant
+				_umb_top(img, Vector2(8, 8), 6.5, UMB_COLS[variant % UMB_COLS.size()], r2)
+				_line(img, Vector2(8, 8), Vector2(14, 14), Color("#1a1a16"))
+			)
+		"closed_umbrella":  # 바닥에 누운 접힌 우산
+			return PlaceholderArt._make(key, 18, 8, func(img: Image) -> void:
+				var col: Color = UMB_COLS[(variant + 1) % UMB_COLS.size()]
+				_line(img, Vector2(2, 5), Vector2(13, 3), col)
+				_line(img, Vector2(2, 6), Vector2(13, 4), col.darkened(0.3))
+				_line(img, Vector2(13, 3), Vector2(16, 3), Color("#1a1a16"))
+				_px(img, 1, 6, Color("#3a2a1a"))
+				_px(img, 1, 5, Color("#3a2a1a"))
+			)
+		"wet_rubble":  # 젖은 잔해 돌
+			return PlaceholderArt._make(key, 12, 8, func(img: Image) -> void:
+				_disc(img, 5, 4, 3.0, Color("#1a1e1a"))
+				_disc(img, 5, 3.5, 2.0, Color("#3a423a"))
+				_px(img, 4, 2, Color("#8a9a88"))
+				_disc(img, 9, 5, 1.5, Color("#2a302a"))
+			)
+		"rain_ring":  # 빗방울이 떨어진 웅덩이 물결
+			return PlaceholderArt._make(key, 14, 8, func(img: Image) -> void:
+				for k in 12:
+					var a := TAU * k / 12.0
+					_px(img, 7 + int(round(cos(a) * 5.0)), 4 + int(round(sin(a) * 2.6)), Color(0.7, 0.85, 0.75, 0.6))
+				_px(img, 7, 4, Color(0.8, 0.9, 0.85, 0.7))
 			)
 		"gold_thorn":  # 솟아난 금빛 가시 한 줄기
 			return PlaceholderArt._make(key, 12, 16, func(img: Image) -> void:
