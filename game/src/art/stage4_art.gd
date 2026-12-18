@@ -19,13 +19,15 @@ extends RefCounted
 ##                굵은 돌기둥, 피가 흘러내린 돌벽
 ##  deep_water:   이름 미정 (단수어 배경) — 푸른 물속 바닥, 위에서 비스듬히 내리꽂는 빛줄기와 물결 빛 무늬,
 ##                검은 바위, 흔들리는 해초, 부서진 나무 판자 잔해
+##  paint_factory: 너 맞아볼래? 매우? (던전 배경) — 노랑·초록·빨강·파랑 물감이 마구 튄 어두운 공장 콘크리트 바닥,
+##                붉은 리벳 테의 컨베이어 벨트, 집게 달린 노란 로봇 팔, 붉은 기계·제어판, 네온 물감이 번진 파란 철골 벽
 
 const T := 16
 const RISE := StageArt.RISE
 const FACADE := StageArt.FACADE
 const TILE := BackstreetArt.Tile
 
-const THEMES := ["kcorp_lab", "kcorp_lab_dark", "kcorp_lab_ruined", "lobotomy_branch", "duel_plaza", "spicy_flowers", "the_past", "ego_depth_dusk", "ego_depth_sunset", "pearl_swamp", "spiral_blood", "karma_gate", "deep_water"]
+const THEMES := ["kcorp_lab", "kcorp_lab_dark", "kcorp_lab_ruined", "lobotomy_branch", "duel_plaza", "spicy_flowers", "the_past", "ego_depth_dusk", "ego_depth_sunset", "pearl_swamp", "spiral_blood", "karma_gate", "deep_water", "paint_factory"]
 
 ## 사용자가 정한 이름
 const NAMES := {
@@ -42,6 +44,7 @@ const NAMES := {
 	"spiral_blood": "이름 미정 (경멸의 나선 배경)",
 	"karma_gate": "이름 미정 (나는 비워내느니 배경)",
 	"deep_water": "이름 미정 (단수어 배경)",
+	"paint_factory": "너 맞아볼래? 매우?",
 }
 
 const PROP_KINDS := {
@@ -58,6 +61,7 @@ const PROP_KINDS := {
 	"spiral_blood": ["gold_thorn", "gold_thorn", "blood_spear", "gold_plank"],
 	"karma_gate": ["blood_pool", "blood_pool", "stone_shard", "red_candle"],
 	"deep_water": ["kelp_strand", "kelp_strand", "drift_plank", "sea_bubble", "blue_pebble"],
+	"paint_factory": ["paint_splat", "paint_splat", "paint_can", "bolt_scrap", "claw_part"],
 }
 
 ## [바닥 바탕, 밝은 점, 어두운 점, 강조선, 빛 색, 화면 색조, 안개, 장애물 수]
@@ -74,6 +78,7 @@ const SPEC := {
 	"spiral_blood": [Color("#2c080a"), Color("#3a0e10"), Color("#1c0406"), Color("#e8b040"), Color("#ffa030"), Color(1.06, 0.78, 0.66), Color(0.9, 0.2, 0.1, 0.12), 10],
 	"karma_gate": [Color("#1e1c1e"), Color("#2a2628"), Color("#121012"), Color("#c81c24"), Color("#ff2028"), Color(0.96, 0.8, 0.8), Color(0.9, 0.08, 0.1, 0.10), 10],
 	"deep_water": [Color("#123048"), Color("#1a4262"), Color("#0a1e30"), Color("#7ae0ff"), Color("#4ac0ff"), Color(0.78, 0.92, 1.08), Color(0.2, 0.55, 0.95, 0.14), 10],
+	"paint_factory": [Color("#26282e"), Color("#30323a"), Color("#1a1c22"), Color("#e83040"), Color("#a05aff"), Color(0.94, 0.9, 1.06), Color(0.55, 0.3, 0.95, 0.10), 11],
 	"ego_depth_sunset": [Color("#6a5228"), Color("#8a6a30"), Color("#4a3a1e"), Color("#ffb050"), Color("#ff8a3a"), Color(1.06, 0.86, 0.68), Color(1.0, 0.5, 0.2, 0.10), 8],
 }
 
@@ -106,6 +111,7 @@ static func mote_color(theme: String, i: int) -> Color:
 		"spiral_blood": return Color(1.0, 0.65, 0.2, 0.55) if i % 2 == 0 else Color(0.9, 0.15, 0.1, 0.45)  # 금빛 불티·핏방울
 		"karma_gate": return Color(1.0, 0.15, 0.15, 0.5) if i % 2 == 0 else Color(0.5, 0.45, 0.45, 0.3)  # 붉은 불티·돌먼지
 		"deep_water": return Color(0.75, 0.95, 1.0, 0.5) if i % 2 == 0 else Color(0.4, 0.75, 1.0, 0.35)  # 물방울·떠다니는 부유물
+		"paint_factory": return [Color(1.0, 0.9, 0.2, 0.5), Color(0.3, 1.0, 0.4, 0.45), Color(0.7, 0.4, 1.0, 0.45), Color(1.0, 0.3, 0.3, 0.45)][i % 4]  # 튀는 물감 방울
 	var g: Color = SPEC[theme][4]
 	return Color(g, 0.4) if i % 2 == 0 else Color(1, 1, 1, 0.3)
 
@@ -289,6 +295,14 @@ static func _floor_base(img: Image, ox: int, theme: String, rng: RandomNumberGen
 					var x1 := rng.randi_range(0, 15)
 					for d in 5:
 						_px(img, ox + (x1 + d) % T, clampi(y1 + int(round(sin(d * 1.3))), 0, 15), line if k == 0 else line.darkened(0.25))
+		"paint_factory":  # 어두운 공장 콘크리트: 잔 얼룩 + 가는 금, 군데군데 작은 물감 방울
+			_speckle(img, Rect2i(ox, 0, T, T), rng, 9, [lt, dk])
+			if variant == 1:
+				_rect(img, ox, 15, T, 1, dk.darkened(0.25))  # 바닥 판 이음매
+			if variant == 2 and rng.randf() < 0.7:
+				_disc(img, ox + rng.randi_range(3, 12), rng.randi_range(3, 12), rng.randf_range(0.8, 1.6), PAINTS[rng.randi_range(0, PAINTS.size() - 1)].darkened(0.25))
+			if variant == 3:  # 물감이 크게 번진 자리: 칸을 가득 채운 보랏빛 파란 물감 (이웃 칸과 이어져 큰 얼룩이 된다)
+				_paint_fill(img, ox, rng, Color("#2e3276"))
 		"ego_depth_dusk", "ego_depth_sunset":  # 마른 풀 (짧은 세로 획)
 			for k in 22:
 				var x := rng.randi_range(0, 15)
@@ -339,6 +353,12 @@ static func floor_override(theme: String, c: Vector2i, w: int, h: int, top_row: 
 			var lane := posmod(c.x + int((c.y - top_row) * 0.6), 13)
 			if lane == 0 and c.y <= top_row + int(h * 0.7) and (c.x * 3 + c.y) % 9 != 0:
 				return TILE.PUDDLE
+		"paint_factory":  # 가로지르는 컨베이어 벨트 한 줄 + 바닥 곳곳에 크게 튄 물감 얼룩
+			if c.y == top_row + int(h * 0.3) and c.x > 1 and c.x < w - 2:
+				return TILE.ROAD_LINE
+			var n := sin(c.x * 0.43 + c.y * 0.17) + sin(c.x * 0.11 - c.y * 0.37) + 0.6 * sin(c.x * 0.9 + c.y * 1.3)
+			if n > 1.35:  # 얼룩마다 색이 다르다: 파랑 / 노랑
+				return TILE.PUDDLE if sin(c.x * 0.07 + c.y * 0.05) > 0.0 else TILE.MANHOLE
 		"the_past":  # 드문드문 빠진 타일
 			if (c.x * 7 + c.y * 13 + (c.x * c.y) % 5) % 47 == 0:
 				return TILE.PUDDLE
@@ -368,6 +388,18 @@ static func tileset(theme: String) -> ImageTexture:
 			_rect(img, ox, 10, T, 2, Color("#4a3a28") if theme == "ego_depth_sunset" else Color("#3a342c"))
 			_rect(img, ox + 2, 3, 2, 11, Color("#3a2a1c"))
 			_rect(img, ox + 11, 3, 2, 11, Color("#3a2a1c"))
+		if theme == "paint_factory":  # 컨베이어 벨트: 위아래 붉은 리벳 테 + 검은 벨트 위 진행 방향 화살표
+			_rect(img, ox, 0, T, T, Color("#16161a"))
+			_rect(img, ox, 3, T, 10, Color("#24242a"))
+			for x in range(0, T, 4):
+				_rect(img, ox + x, 3, 1, 10, Color("#1a1a1e"))  # 벨트 마디
+			_line(img, Vector2(ox + 6, 5), Vector2(ox + 9, 8), Color("#e83040"))
+			_line(img, Vector2(ox + 9, 8), Vector2(ox + 6, 11), Color("#e83040"))
+			for y0: int in [0, 13]:
+				_rect(img, ox, y0, T, 3, Color("#a01a24"))
+				_rect(img, ox, y0, T, 1, Color("#d83040"))
+				_px(img, ox + 3, y0 + 1, Color("#e8c8c8"))
+				_px(img, ox + 11, y0 + 1, Color("#e8c8c8"))
 		ox = TILE.CRACK * T  # 드물게 나오는 자국
 		match theme:
 			"kcorp_lab", "kcorp_lab_dark":
@@ -397,6 +429,10 @@ static func tileset(theme: String) -> ImageTexture:
 				_disc(img, ox + 8, 8, 2.6, Color("#5a6a78"))
 				_disc(img, ox + 8, 8, 1.4, Color("#a8b8c4"))
 				_px(img, ox + 9, 7, Color("#e8f0f4"))
+			"paint_factory":  # 떨어진 볼트와 너트
+				_disc(img, ox + 7, 8, 2.2, Color("#6a6e78"))
+				_disc(img, ox + 7, 8, 0.9, Color("#1a1c22"))
+				_rect(img, ox + 10, 9, 3, 1, Color("#8a8e98"))
 			"spiral_blood":  # 핏물 위 동그란 잔물결
 				_px(img, ox + 6, 8, Color("#5a1416"))
 				_px(img, ox + 10, 8, Color("#5a1416"))
@@ -435,13 +471,21 @@ static func tileset(theme: String) -> ImageTexture:
 				_line(img, Vector2(ox + 2, 10), Vector2(ox + 13, 6), Color("#2a2218"))
 				_line(img, Vector2(ox + 2, 9), Vector2(ox + 13, 5), Color("#4a3a28"))
 				_px(img, ox + 13, 4, Color("#4a3a28"))
+			"paint_factory":  # 작게 튄 초록·빨강 물감 방울
+				_disc(img, ox + 6, 7, 2.0, Color("#2a9a44"))
+				_px(img, ox + 9, 5, Color("#2a9a44"))
+				_disc(img, ox + 11, 11, 1.3, Color("#b8242e"))
+				_px(img, ox + 5, 6, Color("#6ae88a"))
 			"spiral_blood":  # 굳은 검은 핏덩이
 				_disc(img, ox + 8, 9, 2.5, Color("#1a0406"))
 				_px(img, ox + 7, 8, Color("#8a1a1a"))
 			_:
 				_disc(img, ox + 8, 9, 2.0, base.darkened(0.3))
 		ox = TILE.MANHOLE * T
-		_disc(img, ox + 8, 8, 5.0, base.lerp(SPEC[theme][4], 0.2))
+		if theme == "paint_factory":  # 노란 물감이 가득 번진 칸 (다른 색 얼룩)
+			_paint_fill(img, ox, rng, Color("#6e6420"))
+		else:
+			_disc(img, ox + 8, 8, 5.0, base.lerp(SPEC[theme][4], 0.2))
 		# 막힌 칸 + 테두리 벽
 		ox = TILE.RUBBLE * T
 		_rect(img, ox, 0, T, T, dk.darkened(0.3))
@@ -492,6 +536,13 @@ static func tileset(theme: String) -> ImageTexture:
 					var kx := rng.randi_range(2, 13)
 					for y in rng.randi_range(5, 12):
 						_px(img, ox + clampi(kx + int(round(sin(y * 0.8) * 1.0)), 0, 15), y, Color("#1e5a3a") if y % 3 else Color("#2e7a4a"))
+			"paint_factory":  # 파란 철골 벽에 번진 네온 물감, 위쪽 붉은 난간
+				_rect(img, ox, 0, T, T, Color("#141a3a"))
+				_rect(img, ox + 5, 0, 2, T, Color("#202a5a"))
+				_disc(img, ox + rng.randi_range(3, 12), rng.randi_range(4, 11), rng.randf_range(2.5, 4.0), [Color("#5a2a9a"), Color("#1e7a4a"), Color("#8a2a5a")][rng.randi_range(0, 2)])
+				_rect(img, ox, 0, T, 2, Color("#a01a24"))
+				_rect(img, ox, 0, T, 1, Color("#d83040"))
+				_rect(img, ox, 14, T, 2, Color("#0a0c1a"))
 			"spiral_blood":  # 어둠 속 금빛 판자 고리 가장자리
 				_rect(img, ox, 0, T, T, Color("#120406"))
 				for x in range(1, T, 3):
@@ -570,6 +621,13 @@ static func block(theme: String, wc: int, hc: int, seed_value: int) -> ImageText
 					_wreck_planks(img, w, h, rng, glows)
 				else:
 					_kelp_rock(img, w, h, rng, glows)
+			"paint_factory":
+				if small:
+					_paint_drums(img, w, h, rng, glows)
+				elif seed_value % 3 == 0:
+					_conveyor_machine(img, w, h, rng, glows)
+				else:
+					_robot_arm(img, w, h, rng, glows)
 			"spiral_blood":
 				if small:
 					_gold_thorns(img, w, h, rng, glows)
@@ -909,6 +967,98 @@ static func _wreck_planks(img: Image, w: int, h: int, rng: RandomNumberGenerator
 	glows.append([Vector2(w / 2, 2), Color("#4ac0ff"), 0.35])
 
 
+## 칸 하나를 물감으로 가득 채운다 (가장자리 없이 이어지도록 잔 얼룩·밝은 방울만)
+static func _paint_fill(img: Image, ox: int, rng: RandomNumberGenerator, c: Color) -> void:
+	_rect(img, ox, 0, T, T, c)
+	_speckle(img, Rect2i(ox, 0, T, T), rng, 14, [c.lightened(0.12), c.darkened(0.15)])
+	for k in 2:
+		_px(img, ox + rng.randi_range(1, 14), rng.randi_range(1, 14), c.lightened(0.4))
+
+
+## 물감 색 (참고 그림의 노랑·초록·빨강·파랑·보라·주황)
+const PAINTS := [Color("#f0d020"), Color("#3ae05a"), Color("#e83040"), Color("#3a7aff"), Color("#a05aff"), Color("#ff8a2a")]
+
+
+## 노란 로봇 팔: 위에서 본 회색 받침 원판 위로 꺾인 노란 팔 두 마디, 끝에 붉은 집게. 앞면은 리벳 박힌 받침대
+static func _robot_arm(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#2a2c34"), Color("#1e2026"))
+	var base := Vector2(w * 0.32, fy * 0.6)
+	_disc(img, base.x, base.y, minf(w, fy) * 0.3, Color("#0e0e12"))
+	_disc(img, base.x, base.y, minf(w, fy) * 0.3 - 1.0, Color("#4a4c56"))
+	_disc(img, base.x, base.y, minf(w, fy) * 0.16, Color("#c82a34"))  # 붉은 회전축
+	var el := base + Vector2(w * 0.26, -fy * 0.38)
+	var hand := el + Vector2(w * 0.2, fy * 0.32)
+	for seg: Array in [[base, el, 3.4], [el, hand, 2.6]]:
+		var a: Vector2 = seg[0]
+		var b: Vector2 = seg[1]
+		var r: float = seg[2]
+		var n := int(a.distance_to(b))
+		for i in n + 1:
+			var q := a.lerp(b, float(i) / maxf(1, n))
+			_disc(img, q.x, q.y + 1, r + 0.8, Color("#3a2a08"))
+		for i in n + 1:
+			var q := a.lerp(b, float(i) / maxf(1, n))
+			_disc(img, q.x, q.y, r, Color("#e8b020"))
+			_px(img, int(q.x), int(q.y - r + 1), Color("#fff0a0"))
+	_disc(img, el.x, el.y, 3.0, Color("#3a3c44"))
+	_disc(img, el.x, el.y, 1.4, Color("#c82a34"))
+	for k in 2:  # 붉은 집게
+		var cd := Vector2(1, 0).rotated(-0.6 + k * 1.2)
+		_line(img, hand, hand + cd * 5.0, Color("#c82a34"))
+		_line(img, hand + Vector2(0, 1), hand + cd * 5.0 + Vector2(0, 1), Color("#6a1018"))
+	for x in range(2, w - 2, 5):  # 앞면: 받침대 리벳
+		_px(img, x, fy + 4, Color("#8a8c96"))
+		_px(img, x, h - 5, Color("#8a8c96"))
+	_rect(img, 0, fy + 2, w, 1, Color("#e8b020"))  # 노란 경고 띠
+	glows.append([hand, Color("#ff4a4a"), 0.35])
+
+
+## 붉은 컨베이어 기계: 리벳 박힌 붉은 틀 위로 벨트가 지나고, 한쪽에 화면이 켜진 제어판
+static func _conveyor_machine(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#8a1620"), Color("#5a0e16"))
+	_rect(img, 1, 2, w - 2, maxi(3, fy - 4), Color("#1e1e24"))  # 벨트
+	for x in range(1, w - 1, 4):
+		_rect(img, x, 2, 1, maxi(3, fy - 4), Color("#2c2c34"))
+	_rect(img, 0, 0, w, 2, Color("#c82a34"))
+	_rect(img, 0, fy - 2, w, 2, Color("#c82a34"))
+	for x in range(2, w - 1, 6):
+		_px(img, x, 0, Color("#f0c8c8"))
+		_px(img, x, fy - 2, Color("#f0c8c8"))
+	if rng.randf() < 0.8:  # 벨트 위의 상자
+		var bx := rng.randi_range(3, maxi(4, w - 10))
+		_rect(img, bx, 3, 6, maxi(2, fy - 7), Color("#6a5a3a"))
+		_rect(img, bx, 3, 6, 1, Color("#8a7a52"))
+	# 앞면: 제어판 화면과 붉은 화살표 표시등
+	var px := w - 14 if w > 20 else 2
+	_rect(img, px, fy + 3, 11, FACADE - 7, Color("#0e1014"))
+	_rect(img, px + 1, fy + 4, 9, FACADE - 9, Color("#2a6a7a"))
+	_rect(img, px + 2, fy + 5, 5, 1, Color("#8ae8f0"))
+	for k in 3:
+		var ax := 3 + k * 5
+		if ax + 3 < px:
+			_line(img, Vector2(ax, fy + 5), Vector2(ax + 2, fy + 7), Color("#ff3a4a"))
+			_line(img, Vector2(ax + 2, fy + 7), Vector2(ax, fy + 9), Color("#ff3a4a"))
+	glows.append([Vector2(px + 5, fy + 6), Color("#5ae0ff"), 0.45])
+	glows.append([Vector2(8, fy + 7), Color("#ff3a4a"), 0.35])
+
+
+## 물감 통 무더기: 위에서 본 둥근 뚜껑, 넘쳐 흘러내린 물감
+static func _paint_drums(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#2a2c34"), Color("#1e2026"))
+	var pc: Color = PAINTS[rng.randi_range(0, PAINTS.size() - 1)]
+	var c := Vector2(w / 2.0, fy / 2.0)
+	var r := minf(w, fy) * 0.44
+	_disc(img, c.x, c.y, r, Color("#0e0e12"))
+	_disc(img, c.x, c.y, r - 1.0, Color("#5a5e6a"))
+	_disc(img, c.x, c.y, r - 2.5, pc.darkened(0.25))
+	_disc(img, c.x - 1, c.y - 1, r * 0.35, pc)
+	for x in range(1, w - 1, 3):  # 앞면: 통 몸통 + 흘러내린 물감
+		_rect(img, x, fy + 1, 2, FACADE - 3, Color("#3a3e48"))
+		if rng.randf() < 0.5:
+			_rect(img, x, fy, 1, rng.randi_range(2, FACADE - 3), pc.darkened(0.15))
+	glows.append([c, pc, 0.4])
+
+
 ## 붉은 빛이 새어 나오는 둥근 돌문: 위에서 본 두꺼운 돌 고리, 앞면 가운데 붉게 빛나는 원과 문짝
 static func _red_gate(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
 	var fy := _frame(img, w, h, rng, Color("#1c1a1c"), Color("#141214"))
@@ -1136,6 +1286,36 @@ static func prop(theme: String, kind: String, variant: int = 0) -> ImageTexture:
 				_disc(img, 5, 4, 3.0, Color("#0a141c"))
 				_disc(img, 5, 3.5, 2.0, Color("#1e3242"))
 				_px(img, 4, 2, Color("#5aa8d0"))
+			)
+		"paint_splat":  # 바닥에 튄 물감 얼룩 (색은 무늬마다)
+			return PlaceholderArt._make(key, 18, 12, func(img: Image) -> void:
+				var pc: Color = PAINTS[variant % PAINTS.size()]
+				_disc(img, 9, 6, 4.5, pc.darkened(0.3))
+				_disc(img, 8, 5, 2.8, pc.darkened(0.1))
+				_disc(img, 3, 9, 1.6, pc.darkened(0.3))
+				_disc(img, 15, 3, 1.3, pc.darkened(0.3))
+				_px(img, 7, 4, pc.lightened(0.35))
+			)
+		"paint_can":  # 엎어진 물감 통
+			return PlaceholderArt._make(key, 14, 10, func(img: Image) -> void:
+				var pc: Color = PAINTS[(variant + 2) % PAINTS.size()]
+				_disc(img, 9, 6, 3.6, pc.darkened(0.25))
+				_rect(img, 2, 3, 5, 5, Color("#5a5e6a"))
+				_rect(img, 2, 3, 5, 1, Color("#8a8e98"))
+				_rect(img, 6, 4, 1, 3, pc)
+			)
+		"bolt_scrap":  # 흩어진 볼트
+			return PlaceholderArt._make(key, 10, 6, func(img: Image) -> void:
+				_rect(img, 1, 2, 4, 1, Color("#8a8e98"))
+				_px(img, 0, 2, Color("#5a5e6a"))
+				_disc(img, 7, 3, 1.4, Color("#6a6e78"))
+			)
+		"claw_part":  # 떨어진 붉은 집게 부품
+			return PlaceholderArt._make(key, 12, 10, func(img: Image) -> void:
+				_line(img, Vector2(2, 8), Vector2(6, 4), Color("#c82a34"))
+				_line(img, Vector2(6, 4), Vector2(10, 2), Color("#c82a34"))
+				_line(img, Vector2(6, 4), Vector2(9, 7), Color("#c82a34"))
+				_px(img, 6, 4, Color("#3a3c44"))
 			)
 		"gold_thorn":  # 솟아난 금빛 가시 한 줄기
 			return PlaceholderArt._make(key, 12, 16, func(img: Image) -> void:
