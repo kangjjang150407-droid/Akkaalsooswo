@@ -2881,7 +2881,7 @@ func _k_drone_tests(en: Enemy, player: Dante) -> void:
 		for bsz: Vector2i in [Vector2i(1, 1), Vector2i(2, 2), Vector2i(5, 3), Vector2i(4, 4)]:
 			if StageArt.block(th, bsz.x, bsz.y, 12) == null:
 				named_ok = false
-	_ok(named_ok and Stage4Art.THEMES.size() == 14 and Stage4Art.NAMES["paint_factory"] == "너 맞아볼래? 매우?" and Stage4Art.NAMES["kcorp_lab"] == "K사 연구소" and Stage4Art.NAMES["kcorp_lab_ruined"] == "파괴된 K사 연구소" and Stage4Art.NAMES["lobotomy_branch"] == "로보토미 코퍼레이션 지부" and Stage4Art.NAMES["duel_plaza"] == "결투" and Stage4Art.NAMES["spicy_flowers"] == "알싸한 꽃향기" and Stage4Art.NAMES["the_past"] == "과거" and Stage4Art.NAMES["ego_depth_sunset"] == "자아심도", "이름 받은 배경 9종 + 거울 던전 환상체 배경 4종 + 던전 배경 '너 맞아볼래? 매우?'(미연결): 그림 준비(바닥·장애물·소품), 스테이지 4 / 거울 던전에 연결")
+	_ok(named_ok and Stage4Art.THEMES.size() == 14 and Stage4Art.NAMES["paint_factory"] == "너 맞아볼래? 매우?" and Stage4Art.NAMES["kcorp_lab"] == "K사 연구소" and Stage4Art.NAMES["kcorp_lab_ruined"] == "파괴된 K사 연구소" and Stage4Art.NAMES["lobotomy_branch"] == "로보토미 코퍼레이션 지부" and Stage4Art.NAMES["duel_plaza"] == "결투" and Stage4Art.NAMES["spicy_flowers"] == "알싸한 꽃향기" and Stage4Art.NAMES["the_past"] == "과거" and Stage4Art.NAMES["ego_depth_sunset"] == "자아심도", "이름 받은 배경 9종 + 거울 던전 환상체 배경 4종 + 던전 배경 '너 맞아볼래? 매우?'(3층 정예 방): 그림 준비(바닥·장애물·소품), 스테이지 4 / 거울 던전에 연결")
 	for th: String in ["fairy_grotto", "talisman_hall"]:
 		_ok(Stage3Art.has(th) and StageArt.tileset(th) != null and StageArt.prop_kinds(th).size() > 0 and str(mscript.STAGES).contains(th), "배경 %s: 그림 준비, 스테이지 4에 연결" % th)
 	var unplaced_new := true
@@ -5256,6 +5256,18 @@ func _fish_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player._invuln_t = 9999.0
 	_kill_all()
 	await _frames(3)
+	# 너 맞아볼래? 매우? 가 나오는 정예 방 (거울 던전 3층) 배경: paint_factory (사용자 지정)
+	var sc0: float = main.dungeon.spiral_chance
+	main.dungeon.spiral_chance = 0.0
+	var fl0: int = main.dungeon.floor_no
+	main.dungeon.floor_no = 3
+	var ed: Dictionary = main.dungeon.fight_def("elite")
+	var cd: Dictionary = main.dungeon.fight_def("combat")
+	main.dungeon.floor_no = 1
+	var ed1: Dictionary = main.dungeon.fight_def("elite")
+	main.dungeon.floor_no = fl0
+	main.dungeon.spiral_chance = sc0
+	_ok(str(ed["enemies"]).contains("wanna_hit") and ed["theme"] == "paint_factory" and cd["theme"] == "tunnel" and ed1["theme"] == "backstreet", "너 맞아볼래? 매우? 정예 방 → 배경 '너 맞아볼래? 매우?' (그 층 일반 전투·다른 층 정예는 그대로)")
 	_ok(hud.menu_title() == "이상한 기척" and main.dungeon.hardships.is_empty(), "단수어 처치 → 이상한 기척 화면 (보상·고난 없음)")
 	hud.close_menu()
 	main.end_dungeon(false)

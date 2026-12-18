@@ -33,7 +33,7 @@ const FLOOR_DEFS := [
 		"boss": [["mariachi_aid", 1], ["mariachi_joy", 2], ["mariachi_rhythm", 2]]},
 	{"theme": "tunnel", "area": "땅굴",
 		"pool": ["iron_fit", "iron_fat", "slave", "frozen_slave"], "count": [7, 9],
-		"elite": [["wanna_hit", 1]],
+		"elite": [["wanna_hit", 1]], "elite_theme": "paint_factory",  # 사용자 지정: 너 맞아볼래? 매우? 가 나오는 정예 방의 배경
 		"boss": [["iron_boss", 1], ["iron_fat", 2], ["iron_fit", 2]]},
 ]
 
@@ -152,6 +152,7 @@ func fight_def(room: String) -> Dictionary:
 	match room:
 		"elite":
 			enemies = (fd["elite"] as Array).duplicate(true)
+			theme = str(fd.get("elite_theme", theme))
 			if rng.randf() < spiral_chance:
 				enemies = [["contempt_spiral", 1]]
 				theme = "spiral_blood"
