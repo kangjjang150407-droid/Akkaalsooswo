@@ -170,6 +170,9 @@ var overheat_t := 0.0  ## 과충전(W사 파우스트) 사용 후 행동 불가 
 var last_overcharge_used := [0, 0]  ## 테스트용: 과충전이 소모한 [충전 위력, 충전 횟수]
 var _oc_count := 0  ## 이번 과충전 카드가 소모한 충전 횟수 (피해 +2%씩)
 var _oc_pot := 0
+var last_soda_sp := false  ## 테스트용: 소다가 정신력을 회복했는지 (아니면 체력)
+var last_soda_crit := false  ## 테스트용: 소다가 치명타였는지
+var soda_test_roll := -1.0  ## 테스트용: 소다 치명타 판정 값 (음수면 무작위)
 var last_knowledge := 0  ## 이번 카드 사용 때의 탐구한 지식 (순환하는 지식)
 var last_dieci_sp := 0  ## 테스트용: 순환하는 지식으로 얻은 정신력
 var last_field_deploy := 0  ## 테스트용: 충전 역장 전개로 얻은 충전 역장
@@ -1614,6 +1617,92 @@ func try_ego_id(id: String) -> int:
 		shake_requested.emit(6.0)
 		Gfx.hit_stop(get_tree(), 0.1)
 		n = 1
+	elif id == "pink_desire":
+		# 분홍욕망: 가장 가까운 적 하나를 분홍 실로 옭아매 베고, 10초간 받는 피해 +50%, 침잠 2
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		PinkDesireVfx.spawn(fx, global_position, target.global_position, facing)
+		GameAudio.play("swing_heavy")
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
+		if target.is_alive():
+			target.add_pink_vuln(float(d["vuln"]), float(d["vuln_t"]))
+			var sk: Array = d["sinking"]
+			target.apply_status("sinking", int(sk[0]), int(sk[1]))
+			DamageNumber.spawn(fx, target.global_position + Vector2(0, -46), "받는 피해 +50%", Color("#ff5ac8"))
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 분홍욕망", Color("#ff5ac8"))
+		shake_requested.emit(5.0)
+		Gfx.hit_stop(get_tree(), 0.1)
+		n = 1
+	elif id == "dimension_ripper":
+		# 차원찢개: 충전(위력) +5, 가장 가까운 적 하나를 차원을 찢는 톱날로 베고 차원 균열 4
+		var fx := get_parent()
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		if target == null:  # 맞힐 적이 없으면 대기 시간을 쓰지 않는다 (충전도 얻지 않음)
+			ego_cd[id] = 0.0
+			DamageNumber.spawn(fx, global_position + Vector2(0, -40), "대상 없음", Color("#c8c8d0"))
+			return 0
+		add_charge_p(int(d["charge"]))
+		DimensionRipperVfx.spawn(fx, global_position, target.global_position, facing)
+		GameAudio.play("swing_heavy")
+		var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+		target.take_hit(maxi(1, int(round(base * float(d["mult"]) * attack_mult()))), facing * 2.0)
+		if target.is_alive():
+			target.add_rift(int(d["rift"]))
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 차원찢개", Color("#b05aff"))
+		shake_requested.emit(6.0)
+		Gfx.hit_stop(get_tree(), 0.1)
+		n = 1
+	elif id == "soda":
+		# 소다: 정신력 0 미만이면 정신력 15, 0 이상이면 체력 15 (적이 없어도). 가장 가까운 적을 그물로 후려치고, 호흡 치명타면 피해량 +500%
+		var fx := get_parent()
+		_play_ego_sinner(str(d["sinner"]))
+		GameAudio.play("ego")
+		var amt := int(d["heal"])
+		last_soda_sp = sp < 0
+		if last_soda_sp:
+			set_sp(sp + amt)
+			DamageNumber.spawn(fx, global_position + Vector2(12, -50), "정신력 +%d" % amt, Color("#8ad8ff"))
+		else:
+			var hp0 := hp
+			hp = mini(max_hp, hp + amt)
+			hp_changed.emit(hp, max_hp)
+			DamageNumber.spawn(fx, global_position + Vector2(-10, -50), "+%d" % (hp - hp0), Color("#6ae08a"))
+		var target := _nearest_enemy(float(d["range"]))
+		if target != null:
+			var tv := target.global_position - global_position
+			facing = tv.normalized() if tv.length() > 0.01 else facing
+		var soda_vfx := SodaVfx.spawn(fx, global_position, target.global_position if target != null else global_position + facing * 40.0, facing, target != null)
+		last_soda_crit = false
+		if target != null:
+			GameAudio.play("swing_heavy")
+			var crit := poise_roll(target.global_position, soda_test_roll)
+			last_soda_crit = crit > 1.0
+			soda_vfx.crit = last_soda_crit
+			var bonus := (1.0 + float(d["crit_bonus"])) if last_soda_crit else 1.0
+			var base := _rng.randi_range(ATTACK_DAMAGE_MIN, ATTACK_DAMAGE_MAX) + Crafting.attack_bonus(inventory)
+			target.take_hit(maxi(1, int(round(base * float(d["mult"]) * crit * bonus * attack_mult()))), facing * 2.0)
+			if last_soda_crit:
+				DamageNumber.spawn(fx, target.global_position + Vector2(0, -46), "크리티컬! 피해량 +500%", Color("#ffe04a"))
+			n = 1
+		DamageNumber.spawn(fx, global_position + Vector2(0, -40), "E.G.O 소다", Color("#ff9a3a"))
+		shake_requested.emit(6.0 if last_soda_crit else 4.0)
+		if target != null:
+			Gfx.hit_stop(get_tree(), 0.14 if last_soda_crit else 0.08)
 	elif id == "sunshower_outis":
 		# 여우비 (오티스): 호흡을 얻고, 뛰어올라 가장 가까운 적 하나에 우산 창을 내리꽂아 침잠 + 진동 폭발 1회
 		var fx := get_parent()

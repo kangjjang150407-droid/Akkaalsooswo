@@ -1129,6 +1129,50 @@ func _draw_ego_icon(id: String, c: Vector2, r: float, ready: bool) -> void:
 		"sunshower_outis": _draw_sunshower_spear_icon(c, r, ready)
 		"fourth_match_flame_rodya": _draw_match_axe_icon(c, r, ready)
 		"fluid_sac": _draw_sac_icon(c, r, ready)
+		"pink_desire": _draw_pink_desire_icon(c, r, ready)
+		"dimension_ripper": _draw_ripper_icon(c, r, ready)
+		"soda": _draw_soda_icon(c, r, ready)
+
+
+## 분홍욕망 버튼 아이콘: 한 점으로 모이는 분홍 실 여러 가닥 + 매듭 고리 + 붉은 실.
+func _draw_pink_desire_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	for k in 6:
+		var d := Vector2.RIGHT.rotated(k * TAU / 6.0 + 0.3)
+		draw_line(c + d * r * 0.95, c, Color(1.0, 0.35, 0.8, a), 1.5)
+	draw_arc(c, r * 0.32, 0.0, TAU, 14, Color(1.0, 0.75, 0.95, a), 1.5)
+	draw_line(c + Vector2(-r * 0.8, -r * 0.5), c + Vector2(r * 0.8, r * 0.5), Color(1.0, 0.15, 0.25, a), 2.0)
+
+
+## 차원찢개 버튼 아이콘: 보라 톱날 + 검은 틈과 분홍 테두리.
+func _draw_ripper_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	var hole := PackedVector2Array()
+	for i in 16:
+		var ang := TAU * i / 16.0
+		hole.append(c + Vector2(r * 0.25, r * 0.35) + Vector2(cos(ang) * r * 0.55, sin(ang) * r * 0.25))
+	draw_colored_polygon(hole, Color(0.05, 0.0, 0.1, a))
+	draw_polyline(hole + PackedVector2Array([hole[0]]), Color(1.0, 0.3, 0.9, a), 1.5)
+	var p0 := c + Vector2(-r * 0.75, r * 0.55)
+	var p1 := c + Vector2(r * 0.55, -r * 0.75)
+	draw_line(p0, p1, Color(0.7, 0.4, 1.0, a), 3.0)
+	for k in 5:
+		var q := p0.lerp(p1, 0.2 + k * 0.17)
+		draw_line(q, q + Vector2(-r * 0.15, -r * 0.15), Color(1.0, 0.7, 1.0, a), 1.5)
+
+
+## 소다 버튼 아이콘: 무지개 거품 고리 + 분홍 거품 + 그물 무늬.
+func _draw_soda_icon(c: Vector2, r: float, ready: bool) -> void:
+	var a := 0.95 if ready else 0.45
+	var cols := [Color(1.0, 0.3, 0.3), Color(1.0, 0.8, 0.2), Color(0.3, 1.0, 0.5), Color(0.3, 0.7, 1.0), Color(0.9, 0.4, 1.0)]
+	for k in 5:
+		var col: Color = cols[k]
+		draw_arc(c, r * 0.8, k * TAU / 5.0, (k + 1) * TAU / 5.0, 6, Color(col, a), 2.0)
+	for k in 3:
+		draw_line(c + Vector2(-r * 0.5, -r * 0.3 + k * r * 0.3), c + Vector2(r * 0.5, -r * 0.3 + k * r * 0.3), Color(0.3, 0.55, 0.4, a), 1.0)
+		draw_line(c + Vector2(-r * 0.3 + k * r * 0.3, -r * 0.5), c + Vector2(-r * 0.3 + k * r * 0.3, r * 0.5), Color(0.3, 0.55, 0.4, a), 1.0)
+	draw_circle(c + Vector2(r * 0.3, -r * 0.35), r * 0.12, Color(1.0, 0.6, 0.9, a))
+	draw_circle(c + Vector2(-r * 0.35, r * 0.3), r * 0.08, Color(1.0, 0.6, 0.9, a))
 
 
 ## 물주머니 버튼 아이콘: 반투명 붉은 콩팥 모양 주머니 + 속의 검은 형체 + 거품.

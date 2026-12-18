@@ -2108,6 +2108,68 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player.hp = player.max_hp
 	player.set_sp(0)
 	_ok(Ego.starter_owned().has("fluid_sac") and str(Ego.get_def("fluid_sac")["sinner"]) == "faust" and sac_r >= 0 and sac_heal == int(round(player.max_hp * 0.1)) and sac_sp == 15 and sac_cd > 0.9, "물주머니: 처음부터 가짐, 체력 +%d (최대의 10%%), 정신력 +%d, 대기 시간" % [sac_heal, sac_sp])
+	# 홍루 E.G.O 3종: 분홍욕망 (2-11 클리어 보상) · 차원찢개 · 소다 (처음부터 가짐)
+	for n: Node in get_nodes_in_group("enemies"):
+		if n != rt:
+			(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+	rt.status.clear()
+	rt.hp = 9999
+	rt.state = Enemy.State.CHASE
+	rt.global_position = player.global_position + Vector2(40, 0)
+	player.ego_cd.clear()
+	var pd_m0 := rt.damage_taken_mult()
+	var pd_r := player.try_ego_id("pink_desire")
+	var pd_m1 := rt.damage_taken_mult()
+	_ok(str(Ego.get_def("pink_desire")["sinner"]) == "hong_lu" and not Ego.starter_owned().has("pink_desire") and Ego.challenge_rewards("2-11", {}).has("pink_desire") and not Ego.challenge_rewards("2-10", {}).has("pink_desire"), "분홍욕망: 홍루의 E.G.O, 2-11 클리어 보상 (처음엔 없음)")
+	_ok(pd_r == 1 and is_equal_approx(rt.pink_vuln_t, 10.0) and is_equal_approx(pd_m1, pd_m0 * 1.5) and rt.status_potency("sinking") == 2, "분홍욕망: 적중 시 10초간 받는 피해 ×%.2f, 침잠 %d" % [pd_m1 / pd_m0, rt.status_potency("sinking")])
+	rt.pink_vuln_t = 0.0
+	rt.status.clear()
+	rt.hp = 9999
+	player.ego_cd.clear()
+	player.charge_p = 0
+	player.charge_c = 0
+	var dr_rift0 := rt.rift
+	var dr_r := player.try_ego_id("dimension_ripper")
+	var dr_cp := player.charge_p
+	var dr_cc := player.charge_c
+	var dr_rift := rt.rift - dr_rift0
+	player.charge_p = 0
+	rt.rift = 0
+	rt.status.clear()
+	rt.hp = 9999
+	_ok(Ego.starter_owned().has("dimension_ripper") and str(Ego.get_def("dimension_ripper")["sinner"]) == "hong_lu" and dr_r == 1 and dr_cp == 5 and dr_cc == 0 and dr_rift == 4, "차원찢개: 처음부터 가짐, 사용 시 충전(위력) +%d (충전 횟수 %d 그대로), 적중 시 차원 균열 +%d" % [dr_cp, dr_cc, dr_rift])
+	player.ego_cd.clear()
+	player.set_sp(-10)
+	player.hp = player.max_hp - 30
+	var sd_r := player.try_ego_id("soda")
+	var sd_a := [player.sp, player.hp, player.last_soda_sp]
+	player.ego_cd.clear()
+	player.set_sp(0)
+	player.hp = player.max_hp - 30
+	player.poise_p = 0
+	player.poise_c = 0
+	rt.hp = 9999
+	player.try_ego_id("soda")
+	var sd_b := [player.sp, player.hp, player.last_soda_sp, player.last_soda_crit]
+	var sd_plain := 9999 - rt.hp
+	player.ego_cd.clear()
+	player.add_poise(10, 3)
+	player.soda_test_roll = 0.0
+	rt.hp = 9999
+	player.try_ego_id("soda")
+	var sd_crit := 9999 - rt.hp
+	var sd_crit_flag := player.last_soda_crit
+	player.soda_test_roll = -1.0
+	player.poise_p = 0
+	player.poise_c = 0
+	player.ego_cd.clear()
+	player.set_sp(0)
+	player.hp = player.max_hp
+	rt.hp = 9999
+	rt.status.clear()
+	_ok(Ego.starter_owned().has("soda") and sd_r == 1 and int(sd_a[0]) == 5 and int(sd_a[1]) == player.max_hp - 30 and bool(sd_a[2]), "소다: 정신력 0 미만(-10)이면 정신력 +15 (%d), 체력은 그대로" % int(sd_a[0]))
+	_ok(int(sd_b[0]) == 0 and int(sd_b[1]) == player.max_hp - 15 and not bool(sd_b[2]) and not bool(sd_b[3]), "소다: 정신력 0 이상이면 체력 +15 (%d), 정신력은 그대로" % (int(sd_b[1]) - (player.max_hp - 30)))
+	_ok(sd_crit_flag and sd_crit > sd_plain * 4, "소다: 호흡 치명타면 피해량 +500%% (치명타 %d, 보통 %d)" % [sd_crit, sd_plain])
 	# 개화 E.G.O::동백 이상 '피를 머금은 향기' (스테이지 4 클리어 후 거울 상점, 3성)
 	_ok(not MirrorShop.catalog([]).has("id_ys_camellia") and MirrorShop.catalog(["1", "2", "3", "4"]).has("id_ys_camellia") and MirrorShop.price_of("id_ys_camellia") == 1300 and IdentityArt.pose_texture("id_ys_camellia", "strike") != null, "피를 머금은 향기: 스테이지 4 클리어 뒤 거울 상점 3성 1300")
 	player.clear_status()

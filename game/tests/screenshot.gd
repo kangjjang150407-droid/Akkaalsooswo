@@ -477,6 +477,12 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		"sun_outis": player.try_ego_id("sunshower_outis")
 		"match_rodya": player.try_ego_id("fourth_match_flame_rodya")
 		"fluid_sac": player.try_ego_id("fluid_sac")
+		"pink_desire": player.try_ego_id("pink_desire")
+		"ripper": player.try_ego_id("dimension_ripper")
+		"soda":
+			player.soda_test_roll = 0.0
+			player.add_poise(10, 3)
+			player.try_ego_id("soda")
 		"rose":
 			player.cards.light = 5.0
 			player.cards.hand[0] = "id_ro_rose"
@@ -599,6 +605,12 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.1, 0.3, 0.5, 0.86, 1.05, 1.22, 1.45, 1.75]
 	if name == "dq_south":
 		marks = [0.05, 0.15, 0.24, 0.3, 0.4, 0.55, 0.75, 1.0]
+	if name == "pink_desire":
+		marks = [0.12, 0.32, 0.45, 0.62, 0.8, 1.1, 1.35, 1.55]
+	if name == "ripper":
+		marks = [0.1, 0.25, 0.48, 0.7, 1.05, 1.22, 1.4, 1.65]
+	if name == "soda":
+		marks = [0.1, 0.3, 0.6, 0.82, 0.92, 1.04, 1.2, 1.45]
 	if name == "fluid_sac":
 		marks = [0.1, 0.3, 0.5, 0.7, 0.8, 0.95, 1.2, 1.5]
 	if name == "fa_zwei":

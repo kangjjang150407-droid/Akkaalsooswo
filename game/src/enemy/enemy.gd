@@ -112,10 +112,19 @@ const MATCH_COLOR := Color("#ff5a1a")
 var match_p := 0
 var match_c := 0
 var _match_frame := -1
-var match_vuln := 0.0    ## 4번째 성냥불(로쟈): 화상을 거는 카드로 받는 피해 증가
+var match_vuln := 0.0    ## 분홍욕망 (홍루 E.G.O): 받는 피해 증가 (다시 맞으면 갱신)
+func add_pink_vuln(v: float, t: float) -> void:
+	pink_vuln = maxf(pink_vuln if pink_vuln_t > 0.0 else 0.0, v)
+	pink_vuln_t = t
+	queue_redraw()
+
+
+## 4번째 성냥불(로쟈): 화상을 거는 카드로 받는 피해 증가
 var match_vuln_t := 0.0
 var seven_vuln := 0.0     ## 뮬리네(세븐 협회 이상): 잠깐 받는 피해 증가 (겹치지 않음)
 var seven_vuln_t := 0.0
+var pink_vuln := 0.0  ## 분홍욕망 (홍루 E.G.O): 받는 피해 증가
+var pink_vuln_t := 0.0
 var _strong_hit := false  ## 리카르도: 지금 주는 피해가 강력한 공격인가
 var last_ricardo := {}  ## 테스트용: 리카르도 마지막 공격 {"extra": 추가 피해, "strong": 강력한 공격이었나}
 var _pose_anim := ""  ## 잠깐 덮어쓰는 모션 (리카르도 강력한 공격: charge → slam)
@@ -279,6 +288,7 @@ func _physics_process(delta: float) -> void:
 	sun_weaken_t = maxf(0.0, sun_weaken_t - delta)
 	match_vuln_t = maxf(0.0, match_vuln_t - delta)
 	seven_vuln_t = maxf(0.0, seven_vuln_t - delta)
+	pink_vuln_t = maxf(0.0, pink_vuln_t - delta)
 	_hurt_inflict_cd = maxf(0.0, _hurt_inflict_cd - delta)
 	_mimic_cd = maxf(0.0, _mimic_cd - delta)
 	if sack_t > 0.0:
@@ -826,6 +836,8 @@ func damage_taken_mult() -> float:
 		m *= 1.0 + crow_expose
 	if seven_vuln_t > 0.0:  # 뮬리네: 5초간 받는 피해 +10%
 		m *= 1.0 + seven_vuln
+	if pink_vuln_t > 0.0:  # 분홍욕망: 10초간 받는 피해 +50%
+		m *= 1.0 + pink_vuln
 	return m
 
 
@@ -1093,7 +1105,7 @@ func add_match_vuln(v: float, t: float) -> void:
 ## 걸려 있는 부정적인 효과 수 (화상·출혈·파열·침잠·진동·4번째 성냥불·못·오감도·피해량 감소·시체자루·작살·사슬, 종류마다 1)
 func negative_count() -> int:
 	var c := status.size()
-	for on: bool in [match_c > 0, nail > 0, crow_t > 0.0, sun_weaken_t > 0.0, sack_t > 0.0, harpoon_t > 0.0, chain_t > 0.0, match_vuln_t > 0.0, seven_vuln_t > 0.0, rift > 0]:
+	for on: bool in [match_c > 0, nail > 0, crow_t > 0.0, sun_weaken_t > 0.0, sack_t > 0.0, harpoon_t > 0.0, chain_t > 0.0, match_vuln_t > 0.0, seven_vuln_t > 0.0, rift > 0, pink_vuln_t > 0.0]:
 		if on:
 			c += 1
 	return c
