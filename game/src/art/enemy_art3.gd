@@ -31,11 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang", "ricardo", "walking_pearl"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang", "ricardo", "walking_pearl", "contempt_spiral"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
 	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
-	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106), "dongrang_twist": Vector2i(116, 86), "withering_dongrang": Vector2i(120, 100), "ricardo": Vector2i(64, 48), "walking_pearl": Vector2i(116, 76)}
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106), "dongrang_twist": Vector2i(116, 86), "withering_dongrang": Vector2i(120, 100), "ricardo": Vector2i(64, 48), "walking_pearl": Vector2i(116, 76), "contempt_spiral": Vector2i(88, 104)}
 
 
 static func has(key: String) -> bool:
@@ -115,6 +115,8 @@ static func painter(key: String) -> Callable:
 		return _ricardo
 	if key == "walking_pearl":
 		return _walking_pearl
+	if key == "contempt_spiral":
+		return _contempt_spiral
 	if key == "n_mid_hammer":
 		return _small_hammer.bind(true)
 	return _soldier.bind(key == "k_extract2")
@@ -3258,3 +3260,130 @@ static func _wp_open_valve(img: Image, hinge: Vector2, ang: float, length: float
 	for k in 3:  # 끝의 이빨 같은 돌기
 		var q := tip - ax * (2 + k * 3) + side * (width * 0.75 - k)
 		_p(img, int(q.x), int(q.y), Color.WHITE)
+
+
+# ───────────────────────── 경멸의 나선 (사용자 지정 환상체, 거울 던전 정예 방) ─────────────────────────
+# 사용자 제공 일러스트·스킬 영상을 참고만 해서 새로 그림: 공중에 떠 있는 몸. 금빛 가시 격자로 엮인 머리와 붉은 눈,
+# 위로 솟은 검은 뿔, 왼쪽 위로 치켜든 검붉은 기둥(핏물이 흘러내림), 오른쪽으로 뻗은 금빛 가지 발톱,
+# 아래로 갈수록 가늘게 꼬인 검은 지그재그 몸과 회색 판, 끝은 뾰족하게. 오른쪽을 본다.
+
+const CS_INK := Color("#0c0806")
+const CS_GOLD := Color("#d8a030")
+const CS_GOLD_HI := Color("#f8d870")
+const CS_GOLD_DK := Color("#8a5a14")
+const CS_ORANGE := Color("#e87a24")
+const CS_RED := Color("#d81818")
+const CS_BLOCK := Color("#3a1414")
+const CS_BLOCK_HI := Color("#5a2020")
+const CS_SLATE := Color("#3a3a3e")
+
+
+## 금빛 가지 하나 (검은 외곽 + 금빛 + 끝은 주황), 꺾이며 뻗는다
+static func _cs_branch(img: Image, a: Vector2, ang: float, ln: float, seed_v: int, forks: bool) -> void:
+	var p := a
+	var d := Vector2.from_angle(ang)
+	for seg in 4:
+		var q := p + d * ln * 0.25
+		EnemyArt._ln(img, p + Vector2(0, 1), q + Vector2(0, 1), CS_INK, 2)
+		EnemyArt._ln(img, p, q, CS_GOLD if seg < 2 else (CS_GOLD_HI if seg == 2 else CS_ORANGE))
+		if forks and seg == 1:
+			var fq := q + d.rotated(-0.9 if seed_v % 2 else 0.9) * ln * 0.22
+			EnemyArt._ln(img, q + Vector2(0, 1), fq + Vector2(0, 1), CS_INK)
+			EnemyArt._ln(img, q, fq, CS_GOLD)
+		p = q
+		d = d.rotated(sin(seed_v * 2.1 + seg * 1.9) * 0.55)
+
+
+static func _contempt_spiral(img: Image, pose: String) -> void:
+	var hurt := pose == "hurt"
+	var bob := {"rest1": -2, "walk1": -1, "raised": -4, "swing": 1, "swung": 0, "hurt": 2}.get(pose, 0) as int
+	var lean := {"raised": -3, "swing": 4, "swung": 3, "hurt": -3}.get(pose, 0) as int
+	var cx := 44 + lean
+	var cy := 44 + bob
+	# 아래로 꼬인 지그재그 몸 (검은 띠 + 금빛 줄이 감김), 끝으로 갈수록 가늘다
+	var p := Vector2(cx - 2, cy + 10)
+	for k in 8:
+		var w := 12.0 - k * 1.3
+		var q := Vector2(cx - 2 + (6.0 if k % 2 == 0 else -6.0) * (1.0 - k * 0.07), cy + 16 + k * 6.0)
+		for o in range(-int(w * 0.5), int(w * 0.5) + 1):
+			EnemyArt._ln(img, p + Vector2(o, 0), q + Vector2(o * 0.8, 0), CS_INK)
+		if k % 2 == 1:
+			EnemyArt._ln(img, p + Vector2(-w * 0.4, 0), q + Vector2(w * 0.2, 0), CS_GOLD)
+			EnemyArt._ln(img, p + Vector2(-w * 0.4, -1), q + Vector2(w * 0.2, -1), CS_GOLD_DK)
+		p = q
+	_p(img, int(p.x), int(p.y) + 2, CS_INK)
+	_p(img, int(p.x), int(p.y) + 3, CS_ORANGE)
+	# 허리의 회색 판들 (엇갈린 두꺼운 판)
+	for k in 4:
+		var a := Vector2(cx - 10 + k * 5, cy + 18 + (k % 2) * 3)
+		var b := a + Vector2(4 + k, 12 - k)
+		EnemyArt._ln(img, a, b, CS_INK, 2)
+		EnemyArt._ln(img, a + Vector2(1, 0), b + Vector2(1, -1), CS_SLATE)
+	_r(img, cx - 6, cy + 16, 8, 3, Color("#5a3418"))  # 갈색 띠
+	# 몸통 가슴: 검은 가시 덩어리
+	EnemyArt._ellipse(img, cx, cy + 6, 10.0, 9.0, CS_INK)
+	for k in 7:  # 사방으로 삐죽한 검은 가시
+		var a := TAU * k / 7.0 + 0.3
+		EnemyArt._ln(img, Vector2(cx, cy + 6), Vector2(cx, cy + 6) + Vector2.from_angle(a) * 13.0, CS_INK, 2)
+	# 왼쪽 위로 치켜든 검붉은 기둥 (핏물이 흘러내림)
+	var lift := {"raised": -2, "swing": -1, "swung": -1}.get(pose, 0) as int
+	var bx := cx - 27
+	var by := cy - 34 + lift + bob / 2
+	for o in range(-2, 3):  # 굵은 팔 (금빛 결)
+		EnemyArt._ln(img, Vector2(cx - 6, cy + o), Vector2(bx + 8 + o, by + 26), CS_INK)
+	EnemyArt._ln(img, Vector2(cx - 6, cy - 1), Vector2(bx + 9, by + 25), CS_GOLD)
+	EnemyArt._ln(img, Vector2(cx - 4, cy + 2), Vector2(bx + 11, by + 27), CS_GOLD_DK)
+	_r(img, bx - 1, by - 1, 15, 28, CS_INK)
+	_r(img, bx, by, 13, 26, CS_BLOCK)
+	_r(img, bx + 2, by + 2, 3, 20, CS_BLOCK_HI)
+	for k in 4:  # 윗면 톱니 (주먹 마디처럼)
+		_r(img, bx + k * 3 + 1, by - 3, 2, 3, CS_INK)
+		_p(img, bx + k * 3 + 1, by - 2, CS_BLOCK_HI)
+	_r(img, bx, by + 18, 13, 2, CS_GOLD)  # 금빛 띠
+	for k in 3:  # 흘러내리는 핏줄기 (기둥 아래로 길게)
+		var dx := bx + 3 + k * 4
+		var ln := 8 + k * 5
+		_r(img, dx, by + 4 + k * 3, 1, ln, CS_RED)
+		_p(img, dx, by + 4 + k * 3 + ln, Color("#ff5050"))
+	# 가슴을 감싼 금빛 가시 틀 (뾰족하게 꺾인 굵은 금빛 선들)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var prev := Vector2(cx, cy + 6) + Vector2.from_angle(0.0) * 11.0
+	for k in range(1, 15):
+		var a := TAU * k / 14.0
+		var q := Vector2(cx, cy + 6) + Vector2.from_angle(a) * (9.0 if k % 2 else 14.0)
+		EnemyArt._ln(img, prev + Vector2(0, 1), q + Vector2(0, 1), CS_INK)
+		EnemyArt._ln(img, prev, q, CS_GOLD if k % 3 else CS_GOLD_HI)
+		prev = q
+	for k in 4:  # 안쪽 엇갈린 금빛 살
+		var a := Vector2(cx + rng.randi_range(-7, 7), cy + rng.randi_range(-1, 12))
+		EnemyArt._ln(img, a, a + Vector2(rng.randi_range(-6, 6), rng.randi_range(-5, 5)), CS_GOLD_DK)
+	# 머리: 금빛 가시 격자 (뾰족한 고리들), 붉은 눈, 위로 솟은 검은 뿔
+	var hx := cx + 6
+	var hy := cy - 12
+	EnemyArt._ln(img, Vector2(hx - 2, hy - 4), Vector2(hx + 6, hy - 26 + lift / 2), CS_INK, 2)  # 뿔
+	EnemyArt._ln(img, Vector2(hx + 6, hy - 26 + lift / 2), Vector2(hx + 14, hy - 30 + lift / 2), CS_INK)
+	EnemyArt._ellipse(img, hx, hy, 9.0, 8.0, CS_INK)
+	for k in 8:  # 격자: 머리를 감싸는 날카로운 금빛 고리
+		var a0 := TAU * k / 8.0
+		var q0 := Vector2(hx, hy) + Vector2.from_angle(a0) * 7.0
+		var q1 := Vector2(hx, hy) + Vector2.from_angle(a0 + 0.9) * 10.0
+		EnemyArt._ln(img, q0, q1, CS_GOLD if k % 3 else CS_GOLD_HI)
+		_p(img, int(q1.x), int(q1.y), CS_GOLD_DK)
+	EnemyArt._ln(img, Vector2(hx - 6, hy - 2), Vector2(hx + 6, hy + 3), CS_GOLD)
+	EnemyArt._ln(img, Vector2(hx - 5, hy + 4), Vector2(hx + 5, hy - 4), CS_GOLD_DK)
+	EnemyArt._ellipse(img, hx + 1, hy, 2.6, 2.6, CS_INK)
+	EnemyArt._ellipse(img, hx + 1, hy, 1.8, 1.8, CS_RED if not hurt else Color.WHITE)  # 붉은 눈
+	_p(img, hx + 1, hy - 1, Color("#ffb0a0"))
+	# 오른쪽으로 뻗은 금빛 가지 발톱 (공격 때 더 넓게, 앞으로)
+	var spread := {"raised": 1.35, "swing": 1.15, "swung": 1.0}.get(pose, 0.85) as float
+	var aim := {"swing": 0.35, "swung": 0.25, "raised": -0.4}.get(pose, 0.0) as float
+	var root := Vector2(cx + 8, cy + 2)
+	for k in 4:
+		var ang := -0.9 + k * 0.42 * spread + aim
+		_cs_branch(img, root + Vector2(0, k - 2), ang, 30.0 + (6.0 if k == 1 else 0.0) * spread, k + 3, k != 3)
+	_cs_branch(img, Vector2(cx - 4, cy + 4), PI * 0.75, 16.0, 9, false)  # 왼쪽 아래 짧은 가지
+	if pose == "swing":  # 가지 끝에 모이는 빛
+		for k in 3:
+			var tip := root + Vector2.from_angle(-0.5 + k * 0.4 + aim) * 32.0
+			_r(img, int(tip.x), int(tip.y), 2, 2, CS_GOLD_HI)

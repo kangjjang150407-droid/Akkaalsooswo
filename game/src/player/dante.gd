@@ -271,6 +271,13 @@ func _physics_process(delta: float) -> void:
 		law_t = maxf(0.0, law_t - delta)
 		cards.light = minf(Cards.LIGHT_MAX, cards.light + Cards.LIGHT_REGEN * delta * law_speed)
 	chain_t = maxf(0.0, chain_t - delta)
+	if all_seeing > 0:  # 전부를 보는 시선: 30초마다 고정 피해
+		all_seeing_t += delta
+		if all_seeing_t >= ALL_SEEING_TICK:
+			all_seeing_t -= ALL_SEEING_TICK
+			_all_seeing_tick()
+			if not alive:
+				return
 	sack_t = maxf(0.0, sack_t - delta)
 	rio_t = maxf(0.0, rio_t - delta)
 	if field_c > 0:
@@ -1963,6 +1970,8 @@ func take_damage(amount: int, _from_dir: Vector2 = Vector2.ZERO) -> bool:
 	unhurt = false
 	hp = maxi(0, hp - amount)
 	_invuln_t = HURT_INVULN
+	if all_seeing > 0:  # 전부를 보는 시선: 피격 시 수치 +1
+		all_seeing += 1
 	_hurt_flash = 0.12
 	_hurt_anim_t = 0.18
 	take_sp_damage(2)
@@ -2083,6 +2092,9 @@ func recover_stagger(v: float) -> void:
 ## 전투(스테이지·던전 방)를 새로 시작할 때: 흐트러짐 초기화, '피해 안 받음' 다시 켬.
 func begin_fight() -> void:
 	reset_stage_items()  # 두정갑 누적·환 섭취 수·골든타임 (전투마다)
+	gaze = 0  # 시선·전부를 보는 시선은 그 전투에서만 (게임 오리지널)
+	all_seeing = 0
+	all_seeing_t = 0.0
 	chain_t = 0.0
 	rio_t = 0.0
 	law_t = 0.0
@@ -2118,6 +2130,62 @@ func apply_status(kind: String, potency: int, count: int) -> void:
 	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), STATUS_NAMES[kind] + (" %d" % int(st["potency"]) if kind in POTENCY_ONLY else ""), STATUS_COLORS[kind])
 	if kind == "larva" and int(st["potency"]) >= LARVA_BURST:
 		_larva_burst(int(st["potency"]))
+
+
+# ───── 경멸의 나선 (사용자 지정): 시선 / 전부를 보는 시선 ─────
+const GAZE_DMG := 0.1       ## 시선 1당 가하는 피해량 +10%
+const GAZE_BURST := 7       ## 시선이 7 이 되면 출혈 위력 15 를 얻고 시선 소멸
+const GAZE_BLEED := 15
+const ALL_SEEING_TICK := 30.0  ## 30초마다 체력·정신력 (4 x 수치) 고정 피해
+const ALL_SEEING_MULT := 4
+const AWE_STEP := 0.01      ## 경외심: 적중마다 피해량 +1% (스테이지 동안 쌓임, 사용자 확인)
+const GAZE_COLOR := Color("#e8b040")
+var gaze := 0
+var all_seeing := 0
+var all_seeing_t := 0.0
+var last_all_seeing_hit := 0  ## 테스트용: 마지막 전부를 보는 시선 고정 피해
+
+
+## 시선 +n (전부를 보는 시선이 있으면 얻을 수 없음). 7 이 되면 출혈 위력 15 를 얻고 사라진다
+func add_gaze(n: int = 1) -> void:
+	if not alive or all_seeing > 0 or n <= 0:
+		return
+	gaze += n
+	SpiralVfx.spawn(get_parent(), "gaze", global_position + Vector2(0, -34))
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "시선 %d" % gaze, GAZE_COLOR)
+	if gaze >= GAZE_BURST:
+		gaze = 0
+		if status.has("bleed"):  # 출혈 위력만 +15 (횟수는 그대로, 사용자 확인: 위력)
+			status["bleed"]["potency"] = mini(status_cap("bleed"), int(status["bleed"]["potency"]) + GAZE_BLEED)
+		else:
+			status["bleed"] = {"potency": GAZE_BLEED, "count": 1}
+		SpiralVfx.spawn(get_parent(), "gaze_burst", global_position + Vector2(0, -12))
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -54), "시선 7 — 출혈 +%d" % GAZE_BLEED, STATUS_COLORS["bleed"])
+
+
+## 전부를 보는 시선 부여 (시선은 사라진다)
+func give_all_seeing() -> void:
+	if not alive:
+		return
+	gaze = 0
+	all_seeing = maxi(1, all_seeing)
+	all_seeing_t = 0.0
+	SpiralVfx.spawn(get_parent(), "all_seeing", global_position + Vector2(0, -12))
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -54), "전부를 보는 시선", GAZE_COLOR)
+
+
+## 전부를 보는 시선: 30초마다 체력·정신력 (4 x 수치) 고정 피해 (감소 효과 무시)
+func _all_seeing_tick() -> void:
+	var d := ALL_SEEING_MULT * all_seeing
+	last_all_seeing_hit = d
+	SpiralVfx.spawn(get_parent(), "all_seeing", global_position + Vector2(0, -12))
+	DamageNumber.spawn(get_parent(), global_position + Vector2(0, -30), "%d" % d, Color("#ff6b6b"))
+	DamageNumber.spawn(get_parent(), global_position + Vector2(10, -42), "정신력 -%d" % d, Color("#8ab0e8"))
+	set_sp(sp - d)
+	hp = maxi(0, hp - d)
+	hp_changed.emit(hp, max_hp)
+	if hp == 0 and not _try_revive():
+		_die()
 
 
 var last_larva := 0  ## 테스트용: 마지막 녹색 유충 정신력 피해
@@ -2216,6 +2284,9 @@ func status_count(kind: String) -> int:
 
 func clear_status() -> void:
 	status.clear()
+	gaze = 0
+	all_seeing = 0
+	all_seeing_t = 0.0
 	poise_p = 0
 	poise_c = 0
 	hammer_guard_t = 0.0
@@ -2243,7 +2314,9 @@ func attack_mult() -> float:
 	var chain := 1.0 - chain_down if chain_t > 0.0 else 1.0  # 타인의 사슬: 자신의 피해량 -20%
 	var sack := 1.0 + sack_up if sack_t > 0.0 else 1.0  # 시체자루: 자신의 피해량 +20%
 	sack *= 1.0 + rio_up if rio_t > 0.0 else 1.0  # 이문정주: 10초간 자신의 피해량 +10%
-	return (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * relic_atk_mult() * chain * sack * screw_mult("self_up") * (1.0 + equip_dealt_up())
+	var gz := 1.0 + gaze * GAZE_DMG  # 시선: 1당 가하는 피해량 +10%
+	gz *= 1.0 + awe_stacks * AWE_STEP if inventory != null and inventory.has_relic("awe") else 1.0  # 경외심: 적중마다 +1%
+	return gz * (1.0 - damage_down) * (1.0 + sp * SP_DAMAGE_STEP) * (1.0 + Gifts.total(gifts, "atk_mult")) * relic_atk_mult() * chain * sack * screw_mult("self_up") * (1.0 + equip_dealt_up())
 
 
 const POISE_CRIT := 1.2  ## 호흡 치명타 피해 배율 (원작 규칙)
@@ -2541,6 +2614,7 @@ func instant_kill(label: String = "") -> bool:
 
 
 # ───────────────── 제작대 아이템 (사용자 지정) ─────────────────
+var awe_stacks := 0      ## 경외심 (획득 장비): 이번 스테이지에 적중한 수 (적중마다 피해량 +1%, 사용자 지정)
 var brig_stacks := 0     ## S사 두정갑: 이번 스테이지에 한 공격 수 (공격마다 피해량 +1%)
 var pill_count := 0      ## H사 고급 환: 이번 전투에서 먹은 수
 var golden_used := false ## T사 골든타임: 이번 전투에서 썼는지
@@ -2552,6 +2626,7 @@ var last_can := 0        ## 테스트용: 마지막 경험 통조림 정신력 �
 
 ## 스테이지(전투)가 시작될 때: 두정갑 누적·환 섭취 수·골든타임을 되돌린다.
 func reset_stage_items() -> void:
+	awe_stacks = 0
 	brig_stacks = 0
 	pill_count = 0
 	golden_used = false

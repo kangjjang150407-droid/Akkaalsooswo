@@ -378,6 +378,16 @@ const DEFS := {
 		"radius": 12.0, "faction": "abnormality", "knock_resist": 0.8,
 		"inflict": ["burn", 3, 2], "inflict_extra": [["sinking", 3, 2]], "blue_drip": true,
 	},
+	# 경멸의 나선 (사용자 지정: 체력 2570, 거울 던전 정예 방, 처치 보상 경외심).
+	# 패시브 '경멸과 시선': 피격 시 때린 적에게 시선 1. '전부를 보는 시선': 체력 30% 이하가 되면 적의 시선을 없애고 전부를 보는 시선 부여.
+	# 공격: 대상에게 전부를 보는 시선이면 피해 +100%, 시선이면 +50%, 적중 시 출혈 위력 8·횟수 10.
+	# 공격 피해·속도·사거리(금빛 광선이라 길게)·예고 시간·반경은 게임 오리지널.
+	"contempt_spiral": {
+		"name": "경멸의 나선", "art": "contempt_spiral", "hp": 2570, "speed": 22.0, "damage": 18,
+		"attack": "melee", "range": 110.0, "hit_range": 120.0, "windup": 1.0, "recover": 1.2,
+		"radius": 12.0, "faction": "abnormality", "boss": true, "knock_resist": 1.0, "no_drop": true,
+		"gaze_on_hit": 1, "all_seeing_at": 0.3, "gaze_dmg": [1.0, 0.5], "inflict": ["bleed", 8, 10],
+	},
 	# 걷는 진주 (사용자 지정: 체력 1229, 거울 던전 '이상한 기척' 방에서만 등장, 처치 보상 생체 맹독 바이알).
 	# 공격: 사용할 때 자신에게 호흡 위력 +3·횟수 +3 (사용자 확인: 공격마다 쌓임), 적중 시 녹색 유충 3·마비 3 (사용자 확인).
 	# 속도·피해·사거리·반경 등 나머지 수치는 게임 오리지널.

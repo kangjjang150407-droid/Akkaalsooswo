@@ -32,7 +32,7 @@ const STYLE := {
 	"n_small_hammer": ["blunt", "#ff4a3a"], "n_mid_hammer": ["heavy", "#ff3a3a"], "guido": ["thrust", "#ff2a3a"],
 	"kromer": ["thrust", "#f0d060"], "kromer2": ["claw", "#ff3a3a"],
 	"four_beast": ["claw", "#ff3a3a"], "heretic_inquisitor": ["heavy", "#ff5a7a"], "writhing_beast": ["claw", "#9ae04a"],
-	"pierre": ["slash", "#ff3a4a"], "jack": ["heavy", "#c81a24"], "k_drone": ["thrust", "#5aff3a"], "k_regen_drone": ["thrust", "#6aff3a"], "iron_machine": ["blunt", "#ffa83a"], "saw_machine": ["slash", "#e8c070"], "rose_spanner_vet": ["blunt", "#e8c84a"], "rose_spanner_shaky": ["slash", "#4ad8c0"], "nikolai": ["heavy", "#c8f04a"], "ego_slosh": ["heavy", "#3ae8a0"], "ego_hongjeok": ["blunt", "#f0a03a"], "ego_hongjeok_marir": ["blunt", "#f0a03a"], "t_collector3": ["heavy", "#ff9a2a"], "brazen_bull": ["heavy", "#ff6a2a"], "ego_fox_rain": ["foxrain", "#6ac8b8"], "bloom_camellia": ["bloomloop", "#ffc81a"], "gentleman_fairy": ["blunt", "#3ae8a0"], "no_one_cries": ["blunt", "#f0a03a"], "dongrang_twist": ["dgburst", "#c83a2a"], "withering_dongrang": ["heavy", "#a8783a"], "ricardo": ["heavy", "#c84aff"], "walking_pearl": ["pearl", "#7ae04a"],
+	"pierre": ["slash", "#ff3a4a"], "jack": ["heavy", "#c81a24"], "k_drone": ["thrust", "#5aff3a"], "k_regen_drone": ["thrust", "#6aff3a"], "iron_machine": ["blunt", "#ffa83a"], "saw_machine": ["slash", "#e8c070"], "rose_spanner_vet": ["blunt", "#e8c84a"], "rose_spanner_shaky": ["slash", "#4ad8c0"], "nikolai": ["heavy", "#c8f04a"], "ego_slosh": ["heavy", "#3ae8a0"], "ego_hongjeok": ["blunt", "#f0a03a"], "ego_hongjeok_marir": ["blunt", "#f0a03a"], "t_collector3": ["heavy", "#ff9a2a"], "brazen_bull": ["heavy", "#ff6a2a"], "ego_fox_rain": ["foxrain", "#6ac8b8"], "bloom_camellia": ["bloomloop", "#ffc81a"], "gentleman_fairy": ["blunt", "#3ae8a0"], "no_one_cries": ["blunt", "#f0a03a"], "dongrang_twist": ["dgburst", "#c83a2a"], "withering_dongrang": ["heavy", "#a8783a"], "ricardo": ["heavy", "#c84aff"], "walking_pearl": ["pearl", "#7ae04a"], "contempt_spiral": ["spiral", "#ffc840"],
 }
 
 var style := "slash"
@@ -53,6 +53,9 @@ static func swing(parent: Node, key: String, pos: Vector2, d: Vector2, reach_v: 
 	var st0 := style_override if style_override != "" else str(st[0])
 	if st0 == "foxrain" or st0 == "bloomloop":  # 동백: 전용 연출 (CamelliaAttackVfx)
 		CamelliaAttackVfx.spawn(parent, pos, d, reach_v, st0 == "bloomloop")
+		return null
+	if st0 == "spiral":  # 경멸의 나선: 금빛 가지를 펼치고 광선 여러 줄 + 금빛 불덩이, 핏자국 (SpiralVfx)
+		SpiralVfx.spawn(parent, "attack", pos, d, reach_v)
 		return null
 	if st0 == "pearl":  # 걷는 진주: 점액이 대상을 덮고 앞으로 분사, 웅덩이가 남는다 (PearlVfx)
 		PearlVfx.spawn(parent, "attack", pos, d, reach_v)

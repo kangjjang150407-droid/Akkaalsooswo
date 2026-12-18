@@ -123,7 +123,7 @@ func _run() -> void:
 		var ef := EnemyArt.frames(EnemyDB.DEFS[k]["art"])
 		for a: String in ["idle", "walk", "windup", "attack", "hurt"]:
 			enemy_anims_ok = enemy_anims_ok and ef.has_animation(a) and ef.get_frame_count(a) >= 1
-	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 62, "적 62종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 스테이지 4: 18, 2페이즈 포함, 미배치 리카르도 1, 거울 던전 걷는 진주 1) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
+	_ok(enemy_anims_ok and EnemyDB.DEFS.size() == 63, "적 63종(스테이지 1: 10, 스테이지 2: 20, 스테이지 3: 10, 도서관: 2, 스테이지 4: 18, 2페이즈 포함, 미배치 리카르도 1, 거울 던전 걷는 진주·경멸의 나선 2) 애니메이션 5종 (idle·walk·windup·attack·hurt)")
 	var strikes_ok := true
 	for k: String in Dante.SUMMONS:
 		strikes_ok = strikes_ok and SinnerArt.strike_frames(k).get_frame_count("strike") == 4
@@ -700,6 +700,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	hud.choose_menu_text("나간다")
 	# 정예 + 흐트러짐
 	hud.close_menu()
+	main.dungeon.spiral_chance = 0.0  # 경멸의 나선은 아래 따로 시험
 	main.dungeon.choices = ["elite", "combat"]
 	main.show_dungeon_map()
 	hud.choose_menu_text("정예")
@@ -2580,6 +2581,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _identity_tests(main, player, hud)
 	await _stage3_preview_tests(main, player)
 	await _pearl_tests(main, player, hud)
+	await _spiral_tests(main, player, hud)
 
 
 func _rewind_tests(main: Node, player: Dante, hud: Hud) -> void:
@@ -3284,13 +3286,13 @@ func _stage3_preview_tests(main: Node, player: Dante) -> void:
 	var en: Enemy = await _one_enemy(main, player)
 	var fx_before := 0
 	for c: Node in en.get_parent().get_children():
-		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx or c is PearlVfx:
+		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx or c is PearlVfx or c is SpiralVfx:
 			fx_before += 1
 	for k: String in EnemyDB.DEFS:
 		EnemyAttackVfx.swing(en.get_parent(), k, en.global_position, Vector2.LEFT, 28.0, false)
 	var fx_after := 0
 	for c: Node in en.get_parent().get_children():
-		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx or c is PearlVfx:
+		if c is EnemyAttackVfx or c is CamelliaAttackVfx or c is DongrangVfx or c is PearlVfx or c is SpiralVfx:
 			fx_after += 1
 	_ok(fx_after - fx_before == EnemyDB.DEFS.size() and EnemyDB.DEFS.keys().all(func(k: String) -> bool: return EnemyAttackVfx.STYLE.has(k) or EnemyDB.DEFS[k]["attack"] == "none"), "적 공격 연출: 모든 적이 무기 모양·색 지정 + 휘두르기 연출")
 	var e2 := Enemy.create("k_extract2", 7)
@@ -4689,4 +4691,122 @@ func _pearl_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _frames(2)
 	main.start_stage(0)
 	await _frames(3)
+	player.hp = player.max_hp
+
+
+## 경멸의 나선 (사용자 지정 환상체, 거울 던전 정예 방) + 시선·전부를 보는 시선 + 경외심
+func _spiral_tests(main: Node, player: Dante, hud: Hud) -> void:
+	print("== 경멸의 나선")
+	main.start_stage(0)
+	await _frames(3)
+	var d := EnemyDB.get_def("contempt_spiral")
+	var mscript: GDScript = load("res://src/core/main.gd")
+	_ok(int(d["hp"]) == 2570 and d["faction"] == "abnormality" and not str(mscript.STAGES).contains("contempt_spiral") and EnemyArt.frames("contempt_spiral") != null, "경멸의 나선: 체력 2570, 환상체, 일반 스테이지엔 없음, 그림 있음")
+	var cs := Enemy.create("contempt_spiral", 7)
+	player.get_parent().add_child(cs)
+	cs.set_physics_process(false)
+	cs.global_position = player.global_position + Vector2(300, 0)
+	var keep := _solo([cs])
+	player.clear_status()
+	# 경멸과 시선: 피격 시 때린 적(단테)에게 시선 1, 시선 1당 단테가 가하는 피해량 +10%
+	var m0 := player.attack_mult()
+	cs.take_hit(1, Vector2.RIGHT)
+	cs.take_hit(1, Vector2.RIGHT)
+	_ok(player.gaze == 2 and is_equal_approx(player.attack_mult(), m0 * 1.2), "경멸과 시선: 피격마다 단테 시선 +1, 시선 2 → 가하는 피해량 +20%% (%d)" % player.gaze)
+	# 시선 7: 출혈 위력 15 를 얻고 시선 소멸
+	for i in 5:
+		cs.take_hit(1, Vector2.RIGHT)
+	_ok(player.gaze == 0 and player.status_potency("bleed") == 15, "시선 7 → 출혈 위력 15, 시선 소멸 (출혈 %d)" % player.status_potency("bleed"))
+	player.clear_status()
+	# 공격: 시선이 있으면 +50%, 전부를 보는 시선이면 +100%, 적중 시 출혈 8·10
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	var h0 := player.hp
+	cs.deal_damage(player, 20)
+	var plain := h0 - player.hp
+	var bleed_ok := player.status_potency("bleed") == 8 and player.status_count("bleed") == 10
+	player.clear_status()
+	player.add_gaze(1)
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	h0 = player.hp
+	cs.deal_damage(player, 20)
+	var gazed := h0 - player.hp
+	_ok(bleed_ok and gazed > plain, "경멸의 나선 공격: 출혈 위력 8·횟수 10, 시선이 있으면 피해 +50%% (%d → %d)" % [plain, gazed])
+	# 전부를 보는 시선: 체력 30% 이하 → 시선 제거, 전부를 보는 시선
+	player.clear_status()
+	player.add_gaze(3)
+	cs.hp = int(cs.max_hp * 0.31)
+	cs.take_hit(int(cs.max_hp * 0.02), Vector2.RIGHT)
+	_ok(cs.all_seeing_done and player.gaze == 0 and player.all_seeing == 1, "전부를 보는 시선: 체력 30%% 이하 → 단테 시선 제거, 전부를 보는 시선 1")
+	cs.take_hit(1, Vector2.RIGHT)
+	_ok(player.gaze == 0, "전부를 보는 시선이 있으면 시선을 얻을 수 없음")
+	player.hp = player.max_hp
+	player._invuln_t = 0.0
+	player.stagger = 0.0
+	h0 = player.hp
+	cs.deal_damage(player, 20)
+	var all_dmg := h0 - player.hp
+	_ok(player.all_seeing == 2 and all_dmg > gazed, "전부를 보는 시선: 피격 시 수치 +1 (%d), 공격 피해 +100%% (%d)" % [player.all_seeing, all_dmg])
+	# 30초마다 체력·정신력 (4 x 수치) 고정 피해
+	player.hp = player.max_hp
+	player.set_sp(0)
+	player.all_seeing_t = Dante.ALL_SEEING_TICK - 0.01
+	await _frames(3)
+	_ok(player.last_all_seeing_hit == 8 and player.hp == player.max_hp - 8 and player.sp == -8, "전부를 보는 시선: 30초마다 체력·정신력 4 x 수치(2) = 8 고정 피해")
+	var labels: Array = []
+	for row: Array in hud.status_entries():
+		labels.append(str(row[0]))
+	_ok(str(labels).contains("전부를 보는 시선 2"), "HUD: 전부를 보는 시선 표시")
+	player.clear_status()
+	# 경외심: 공격 적중마다 피해량 +1% (스테이지 동안), 적에게 정신력 피해 1
+	var rat := Enemy.create("backstreet_rat", 9) if EnemyDB.DEFS.has("backstreet_rat") else Enemy.create("brazen_bull", 9)
+	player.get_parent().add_child(rat)
+	rat.set_physics_process(false)
+	rat.global_position = player.global_position + Vector2(300, 60)
+	_unsolo(keep)
+	keep = _solo([rat])
+	player.inventory.add("awe", 1)
+	player.reset_stage_items()
+	var am0 := player.attack_mult()
+	var rsp := rat.sp
+	rat.take_hit(1, Vector2.RIGHT)
+	rat.take_hit(1, Vector2.RIGHT)
+	rat.take_hit(1, Vector2.RIGHT)
+	_ok(player.awe_stacks == 3 and is_equal_approx(player.attack_mult(), am0 * 1.03) and (not rat.has_sp() or rat.sp < rsp), "경외심: 적중마다 피해량 +1%% (3번 → +3%%), 적에게 정신력 피해")
+	player.begin_fight()
+	_ok(player.awe_stacks == 0, "경외심: 다음 전투(스테이지)에서 초기화")
+	_ok(ItemDB.item_type("awe") == "relic" and PlaceholderArt.item_icon("awe") != null, "경외심: 획득 장비 + 아이콘")
+	player.inventory.remove("awe", player.inventory.count_of("awe"))
+	_unsolo(keep)
+	for e: Enemy in [cs, rat]:
+		if is_instance_valid(e):
+			e.queue_free()
+	player.clear_status()
+	player.set_sp(0)
+	player.hp = player.max_hp
+	await _frames(2)
+	# 거울 던전 정예 방 → 경멸의 나선 (배경 spiral_blood), 처치 시 경외심 + 기프트 선택
+	main.start_dungeon(13)
+	main.dungeon.spiral_chance = 1.0
+	hud.close_menu()
+	main.dungeon.choices = ["elite", "combat"]
+	main.show_dungeon_map()
+	hud.choose_menu_text("정예")
+	await _frames(3)
+	_ok(_first("contempt_spiral") != null and _enemy_total() == 1 and main.map.theme == "spiral_blood", "정예 방 → 경멸의 나선 (한 마리, 경멸의 나선 배경)")
+	player._invuln_t = 9999.0
+	_kill_all()
+	await _frames(3)
+	_ok(player.inventory.has_relic("awe") and hud.menu_title().begins_with("E.G.O 기프트"), "경멸의 나선 처치 → 경외심 획득 + 기프트 선택 (%s)" % hud.menu_title())
+	hud.close_menu()
+	main.end_dungeon(false)
+	player.inventory.remove("awe", player.inventory.count_of("awe"))
+	player._invuln_t = 0.0
+	await _frames(2)
+	main.start_stage(0)
+	await _frames(3)
+	player.clear_status()
 	player.hp = player.max_hp

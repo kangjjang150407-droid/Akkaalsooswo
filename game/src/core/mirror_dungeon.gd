@@ -125,12 +125,23 @@ func finish_room() -> bool:
 
 
 ## 전투 방의 구성 (스테이지 정의와 같은 꼴).
+## 경멸의 나선 (사용자 지정: 정예 방으로 등장). 정예 방에서 나올 확률은 게임 오리지널
+var spiral_chance := 0.3
+var spiral_fight := false  ## 이번 정예가 경멸의 나선인가 (처치 보상: 경외심)
+
+
 func fight_def(room: String) -> Dictionary:
 	var fd := floor_def()
 	var enemies: Array = []
+	var theme: String = fd["theme"]
+	spiral_fight = false
 	match room:
 		"elite":
 			enemies = (fd["elite"] as Array).duplicate(true)
+			if rng.randf() < spiral_chance:
+				enemies = [["contempt_spiral", 1]]
+				theme = "spiral_blood"
+				spiral_fight = true
 		"boss":
 			enemies = (fd["boss"] as Array).duplicate(true)
 		_:
@@ -142,7 +153,7 @@ func fight_def(room: String) -> Dictionary:
 			enemies = [[a, na], [b, total - na]]
 	return {
 		"id": "던전 %d-%d" % [floor_no, step + 1], "area": "거울 던전 %d층 · %s" % [floor_no, fd["area"]],
-		"short": "거울 던전 %d층" % floor_no, "theme": fd["theme"], "regions": [], "enemies": enemies,
+		"short": "거울 던전 %d층" % floor_no, "theme": theme, "regions": [], "enemies": enemies,
 	}
 
 

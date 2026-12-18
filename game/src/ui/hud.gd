@@ -987,6 +987,12 @@ func status_entries() -> Array:
 				out.append(["%s %d" % [Dante.STATUS_NAMES[k], player.status_potency(k)], Dante.STATUS_COLORS[k]])
 			else:
 				out.append(["%s %d/%d" % [Dante.STATUS_NAMES[k], player.status_potency(k), player.status_count(k)], Dante.STATUS_COLORS[k]])
+	if player.gaze > 0:  # 경멸의 나선: 시선 / 전부를 보는 시선
+		out.append(["시선 %d/%d" % [player.gaze, Dante.GAZE_BURST], Dante.GAZE_COLOR])
+	if player.all_seeing > 0:
+		out.append(["전부를 보는 시선 %d (%.0f초)" % [player.all_seeing, Dante.ALL_SEEING_TICK - player.all_seeing_t], Dante.GAZE_COLOR])
+	if player.awe_stacks > 0 and player.inventory.has_relic("awe"):
+		out.append(["경외심 +%d%%" % player.awe_stacks, Dante.GAZE_COLOR])
 	if player.charge_c > 0 or player.charge_p > 0:  # 충전 위력/횟수
 		out.append(["충전 %d/%d" % [player.charge_p, player.charge_c], Color("#7ad8ff")])
 	if player.field_c > 0:

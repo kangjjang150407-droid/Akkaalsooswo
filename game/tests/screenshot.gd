@@ -467,6 +467,23 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			ws.flip_h = false
 			ws.play("attack")
 			PearlVfx.spawn(fx, "attack", wp.global_position, Vector2.RIGHT, 46.0)
+		"spiral":  # 경멸의 나선 공격 (그림 + 광선 연출)
+			var cs := Enemy.create("contempt_spiral", 7)
+			player.get_parent().add_child(cs)
+			cs.global_position = player.global_position + Vector2(-90, 0)
+			cs.set_physics_process(false)
+			player._invuln_t = 9999.0
+			var css: AnimatedSprite2D = cs.get("_sprite")
+			css.flip_h = false
+			css.play("attack")
+			SpiralVfx.spawn(fx, "attack", cs.global_position, Vector2.RIGHT, 96.0)
+		"spiral_gaze":
+			SpiralVfx.spawn(fx, "gaze", player.global_position + Vector2(-30, -34))
+			SpiralVfx.spawn(fx, "gaze_burst", player.global_position + Vector2(30, -12))
+		"spiral_all":
+			SpiralVfx.spawn(fx, "all_seeing", player.global_position + Vector2(0, -12))
+		"spiral_awaken":
+			SpiralVfx.spawn(fx, "awaken", player.global_position + Vector2(0, -24))
 		"pearl_larva":
 			PearlVfx.spawn(fx, "larva", player.global_position + Vector2(0, -12))
 		"pearl_venom":
@@ -717,6 +734,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.1, 0.2, 0.3, 0.6, 0.68, 0.75, 1.02, 1.3]
 	if name == "judge":
 		marks = [0.08, 0.2, 0.3, 0.6, 0.7, 0.84, 0.95, 1.12]
+	if name == "spiral":
+		marks = [0.05, 0.15, 0.22, 0.3, 0.45, 0.6, 0.8, 1.1]
 	if name == "pearl":
 		marks = [0.05, 0.15, 0.25, 0.35, 0.5, 0.75, 1.1, 1.6]
 	if name == "ricardo_punch":

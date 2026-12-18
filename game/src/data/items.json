@@ -178,6 +178,15 @@
       "lore_source": "사용자 지정 획득 장비(이름·얻는 법·효과). 원작 확인 안 됨"
     },
     {
+      "id": "awe",
+      "name": "경외심",
+      "type": "relic",
+      "stack": 1,
+      "description": "거울 던전 정예 방에서 경멸의 나선을 쓰러뜨리고 얻었다. 가방에 있으면: 공격 적중 시 피해량 +1% (스테이지 동안 쌓임), 적에게 정신력 피해 1.",
+      "lore_status": "original",
+      "lore_source": "사용자 지정 획득 장비(이름·얻는 법·효과·아이콘). 원작 확인 안 됨"
+    },
+    {
       "id": "trapped_maggots",
       "name": "갇힌 구더기",
       "type": "relic",

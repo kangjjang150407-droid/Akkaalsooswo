@@ -508,6 +508,7 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 			h.fx_kind = "wither" if key == "withering_dongrang" else "smash"  # 마름: 전용 연출 (DongrangVfx)
 
 
+var all_seeing_done := false  ## 경멸의 나선: '전부를 보는 시선' 패시브를 이미 썼는가
 var last_poise_crit := false  ## 테스트용: 호흡 치명타가 한 번이라도 났는지
 
 
@@ -604,6 +605,12 @@ func deal_damage(target: Node, base: int) -> bool:
 	var frost := status.has("sinking") and _player_holds("frost_trace")
 	if frost:  # 서릿발 자국: 침잠 상태인 적의 피해 -20%
 		mult *= 1.0 - FROST_TRACE[0]
+	if def.has("gaze_dmg") and target is Dante:  # 경멸의 나선: 대상에게 전부를 보는 시선이면 +100%, 시선이면 +50%
+		var gd: Array = def["gaze_dmg"]
+		if (target as Dante).all_seeing > 0:
+			mult *= 1.0 + float(gd[0])
+		elif (target as Dante).gaze > 0:
+			mult *= 1.0 + float(gd[1])
 	var crit := poise_c > 0 and poise_p > 0 and rng.randf() < minf(1.0, poise_p * 0.05)
 	if crit:  # 호흡 치명타 (단테와 같은 규칙: 확률 위력×5%, 피해 ×1.2, 횟수 -1)
 		mult *= Dante.POISE_CRIT
@@ -983,6 +990,16 @@ func take_hit(amount: int, dir: Vector2) -> void:
 		dmg = maxi(1, int(round(dmg * (base + float(ItemDB.get_item("s_brigandine")["low_hp_bonus"][1])) / base)))
 	var shielded := shield > 0
 	hp = maxi(0, hp - _absorb(dmg))
+	if pl != null and pl.inventory != null and pl.inventory.has_relic("awe"):  # 경외심: 공격 적중 시 피해량 +1% 누적, 정신력 피해 1
+		pl.awe_stacks += 1
+		if has_sp():
+			sp = maxi(-SP_MAX, sp - 1)
+	if def.has("gaze_on_hit") and pl != null:  # 경멸의 나선 '경멸과 시선': 피격 시 때린 적에게 시선 1
+		pl.add_gaze(int(def["gaze_on_hit"]))
+	if def.has("all_seeing_at") and not all_seeing_done and hp > 0 and float(hp) <= max_hp * float(def["all_seeing_at"]) and pl != null:
+		all_seeing_done = true  # '전부를 보는 시선': 체력 30% 이하 → 시선 제거, 모든 적(단테)에게 전부를 보는 시선
+		pl.give_all_seeing()
+		SpiralVfx.spawn(get_parent(), "awaken", global_position + Vector2(0, -24))
 	if Crafting.has_equipped(pinv, "x_club"):  # X사 합금 몽둥이: 피해량의 99% 만큼 흐트러짐 피해
 		add_stagger(dmg * float(ItemDB.get_item("x_club")["stagger_ratio"]))
 	if def.has("thorns"):  # 가시 (동백 1페이즈): 받은 피해(보호막에 막힌 것 포함)의 50% 를 때린 단테에게 돌려줌

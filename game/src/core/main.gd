@@ -848,7 +848,16 @@ func _dungeon_room_cleared() -> void:
 			line += "\n가방이 가득 차 %s 을(를) 챙기지 못했다." % ItemDB.display_name("bio_venom_vial")
 		hud.show_screen("treasure", "이상한 기척", line, [["계속", _next_room, true, "다음 갈림길로", "leave"]], _dg_extra())
 	elif dungeon.current == "elite":
-		_offer_gifts("정예를 쓰러뜨렸다.")
+		var eline := "정예를 쓰러뜨렸다."
+		if dungeon.spiral_fight:  # 경멸의 나선 처치 보상 (사용자 지정): 경외심
+			dungeon.spiral_fight = false
+			eline = "경멸의 나선을 쓰러뜨렸다."
+			if not player.inventory.has_relic("awe"):
+				if player.inventory.add("awe", 1) == 0:
+					eline += " %s 을(를) 얻었다." % ItemDB.display_name("awe")
+				else:
+					eline += " 가방이 가득 차 %s 을(를) 챙기지 못했다." % ItemDB.display_name("awe")
+		_offer_gifts(eline)
 	elif dungeon.current == "boss":
 		_offer_card("층 보스를 쓰러뜨렸다.")
 	else:
