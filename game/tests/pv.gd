@@ -29,6 +29,10 @@ func _run() -> void:
 		await _bus_mirror(main, player, seconds)
 		quit()
 		return
+	if opt.has("workbench"):
+		await _workbench(main, player, seconds)
+		quit()
+		return
 	for en: Node in get_nodes_in_group("enemies"):
 		en.queue_free()
 	main._rebuild_map(str(opt["theme"]))
@@ -55,6 +59,22 @@ func _run() -> void:
 			e.sp = int(opt["esp"])
 		main._register(e)
 		main.world.add_child(e)
+	# 제작대 아이템 장면: bag=id:개수,... / equip=id+괴문자,... / acts=동작@비율,...
+	for part: String in str(opt.get("bag", "")).split(",", false):
+		var kv := part.split(":")
+		player.inventory.add(kv[0], int(kv[1]) if kv.size() > 1 else 1)
+	for part: String in str(opt.get("equip", "")).split(",", false):
+		var kv := part.split("+")
+		player.inventory.add_instance(kv[0], kv[1] if kv.size() > 1 else "")
+		for si in player.inventory.size:
+			var sl: Variant = player.inventory.slots[si]
+			if sl != null and sl["id"] == kv[0]:
+				player.inventory.equip_from(si)
+				break
+	var acts: Array = []
+	for part: String in str(opt.get("acts", "")).split(",", false):
+		var kv := part.split("@")
+		acts.append([kv[0], int(float(kv[1]) * seconds * Engine.physics_ticks_per_second)])
 	var cards: Array = str(opt.get("cards", "")).split(",", false)
 	var ego := str(opt.get("ego", ""))
 	if ego != "":
@@ -63,7 +83,17 @@ func _run() -> void:
 	var orbit := rng.randf() * TAU
 	var ci := 0
 	for f in frames:
-		player.hp = player.max_hp
+		if player.alive:
+			player.hp = player.max_hp
+		for act: Array in acts:
+			if int(act[1]) == f:
+				match str(act[0]):
+					"veil": player.try_veil()
+					"pill": player.use_item("h_pill")
+					"can": player.use_item("n_can")
+					"lethal":
+						player._invuln_t = 0.0
+						player.take_damage(99999)
 		player.bloom = 0
 		player.marks.erase("seed")
 		player.ampoule = 0
@@ -72,8 +102,8 @@ func _run() -> void:
 			player.set_sp(0)
 		for en: Node in get_nodes_in_group("enemies"):  # 장면 도중에 적이 다 죽지 않게
 			var enemy := en as Enemy
-			if enemy.hp < enemy.max_hp * 0.25:
-				enemy.hp = int(enemy.max_hp * 0.6)
+			if enemy.hp < enemy.max_hp * (0.7 if opt.has("tank") else 0.25):
+				enemy.hp = int(enemy.max_hp * (0.95 if opt.has("tank") else 0.6))
 		var target: Node2D = null
 		var best := 1e9
 		for en: Node in get_nodes_in_group("enemies"):
@@ -126,4 +156,34 @@ func _bus_mirror(main: Node, player: Dante, seconds: float) -> void:
 			player.external_move = Vector2.ZERO
 			if not main.hud.mirror_panel.visible:
 				main.hud.open_mirror_shop()
+		await physics_frame
+
+
+## 버스 제작대: 아이템 구매 목록을 열고 차례로 산 뒤 괴문자를 새긴다.
+func _workbench(main: Node, player: Dante, seconds: float) -> void:
+	main.enter_bus(5)
+	player.inventory.add("ahn", 300000)
+	main.hud.visible = true
+	await physics_frame
+	main.camera.reset_smoothing()
+	var frames := int(seconds * Engine.physics_ticks_per_second)
+	var steps := {
+		int(frames * 0.08): func() -> void: main.open_workbench(),
+		int(frames * 0.22): func() -> void: main.hud.choose_menu_text("아이템 구매"),
+		int(frames * 0.38): func() -> void: main.hud.choose_menu_text("X사 합금 몽둥이"),
+		int(frames * 0.5): func() -> void: main.hud.choose_menu_text("Q사 공격 강화 괴문자"),
+		int(frames * 0.62): func() -> void: main.hud.choose_menu_text("K사 앰플"),
+		int(frames * 0.72): func() -> void:
+			main.hud.close_menu()
+			for si in player.inventory.size:
+				var sl: Variant = player.inventory.slots[si]
+				if sl != null and sl["id"] == "x_club":
+					player.inventory.equip_from(si)
+			main.open_workbench()
+			main.hud.choose_menu_text("괴문자 새기기"),
+		int(frames * 0.84): func() -> void: main.hud.choose_menu_text("Q사 공격 강화 괴문자"),
+	}
+	for f in frames:
+		if steps.has(f):
+			(steps[f] as Callable).call()
 		await physics_frame
