@@ -39,7 +39,7 @@ func _grin(ci: CanvasItem, w: float, open: float, col: Color, width: float) -> v
 	for i in 17:
 		var u := i / 16.0 * 2.0 - 1.0
 		var x := u * w
-		var ytop := -u * u * w * 0.3 + w * 0.1
+		var ytop := -u * u * w * 0.3 + w * 0.1 - u * w * 0.12
 		pts_top.append(Vector2(x, ytop))
 		pts_bot.append(Vector2(x, ytop + open * (1.0 - u * u)))
 	ci.draw_polyline(pts_top, col, width)
@@ -63,10 +63,10 @@ func _draw_base() -> void:
 		var poly := PackedVector2Array()
 		for i in 17:
 			var u := i / 16.0 * 2.0 - 1.0
-			poly.append(Vector2(u * w, -u * u * w * 0.3 + w * 0.1 - 8.0))
+			poly.append(Vector2(u * w, -u * u * w * 0.3 + w * 0.1 - u * w * 0.12 - 8.0))
 		for i in 17:
 			var u := 1.0 - i / 16.0 * 2.0
-			poly.append(Vector2(u * w, -u * u * w * 0.3 + w * 0.1 + open * (1.0 - u * u) - 8.0))
+			poly.append(Vector2(u * w, -u * u * w * 0.3 + w * 0.1 - u * w * 0.12 + open * (1.0 - u * u) - 8.0))
 		if w > 1.0:
 			draw_colored_polygon(poly, Color(INK, 0.92 * fade_in))
 		draw_set_transform(Vector2(0, -8))
@@ -75,7 +75,7 @@ func _draw_base() -> void:
 		for i in 7:
 			var u := (i - 3) / 3.6
 			var x := u * w
-			var y := -u * u * w * 0.3 + w * 0.1
+			var y := -u * u * w * 0.3 + w * 0.1 - u * w * 0.12
 			draw_line(Vector2(x, y), Vector2(x, y + open * (1.0 - u * u) * 0.45), Color(PALE, 0.8 * fade_in), 1.0)
 		draw_set_transform(Vector2.ZERO)
 		# 입가에서 흘러내리는 먹 방울

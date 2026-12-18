@@ -51,6 +51,8 @@ func _run() -> void:
 		var dist := (100.0 if far else 70.0) + rng.randf_range(0.0, 50.0)
 		e.position = main.map.nearest_floor_position(player.position + Vector2(cos(ang) * dist * 1.4, sin(ang) * dist * 0.8))
 		e.always_aggro = true
+		if opt.has("esp"):  # 적 정신력 시작값 (비릿한 웃음 같은 정신력 패시브 장면용)
+			e.sp = int(opt["esp"])
 		main._register(e)
 		main.world.add_child(e)
 	var cards: Array = str(opt.get("cards", "")).split(",", false)
