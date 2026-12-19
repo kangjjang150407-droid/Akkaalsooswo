@@ -381,8 +381,8 @@ func treasure() -> Array:
 	return [["ahn", rng.randi_range(40, 80)]]
 
 
-## 이상한 기척: 다가가면 기프트 / 피해 / 걷는 진주 / 단수어 / 떠돌이 여우 (사용자 지정: 세 환상체는 이 방에서 나온다. 확률은 게임 오리지널)
-const EVENT_ODDS := {"gift": 0.25, "hurt": 0.15, "pearl": 0.2, "fish": 0.2, "fox": 0.2}  ## 사용자 요청으로 환상체 확률 상향 (30% → 60%)
+## 이상한 기척: 다가가면 기프트 / 피해 / 걷는 진주 / 단수어 / 떠돌이 여우 / 키다리 요정 (사용자 지정: 네 환상체는 이 방에서 나온다. 확률은 게임 오리지널)
+const EVENT_ODDS := {"gift": 0.25, "hurt": 0.15, "pearl": 0.15, "fish": 0.15, "fox": 0.15, "legs": 0.15}  ## 환상체 합계 60% (사용자 요청 상향), 키다리 요정 추가로 넷이 나눠 가짐
 var pearl_fight := false  ## 이번 방의 전투가 걷는 진주인가 (처치 보상: 생체 맹독 바이알)
 
 
@@ -393,11 +393,11 @@ func event_roll() -> String:
 	if r < float(EVENT_ODDS["gift"]) + float(EVENT_ODDS["hurt"]):
 		return "hurt"
 	var acc := float(EVENT_ODDS["gift"]) + float(EVENT_ODDS["hurt"])
-	for k: String in ["pearl", "fish"]:
+	for k: String in ["pearl", "fish", "fox"]:
 		acc += float(EVENT_ODDS[k])
 		if r < acc:
 			return k
-	return "fox"
+	return "legs"
 
 
 ## 걷는 진주 전투 (한 마리)
@@ -416,6 +416,11 @@ func fish_def() -> Dictionary:
 ## 떠돌이 여우 전투 (한 마리, 보상은 지정되지 않아 없음)
 func fox_def() -> Dictionary:
 	return event_foe_def("stray_fox", "umbrella_rain")
+
+
+## 키다리 요정 전투 (한 마리, 보상은 지정되지 않아 없음)
+func legs_def() -> Dictionary:
+	return event_foe_def("long_legs_fairy", "heart_forest")
 
 
 func event_foe_def(foe: String, theme: String) -> Dictionary:

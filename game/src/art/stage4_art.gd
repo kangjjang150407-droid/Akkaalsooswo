@@ -23,13 +23,15 @@ extends RefCounted
 ##                붉은 리벳 테의 컨베이어 벨트, 집게 달린 노란 로봇 팔, 붉은 기계·제어판, 네온 물감이 번진 파란 철골 벽
 ##  umbrella_rain: 이름 미정 (떠돌이 여우 배경) — 비에 젖은 어두운 잿빛 길과 물웅덩이, 빗방울 물결, 찢어진 초록 우산이 산처럼
 ##                쌓인 더미(앞면에 검은 굴), 접힌 채 서 있는 우산들, 창이 줄지어 난 잿빛 건물 벽과 난간
+##  heart_forest: 이름 미정 (키다리 요정 배경) — 청록 안개가 낀 깊은 숲, 금 간 젖은 청록 돌바닥과 빛이 비친 물기,
+##                하트 모양 잎이 빛나는 풀숲, 줄지어 선 굵은 청록 나무 기둥
 
 const T := 16
 const RISE := StageArt.RISE
 const FACADE := StageArt.FACADE
 const TILE := BackstreetArt.Tile
 
-const THEMES := ["kcorp_lab", "kcorp_lab_dark", "kcorp_lab_ruined", "lobotomy_branch", "duel_plaza", "spicy_flowers", "the_past", "ego_depth_dusk", "ego_depth_sunset", "pearl_swamp", "spiral_blood", "karma_gate", "deep_water", "paint_factory", "umbrella_rain"]
+const THEMES := ["kcorp_lab", "kcorp_lab_dark", "kcorp_lab_ruined", "lobotomy_branch", "duel_plaza", "spicy_flowers", "the_past", "ego_depth_dusk", "ego_depth_sunset", "pearl_swamp", "spiral_blood", "karma_gate", "deep_water", "paint_factory", "umbrella_rain", "heart_forest"]
 
 ## 사용자가 정한 이름
 const NAMES := {
@@ -48,6 +50,7 @@ const NAMES := {
 	"deep_water": "이름 미정 (단수어 배경)",
 	"paint_factory": "너 맞아볼래? 매우?",
 	"umbrella_rain": "이름 미정 (떠돌이 여우 배경)",
+	"heart_forest": "이름 미정 (키다리 요정 배경)",
 }
 
 const PROP_KINDS := {
@@ -66,6 +69,7 @@ const PROP_KINDS := {
 	"deep_water": ["kelp_strand", "kelp_strand", "drift_plank", "sea_bubble", "blue_pebble"],
 	"paint_factory": ["paint_splat", "paint_splat", "paint_can", "bolt_scrap", "claw_part"],
 	"umbrella_rain": ["open_umbrella", "open_umbrella", "closed_umbrella", "wet_rubble", "rain_ring"],
+	"heart_forest": ["heart_leaf", "heart_leaf", "heart_sprout", "teal_pebble", "fern"],
 }
 
 ## [바닥 바탕, 밝은 점, 어두운 점, 강조선, 빛 색, 화면 색조, 안개, 장애물 수]
@@ -84,6 +88,7 @@ const SPEC := {
 	"deep_water": [Color("#123048"), Color("#1a4262"), Color("#0a1e30"), Color("#7ae0ff"), Color("#4ac0ff"), Color(0.78, 0.92, 1.08), Color(0.2, 0.55, 0.95, 0.14), 10],
 	"paint_factory": [Color("#26282e"), Color("#30323a"), Color("#1a1c22"), Color("#e83040"), Color("#a05aff"), Color(0.94, 0.9, 1.06), Color(0.55, 0.3, 0.95, 0.10), 11],
 	"umbrella_rain": [Color("#262b27"), Color("#2f3530"), Color("#191d1a"), Color("#a8c8a0"), Color("#d0e8b8"), Color(0.86, 0.96, 0.88), Color(0.55, 0.68, 0.58, 0.16), 11],
+	"heart_forest": [Color("#143430"), Color("#1c443e"), Color("#0a201d"), Color("#6af0d8"), Color("#5affe0"), Color(0.8, 1.0, 0.96), Color(0.3, 0.9, 0.8, 0.14), 12],
 	"ego_depth_sunset": [Color("#6a5228"), Color("#8a6a30"), Color("#4a3a1e"), Color("#ffb050"), Color("#ff8a3a"), Color(1.06, 0.86, 0.68), Color(1.0, 0.5, 0.2, 0.10), 8],
 }
 
@@ -118,6 +123,7 @@ static func mote_color(theme: String, i: int) -> Color:
 		"deep_water": return Color(0.75, 0.95, 1.0, 0.5) if i % 2 == 0 else Color(0.4, 0.75, 1.0, 0.35)  # 물방울·떠다니는 부유물
 		"paint_factory": return [Color(1.0, 0.9, 0.2, 0.5), Color(0.3, 1.0, 0.4, 0.45), Color(0.7, 0.4, 1.0, 0.45), Color(1.0, 0.3, 0.3, 0.45)][i % 4]  # 튀는 물감 방울
 		"umbrella_rain": return Color(0.8, 0.9, 0.85, 0.45) if i % 2 == 0 else Color(0.6, 0.75, 0.65, 0.3)  # 빗방울
+		"heart_forest": return Color(0.45, 1.0, 0.9, 0.55) if i % 2 == 0 else Color(0.8, 1.0, 0.95, 0.35)  # 떠다니는 청록 빛 포자
 	var g: Color = SPEC[theme][4]
 	return Color(g, 0.4) if i % 2 == 0 else Color(1, 1, 1, 0.3)
 
@@ -321,6 +327,26 @@ static func _floor_base(img: Image, ox: int, theme: String, rng: RandomNumberGen
 				_rect(img, ox, 0, T, T, Color("#16201c"))
 				_speckle(img, Rect2i(ox, 0, T, T), rng, 6, [Color("#1c2a24"), Color("#101814")])
 				_wrap_rect(img, ox, rng.randi_range(0, 15), rng.randi_range(0, 15), rng.randi_range(4, 8), 1, Color("#2e443a"))  # 흐린 빛 반사
+		"heart_forest":  # 금 간 젖은 청록 돌바닥: 잔 얼룩 + 검은 금 + 물기에 비친 밝은 결
+			_speckle(img, Rect2i(ox, 0, T, T), rng, 10, [lt, dk])
+			if variant == 0 and rng.randf() < 0.5:
+				var q := Vector2i(ox + rng.randi_range(0, 5), rng.randi_range(3, 12))
+				for k in rng.randi_range(5, 10):  # 돌판 사이 가는 금 (드물게, 흐리게)
+					_px(img, q.x, q.y, dk.darkened(0.3))
+					q.x = mini(ox + 15, q.x + 1)
+					if rng.randf() < 0.35:
+						q.y = clampi(q.y + (1 if rng.randf() < 0.5 else -1), 0, 15)
+			if variant == 1:
+				_wrap_rect(img, ox, rng.randi_range(0, 15), rng.randi_range(0, 15), rng.randi_range(3, 6), 1, line.darkened(0.55))  # 물기 결
+			if variant == 2 and rng.randf() < 0.6:
+				_px(img, ox + rng.randi_range(2, 13), rng.randi_range(2, 13), line.darkened(0.3))
+			if variant == 3:  # 빛이 비친 물기: 조금 밝은 청록 판 + 드문 반사
+				_rect(img, ox, 0, T, T, Color("#18443e"))
+				_speckle(img, Rect2i(ox, 0, T, T), rng, 14, [Color("#1e4e47"), Color("#123a35"), Color("#16403a")])
+				if rng.randf() < 0.6:
+					_wrap_rect(img, ox, rng.randi_range(0, 15), rng.randi_range(0, 15), rng.randi_range(3, 6), 1, line.darkened(0.45))
+				if rng.randf() < 0.5:
+					_px(img, ox + rng.randi_range(1, 14), rng.randi_range(1, 14), line.lightened(0.4))
 		"ego_depth_dusk", "ego_depth_sunset":  # 마른 풀 (짧은 세로 획)
 			for k in 22:
 				var x := rng.randi_range(0, 15)
@@ -380,6 +406,10 @@ static func floor_override(theme: String, c: Vector2i, w: int, h: int, top_row: 
 		"umbrella_rain":  # 길 곳곳에 고인 물웅덩이
 			var pn := sin(c.x * 0.37 + c.y * 0.21) + sin(c.x * 0.13 - c.y * 0.41) + 0.5 * sin(c.x * 1.1 + c.y * 0.7)
 			if pn > 1.4:
+				return TILE.PUDDLE
+		"heart_forest":  # 나무 사이로 빛이 비쳐 번들거리는 물기 자리 (가운데로 길게 + 군데군데)
+			var hn := sin(c.x * 0.29 + c.y * 0.23) + sin(c.x * 0.17 - c.y * 0.37) + 0.5 * sin(c.x * 0.9 + c.y * 0.6)
+			if hn > 1.75:
 				return TILE.PUDDLE
 		"the_past":  # 드문드문 빠진 타일
 			if (c.x * 7 + c.y * 13 + (c.x * c.y) % 5) % 47 == 0:
@@ -460,6 +490,9 @@ static func tileset(theme: String) -> ImageTexture:
 					var a := TAU * k / 10.0
 					_px(img, ox + 8 + int(round(cos(a) * 4.0)), 8 + int(round(sin(a) * 2.5)), line.darkened(0.35))
 				_px(img, ox + 8, 8, line.darkened(0.2))
+			"heart_forest":  # 바닥에 떨어진 빛나는 하트 잎
+				_heart(img, Vector2(ox + 8, 7), 2.2, Color("#1e6a5e"))
+				_heart(img, Vector2(ox + 7, 6.5), 1.1, Color("#3a9a88"))
 			"spiral_blood":  # 핏물 위 동그란 잔물결
 				_px(img, ox + 6, 8, Color("#5a1416"))
 				_px(img, ox + 10, 8, Color("#5a1416"))
@@ -507,6 +540,10 @@ static func tileset(theme: String) -> ImageTexture:
 				_line(img, Vector2(ox + 3, 10), Vector2(ox + 12, 6), Color("#3a5a3a"))
 				_line(img, Vector2(ox + 3, 11), Vector2(ox + 11, 8), Color("#2a4228"))
 				_px(img, ox + 7, 8, Color("#8a7a3a"))
+			"heart_forest":  # 이끼 낀 잔돌 + 시든 잎
+				_disc(img, ox + 6, 9, 2.0, Color("#0c2420"))
+				_px(img, ox + 6, 8, Color("#2a6a5e"))
+				_line(img, Vector2(ox + 9, 6), Vector2(ox + 12, 8), Color("#1e5a50"))
 			"spiral_blood":  # 굳은 검은 핏덩이
 				_disc(img, ox + 8, 9, 2.5, Color("#1a0406"))
 				_px(img, ox + 7, 8, Color("#8a1a1a"))
@@ -585,6 +622,15 @@ static func tileset(theme: String) -> ImageTexture:
 				for x in range(0, T, 4):
 					_px(img, ox + x, 2, Color("#2a302a"))
 				_rect(img, ox, 14, T, 2, Color("#1e231f"))
+			"heart_forest":  # 숲 가장자리: 굵은 청록 나무 기둥이 촘촘히, 사이는 짙은 어둠
+				_rect(img, ox, 0, T, T, Color("#04100e"))
+				for x0: int in [1, 9]:
+					var tw := rng.randi_range(4, 6)
+					_rect(img, ox + x0, 0, tw, T, Color("#1a4a42"))
+					_rect(img, ox + x0, 0, 1, T, Color("#3a8a7a"))
+					_rect(img, ox + x0 + tw - 1, 0, 1, T, Color("#0e2a26"))
+					_rect(img, ox + x0 + 2, rng.randi_range(0, 8), 1, rng.randi_range(4, 7), Color("#2e7266"))
+				_rect(img, ox, 14, T, 2, Color("#071816"))
 			"spiral_blood":  # 어둠 속 금빛 판자 고리 가장자리
 				_rect(img, ox, 0, T, T, Color("#120406"))
 				for x in range(1, T, 3):
@@ -677,6 +723,13 @@ static func block(theme: String, wc: int, hc: int, seed_value: int) -> ImageText
 					_umbrella_mound(img, w, h, rng, glows)
 				else:
 					_rain_building(img, w, h, rng, glows)
+			"heart_forest":
+				if small:
+					_heart_bush(img, w, h, rng, glows)
+				elif seed_value % 3 == 0:
+					_heart_bush(img, w, h, rng, glows)
+				else:
+					_forest_trunks(img, w, h, rng, glows)
 			"spiral_blood":
 				if small:
 					_gold_thorns(img, w, h, rng, glows)
@@ -1089,6 +1142,69 @@ static func _rain_building(img: Image, w: int, h: int, rng: RandomNumberGenerato
 	glows.append([Vector2(w / 2, fy + 6), Color("#d0e8b8"), 0.3])
 
 
+## 하트 모양 (위 두 원 + 아래로 뾰족한 끝). c = 두 원 사이, s = 원 반지름
+static func _heart(img: Image, c: Vector2, s: float, col: Color) -> void:
+	_disc(img, c.x - s * 0.55, c.y, s * 0.62, col)
+	_disc(img, c.x + s * 0.55, c.y, s * 0.62, col)
+	var top := c.y
+	var bot := c.y + s * 1.35
+	var y := top
+	while y <= bot:
+		var half := s * 1.12 * (1.0 - (y - top) / (bot - top))
+		_rect(img, int(round(c.x - half)), int(round(y)), int(round(half * 2.0)) + 1, 1, col)
+		y += 1.0
+
+
+## 빛나는 하트 잎 하나 (어두운 테두리 + 청록 잎 + 밝은 반사)
+static func _heart_leaf(img: Image, c: Vector2, s: float) -> void:
+	_heart(img, c + Vector2(0, 0.6), s + 0.8, Color("#041412"))
+	_heart(img, c, s, Color("#2ab8a4"))
+	_heart(img, c + Vector2(-s * 0.15, -s * 0.1), s * 0.62, Color("#5ae8d0"))
+	_px(img, int(c.x - s * 0.6), int(c.y - s * 0.2), Color("#d8fff6"))
+
+
+## 하트 잎 풀숲: 위에서 본 짙은 풀 위로 줄기 끝마다 빛나는 하트 잎, 앞면은 줄기와 늘어진 잎
+static func _heart_bush(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#0e2a26"), Color("#081c1a"))
+	_speckle(img, Rect2i(0, 0, w, fy), rng, maxi(8, w * fy / 8), [Color("#143a34"), Color("#06140f")])
+	for x in range(1, w - 1, 3):  # 앞면 줄기
+		_rect(img, x, fy + rng.randi_range(0, 4), 1, rng.randi_range(5, FACADE - 2), Color("#1e5a4e"))
+	for k in maxi(3, w * fy / 70):
+		var c := Vector2(rng.randf_range(3, w - 3), rng.randf_range(2, maxf(3, fy - 2)))
+		_line(img, c + Vector2(0, 2), c + Vector2(rng.randf_range(-2, 2), 6), Color("#1e5a4e"))
+		_heart_leaf(img, c, rng.randf_range(1.8, 3.2))
+	for k in maxi(2, w / 8):  # 앞면에 늘어진 잎
+		_heart_leaf(img, Vector2(rng.randf_range(3, w - 3), fy + rng.randf_range(2, FACADE - 6)), rng.randf_range(1.6, 2.6))
+	glows.append([Vector2(w / 2, fy / 2), Color("#5affe0"), 0.7])
+
+
+## 나무 기둥 무리: 위는 짙은 우듬지 그늘, 앞면은 굵은 청록 줄기(밝은 결·어두운 틈), 밑동에 하트 잎
+static func _forest_trunks(img: Image, w: int, h: int, rng: RandomNumberGenerator, glows: Array) -> void:
+	var fy := _frame(img, w, h, rng, Color("#0a1e1b"), Color("#04100e"))
+	_speckle(img, Rect2i(0, 0, w, fy), rng, maxi(10, w * fy / 6), [Color("#12302b"), Color("#040e0c"), Color("#1a4038")])
+	for k in maxi(4, w * fy / 30):  # 위에서 본 우듬지: 겹친 잎 덩어리 + 빛 받은 가장자리
+		var lc := Vector2(rng.randf_range(2, w - 2), rng.randf_range(2, maxf(3, fy - 2)))
+		var lr := rng.randf_range(3.0, 6.0)
+		_disc(img, lc.x, lc.y, lr, Color("#0e2824"))
+		_disc(img, lc.x - lr * 0.25, lc.y - lr * 0.25, lr * 0.6, Color("#163a34"))
+		_px(img, int(lc.x - lr * 0.5), int(lc.y - lr * 0.5), Color("#3a8a7a"))
+	var x := rng.randi_range(0, 3)
+	while x < w - 3:
+		var tw := rng.randi_range(5, 9)
+		var cx := x + tw / 2.0
+		if rng.randf() < 0.5:  # 우듬지 사이로 드러난 줄기 윗부분 (드문드문)
+			_disc(img, cx, rng.randf_range(fy * 0.3, fy * 0.8), tw * 0.45, Color("#163e38"))
+		_rect(img, x, fy, tw, FACADE - 1, Color("#1a4a42"))
+		_rect(img, x, fy, 1, FACADE - 1, Color("#4aa08e"))  # 빛 받은 결
+		_rect(img, x + tw - 1, fy, 1, FACADE - 1, Color("#0a2420"))
+		for k in 3:
+			_rect(img, x + rng.randi_range(1, tw - 2), fy + rng.randi_range(1, 6), 1, rng.randi_range(4, FACADE - 6), Color("#2e7266") if k % 2 else Color("#123a34"))
+		x += tw + rng.randi_range(1, 4)
+	for k in maxi(2, w / 9):
+		_heart_leaf(img, Vector2(rng.randf_range(3, w - 3), h - rng.randf_range(4, 7)), rng.randf_range(1.6, 2.4))
+	glows.append([Vector2(w / 2, h - 5), Color("#5affe0"), 0.45])
+
+
 ## 칸 하나를 물감으로 가득 채운다 (가장자리 없이 이어지도록 잔 얼룩·밝은 방울만)
 static func _paint_fill(img: Image, ox: int, rng: RandomNumberGenerator, c: Color) -> void:
 	_rect(img, ox, 0, T, T, c)
@@ -1468,6 +1584,31 @@ static func prop(theme: String, kind: String, variant: int = 0) -> ImageTexture:
 					var a := TAU * k / 12.0
 					_px(img, 7 + int(round(cos(a) * 5.0)), 4 + int(round(sin(a) * 2.6)), Color(0.7, 0.85, 0.75, 0.6))
 				_px(img, 7, 4, Color(0.8, 0.9, 0.85, 0.7))
+			)
+		"heart_leaf":  # 바닥에 핀 빛나는 하트 잎 한 무더기
+			return PlaceholderArt._make(key, 16, 14, func(img: Image) -> void:
+				_line(img, Vector2(8, 13), Vector2(5, 7), Color("#1e5a4e"))
+				_line(img, Vector2(8, 13), Vector2(11, 8), Color("#1e5a4e"))
+				_heart_leaf(img, Vector2(5, 5), 2.6 + (variant % 2) * 0.4)
+				_heart_leaf(img, Vector2(11, 6), 2.2)
+			)
+		"heart_sprout":  # 막 돋은 작은 하트 잎
+			return PlaceholderArt._make(key, 10, 10, func(img: Image) -> void:
+				_line(img, Vector2(5, 9), Vector2(5, 5), Color("#1e5a4e"))
+				_heart_leaf(img, Vector2(5, 3), 1.8)
+			)
+		"teal_pebble":  # 이끼 낀 청록 돌
+			return PlaceholderArt._make(key, 12, 8, func(img: Image) -> void:
+				_disc(img, 5, 4, 3.0, Color("#06140f"))
+				_disc(img, 5, 3.5, 2.0, Color("#1e4a42"))
+				_px(img, 4, 2, Color("#6ad8c0"))
+				_disc(img, 9, 5, 1.5, Color("#123430"))
+			)
+		"fern":  # 낮은 고사리
+			return PlaceholderArt._make(key, 14, 10, func(img: Image) -> void:
+				for k in 5:
+					var a := -PI * 0.9 + k * PI * 0.2
+					_line(img, Vector2(7, 9), Vector2(7, 9) + Vector2(cos(a), sin(a)) * 6.0, Color("#1a5a4a") if k % 2 else Color("#2a7a66"))
 			)
 		"gold_thorn":  # 솟아난 금빛 가시 한 줄기
 			return PlaceholderArt._make(key, 12, 16, func(img: Image) -> void:

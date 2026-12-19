@@ -31,11 +31,11 @@ const LIME := Color("#b8f03a")
 const LIME_DK := Color("#6a9a1e")
 const VISOR_BLUE := Color("#5aa8f0")
 
-const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang", "ricardo", "walking_pearl", "contempt_spiral", "red_buddha", "dansu_fish", "stray_fox"]
+const KEYS := ["k_extract1", "k_extract2", "n_small_hammer", "n_mid_hammer", "guido", "kromer", "kromer2", "four_beast", "heretic_inquisitor", "writhing_beast", "pierre", "jack", "k_drone", "k_regen_drone", "iron_machine", "saw_machine", "rose_spanner_vet", "rose_spanner_shaky", "nikolai", "ego_slosh", "ego_hongjeok", "ego_hongjeok_marir", "t_collector3", "brazen_bull", "ego_fox_rain", "bloom_camellia", "gentleman_fairy", "no_one_cries", "dongrang_twist", "withering_dongrang", "ricardo", "walking_pearl", "contempt_spiral", "red_buddha", "dansu_fish", "stray_fox", "long_legs_fairy"]
 ## 캔버스 크기 (보스는 더 크게)
 const SIZES := {"guido": Vector2i(60, 62), "kromer2": Vector2i(88, 70), "four_beast": Vector2i(72, 46),
 	"heretic_inquisitor": Vector2i(80, 64), "writhing_beast": Vector2i(80, 62),
-	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106), "dongrang_twist": Vector2i(116, 86), "withering_dongrang": Vector2i(120, 100), "ricardo": Vector2i(64, 48), "walking_pearl": Vector2i(116, 76), "contempt_spiral": Vector2i(88, 104), "red_buddha": Vector2i(76, 108), "dansu_fish": Vector2i(104, 72), "stray_fox": Vector2i(108, 64)}
+	"pierre": Vector2i(48, 58), "jack": Vector2i(56, 64), "k_drone": Vector2i(64, 50), "k_regen_drone": Vector2i(52, 64), "iron_machine": Vector2i(100, 86), "saw_machine": Vector2i(104, 74), "rose_spanner_vet": Vector2i(92, 62), "rose_spanner_shaky": Vector2i(92, 62), "nikolai": Vector2i(96, 92), "ego_slosh": Vector2i(96, 66), "ego_hongjeok": Vector2i(84, 74), "ego_hongjeok_marir": Vector2i(92, 70), "t_collector3": Vector2i(108, 92), "brazen_bull": Vector2i(96, 62), "ego_fox_rain": Vector2i(100, 80), "bloom_camellia": Vector2i(110, 86), "gentleman_fairy": Vector2i(112, 92), "no_one_cries": Vector2i(80, 106), "dongrang_twist": Vector2i(116, 86), "withering_dongrang": Vector2i(120, 100), "ricardo": Vector2i(64, 48), "walking_pearl": Vector2i(116, 76), "contempt_spiral": Vector2i(88, 104), "red_buddha": Vector2i(76, 108), "dansu_fish": Vector2i(104, 72), "stray_fox": Vector2i(108, 64), "long_legs_fairy": Vector2i(104, 112)}
 
 
 static func has(key: String) -> bool:
@@ -123,6 +123,8 @@ static func painter(key: String) -> Callable:
 		return _dansu_fish
 	if key == "stray_fox":
 		return _stray_fox
+	if key == "long_legs_fairy":
+		return _long_legs_fairy
 	if key == "n_mid_hammer":
 		return _small_hammer.bind(true)
 	return _soldier.bind(key == "k_extract2")
@@ -3805,5 +3807,198 @@ static func _stray_fox(img: Image, pose: String) -> void:
 	_fs_limb(img, ua - ud * 3.0, ua, 1.0, 1.0, SF_INK)  # 손잡이 (입 속)
 	# 발밑 그림자
 	for x in range(bx - 26, bx + 34 + stretch):
+		if (x * 5) % 7 != 0:
+			_p(img, x, gy + 1, Color(0, 0, 0, 0.35))
+
+
+
+# ───────────────────────── 키다리 요정 (사용자 지정 환상체, 거울 던전 '이상한 기척' 방) ─────────────────────────
+# 사용자 제공 일러스트·스킬 영상을 참고만 해서 새로 그림: 등 뒤로 어깨에 걸쳐 든 커다란 네잎클로버(줄기를 한 손으로 쥠),
+# 아주 가늘고 긴 초록 몸, 뾰족한 코·귀와 히죽 웃는 얼굴, 흰 띠의 검은 중절모, 흰 깃과 검은 넥타이,
+# 등의 청록 잠자리 날개(벌집 무늬), 피로 물든 한쪽 긴 다리. 오른쪽을 본다.
+# 공격: 예비 동작에 다리를 접어 들고, 찌를 때 그 다리를 앞으로 곧게 뻗었다가 피 묻은 다리를 위로 치켜든다.
+
+const LL_INK := Color("#04100b")
+const LL_SKIN := Color("#3aa878")
+const LL_SKIN_HI := Color("#72dca8")
+const LL_SKIN_DK := Color("#1e6a4a")
+const LL_CLOVER := Color("#17603f")
+const LL_CLOVER_HI := Color("#2f8c62")
+const LL_CLOVER_DK := Color("#0c3c27")
+const LL_WING := Color("#3ae0c8")
+const LL_WING_HI := Color("#b4fff0")
+const LL_BLOOD := Color("#a8141a")
+const LL_BLOOD_HI := Color("#e0282e")
+
+
+## 네잎클로버: 극좌표로 하트 모양 잎 넷 (잎 사이 틈, 잎 끝 오목), 가장자리 검은 선 + 안쪽 밝은 띠
+static func _ll_clover(img: Image, c: Vector2, rr: float, glow: float) -> void:
+	for y in range(int(c.y - rr) - 1, int(c.y + rr) + 2):
+		for x in range(int(c.x - rr) - 1, int(c.x + rr) + 2):
+			var d := Vector2(x + 0.5, y + 0.5) - c
+			var r := d.length()
+			var th := atan2(d.y, d.x)
+			var lobe := pow(absf(sin(2.0 * th)), 0.28)
+			var center_a := absf(wrapf(th - PI * 0.25, -PI * 0.25, PI * 0.25))  # 잎 가운데 줄에서 떨어진 각도
+			var f := rr * (0.3 + 0.7 * lobe) - rr * 0.13 * maxf(0.0, 1.0 - center_a / 0.2)
+			if r > f:
+				continue
+			var u := r / maxf(1.0, f)
+			var col := LL_CLOVER
+			if u > 0.9:
+				col = LL_INK
+			elif u > 0.62 and u < 0.8:
+				col = LL_CLOVER_HI
+			elif u < 0.28:
+				col = LL_CLOVER_DK
+			if glow > 0.0:
+				col = col.lerp(Color("#7affc8"), glow * (0.25 + 0.5 * (1.0 - u)))
+			_p(img, x, y, col)
+	for k in 4:  # 잎 사이 검은 갈라짐
+		var a := PI * 0.5 * k
+		EnemyArt._ln(img, c, c + Vector2(cos(a), sin(a)) * rr * 0.3, LL_INK)
+
+
+## 잠자리 날개: 길쭉한 육각형 + 벌집 무늬 칸
+static func _ll_wing(img: Image, root: Vector2, tip: Vector2, wd: float) -> void:
+	var d := (tip - root).normalized()
+	var n := Vector2(-d.y, d.x)
+	var pts := PackedVector2Array([root, root.lerp(tip, 0.25) + n * wd, root.lerp(tip, 0.8) + n * wd * 0.9, tip, root.lerp(tip, 0.8) - n * wd * 0.7, root.lerp(tip, 0.25) - n * wd * 0.8])
+	_fs_poly(img, pts, LL_WING, false)
+	var ln := root.distance_to(tip)
+	for i in range(1, 5):  # 칸 무늬
+		var q := root + d * ln * i / 5.0
+		EnemyArt._ln(img, q + n * wd * 0.85, q - n * wd * 0.7, LL_WING_HI)
+	EnemyArt._ln(img, root, tip, LL_WING_HI)
+	for i in range(1, 5, 2):
+		var q := root + d * ln * (i + 0.5) / 5.0
+		_p(img, int(q.x + n.x * wd * 0.4), int(q.y + n.y * wd * 0.4), Color("#1a8a7a"))
+		_p(img, int(q.x - n.x * wd * 0.35), int(q.y - n.y * wd * 0.35), Color("#1a8a7a"))
+	for i in pts.size():
+		EnemyArt._ln(img, pts[i], pts[(i + 1) % pts.size()], Color("#1a9a88"))
+
+
+## 가늘고 긴 다리 (엉덩이 → 무릎 → 발). bloody 면 무릎 아래가 피로 물든다
+static func _ll_leg(img: Image, hip: Vector2, knee: Vector2, foot: Vector2, skin: Color, bloody: bool) -> void:
+	_fs_limb(img, hip, knee, 3.0, 2.4, LL_INK)
+	_fs_limb(img, knee, foot, 2.4, 1.7, LL_INK)
+	_fs_limb(img, hip, knee, 2.0, 1.5, skin)
+	_fs_limb(img, knee, foot, 1.5, 1.0, skin)
+	EnemyArt._ln(img, hip + Vector2(-1, 0), knee + Vector2(-1, 0), LL_SKIN_HI)
+	if bloody:  # 무릎 아래가 피로 흠뻑 젖음 (위쪽은 얼룩덜룩, 아래로 갈수록 빈틈없이), 밝은 핏빛 결
+		var n := maxi(4, int(knee.distance_to(foot)))
+		for i in n + 1:
+			var t := float(i) / n
+			if t < 0.1 or (t < 0.4 and (i * 7) % 5 >= 3):
+				continue
+			var q := knee.lerp(foot, t)
+			_fs_limb(img, q, q, 1.5 - t * 0.5, 1.5 - t * 0.5, LL_BLOOD)
+			if i % 4 == 1:
+				_p(img, int(q.x), int(q.y) - 1, LL_BLOOD_HI)
+		var nrm := (foot - knee).normalized().orthogonal()
+		for i in 4:  # 다리 옆으로 흘러내린 핏방울
+			var q3 := knee.lerp(foot, 0.35 + i * 0.15) + nrm * (2.5 if i % 2 == 0 else -2.5)
+			_p(img, int(q3.x), int(q3.y), LL_BLOOD)
+		for i in 3:  # 허벅지까지 튄 핏자국
+			var q2 := hip.lerp(knee, 0.5 + i * 0.18)
+			_p(img, int(q2.x), int(q2.y), LL_BLOOD)
+	# 발 (뾰족한 발끝)
+	var fd := (foot - knee).normalized()
+	EnemyArt._ln(img, foot, foot + Vector2(signf(fd.x + 0.001) * 4.0, 0) if absf(fd.y) > 0.6 else foot + fd * 3.0, LL_INK)
+
+
+static func _long_legs_fairy(img: Image, pose: String) -> void:
+	var gy := 109
+	var hurt := pose == "hurt"
+	var skin := LL_SKIN if not hurt else Color("#a8f0c8")
+	var step := 1.0 if pose == "walk1" else 0.0
+	var bob := 1 if pose == "rest1" else 0
+	var lean := {"swing": -5, "swung": -3, "raised": 2, "hurt": -2}.get(pose, 0) as int
+	var bx := 40 + lean
+	var hip := Vector2(40, 64 + bob)
+	var neck := Vector2(bx + 2, 36 + bob)
+	# 날개 (몸 뒤, 양쪽으로)
+	_ll_wing(img, neck + Vector2(-3, 8), neck + Vector2(-20, 22 + bob), 4.5)
+	_ll_wing(img, neck + Vector2(-2, 12), neck + Vector2(-16, 32), 3.5)
+	_ll_wing(img, neck + Vector2(3, 8), neck + Vector2(20, 20 + bob), 4.0)
+	_ll_wing(img, neck + Vector2(3, 12), neck + Vector2(16, 30), 3.2)
+	# 네잎클로버 (머리 뒤, 어깨에 걸쳐 듦) + 줄기
+	var cc := Vector2(bx - 6, 24 + bob)
+	var glow := 0.55 if pose == "raised" else 0.0
+	EnemyArt._ln(img, cc, Vector2(bx - 18, 78), LL_INK)
+	EnemyArt._ln(img, cc + Vector2(1, 0), Vector2(bx - 17, 78), LL_CLOVER_HI)
+	EnemyArt._ln(img, cc + Vector2(2, 0), Vector2(bx - 16, 78), LL_INK)
+	_ll_clover(img, cc, 23.0, glow)
+	# 서 있는 뒷다리 (곧게 아래로)
+	var back_foot := Vector2(hip.x - 3 + step * 3.0, gy)
+	_ll_leg(img, hip + Vector2(-2, 0), Vector2(hip.x - 3, 86), back_foot, skin.darkened(0.12), false)
+	# 몸통: 아주 가늘고 긴 몸 (어깨 → 허리)
+	var torso := PackedVector2Array([neck + Vector2(-5, 2), neck + Vector2(5, 2), hip + Vector2(3, 0), hip + Vector2(-4, 0)])
+	_fs_poly(img, torso, skin)
+	EnemyArt._ln(img, neck + Vector2(-4, 3), hip + Vector2(-3, -1), LL_SKIN_HI)
+	EnemyArt._ln(img, neck + Vector2(4, 3), hip + Vector2(2, -1), LL_SKIN_DK)
+	for k in 3:  # 갈비뼈 결
+		EnemyArt._ln(img, neck + Vector2(-3, 7 + k * 3), neck + Vector2(0, 8 + k * 3), LL_SKIN_DK)
+	# 흰 깃 + 검은 넥타이 (흰 점 무늬)
+	_p(img, int(neck.x) - 1, int(neck.y) + 2, Color.WHITE)
+	_p(img, int(neck.x) + 2, int(neck.y) + 2, Color.WHITE)
+	var tie_end := neck.lerp(hip, 0.85) + Vector2(1, 0)
+	EnemyArt._ln(img, neck + Vector2(1, 3), tie_end, LL_INK)
+	EnemyArt._ln(img, neck + Vector2(2, 3), tie_end + Vector2(1, 0), LL_INK)
+	for k in 4:
+		var tq := neck.lerp(tie_end, 0.2 + k * 0.2)
+		_p(img, int(tq.x) + 1, int(tq.y) + 2, Color("#e8f0ee"))
+	# 피 묻은 앞다리: 평소엔 비스듬히 앞으로 뻗어 바닥을 짚고, 예비 동작엔 접어 들고, 찌르기엔 곧게 앞으로, 끝나면 위로 치켜듦
+	var fk: Vector2
+	var ff: Vector2
+	match pose:
+		"raised":
+			fk = Vector2(hip.x + 14, hip.y + 4)
+			ff = Vector2(hip.x + 6, hip.y + 22)
+		"swing":  # 앞으로 비스듬히 내리찌름 (발끝이 대상 몸통 높이)
+			fk = Vector2(hip.x + 25, hip.y + 6)
+			ff = Vector2(hip.x + 58, hip.y + 26)
+		"swung":
+			fk = Vector2(hip.x + 16, hip.y - 14)
+			ff = Vector2(hip.x + 26, hip.y - 46)
+		_:
+			fk = Vector2(hip.x + 13 - step * 3.0, 86)
+			ff = Vector2(hip.x + 32 - step * 8.0, gy)
+	_ll_leg(img, hip + Vector2(2, 0), fk, ff, skin, true)
+	# 팔: 뒤쪽 팔은 클로버 줄기를 쥐고(어깨 높이), 앞쪽 팔은 길게 늘어뜨림
+	var sh_b := neck + Vector2(-4, 3)
+	var hand_b := Vector2(bx - 12, 44 + bob)
+	_fs_limb(img, sh_b, Vector2(bx - 8, 54), 1.8, 1.4, LL_INK)
+	_fs_limb(img, Vector2(bx - 8, 54), hand_b, 1.4, 1.2, LL_INK)
+	_fs_limb(img, sh_b, Vector2(bx - 8, 54), 1.0, 0.8, skin)
+	_fs_limb(img, Vector2(bx - 8, 54), hand_b, 0.8, 0.8, skin)
+	EnemyArt._ellipse(img, hand_b.x, hand_b.y, 1.8, 2.2, skin.darkened(0.1))
+	var sh_f := neck + Vector2(4, 3)
+	var el_f := sh_f + (Vector2(6, 10) if pose != "swing" else Vector2(-2, 10))
+	var hand_f := el_f + (Vector2(1, 12) if pose != "swing" else Vector2(-6, 6))
+	_fs_limb(img, sh_f, el_f, 1.8, 1.4, LL_INK)
+	_fs_limb(img, el_f, hand_f, 1.4, 1.1, LL_INK)
+	_fs_limb(img, sh_f, el_f, 1.0, 0.8, skin)
+	_fs_limb(img, el_f, hand_f, 0.8, 0.7, skin)
+	# 머리: 작은 머리, 앞으로 길게 뻗은 뾰족한 코, 뒤로 뾰족한 귀, 히죽 웃는 입
+	var hc := neck + Vector2(1, -7)
+	var head := PackedVector2Array([hc + Vector2(-4, 5), hc + Vector2(-5, -2), hc + Vector2(-1, -6), hc + Vector2(4, -5), hc + Vector2(13, -3), hc + Vector2(5, 1), hc + Vector2(3, 6)])
+	_fs_poly(img, head, skin)
+	_fs_poly(img, PackedVector2Array([hc + Vector2(-4, -1), hc + Vector2(-11, -5), hc + Vector2(-3, 2)]), skin)  # 귀
+	EnemyArt._ln(img, hc + Vector2(-1, -4), hc + Vector2(11, -3), LL_SKIN_HI)
+	EnemyArt._ln(img, hc + Vector2(1, 2), hc + Vector2(5, 3), LL_INK)  # 히죽 웃는 입
+	_p(img, int(hc.x) + 5, int(hc.y) + 2, LL_INK)
+	_p(img, int(hc.x) + 3, int(hc.y) - 2, LL_INK)  # 가늘게 뜬 눈
+	_p(img, int(hc.x) + 4, int(hc.y) - 2, Color("#d8ffe8") if not hurt else Color.WHITE)
+	if pose == "raised":
+		for k in 3:
+			_p(img, int(hc.x) + 5 + k, int(hc.y) - 3 - k / 2, Color(0.6, 1.0, 0.8, 0.7 - k * 0.2))
+	# 흰 띠의 검은 중절모 (살짝 기울어짐)
+	var hat := hc + Vector2(0, -6)
+	_r(img, int(hat.x) - 5, int(hat.y), 11, 1, LL_INK)
+	_fs_poly(img, PackedVector2Array([hat + Vector2(-3, 0), hat + Vector2(-3, -4), hat + Vector2(-1, -5), hat + Vector2(3, -5), hat + Vector2(4, 0)]), Color("#0a0c0c"), false)
+	_r(img, int(hat.x) - 3, int(hat.y) - 1, 7, 1, Color("#e8ecec"))
+	# 발밑 그림자
+	for x in range(int(hip.x) - 14, int(hip.x) + 40):
 		if (x * 5) % 7 != 0:
 			_p(img, x, gy + 1, Color(0, 0, 0, 0.35))

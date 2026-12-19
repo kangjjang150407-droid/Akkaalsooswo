@@ -491,6 +491,23 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 			ws.flip_h = false
 			ws.play("attack")
 			PearlVfx.spawn(fx, "attack", wp.global_position, Vector2.RIGHT, 46.0)
+		"legs":  # 키다리 요정: 초록 구슬 예비 동작 → 긴 다리 찌르기(초록 궤적·피 터짐·흙먼지·돌 파편) → 다리를 치켜듦 + 회복
+			var lf := Enemy.create("long_legs_fairy", 7)
+			player.get_parent().add_child(lf)
+			lf.global_position = player.global_position + Vector2(-62, 0)
+			lf.set_physics_process(false)
+			player._invuln_t = 9999.0
+			var lfs: AnimatedSprite2D = lf.get("_sprite")
+			lfs.flip_h = false
+			lfs.play("windup")
+			var lcv := LongLegsVfx.spawn(lf, "charge", lf.global_position, Vector2.RIGHT, 0.0, 0.6)
+			lcv.position = Vector2(-20, -62)
+			var tr := get_root().get_tree()
+			tr.create_timer(0.6).timeout.connect(func() -> void:
+				lfs.play("attack")
+				EnemyAttackVfx.swing(fx, "long_legs_fairy", lf.global_position, Vector2.RIGHT, 66.0, false))
+			tr.create_timer(0.75).timeout.connect(func() -> void:
+				LongLegsVfx.spawn(fx, "drain", player.global_position + Vector2(0, -12), Vector2.LEFT))
 		"fox":  # 떠돌이 여우: 청록 돌진 → 털 바퀴 회전
 			var sf := Enemy.create("stray_fox", 7)
 			player.get_parent().add_child(sf)
@@ -807,6 +824,8 @@ func _vfx_frames(main: Node, player: Dante, name: String, out: String) -> void:
 		marks = [0.05, 0.15, 0.22, 0.3, 0.45, 0.6, 0.8, 1.1]
 	if name == "buddha":
 		marks = [0.1, 0.3, 0.5, 0.62, 0.7, 0.85, 1.1, 1.5]
+	if name == "legs":
+		marks = [0.15, 0.45, 0.6, 0.64, 0.7, 0.8, 0.95, 1.3]
 	if name == "fox":
 		marks = [0.05, 0.15, 0.25, 0.35, 0.45, 0.6, 0.8, 1.2]
 	if name == "fish":

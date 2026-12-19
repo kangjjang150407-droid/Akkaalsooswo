@@ -426,6 +426,16 @@ const DEFS := {
 		"radius": 11.0, "faction": "abnormality", "knock_resist": 0.8, "no_drop": true,
 		"thorns": 0.6, "inflict": ["rupture", 3, 2], "inflict_extra": [["sinking", 3, 2]],
 	},
+	# 키다리 요정 (사용자 지정: 체력 1421, 거울 던전 '이상한 기척' 방에서만 등장).
+	# 공격: 적중 시 출혈 부여 (사용자 확인: 출혈 3·횟수 2), 대상에게 출혈이 있으면 피해량의 40% 만큼 체력 회복,
+	# 대상의 출혈 5당 피해량 +40% (사용자 확인: 둘 다 이번 공격의 출혈을 걸기 전 수치로 판정).
+	# (긴 다리 찌르기 방식, 속도·피해·사거리·반경·예고 시간, 그림·연출은 게임 오리지널)
+	"long_legs_fairy": {
+		"name": "키다리 요정", "art": "long_legs_fairy", "hp": 1421, "speed": 34.0, "damage": 15,
+		"attack": "melee", "range": 58.0, "hit_range": 66.0, "windup": 0.8, "recover": 1.0,
+		"radius": 11.0, "faction": "abnormality", "knock_resist": 0.85, "no_drop": true,
+		"inflict": ["bleed", 3, 2], "bleed_scale": [5, 0.4], "bleed_drain": 0.4,
+	},
 	# 사용자 지정 (아직 넣지 마): 동백 — 2페이즈.
 	# 1페이즈 로보토미 E.G.O::여우비: 보호막 1600 으로 시작, 적중 시 침잠. 체력이 1 미만으로 내려갈 피해를 받으면 1 에서 멈추고 페이즈 변경.
 	# 2페이즈 개화 E.G.O::동백: 적중 시 개화 1 + 침잠. (피해·침잠 수치 3/2·보스 처리는 게임 오리지널)

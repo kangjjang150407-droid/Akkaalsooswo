@@ -599,6 +599,9 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 		if key == "g_manager_old":  # 노쇠한 G사 부장: 머리(뿔 사이)에 주황 빛이 모인다
 			cpos = Vector2(0, -22)
 		EnemyAttackVfx.charge(self, key, cpos, _t, is_boss() or def["attack"] in ["shockwave", "ebony", "smash"])
+		if key == "long_legs_fairy":  # 키다리 요정: 클로버를 쥔 손 앞에 초록 빛 구슬이 모인다
+			var lv := LongLegsVfx.spawn(self, "charge", global_position, cd, 0.0, _t)
+			lv.position = Vector2(-20.0 if cd.x >= 0.0 else 20.0, -62)
 	match _move:
 		"cannon":  # 단수어 혈사포: 양팔을 벌리고 몸 앞에 붉은 빛이 모인다 (예고를 조금 더 길게, 게임 오리지널)
 			_t += float(def["fish"]["cannon_windup"])
@@ -761,6 +764,7 @@ func fish_cannon_ready() -> bool:
 	return pl != null and pl.has_method("status_potency") and int(pl.status_potency("bleed")) >= int(def["fish"]["cannon_at"])
 
 
+var last_drain := {}  ## 테스트용: 키다리 요정 마지막 적중 {pre_bleed, heal, dmg, mult}
 var last_fish := {}  ## 테스트용: 마지막 단수어 적중 {move, mult, bleed_given}
 
 
@@ -864,6 +868,7 @@ func deal_damage(target: Node, base: int) -> bool:
 	if not is_alive() or target == null:
 		return false
 	var mult := damage_mult()
+	var pre_bleed: int = int(target.status_potency("bleed")) if target.has_method("status_potency") else 0  # 이번 공격의 출혈을 걸기 전
 	if def.has("bleed_scale") and target.has_method("status_potency"):  # 크로머: 대상 출혈 N 당 피해량 증가
 		var bs: Array = def["bleed_scale"]
 		mult *= 1.0 + floori(int(target.status_potency("bleed")) / int(bs[0])) * float(bs[1])
@@ -980,6 +985,12 @@ func deal_damage(target: Node, base: int) -> bool:
 		_inflict(target, str(cyc_inf[1]), int(cyc_inf[2]), int(cyc_inf[3]))
 	if def.get("lifesteal", false):  # 황금빛의 사과/거짓 사과: 적중마다 체력 회복
 		heal_self(dmg)
+	if def.has("bleed_drain"):  # 키다리 요정: 대상에게 (이번 공격 전부터) 출혈이 있으면 피해량의 40% 회복
+		var dr := int(round(dmg * float(def["bleed_drain"]))) if pre_bleed > 0 else 0
+		last_drain = {"pre_bleed": pre_bleed, "heal": dr, "dmg": dmg, "mult": mult}
+		if dr > 0:
+			heal_self(dr)
+			LongLegsVfx.spawn(get_parent(), "drain", (target as Node2D).global_position + Vector2(0, -12), (global_position - (target as Node2D).global_position).normalized())
 	if def.has("curse_tag_on_hit") and target.has_method("add_curse_tag"):  # 마리르: 붙여진 저주 부적
 		target.add_curse_tag(int(def["curse_tag_on_hit"]))
 	if def.has("mark_on_hit") and target.has_method("add_mark"):  # 동랑: 텅 빈 징표 / 씨앗 (효과 미정, 수치만)
