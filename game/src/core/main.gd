@@ -250,9 +250,7 @@ func _on_npc(npc: Npc) -> void:
 		"charon":
 			hud.show_dialog("카론", "부릉부릉. 메피 출발할게.", [["출발", func() -> void:
 				GameAudio.play("bus_engine", 0.0)
-				start_stage(bus_next)], ["조금 더 있기", null], ["거울 던전", func() -> void:
-				GameAudio.play("bus_engine", 0.0)
-				start_dungeon()], ["도서관", open_library]])
+				start_stage(bus_next)], ["조금 더 있기", null], ["거울 던전", open_dungeon_difficulty], ["도서관", open_library]])
 		"workbench":
 			open_workbench()
 		"deck_desk":
@@ -426,8 +424,8 @@ func apply_gfx() -> void:
 
 
 func _register(e: Enemy) -> void:
-	if in_dungeon and dungeon != null and not dungeon.hardships.is_empty():  # 거울 던전 고난 (사용자 지정)
-		e.apply_hardship(dungeon.hardship_total())
+	if in_dungeon and dungeon != null:  # 거울 던전 고난 (사용자 지정) + 깊이 보정 + 익스트림 제약
+		e.apply_hardship(dungeon.enemy_mods())
 	e.died.connect(_on_enemy_died)
 	e.summoned.connect(_on_enemy_summoned)
 	e.phase_changed.connect(_on_enemy_phase_changed, CONNECT_DEFERRED)
@@ -665,8 +663,20 @@ func _workbench_craft(msg: String = "") -> void:
 
 # ───────────────────────── 거울 던전 (4단계) ─────────────────────────
 
-func start_dungeon(seed_value: int = 0) -> void:
-	dungeon = MirrorDungeon.new(seed_value if seed_value != 0 else rng.randi())
+## 거울 던전 난이도 고르기 (사용자 지정: 노말·하드·익스트림)
+func open_dungeon_difficulty() -> void:
+	var opts: Array = []
+	for d: String in MirrorDungeon.DIFFICULTY_ORDER:
+		var dd: Dictionary = MirrorDungeon.DIFFICULTY[d]
+		opts.append(["%s — %s" % [dd["name"], dd["desc"]], func() -> void:
+			GameAudio.play("bus_engine", 0.0)
+			start_dungeon(0, d)])
+	opts.append(["돌아가기", func() -> void: hud.close_menu()])
+	hud.show_menu("거울 던전 난이도", "난이도에 따라 최대 층 수와 층 보스 카드 보상의 등급이 달라진다.", opts)
+
+
+func start_dungeon(seed_value: int = 0, diff: String = "normal") -> void:
+	dungeon = MirrorDungeon.new(seed_value if seed_value != 0 else rng.randi(), diff)
 	in_dungeon = true
 	hud.dungeon_mode = true
 	player.gifts.clear()
@@ -688,6 +698,8 @@ func _gift_text() -> String:
 ## 던전 화면 오른쪽 위 정보·기프트 아이콘 줄
 func _dg_extra(more: Dictionary = {}) -> Dictionary:
 	var ex := {"info": "체력 %d/%d · 광기 %s" % [player.hp, player.max_hp, Inventory.short_num(player.inventory.count_of("ahn"))], "gifts": player.gifts.duplicate()}
+	if dungeon != null and not dungeon.constraints.is_empty():  # 익스트림 제약: 던전 화면 오른쪽 아래에 표시
+		ex["constraints"] = dungeon.constraints.duplicate()
 	ex.merge(more, true)
 	return ex
 
@@ -698,8 +710,30 @@ func show_dungeon_map() -> void:
 		opts.append([MirrorDungeon.ROOM_NAMES[r], _enter_room.bind(r), true, MirrorDungeon.ROOM_DESC.get(r, ""), r])
 	opts.append(["던전 포기 (버스로)", func() -> void: end_dungeon(false), true, "", "leave", true])
 	var body := "%s\n%s\n%s" % [dungeon.path_text(), _gift_text(), dungeon.hardship_text()]
-	hud.show_screen("map", "거울 던전 %d층 — 방 %d/%d" % [dungeon.floor_no, dungeon.step + 1, MirrorDungeon.STEPS], body, opts,
-		_dg_extra({"path": dungeon.path.duplicate(), "step": dungeon.step, "steps": MirrorDungeon.STEPS, "floor": dungeon.floor_no, "floors": MirrorDungeon.FLOORS}))
+	hud.show_screen("map", "거울 던전 [%s] %d층 — 방 %d/%d" % [dungeon.difficulty_name(), dungeon.floor_no, dungeon.step + 1, MirrorDungeon.STEPS], body, opts,
+		_dg_extra({"path": dungeon.path.duplicate(), "step": dungeon.step, "steps": MirrorDungeon.STEPS, "floor": dungeon.floor_no, "floors": dungeon.max_floors()}))
+
+
+## 익스트림 11층부터: 층에 들어갈 때 제약 고르기 (사용자 지정: 중복 가능, 던전 누적 최대 12개, 제약당 층 보상 광기 +150)
+func show_constraint_pick(msg: String = "") -> void:
+	var opts: Array = []
+	for id: String in MirrorDungeon.CONSTRAINTS:
+		var cid := id
+		var c := dungeon.constraint_count(cid)
+		opts.append(["%s%s" % [MirrorDungeon.CONSTRAINTS[cid]["desc"], " (×%d)" % c if c > 0 else ""], func() -> void:
+			take_constraint(cid)
+			show_constraint_pick("제약 '%s' 을(를) 받았다." % MirrorDungeon.CONSTRAINTS[cid]["name"]), dungeon.can_add_constraint()])
+	opts.append(["%d층으로 들어간다" % dungeon.floor_no, show_dungeon_map])
+	var body := "고른 제약 1개마다 층 보상 광기 +%d. 같은 제약을 또 고르면 효과가 겹친다.\n%s" % [MirrorDungeon.CONSTRAINT_AHN, dungeon.constraint_text()]
+	hud.show_menu("제약 선택 — %d/%d" % [dungeon.constraints.size(), MirrorDungeon.CONSTRAINT_MAX], (msg + "\n" if msg != "" else "") + body, opts)
+
+
+## 제약 하나를 받는다: 던전에 기록하고 단테 쪽 효과를 다시 계산한다.
+func take_constraint(id: String) -> bool:
+	if dungeon == null or not dungeon.add_constraint(id):
+		return false
+	player.apply_dungeon_constraints(dungeon.constraints)
+	return true
 
 
 func _enter_room(room: String) -> void:
@@ -803,15 +837,22 @@ func _dungeon_shop(msg: String = "") -> void:
 		dungeon.shop_gift = g[0] if not g.is_empty() else "-"
 	var inv := player.inventory
 	var opts: Array = []
+	var mult := dungeon.shop_mult()  # 제약: 상점 가격 2배 (하나마다 ×2)
 	if dungeon.shop_gift != "-":
 		var gid := dungeon.shop_gift
-		opts.append(["기프트 %s — 광기 %d" % [Gifts.name_of(gid), MirrorDungeon.SHOP_GIFT], func() -> void:
-			inv.remove("ahn", MirrorDungeon.SHOP_GIFT)
+		var gp := MirrorDungeon.SHOP_GIFT * mult
+		opts.append(["기프트 %s — 광기 %d" % [Gifts.name_of(gid), gp], func() -> void:
+			inv.remove("ahn", gp)
 			player.gifts.append(gid)
 			dungeon.shop_gift = "-"
-			_dungeon_shop("%s 을(를) 얻었다." % Gifts.name_of(gid)), inv.count_of("ahn") >= MirrorDungeon.SHOP_GIFT, Gifts.desc_of(gid), "gift"])
-	var rc := Crafting.repair_cost(inv.equipment["weapon"]) + Crafting.repair_cost(inv.equipment["armor"])
-	opts.append(["장비 수리 — 광기 %d" % rc, func() -> void: _dungeon_shop(Crafting.repair(player.inventory)), rc > 0 and inv.count_of("ahn") >= rc, "장착한 장비 내구도를 채운다" if rc > 0 else "고칠 장비가 없다", "repair"])
+			_dungeon_shop("%s 을(를) 얻었다." % Gifts.name_of(gid)), inv.count_of("ahn") >= gp, Gifts.desc_of(gid), "gift"])
+	var rc0 := Crafting.repair_cost(inv.equipment["weapon"]) + Crafting.repair_cost(inv.equipment["armor"])
+	var rc := rc0 * mult
+	opts.append(["장비 수리 — 광기 %d" % rc, func() -> void:
+		var msg2 := Crafting.repair(player.inventory)
+		if mult > 1:  # 제약 '상점 가격 2배': 원래 값은 repair 가 냈으니 나머지를 더 낸다
+			inv.remove("ahn", rc0 * (mult - 1))
+		_dungeon_shop(msg2), rc > 0 and inv.count_of("ahn") >= rc, "장착한 장비 내구도를 채운다" if rc > 0 else "고칠 장비가 없다", "repair"])
 	opts.append(["나간다", _next_room, true, "", "leave", true])
 	hud.show_screen("shop", "상점", (msg + "\n" if msg != "" else "") + "거울 조각 사이에 노점이 펼쳐져 있다.", opts, _dg_extra())
 
@@ -838,10 +879,11 @@ func _offer_gifts(line: String, n: int = 3, hardship: bool = false) -> void:
 ## 도상구축 카드 보상: 3장 중 1장 (설계서 4.3). 얻은 카드는 던전 밖에서도 남는다.
 func _offer_card(line: String) -> void:
 	var opts: Array = []
-	for id: String in Cards.pick(3, dungeon.rng):
+	for id: String in dungeon.roll_cards(3):
 		var cid := id
 		var hd := dungeon.roll_hardship()
-		opts.append(["%s · %s" % [Cards.sinner_of(cid), Cards.name_of(cid)], func() -> void:
+		var stars := MirrorShop.stars_of(cid) if Cards.is_identity(cid) else 1
+		opts.append(["%s %s · %s" % ["★".repeat(stars), Cards.sinner_of(cid), Cards.name_of(cid)], func() -> void:
 			_take_hardship(hd)
 			player.inventory.cards_owned[cid] = int(player.inventory.cards_owned.get(cid, 0)) + 1
 			hud.show_toast("카드 %s 을(를) 얻었다 (도상구축에서 덱에 넣기)" % Cards.name_of(cid))
@@ -857,14 +899,23 @@ func _next_room() -> void:
 		return
 	var floor_before := dungeon.floor_no
 	if dungeon.finish_room():
-		var got := _give(MirrorDungeon.FINISH_REWARD)
-		hud.show_screen("finish", "거울 던전 돌파", "%d층을 모두 돌파했다.\n보상: %s\nE.G.O 기프트는 사라진다." % [MirrorDungeon.FLOORS, got], [["버스로", func() -> void: end_dungeon(true), true, "메피스토펠레스로 돌아간다", "leave"]], _dg_extra())
+		var got := _give(_with_constraint_ahn(MirrorDungeon.FINISH_REWARD))
+		hud.show_screen("finish", "거울 던전 돌파", "[%s] %d층을 모두 돌파했다.\n보상: %s\nE.G.O 기프트는 사라진다." % [dungeon.difficulty_name(), dungeon.max_floors(), got], [["버스로", func() -> void: end_dungeon(true), true, "메피스토펠레스로 돌아간다", "leave"]], _dg_extra())
 		return
 	if dungeon.floor_no != floor_before:
-		var got := _give(MirrorDungeon.FLOOR_REWARD)
-		hud.show_screen("floor", "%d층 돌파" % floor_before, "보상: %s\n더 깊은 %d층으로 내려간다." % [got, dungeon.floor_no], [["내려간다", show_dungeon_map, true, "%d층 · %s" % [dungeon.floor_no, dungeon.floor_def()["area"]], "floor"]], _dg_extra())
+		var got := _give(_with_constraint_ahn(MirrorDungeon.FLOOR_REWARD))
+		var go_on: Callable = show_constraint_pick if dungeon.needs_constraint_pick() else show_dungeon_map
+		hud.show_screen("floor", "%d층 돌파" % floor_before, "보상: %s\n더 깊은 %d층으로 내려간다." % [got, dungeon.floor_no], [["내려간다", go_on, true, "%d층 · %s" % [dungeon.floor_no, dungeon.floor_def()["area"]], "floor"]], _dg_extra())
 		return
 	show_dungeon_map()
+
+
+## 층·돌파 보상에 제약 광기를 더한다 (제약 1개마다 +150)
+func _with_constraint_ahn(reward: Dictionary) -> Dictionary:
+	var r := reward.duplicate()
+	if dungeon != null and dungeon.constraint_ahn() > 0:
+		r["ahn"] = int(r.get("ahn", 0)) + dungeon.constraint_ahn()
+	return r
 
 
 func _give(reward: Dictionary) -> String:
@@ -929,6 +980,7 @@ func end_dungeon(success: bool) -> void:
 	in_dungeon = false
 	hud.dungeon_mode = false
 	player.gifts.clear()
+	player.clear_dungeon_constraints()
 	hud.close_menu()
 	enter_bus(bus_next)
 	hud.show_toast("거울 던전 돌파! 버스로 돌아왔다" if success else "거울 던전에서 물러나 버스로 돌아왔다")

@@ -678,7 +678,10 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(hud.dialog_text() == "카론: 부릉부릉. 메피 출발할게.", "카론: 출발 / 조금 더 있기 / 거울 던전")
 	hud.choose_dialog(2)
 	await _frames(2)
-	_ok(main.in_dungeon and hud.dungeon_mode and hud.menu_title().begins_with("거울 던전 1층 — 방 1/5"), "거울 던전 시작 → 갈림길 (%s / %s)" % [hud.menu_title(), ", ".join(hud.menu_labels())])
+	_ok(hud.menu_title() == "거울 던전 난이도" and hud.menu_labels().size() == 4, "거울 던전 → 난이도 고르기 (%s)" % ", ".join(hud.menu_labels()))
+	hud.choose_menu(0)
+	await _frames(2)
+	_ok(main.in_dungeon and hud.dungeon_mode and main.dungeon.difficulty == "normal" and hud.menu_title().begins_with("거울 던전 [노말] 1층 — 방 1/5"), "거울 던전 시작 → 갈림길 (%s / %s)" % [hud.menu_title(), ", ".join(hud.menu_labels())])
 	hud.choose_menu_text("전투")
 	await _frames(3)
 	_ok(not main.in_bus and main.map.theme == "backstreet" and _enemy_total() >= 6 and hud.stage_label == "던전 1-1", "전투 방: 적 %d마리, %s" % [_enemy_total(), hud.stage_label])
@@ -689,7 +692,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	hud.choose_menu_text("계속")
 	_ok(main.dungeon.hardships.size() == 1, "전투 보상을 받으면 고난 1개 (%s)" % main.dungeon.hardship_text())
 	main.dungeon.hardships.clear()  # 아래 수치 시험은 고난 없이
-	_ok(hud.menu_title().begins_with("거울 던전 1층 — 방 2/5"), "다음 갈림길 (%s)" % hud.menu_title())
+	_ok(hud.menu_title().begins_with("거울 던전 [노말] 1층 — 방 2/5"), "다음 갈림길 (%s)" % hud.menu_title())
 	# 상점
 	hud.close_menu()
 	main.dungeon.choices = ["shop", "combat"]
@@ -2591,6 +2594,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _fish_tests(main, player, hud)
 	await _fox_tests(main, player, hud)
 	await _coat_tests(main, player)
+	await _difficulty_tests(main, player)
 	await _hardship_tests(main, player, hud)
 	await _burn_gift_tests(main, player, hud)
 
@@ -5385,3 +5389,146 @@ func _coat_tests(main: Node, player: Dante) -> void:
 	b.queue_free()
 	player.hp = player.max_hp
 	await _frames(2)
+
+
+func _difficulty_tests(main: Node, player: Dante) -> void:
+	print("== 거울 던전 난이도·제약")
+	_ok(MirrorDungeon.new(1, "normal").max_floors() == 3 and MirrorDungeon.new(1, "hard").max_floors() == 10 and MirrorDungeon.new(1, "extreme").max_floors() == 15, "난이도 최대 층: 노말 3 · 하드 10 · 익스트림 15")
+	var bad: Array = []
+	for fd: Dictionary in MirrorDungeon.FLOOR_DEFS:
+		for k: String in fd["pool"]:
+			if not EnemyDB.DEFS.has(k):
+				bad.append(k)
+		for row: Array in (fd["elite"] as Array) + (fd["boss"] as Array):
+			if not EnemyDB.DEFS.has(str(row[0])):
+				bad.append(row[0])
+	_ok(MirrorDungeon.FLOOR_DEFS.size() >= 15 and bad.is_empty(), "층 정의 %d개, 없는 적 %s" % [MirrorDungeon.FLOOR_DEFS.size(), str(bad)])
+	# 층 수: 하드는 10층 보스를 깨면 끝
+	var hd := MirrorDungeon.new(3, "hard")
+	var bosses := 0
+	for i in 200:
+		var r: String = hd.choices[0]
+		hd.enter(r)
+		if r == "boss":
+			bosses += 1
+		if hd.finish_room():
+			break
+	_ok(bosses == 10, "하드: 10층 보스를 깨면 돌파 (보스 %d번)" % bosses)
+	# 카드 등급 확률
+	for row: Array in [["normal", 1, 0.85, 2], ["hard", 2, 0.85, 3], ["extreme", 3, 0.95, 2]]:
+		var md := MirrorDungeon.new(7, str(row[0]))
+		var hit := 0
+		var other := 0
+		for i in 4000:
+			var st := md.roll_star()
+			if st == int(row[1]):
+				hit += 1
+			elif st == int(row[3]):
+				other += 1
+		var ratio := hit / 4000.0
+		_ok(absf(ratio - float(row[2])) < 0.03 and hit + other == 4000, "%s: %d성 %.1f%% · %d성 %.1f%%" % [row[0], row[1], ratio * 100.0, row[3], other / 40.0])
+	var cards := MirrorDungeon.new(9, "extreme").roll_cards(3, ["stage1", "stage2", "stage3", "stage4"])
+	var c3 := cards.filter(func(id: String) -> bool: return Cards.is_identity(id) and MirrorShop.stars_of(id) == 3).size()
+	_ok(cards.size() == 3 and c3 >= 2 and cards[0] != cards[1] and cards[1] != cards[2] and cards[0] != cards[2], "익스트림 카드 보상: 서로 다른 3장, 3성 %d장 (%s)" % [c3, str(cards)])
+	var ncards := MirrorDungeon.new(9, "normal").roll_cards(3)
+	_ok(ncards.size() == 3 and ncards.filter(func(id: String) -> bool: return Cards.ORDER.has(id)).size() >= 2, "노말 카드 보상: 1성(기본 카드) 위주 (%s)" % str(ncards))
+	# 제약
+	var nd := MirrorDungeon.new(5, "hard")
+	nd.floor_no = 11
+	_ok(not nd.add_constraint("enemy_hp"), "하드에서는 제약 없음")
+	var xd := MirrorDungeon.new(5, "extreme")
+	xd.floor_no = 10
+	_ok(not xd.needs_constraint_pick() and not xd.add_constraint("enemy_hp"), "익스트림 10층: 제약 없음")
+	xd.floor_no = 11
+	var added := 0
+	for i in 14:
+		if xd.add_constraint("enemy_hp"):
+			added += 1
+	_ok(xd.needs_constraint_pick() == false and added == 12 and xd.constraint_count("enemy_hp") == 12, "익스트림 11층: 같은 제약 중복 가능, 최대 12개 (%d개)" % added)
+	_ok(xd.constraint_ahn() == 12 * 150, "제약 12개 → 층 보상 광기 +%d" % xd.constraint_ahn())
+	# 본게임 흐름: 익스트림 던전에서 11층 진입 시 제약
+	player.max_hp = 200
+	player.hp = 200
+	main.start_dungeon(41, "extreme")
+	await _frames(2)
+	main.dungeon.floor_no = 11
+	main.dungeon.step = 0
+	_ok(main.dungeon.needs_constraint_pick(), "익스트림 11층 진입: 제약 선택")
+	main.show_constraint_pick()
+	await _frames(1)
+	_ok(main.hud.menu_title().begins_with("제약 선택 — 0/12") and main.hud.menu_labels().size() == 10, "제약 선택 화면 (%s)" % main.hud.menu_title())
+	for id: String in ["hp_down", "hp_down", "sp_max_down", "sp_dmg_x2", "shop_x2", "enemy_hp", "enemy_shield", "no_first_stagger", "status_x2", "enemy_sp"]:
+		main.take_constraint(id)
+	_ok(player.max_hp == int(round(200 * 0.81)) and player.hp <= player.max_hp, "체력 -10%% ×2: 최대 체력 200 → %d" % player.max_hp)
+	player.set_sp(45)
+	_ok(player.sp == 40, "정신력 최댓값 -5: 45 → %d" % player.sp)
+	player.set_sp(0)
+	player.take_sp_damage(3)
+	_ok(player.sp == -6, "받는 정신력 피해 ×2: 3 → %d" % -player.sp)
+	_ok(main.dungeon.shop_mult() == 2, "상점 가격 2배")
+	main.player.inventory.add("ahn", 1000)
+	main.dungeon.shop_gift = ""
+	main._dungeon_shop()
+	await _frames(1)
+	var gift_l: Array = main.hud.menu_labels().filter(func(l: String) -> bool: return l.begins_with("기프트"))
+	_ok(gift_l.is_empty() or str(gift_l[0]).ends_with("광기 %d" % (MirrorDungeon.SHOP_GIFT * 2)), "상점 기프트 가격 2배 (%s)" % str(gift_l))
+	var reward: Dictionary = main._with_constraint_ahn(MirrorDungeon.FLOOR_REWARD)
+	_ok(int(reward["ahn"]) == 130 + 10 * 150, "층 보상: 130 + 제약 10개 × 150 = %d" % int(reward["ahn"]))
+	# 적에게 주는 효과
+	main.hud.close_menu()
+	var e := Enemy.create("g_manager_old", 1)
+	var hp0 := e.max_hp
+	player.get_parent().add_child(e)
+	e.global_position = player.global_position + Vector2(300, 0)
+	e.set_physics_process(false)
+	main._register(e)
+	var want := int(round(hp0 * (1.0 + 0.3 + main.dungeon.depth_bonus())))
+	_ok(e.max_hp == want and e.shield >= 3000, "적 최대 체력 +30%%(+깊이 %d%%) %d → %d, 보호막 %d" % [int(main.dungeon.depth_bonus() * 100), hp0, e.max_hp, e.shield])
+	player.clear_status()
+	var b0 := int(player.status_potency("bleed"))
+	e._inflict(player, "bleed", 3, 1)
+	_ok(int(player.status_potency("bleed")) - b0 == 6, "적이 거는 출혈 3 → %d" % (int(player.status_potency("bleed")) - b0))
+	e._begin_stagger()
+	var skipped := e.state != Enemy.State.STAGGER
+	e._begin_stagger()
+	_ok(skipped and e.state == Enemy.State.STAGGER, "첫 흐트러짐은 일어나지 않고 두 번째부터 흐트러짐")
+	e.state = Enemy.State.CHASE
+	e.sp = 0
+	e._sp_regen_t = Enemy.SP_REGEN_T - 0.01
+	e.set_physics_process(true)
+	await _frames(3)
+	_ok(e.sp == 10, "30초마다 적 정신력 +10 (%d)" % e.sp)
+	e.queue_free()
+	main.end_dungeon(false)
+	await _frames(2)
+	_ok(player.max_hp == 200 and player.sp_max() == 45 and player.sp_taken_mult == 1, "던전을 나오면 단테 제약 해제 (최대 체력 %d)" % player.max_hp)
+	player.set_sp(0)
+	player.hp = player.max_hp
+	# 4~15층 전투가 모두 생성되는지 (배경·적)
+	player.max_hp = 99999
+	player.hp = 99999
+	main.start_dungeon(51, "extreme")
+	main.dungeon.spiral_chance = 0.0
+	main.dungeon.buddha_chance = 0.0
+	var empty: Array = []
+	for f in range(4, 16):
+		for room: String in ["combat", "elite", "boss"]:
+			for en: Node in get_nodes_in_group("enemies"):
+				en.queue_free()
+			await _frames(1)
+			main.dungeon.floor_no = f
+			var st: Dictionary = main.dungeon.fight_def(room)
+			main._spawn_fight(st, true)
+			await _frames(3)
+			var alive := get_nodes_in_group("enemies").filter(func(n: Node) -> bool: return (n as Enemy).is_alive()).size()
+			if alive == 0 or main.map.theme != str(st["theme"]):
+				empty.append("%d층 %s" % [f, room])
+	for en: Node in get_nodes_in_group("enemies"):
+		en.queue_free()
+	await _frames(1)
+	_ok(empty.is_empty(), "4~15층 전투 방·정예·보스 모두 적과 배경 생성 (실패: %s)" % str(empty))
+	main.end_dungeon(false)
+	await _frames(2)
+	player.max_hp = 200
+	player.hp = 200
+	player.clear_status()

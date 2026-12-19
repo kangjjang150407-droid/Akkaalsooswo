@@ -314,6 +314,12 @@ func _physics_process(delta: float) -> void:
 	smirk_t = maxf(0.0, smirk_t - delta)
 	_check_smirk()
 	_hurt_inflict_cd = maxf(0.0, _hurt_inflict_cd - delta)
+	if sp_regen > 0 and has_sp() and is_alive():  # 제약: 30초마다 정신력 회복
+		_sp_regen_t += delta
+		if _sp_regen_t >= SP_REGEN_T:
+			_sp_regen_t -= SP_REGEN_T
+			sp = mini(SP_MAX, sp + sp_regen)
+			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "정신력 +%d" % sp_regen, Color("#8ab0e8"))
 	_mimic_cd = maxf(0.0, _mimic_cd - delta)
 	if sack_t > 0.0:
 		sack_t = maxf(0.0, sack_t - delta)
@@ -798,7 +804,7 @@ func deal_damage(target: Node, base: int) -> bool:
 			target.add_fish_down(float(fs["down"]), float(fs["down_t"]))
 		if rng.randf() < float(fs["chance"]) and target.has_method("apply_status"):  # 50% 확률로 출혈 25 / 강력한 공격은 50
 			given = int(fs["cannon_bleed"]) if fish_cannon_hit else int(fs["bleed"])
-			target.apply_status("bleed", given, 1)
+			_inflict(target, "bleed", given, 1)
 		last_fish = {"move": _move, "mult": mult, "bleed_given": given, "dmg": dmg}
 	if def.has("interlock_on_hit") and target.has_method("add_interlock"):  # T사 징수직: 맞물리는 피해
 		var extra_lock := 0
@@ -810,13 +816,13 @@ func deal_damage(target: Node, base: int) -> bool:
 		charge = mini(CHARGE_CAP, charge + int(def["charge_on_hit"]))
 	if _strong_hit and def.has("strong") and target.has_method("apply_status"):  # 리카르도 강력한 공격: 화상·출혈
 		for sx: Array in def["strong"]["inflict"]:
-			target.apply_status(str(sx[0]), int(sx[1]), int(sx[2]))
+			_inflict(target, str(sx[0]), int(sx[1]), int(sx[2]))
 	elif def.has("inflict") and target.has_method("apply_status"):  # 적중 시 상태 효과 부여 (사용자 지정)
 		var inf: Array = def["inflict"]
-		target.apply_status(inf[0], int(inf[1]), int(inf[2]))
+		_inflict(target, str(inf[0]), int(inf[1]), int(inf[2]))
 	if not _strong_hit and def.has("inflict_extra") and target.has_method("apply_status"):  # 둘 이상의 상태를 함께 부여
 		for ex: Array in def["inflict_extra"]:
-			target.apply_status(ex[0], int(ex[1]), int(ex[2]))
+			_inflict(target, str(ex[0]), int(ex[1]), int(ex[2]))
 	if def.has("self_tremor"):  # 니코: 자신에게도 진동, 5 이상이면 모두 충전으로
 		var stv: Array = def["self_tremor"]
 		apply_status("tremor", int(stv[0]), int(stv[1]))
@@ -828,7 +834,7 @@ func deal_damage(target: Node, base: int) -> bool:
 			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -44), "충전 %d" % charge, Color("#7ad8ff"))
 	if def.has("move_inflict") and (def["move_inflict"] as Dictionary).has(_move) and target.has_method("apply_status"):  # 신사 요정: 타격 → 진동
 		var mi: Array = def["move_inflict"][_move]
-		target.apply_status(str(mi[0]), int(mi[1]), int(mi[2]))
+		_inflict(target, str(mi[0]), int(mi[1]), int(mi[2]))
 	if _move in def.get("move_burst", []) and target.has_method("tremor_burst"):  # 신사 요정: 깔아뭉개기 → 진동 폭발
 		target.tremor_burst()
 	if def.get("tremor_burst_on_hit", false) and target.has_method("tremor_burst"):  # 출렁임: 진동 폭발
@@ -836,7 +842,7 @@ func deal_damage(target: Node, base: int) -> bool:
 	if def.has("tremor_burst_at") and target.has_method("tremor_burst") and int(target.status_potency("tremor")) >= int(def["tremor_burst_at"]):
 		target.tremor_burst()  # 장미스패너 해결사: 진동이 일정 이상이면 진동 폭발
 	if not cyc_inf.is_empty() and target.has_method("apply_status"):
-		target.apply_status(cyc_inf[1], int(cyc_inf[2]), int(cyc_inf[3]))
+		_inflict(target, str(cyc_inf[1]), int(cyc_inf[2]), int(cyc_inf[3]))
 	if def.get("lifesteal", false):  # 황금빛의 사과/거짓 사과: 적중마다 체력 회복
 		heal_self(dmg)
 	if def.has("curse_tag_on_hit") and target.has_method("add_curse_tag"):  # 마리르: 붙여진 저주 부적
@@ -870,6 +876,27 @@ func apply_hardship(t: Dictionary) -> void:
 	if hard_hp > 0.0:
 		max_hp = int(round(max_hp * (1.0 + hard_hp)))
 		hp = max_hp
+	# 거울 던전 익스트림 제약 (사용자 지정)
+	if int(t.get("shield", 0)) > 0:  # 모든 적에게 보호막 3000
+		shield += int(t["shield"])
+	skip_stagger = int(t.get("skip_stagger", 0))  # 첫 번째 흐트러짐 구간 삭제
+	status_mult = maxi(1, int(t.get("status_mult", 1)))  # 공격으로 거는 상태 부여량 2배
+	sp_regen = int(t.get("sp_regen", 0))  # 30초마다 정신력 10 회복
+
+
+var skip_stagger := 0  ## 제약: 건너뛸 흐트러짐 횟수 (첫 흐트러짐 삭제)
+var status_mult := 1   ## 제약: 공격으로 거는 화상·출혈·진동·파열·침잠 부여량 배율
+var sp_regen := 0      ## 제약: SP_REGEN_T 초마다 회복하는 정신력
+var _sp_regen_t := 0.0
+const SP_REGEN_T := 30.0
+const STATUS_X2_KINDS := ["burn", "bleed", "tremor", "rupture", "sinking"]
+
+
+## 공격으로 대상에게 상태를 건다 (제약 '상태 부여 2배'면 다섯 상태의 위력 ×status_mult)
+func _inflict(target: Node, kind: String, potency: int, count: int) -> void:
+	if status_mult > 1 and kind in STATUS_X2_KINDS:
+		potency *= status_mult
+	target.apply_status(kind, potency, count)
 
 
 func damage_mult() -> float:
@@ -990,6 +1017,11 @@ func smoke_support() -> int:
 
 ## 보스 흐트러짐: 쌓인 피해가 기준을 넘으면 잠시 무방비 (설계서 4.2 '흐트러짐', 실시간 해석).
 func _begin_stagger() -> void:
+	if skip_stagger > 0:  # 제약: 첫 흐트러짐 구간 삭제 — 이번 구간은 흐트러지지 않고 게이지만 비운다
+		skip_stagger -= 1
+		stagger = 0.0
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -38), "흐트러짐 무효", Color("#a0a0b0"))
+		return
 	state = State.STAGGER
 	_t = STAGGER_TIME
 	_alert.visible = false
@@ -1902,4 +1934,4 @@ func _rend_slash(target: Node, d: Vector2, k: int, rd: Array) -> void:
 	EnemyAttackVfx.swing(get_parent(), key, tp - d * 14.0 + Vector2(0, -2), d.rotated(0.5 if k % 2 == 0 else -0.5), 22.0, is_boss())
 	if target.get("alive") == false:
 		return
-	target.apply_status("bleed", int(rd[1]), int(rd[2]))
+	_inflict(target, "bleed", int(rd[1]), int(rd[2]))

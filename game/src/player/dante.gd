@@ -2713,6 +2713,7 @@ func _brig_attack() -> void:
 func take_sp_damage(n: int) -> int:
 	if n <= 0:
 		return 0
+	n *= sp_taken_mult  # 거울 던전 제약: 받는 정신력 피해량 ×2
 	var got := maxi(0, int(round(n * maxf(0.0, 1.0 - Crafting.sp_taken_down(inventory)))))
 	set_sp(sp - got)
 	if got > 0 and inventory != null and Crafting.sp_wear(inventory, got):
@@ -2778,7 +2779,7 @@ func heal(amount: int) -> void:
 
 
 func set_sp(value: int) -> void:
-	sp = clampi(value, SP_MIN, SP_MAX)
+	sp = clampi(value, SP_MIN, sp_max())
 	sp_changed.emit(sp)
 
 
@@ -2850,6 +2851,41 @@ func set_cleared_stages(n: int) -> void:
 	max_hp = BASE_HP + STAGE_CLEAR_HP * maxi(0, n)
 	hp = max_hp
 	hp_changed.emit(hp, max_hp)
+
+
+## 거울 던전 익스트림 제약 (사용자 지정). 던전을 나오면 clear_dungeon_constraints 로 되돌린다.
+var sp_taken_mult := 1  ## 받는 정신력 피해량 배율 (정신력 피해 ×2 하나마다 ×2)
+var sp_cap_down := 0    ## 정신력 최댓값 감소량
+var _hp_before_cut := 0  ## 체력 -10% 제약을 받기 전 최대 체력 (0 = 받지 않음)
+
+
+func sp_max() -> int:
+	return SP_MAX - sp_cap_down
+
+
+## 제약 목록으로 단테 쪽 효과를 다시 계산한다: 체력 -10% (곱), 정신력 피해 ×2 (곱), 정신력 최댓값 -5 (합)
+func apply_dungeon_constraints(list: Array) -> void:
+	sp_taken_mult = 1 << list.count("sp_dmg_x2")
+	sp_cap_down = 5 * list.count("sp_max_down")
+	if sp > sp_max():
+		set_sp(sp_max())
+	var cuts := list.count("hp_down")
+	if cuts > 0:
+		if _hp_before_cut == 0:
+			_hp_before_cut = max_hp
+		max_hp = maxi(1, int(round(_hp_before_cut * pow(0.9, cuts))))
+		hp = mini(hp, max_hp)
+		hp_changed.emit(hp, max_hp)
+
+
+func clear_dungeon_constraints() -> void:
+	sp_taken_mult = 1
+	sp_cap_down = 0
+	if _hp_before_cut > 0:
+		max_hp = _hp_before_cut
+		hp = mini(hp, max_hp)
+		_hp_before_cut = 0
+		hp_changed.emit(hp, max_hp)
 
 
 ## 큰 스테이지 클리어 보상: 최대 체력 +50, 늘어난 만큼 회복.

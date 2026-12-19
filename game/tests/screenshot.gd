@@ -124,6 +124,22 @@ func _run() -> void:
 		main.dungeon.path = ["combat", "shop"]
 		main.dungeon.step = 2
 		main.show_dungeon_map()
+	if mode == "dungeon_diff":  # 거울 던전 난이도 고르기
+		main.open_dungeon_difficulty()
+	if mode == "dungeon_constraint":  # 익스트림 11층 제약 고르기
+		main.start_dungeon(11, "extreme")
+		main.dungeon.floor_no = 11
+		main.take_constraint("hp_down")
+		main.take_constraint("enemy_hp")
+		main.take_constraint("enemy_hp")
+		main.show_constraint_pick("제약 '적 체력 +30%' 을(를) 받았다.")
+	if mode == "dungeon_xmap":  # 익스트림 지도 (층 15칸)
+		main.start_dungeon(11, "extreme")
+		main.dungeon.floor_no = 12
+		main.dungeon.constraints = ["hp_down", "status_x2", "status_x2", "enemy_hp", "enemy_shield", "sp_dmg_x2", "no_first_stagger", "shop_x2", "enemy_sp", "sp_max_down"]
+		player.gifts.append("sharp_spring")
+		player.gifts.append("ash_coat")
+		main.show_dungeon_map()
 	if mode == "dungeon_shop":
 		main.start_dungeon(11)
 		player.inventory.add("ahn", 500)

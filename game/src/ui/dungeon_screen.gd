@@ -215,6 +215,7 @@ func _draw() -> void:
 		var tex := PlaceholderArt.gift_icon(str(gifts[gi]))
 		if tex:
 			draw_texture_rect(tex, Rect2(vp.x - 20 - gi * 16, vp.y - 26, 14, 14), false)
+	_draw_constraints(vp, f)
 	# 선택 카드 테두리·아이콘
 	var hover := get_local_mouse_position()
 	for cr: Array in _card_rects:
@@ -234,6 +235,30 @@ func _draw() -> void:
 				draw_rect(Rect2(Vector2(cx, cy) - Vector2(2, 2), Vector2(4, 4)), Color(col, 0.9 if on else 0.3))
 		var art_y := r2.position.y + (26.0 if r2.size.y > 90.0 else 15.0) + (sin(_t * 3.0) * 1.5 if hot else 0.0)
 		_draw_room_art(Vector2(r2.position.x + r2.size.x * 0.5, art_y), _icon_of(i), 1.15 if r2.size.y > 90.0 else 0.6, col if on else Color(0.4, 0.4, 0.45))
+
+
+## 익스트림 제약 (사용자 요청: 던전 화면에서 보이게): 기프트 줄 위에 붉은 칸으로, 오른쪽부터 채우고 넘치면 위로 한 줄 더
+func _draw_constraints(vp: Vector2, f: Font) -> void:
+	var list: Array = extra.get("constraints", [])
+	if list.is_empty():
+		return
+	var chips := MirrorDungeon.constraint_chips(list)
+	var red := Color("#e0504a")
+	var x := vp.x - 8.0
+	var y := vp.y - 46.0
+	var row_left := vp.x * 0.42  # 왼쪽 아래 작은 버튼과 겹치지 않게
+	for ch: Array in chips:
+		var txt := str(ch[0]) + (" ×%d" % int(ch[1]) if int(ch[1]) > 1 else "")
+		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.FONT_SIZE).x + 10.0
+		if x - w < row_left:
+			x = vp.x - 8.0
+			y -= 17.0
+		var r := Rect2(x - w, y, w, 15)
+		draw_rect(r, Color(0.18, 0.03, 0.04, 0.88))
+		draw_rect(r, Color(red, 0.85), false, 1.0)
+		_str(f, Vector2(r.position.x + 5, r.position.y + 12), txt, Color("#ffd0c8"), HORIZONTAL_ALIGNMENT_LEFT, w)
+		x -= w + 4.0
+	_str(f, Vector2(x - 74, y + 12), "제약 %d/%d" % [list.size(), MirrorDungeon.CONSTRAINT_MAX], red, HORIZONTAL_ALIGNMENT_RIGHT, 70)
 
 
 func _str(f: Font, pos: Vector2, s: String, col: Color, align: HorizontalAlignment, width: float) -> void:
@@ -281,11 +306,11 @@ func _draw_track(vp: Vector2) -> void:
 				_draw_room_art(p, "boss", 0.42, Color(col, 0.7))
 			else:
 				_str(UiTheme.font(), p + Vector2(-10, 4), "?", Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, 20)
-	# 층 표시 (왼쪽 위 아래쪽)
+	# 층 표시 (왼쪽 위 제목 줄 안: 익스트림 15층까지 '지금' 표시와 겹치지 않게)
 	var floors: int = int(extra.get("floors", 3))
 	var floor_no: int = int(extra.get("floor", 1))
 	for k in floors:
-		var c := Vector2(20 + k * 14, 48)
+		var c := Vector2(18 + k * 12, 16)
 		var done := k + 1 < floor_no
 		var now := k + 1 == floor_no
 		var pts := PackedVector2Array([c + Vector2(0, -6), c + Vector2(5, 0), c + Vector2(0, 6), c + Vector2(-5, 0)])
