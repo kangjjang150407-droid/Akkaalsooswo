@@ -700,6 +700,9 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	_ok(hud._menu is DungeonScreen and (hud._menu as DungeonScreen).kind == "map" and int((hud._menu as DungeonScreen).extra["step"]) == main.dungeon.step, "갈림길: 따로 된 던전 화면 (작은 창 아님)")
 	hud.choose_menu_text("상점")
 	_ok(hud.menu_title() == "상점" and hud._menu is DungeonScreen and (hud._menu as DungeonScreen).kind == "shop", "상점 방 (던전 화면)")
+	# 무작위면 작열우모 같은 화상 기프트가 뽑혀 뒤의 화상 수치 테스트가 가끔 틀어진다 → 효과 없는 기프트로 고정
+	main.dungeon.shop_gift = "spare_change"
+	main._dungeon_shop()
 	hud.choose_menu_text("기프트")
 	_ok(player.gifts.size() == 1, "상점에서 E.G.O 기프트 구매 (%s)" % Gifts.name_of(player.gifts[0]))
 	hud.choose_menu_text("나간다")
@@ -779,6 +782,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	boss = alive_e[1]
 	for n: Node in alive_e:
 		(n as Node2D).global_position = player.global_position + Vector2(600, 600)
+		(n as Enemy).status.clear()  # 앞 테스트에서 맞아 남은 화상이 섞이지 않게
 	near_e.global_position = player.global_position + Vector2(30, 0)
 	boss.global_position = player.global_position + Vector2(70, 0)
 	near_e.hp = near_e.max_hp
@@ -786,7 +790,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	hp_boss = boss.hp
 	player.ego_cd.clear()
 	_ok(player.try_ego_id(Ego.SLOTS[3]) == 1 and near_e.hp < hp_near and boss.hp == hp_boss, "삼라염상: 가장 가까운 적 하나만 피해")
-	_ok(not near_e.is_alive() or (near_e.status_potency("burn") == 5 and int(near_e.status["burn"]["count"]) == 3), "삼라염상: 화상 5 (3회) 부여 (%s %s, %s)" % [near_e.key, str(near_e.status.get("burn", {})), near_e.last_ai])
+	_ok(not near_e.is_alive() or (near_e.status_potency("burn") == 5 and int(near_e.status["burn"]["count"]) == 3), "삼라염상: 화상 5 (3회) 부여 (%s, 기프트 %s)" % [str(near_e.status.get("burn", {})), str(player.gifts)])
 	_ok(player.try_ego_id(Ego.SLOTS[3]) == -1 and player.ego_cd_ratio_id(Ego.SLOTS[3]) > 0.9, "삼라염상: 대기 시간 20초")
 	if near_e.is_alive():
 		var hb := near_e.hp
@@ -2596,6 +2600,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _coat_tests(main, player)
 	await _difficulty_tests(main, player)
 	await _ai_tests(main, player)
+	await _path_tests(player)
 	await _hardship_tests(main, player, hud)
 	await _burn_gift_tests(main, player, hud)
 
@@ -5620,4 +5625,79 @@ func _ai_tests(main: Node, player: Dante) -> void:
 	for e: Enemy in [a, b, c, f]:
 		e.queue_free()
 	BackstreetMap.current = saved_map
+	await _frames(2)
+
+
+func _path_tests(player: Dante) -> void:
+	print("== 적 길찾기")
+	# 합성 맵: 전부 바닥, x=30 세로 벽(y 0~34), 아래쪽 y 35~39만 뚫림. 오른쪽 위 구석은 막힌 방.
+	var m := BackstreetMap.new()
+	m.grid = []
+	for y in BackstreetMap.H:
+		var row: Array = []
+		for x in BackstreetMap.W:
+			var wall := (x == 30 and y < 35) or (x >= 50 and x <= 56 and (y == 2 or y == 8)) or ((x == 50 or x == 56) and y >= 2 and y <= 8)
+			row.append(BackstreetMap.Cell.WALL if wall else BackstreetMap.Cell.FLOOR)
+		m.grid.append(row)
+	var left := m.cell_to_world(Vector2i(25, 10))
+	var right := m.cell_to_world(Vector2i(35, 10))
+	_ok(not m.clear_line(left, right, 5.0) and m.clear_line(left, m.cell_to_world(Vector2i(25, 30)), 5.0), "시야: 벽 너머는 막힘, 같은 쪽은 트임")
+	# 걸음을 따라가면 벽을 돌아 목표에 닿는다
+	var pos := left
+	var ok_cells := true
+	var corner_cut := false
+	var went_down := false
+	var steps := 0
+	while steps < 200 and pos.distance_to(right) > 1.0:
+		var nx := m.path_step(pos, right)
+		if nx == Vector2.INF:
+			ok_cells = false
+			break
+		var a := m.cell_at(pos)
+		var b := m.cell_at(nx)
+		if not m.is_floor(b):
+			ok_cells = false
+		if a.x != b.x and a.y != b.y and not (m.is_floor(Vector2i(b.x, a.y)) and m.is_floor(Vector2i(a.x, b.y))):
+			corner_cut = true
+		if b.y >= 35:
+			went_down = true
+		pos = nx
+		steps += 1
+	_ok(ok_cells and pos.distance_to(right) <= 1.0 and went_down, "벽 너머 목표: 아래쪽 틈으로 돌아서 도착 (%d걸음)" % steps)
+	_ok(not corner_cut, "대각선 걸음이 벽 모서리를 깎지 않음")
+	var first := m.path_step(left, right)
+	_ok(first.y > left.y, "첫 걸음부터 틈 쪽(아래)으로 꺾음 (%s)" % str(first - left))
+	var builds := m.flow_builds
+	m.path_step(left + Vector2(0, 16), right + Vector2(3, 2))
+	_ok(m.flow_builds == builds, "목표가 같은 칸 안에서 움직이면 경로 지도를 다시 안 만듦")
+	m.path_step(left, right + Vector2(32, 0))
+	_ok(m.flow_builds == builds + 1, "목표가 다른 칸으로 가면 한 번만 다시 만듦")
+	_ok(m.path_step(left, m.cell_to_world(Vector2i(53, 5))) == Vector2.INF, "막힌 방 안 목표: 길 없음")
+	_ok(m.path_step(left, m.cell_to_world(Vector2i(30, 5))) == Vector2.INF, "벽 속 목표: 길 없음")
+	# 적과 연결: 벽에 막히면 "path", 트여 있으면 평소 추격
+	root.add_child(m)
+	var saved_map := BackstreetMap.current
+	BackstreetMap.current = m
+	var saved_pos := player.global_position
+	player.global_position = right
+	player.velocity = Vector2.ZERO
+	var e := Enemy.create("backstreet_rat", 3)
+	root.add_child(e)
+	e.set_physics_process(false)
+	e.global_position = left
+	var to := player.global_position - e.global_position
+	var v: Vector2 = e._ai_velocity(player, to, to.length(), 40.0)
+	_ok(e.last_ai == "path" and v.y > 0.0, "적: 벽에 막히면 길을 따라 돌아감 (%s, %s)" % [e.last_ai, str(v.round())])
+	var e2 := Enemy.create("backstreet_rat", 3)
+	root.add_child(e2)
+	e2.set_physics_process(false)
+	e2.global_position = m.cell_to_world(Vector2i(40, 10))
+	var to2 := player.global_position - e2.global_position
+	e2._ai_velocity(player, to2, to2.length(), 40.0)
+	_ok(e2.last_ai != "path", "적: 트여 있으면 길찾기 안 씀 (%s)" % e2.last_ai)
+	e.queue_free()
+	e2.queue_free()
+	player.global_position = saved_pos
+	BackstreetMap.current = saved_map
+	m.queue_free()
 	await _frames(2)
