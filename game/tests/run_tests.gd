@@ -2595,6 +2595,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _fox_tests(main, player, hud)
 	await _coat_tests(main, player)
 	await _difficulty_tests(main, player)
+	await _ai_tests(main, player)
 	await _hardship_tests(main, player, hud)
 	await _burn_gift_tests(main, player, hud)
 
@@ -5532,3 +5533,87 @@ func _difficulty_tests(main: Node, player: Dante) -> void:
 	player.max_hp = 200
 	player.hp = 200
 	player.clear_status()
+
+
+func _ai_tests(main: Node, player: Dante) -> void:
+	print("== 적 행동 AI")
+	main.start_stage(0)
+	await _frames(3)
+	for en: Node in get_nodes_in_group("enemies"):
+		en.queue_free()
+	await _frames(1)
+	var p0 := player.global_position
+	var mk := func(off: Vector2, k: String = "backstreet_rat") -> Enemy:
+		var e := Enemy.create(k, 3)
+		player.get_parent().add_child(e)
+		e.set_physics_process(false)
+		e.global_position = p0 + off
+		return e
+	# 1) 예측 추격: 단테가 오른쪽으로 달리면 앞질러 오른쪽으로 꺾는다
+	var a: Enemy = mk.call(Vector2(0, -200))
+	player.velocity = Vector2(120, 0)
+	var to := player.global_position - a.global_position
+	var v: Vector2 = a._ai_velocity(player, to, to.length(), 40.0)
+	_ok(a.last_ai == "chase" and v.x > 5.0 and v.y > 0.0, "예측 추격: 단테 이동 방향으로 앞질러 감 (%s)" % str(v.round()))
+	player.velocity = Vector2.ZERO
+	# 2) 포위: 가까운 두 적은 서로 다른 둘레 자리로
+	var b: Enemy = mk.call(Vector2(-40, 0))
+	var c: Enemy = mk.call(Vector2(-40, 4))
+	b._ai_slot = 0.0
+	c._ai_slot = PI * 0.5
+	var tb := player.global_position - b.global_position
+	var tc := player.global_position - c.global_position
+	var vb: Vector2 = b._ai_velocity(player, tb, tb.length(), 40.0)
+	var vc: Vector2 = c._ai_velocity(player, tc, tc.length(), 40.0)
+	_ok(b.last_ai == "flank" and vb.normalized().dot(vc.normalized()) < 0.95, "포위: 가까운 적끼리 다른 방향으로 둘러쌈 (%s / %s)" % [str(vb.round()), str(vc.round())])
+	_ok(b._ai_sep.y < 0.0 and c._ai_sep.y > 0.0, "서로 밀어내기: 겹친 두 적이 반대쪽으로 (%s / %s)" % [str(b._ai_sep), str(c._ai_sep)])
+	# 3) 공격 피하기
+	player.facing = Vector2.LEFT
+	var dodged := false
+	for i in 60:
+		b._ai_dodge_cd = 0.0
+		b._ai_dodge_t = 0.0
+		player.attack_serial += 1
+		b._ai_velocity(player, tb, tb.length(), 40.0)
+		if b.last_ai == "dodge":
+			dodged = true
+			break
+	_ok(dodged and b._ai_dodge_cd > 0.0, "공격 피하기: 단테가 공격하면 앞쪽 적이 비켜섬")
+	player.facing = Vector2.RIGHT
+	b._ai_dodge_t = 0.0
+	b._ai_dodge_cd = 0.0
+	var dodged_back := false
+	for i in 40:
+		b._ai_dodge_cd = 0.0
+		player.attack_serial += 1
+		b._ai_velocity(player, tb, tb.length(), 40.0)
+		dodged_back = dodged_back or b.last_ai == "dodge"
+	_ok(not dodged_back, "등 뒤의 적은 피하지 않음")
+	# 4) 후퇴: 체력 25% 미만이면 한 번 물러남
+	c.hp = int(c.max_hp * 0.2)
+	var vr: Vector2 = c._ai_velocity(player, tc, tc.length(), 40.0)
+	_ok(c.last_ai == "retreat" and vr.dot(tc) < 0.0, "체력 25%% 미만: 단테에게서 물러남 (%s)" % str(vr.round()))
+	c._ai_retreat_t = 0.0
+	c._ai_velocity(player, tc, tc.length(), 40.0)
+	_ok(c.last_ai != "retreat", "후퇴는 한 번만")
+	# 사거리가 긴 적: 너무 붙으면 뒤로
+	var lng := ""
+	for k: String in EnemyDB.DEFS:
+		if float(EnemyDB.DEFS[k].get("range", 0.0)) >= Enemy.AI_KITE_RANGE and str(EnemyDB.DEFS[k]["attack"]) != "none" and not EnemyDB.DEFS[k].has("pattern"):
+			lng = k
+			break
+	if lng != "":
+		var d: Enemy = mk.call(Vector2(10, 0), lng)
+		var td := player.global_position - d.global_position
+		var vd: Vector2 = d._ai_velocity(player, td, td.length(), 40.0)
+		_ok(d.last_ai == "kite" and vd.dot(td) < 0.0, "사거리 긴 적(%s): 붙으면 뒤로 뺌" % lng)
+		d.queue_free()
+	# 돌진: 단테가 움직이는 쪽을 예측해 조준
+	var f: Enemy = mk.call(Vector2(-60, 0), "stray_fox")
+	player.velocity = Vector2(0, 150)
+	f._begin_windup(player, player.global_position - f.global_position)
+	_ok(f._lunge_dir.y > 0.2, "돌진 조준: 단테 이동 방향을 예측 (%s)" % str(f._lunge_dir))
+	player.velocity = Vector2.ZERO
+	for e: Enemy in [a, b, c, f]:
+		e.queue_free()
+	await _frames(2)

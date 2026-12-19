@@ -380,7 +380,7 @@ func _physics_process(delta: float) -> void:
 				state = State.IDLE
 			elif dist <= _next_range():
 				_begin_windup(target, to)
-			velocity = (to.normalized() * speed if dist > 1.0 else Vector2.ZERO) + _knock
+			velocity = (_ai_velocity(target, to, dist, speed) if target_alive else (to.normalized() * speed if dist > 1.0 else Vector2.ZERO)) + _knock
 		State.WINDUP:
 			velocity = _knock
 			_t -= act
@@ -442,6 +442,115 @@ func _next_move() -> Array:
 		var pt: Array = def["pattern"]
 		return pt[_pattern_i % pt.size()]
 	return [def["attack"], def["range"]]
+
+
+# ───────────────── 행동 AI (게임 오리지널, 사용자 요청: 적 움직임을 더 지능적으로) ─────────────────
+# 쫓는 동안만 쓴다 (예비 동작·공격·회복·흐트러짐은 그대로). 모든 적(보스·환상체 포함)에 적용.
+#  1) 예측 추격: 단테의 이동 속도를 보고 앞질러 간다
+#  2) 포위·측면: 적마다 정해진 각도로 단테 둘레의 자리를 노리고, 서로 밀어내 한 줄로 몰리지 않는다
+#  3) 공격 피하기: 단테가 공격·카드를 쓰는 순간 앞쪽 가까운 적이 일정 확률로 옆·뒤로 비켜선다
+#  4) 후퇴·거리 유지: 체력이 25% 아래로 떨어지면 한 번 잠시 물러나고, 사거리가 긴 적은 너무 붙으면 뒤로 뺀다
+const AI_LEAD := 0.7          ## 예측 추격: 앞지르는 시간 비율
+const AI_LEAD_MAX := 0.6      ## 예측 시간 최대 (초)
+const AI_LUNGE_LEAD := 0.6    ## 돌진 조준 예측 비율
+const AI_FLANK_FAR := 2.4     ## 사거리 × 이 값보다 멀면 곧장, 가까우면 둘레 자리로
+const AI_FLANK_R := 0.7       ## 둘레 자리 반지름 (사거리 비율)
+const AI_SEP_R := 26.0        ## 이 거리 안의 다른 적을 밀어낸다
+const AI_SEP_W := 0.9
+const AI_DODGE_CHANCE := 0.35
+const AI_DODGE_CHANCE_BOSS := 0.2
+const AI_DODGE_T := 0.22
+const AI_DODGE_CD := 2.5
+const AI_DODGE_SPEED := 1.7
+const AI_RETREAT_HP := 0.25
+const AI_RETREAT_T := 1.4
+const AI_KITE_RANGE := 70.0   ## 사거리가 이 이상이면 거리 유지형
+const AI_KITE_MIN := 0.45     ## 사거리 × 이 값보다 붙으면 뒤로
+var _ai_slot := -1.0          ## 둘레 자리 각도 (적마다 다르게)
+var _ai_seen_attack := -1
+var _ai_dodge_t := 0.0
+var _ai_dodge_cd := 0.0
+var _ai_dodge_dir := Vector2.ZERO
+var _ai_retreat_t := 0.0
+var _ai_retreated := false
+var _ai_sep := Vector2.ZERO
+var _ai_sep_t := 0.0
+var last_ai := ""             ## 테스트용: 마지막으로 고른 행동
+
+
+func _target_velocity(target: Node2D) -> Vector2:
+	var v: Variant = target.get("velocity") if target != null else null
+	return v if v is Vector2 else Vector2.ZERO
+
+
+func _ai_velocity(target: Node2D, to: Vector2, dist: float, speed: float) -> Vector2:
+	var dt := get_physics_process_delta_time()
+	_ai_dodge_t = maxf(0.0, _ai_dodge_t - dt)
+	_ai_dodge_cd = maxf(0.0, _ai_dodge_cd - dt)
+	_ai_retreat_t = maxf(0.0, _ai_retreat_t - dt)
+	if _ai_slot < 0.0:
+		_ai_slot = fposmod(float(get_instance_id() % 997) * 2.39996, TAU)  # 황금각으로 퍼뜨린다
+	var reach := maxf(20.0, _next_range())
+	# 3) 공격 피하기
+	var serial: int = int(target.get("attack_serial")) if target.get("attack_serial") != null else 0
+	if _ai_seen_attack < 0:
+		_ai_seen_attack = serial
+	if serial != _ai_seen_attack:
+		_ai_seen_attack = serial
+		var face: Variant = target.get("facing")
+		var in_front: bool = not (face is Vector2) or (face as Vector2).dot(-to.normalized()) > 0.3
+		var chance := AI_DODGE_CHANCE_BOSS if is_boss() else AI_DODGE_CHANCE
+		if _ai_dodge_cd <= 0.0 and in_front and dist < 70.0 and rng.randf() < chance:
+			var side := to.normalized().orthogonal() * (1.0 if rng.randf() < 0.5 else -1.0)
+			_ai_dodge_dir = (side - to.normalized() * 0.6).normalized()
+			_ai_dodge_t = AI_DODGE_T
+			_ai_dodge_cd = AI_DODGE_CD
+	if _ai_dodge_t > 0.0:
+		last_ai = "dodge"
+		return _ai_dodge_dir * speed * AI_DODGE_SPEED
+	# 4) 체력이 낮으면 한 번 물러난다
+	if not _ai_retreated and hp > 0 and hp < max_hp * AI_RETREAT_HP:
+		_ai_retreated = true
+		_ai_retreat_t = AI_RETREAT_T
+	var sep := _ai_separation(dt)
+	if _ai_retreat_t > 0.0:
+		last_ai = "retreat"
+		return ((-to.normalized()) + sep * AI_SEP_W).normalized() * speed * 0.9
+	# 사거리가 긴 적: 너무 붙으면 뒤로 뺀다
+	if reach >= AI_KITE_RANGE and dist < reach * AI_KITE_MIN:
+		last_ai = "kite"
+		return ((-to.normalized()) + sep * AI_SEP_W).normalized() * speed * 0.8
+	# 1) 예측 추격 + 2) 포위
+	var lead := clampf(dist / maxf(speed, 1.0), 0.0, AI_LEAD_MAX) * AI_LEAD
+	var pred := target.global_position + _target_velocity(target) * lead
+	var aim := pred
+	if dist < reach * AI_FLANK_FAR:
+		aim = pred + Vector2.RIGHT.rotated(_ai_slot) * reach * AI_FLANK_R
+		last_ai = "flank"
+	else:
+		last_ai = "chase"
+	var dir := aim - global_position
+	if dir.length() < 2.0:
+		dir = to
+	return (dir.normalized() + sep * AI_SEP_W).normalized() * speed
+
+
+## 가까운 다른 적에게서 멀어지는 방향 (0.15초마다 다시 계산)
+func _ai_separation(dt: float) -> Vector2:
+	_ai_sep_t -= dt
+	if _ai_sep_t > 0.0:
+		return _ai_sep
+	_ai_sep_t = 0.15
+	var push := Vector2.ZERO
+	for e: Node in get_tree().get_nodes_in_group("enemies"):
+		if e == self or not (e is Enemy):
+			continue
+		var d := global_position - (e as Enemy).global_position
+		var l := d.length()
+		if l < AI_SEP_R and l > 0.01:
+			push += d / l * (1.0 - l / AI_SEP_R)
+	_ai_sep = push.limit_length(1.0)
+	return _ai_sep
 
 
 func _next_range() -> float:
@@ -538,8 +647,9 @@ func _begin_windup(target: Node2D, to: Vector2) -> void:
 					h.radius = 15.0
 					h.color = Color("#7ad86a")
 				_ebony_next = "pierce"
-		"lunge":
-			_lunge_dir = to.normalized() if to.length() > 1.0 else Vector2.RIGHT
+		"lunge":  # 행동 AI: 예비 동작이 끝날 때 단테가 있을 곳을 읽고 조준
+			var aim := to + _target_velocity(target) * minf(float(def["windup"]), 0.8) * AI_LUNGE_LEAD
+			_lunge_dir = aim.normalized() if aim.length() > 1.0 else Vector2.RIGHT
 		"smash":  # 노예: 곡괭이를 머리 위로 들었다가 앞쪽 바닥을 내려찍는다
 			var d := to.normalized() if to.length() > 1.0 else Vector2.RIGHT
 			var h := EnemyHazard.spawn(_hazard_parent(), self, "circle", global_position + d * 18.0, def["damage"], _t)

@@ -59,6 +59,7 @@ var _guard_drawn := false
 var last_lifesteal := 0
 ## 마지막으로 쓴 공격 기술 (나아가려 하는 이단 심문관이 모방한다): kind basic/card/ego, id, sinner, name, range, mult, t(ms)
 var last_skill := {}
+var attack_serial := 0  ## 공격·카드를 쓸 때마다 +1 (적 행동 AI 가 보고 피한다)
 var _basic_hitting := false  ## 기본 공격 중 (카드·E.G.O 가 아님)
 ## 시계 되감기 (게임 오리지널 규칙): 5초 전의 체력·정신력·상태로 되돌리고 E.G.O 대기 시간을 초기화.
 ## 스테이지마다 1번, 거울 던전은 던전 한 번에 2번.
@@ -523,6 +524,7 @@ func try_attack() -> int:
 		npc.interact()
 		return 0
 	_brig_attack()
+	attack_serial += 1
 	call_deferred("reduce_paralysis", 1)  # 마비: 공격할 때마다 -1 (이번 공격까지는 적용)
 	_attack_cd = ATTACK_COOLDOWN * (1.0 + Gifts.total(gifts, "attack_cd_mult")) / screw_mult("attack_speed_up") / (1.0 + law_speed if law_t > 0.0 else 1.0)
 	if status.has("bleed"):  # 출혈: 움직여 공격하면 상처가 벌어진다
@@ -682,6 +684,7 @@ func _try_card(i: int) -> int:
 		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -40), "호흡 %d 필요 (지금 %d)" % [int(pre["poise_req"]), poise_p], Color("#8ab0e8"))
 		return -1
 	var id := cards.play(i)
+	attack_serial += 1
 	_brig_attack()
 	call_deferred("reduce_paralysis", 1)  # 마비: 공격할 때마다 -1 (이번 공격까지는 적용)
 	var d := Cards.effective_def(id, inventory.deck)
