@@ -57,6 +57,93 @@ func build(seed_value: int, theme_name: String = "backstreet") -> void:
 	_generate(rng)
 	_build_tilemap()
 	_build_ground_decor()
+	current = self
+	_flow_goal = Vector2i(-9999, -9999)
+
+
+# ───────────────────────── 길찾기 (게임 오리지널, 사용자 요청) ─────────────────────────
+# 흐름장: 목표 칸(단테)에서 바닥 칸으로 너비 우선 탐색해 칸마다 '목표까지 걸음 수'를 적어 둔다.
+# 목표가 다른 칸으로 옮겼을 때만 다시 계산하고, 모든 적이 같은 지도를 함께 쓴다.
+# 8방향 (대각선은 양옆 두 칸이 모두 바닥일 때만: 벽 모서리를 깎지 않게).
+static var current: BackstreetMap = null  ## 지금 쓰는 맵 (적이 길찾기에 쓴다)
+var _flow := PackedInt32Array()
+var _flow_goal := Vector2i(-9999, -9999)
+const _DIRS8 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
+var flow_builds := 0  ## 테스트용: 흐름장을 다시 만든 횟수
+
+
+func _ensure_flow(goal: Vector2i) -> void:
+	if goal == _flow_goal and _flow.size() == W * H:
+		return
+	_flow_goal = goal
+	flow_builds += 1
+	_flow.resize(W * H)
+	_flow.fill(-1)
+	if not is_floor(goal):
+		return
+	var q: Array[Vector2i] = [goal]
+	_flow[goal.y * W + goal.x] = 0
+	var head := 0
+	while head < q.size():
+		var c: Vector2i = q[head]
+		head += 1
+		var dc := _flow[c.y * W + c.x]
+		for d: Vector2i in _DIRS8:
+			var n := c + d
+			if not is_floor(n) or _flow[n.y * W + n.x] >= 0:
+				continue
+			if d.x != 0 and d.y != 0 and not (is_floor(Vector2i(c.x + d.x, c.y)) and is_floor(Vector2i(c.x, c.y + d.y))):
+				continue
+			_flow[n.y * W + n.x] = dc + 1
+			q.append(n)
+
+
+## from 에서 goal 쪽으로 벽을 돌아가는 다음 걸음의 지점 (월드 좌표). 길이 없으면 Vector2.INF.
+func path_step(from: Vector2, goal: Vector2) -> Vector2:
+	var gc := cell_at(goal)
+	if not is_floor(gc):
+		return Vector2.INF
+	_ensure_flow(gc)
+	var c := cell_at(from)
+	if not is_floor(c):  # 벽에 살짝 걸친 경우: 가장 가까운 이웃 바닥 칸에서 시작
+		var best_n := Vector2i(-1, -1)
+		var best_v := 1 << 30
+		for d: Vector2i in _DIRS8:
+			var n := c + d
+			if is_floor(n) and _flow[n.y * W + n.x] >= 0 and _flow[n.y * W + n.x] < best_v:
+				best_v = _flow[n.y * W + n.x]
+				best_n = n
+		return cell_to_world(best_n) if best_n.x >= 0 else Vector2.INF
+	var here := _flow[c.y * W + c.x]
+	if here < 0:
+		return Vector2.INF
+	if here == 0:
+		return goal
+	var best := c
+	var bv := here
+	for d: Vector2i in _DIRS8:
+		var n := c + d
+		if not is_floor(n):
+			continue
+		if d.x != 0 and d.y != 0 and not (is_floor(Vector2i(c.x + d.x, c.y)) and is_floor(Vector2i(c.x, c.y + d.y))):
+			continue
+		var v := _flow[n.y * W + n.x]
+		if v >= 0 and v < bv:
+			bv = v
+			best = n
+	return cell_to_world(best)
+
+
+## 두 점 사이가 바닥으로만 이어져 있나 (반지름 r 만큼 양옆도 확인). 길찾기를 쓸지 정할 때.
+func clear_line(a: Vector2, b: Vector2, r: float = 0.0) -> bool:
+	var d := b - a
+	var n := maxi(1, int(d.length() / (TILE * 0.5)))
+	var side := d.normalized().orthogonal() * r if d.length() > 0.01 else Vector2.ZERO
+	for i in n + 1:
+		var p := a + d * (float(i) / n)
+		if not is_floor(cell_at(p)) or (r > 0.0 and (not is_floor(cell_at(p + side)) or not is_floor(cell_at(p - side)))):
+			return false
+	return true
 
 
 # ───────────────────────── 생성 ─────────────────────────

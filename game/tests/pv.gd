@@ -38,6 +38,10 @@ func _run() -> void:
 		await _dungeon(main, player, seconds)
 		quit()
 		return
+	if opt.has("diffdungeon"):
+		await _diff_dungeon(main, player, seconds)
+		quit()
+		return
 	for en: Node in get_nodes_in_group("enemies"):
 		en.queue_free()
 	main._rebuild_map(str(opt["theme"]))
@@ -80,6 +84,8 @@ func _run() -> void:
 	for part: String in str(opt.get("acts", "")).split(",", false):
 		var kv := part.split("@")
 		acts.append([kv[0], int(float(kv[1]) * seconds * Engine.physics_ticks_per_second)])
+	for g: String in str(opt.get("gifts", "")).split(",", false):  # E.G.O 기프트 장면
+		player.gifts.append(g)
 	var cards: Array = str(opt.get("cards", "")).split(",", false)
 	var ego := str(opt.get("ego", ""))
 	if ego != "":
@@ -99,6 +105,8 @@ func _run() -> void:
 					"lethal":
 						player._invuln_t = 0.0
 						player.take_damage(99999)
+					"bleed":  # 단테 출혈 (단수어 혈사포 장면)
+						player.apply_status("bleed", 45, 3)
 					"trem":  # 모든 적에게 진동 (생체 맹독 바이알 장면)
 						for en: Node in get_nodes_in_group("enemies"):
 							(en as Enemy).apply_status("tremor", 12, 8)
@@ -230,6 +238,30 @@ func _dungeon(main: Node, player: Dante, seconds: float) -> void:
 	var steps := {
 		int(frames * 0.34): func() -> void: main.hud.choose_menu_text("이상한 기척"),
 		int(frames * 0.64): func() -> void: main._offer_gifts("기척이 사라진 자리에 무언가 남았다.", 3),
+	}
+	for f in frames:
+		if steps.has(f):
+			(steps[f] as Callable).call()
+		await physics_frame
+
+
+## 거울 던전 난이도: 난이도 창 → 익스트림 → 11층 제약 고르기 → 제약이 보이는 갈림길
+func _diff_dungeon(main: Node, player: Dante, seconds: float) -> void:
+	main.camera.reset_smoothing()
+	main.open_dungeon_difficulty()
+	var frames := int(seconds * Engine.physics_ticks_per_second)
+	var steps := {
+		int(frames * 0.18): func() -> void:
+			main.hud.choose_menu(2)
+			main.dungeon.floor_no = 11
+			main.show_constraint_pick(),
+		int(frames * 0.36): func() -> void: main.hud.choose_menu(7),
+		int(frames * 0.46): func() -> void: main.hud.choose_menu(6),
+		int(frames * 0.56): func() -> void: main.hud.choose_menu(8),
+		int(frames * 0.66): func() -> void: main.hud.choose_menu(8),
+		int(frames * 0.78): func() -> void:
+			player.gifts.append_array(["eternal_bonfire", "ash_coat"])
+			main.hud.choose_menu(9),
 	}
 	for f in frames:
 		if steps.has(f):

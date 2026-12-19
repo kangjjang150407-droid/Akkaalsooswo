@@ -786,7 +786,7 @@ func _stage4_tests(main: Node, player: Dante, hud: Hud) -> void:
 	hp_boss = boss.hp
 	player.ego_cd.clear()
 	_ok(player.try_ego_id(Ego.SLOTS[3]) == 1 and near_e.hp < hp_near and boss.hp == hp_boss, "삼라염상: 가장 가까운 적 하나만 피해")
-	_ok(not near_e.is_alive() or (near_e.status_potency("burn") == 5 and int(near_e.status["burn"]["count"]) == 3), "삼라염상: 화상 5 (3회) 부여")
+	_ok(not near_e.is_alive() or (near_e.status_potency("burn") == 5 and int(near_e.status["burn"]["count"]) == 3), "삼라염상: 화상 5 (3회) 부여 (%s %s, %s)" % [near_e.key, str(near_e.status.get("burn", {})), near_e.last_ai])
 	_ok(player.try_ego_id(Ego.SLOTS[3]) == -1 and player.ego_cd_ratio_id(Ego.SLOTS[3]) > 0.9, "삼라염상: 대기 시간 20초")
 	if near_e.is_alive():
 		var hb := near_e.hp
@@ -5543,6 +5543,9 @@ func _ai_tests(main: Node, player: Dante) -> void:
 		en.queue_free()
 	await _frames(1)
 	var p0 := player.global_position
+	# 행동 판단만 보려고 벽 길찾기는 잠시 끈다 (맵 벽이 사이에 있으면 "path"가 된다)
+	var saved_map := BackstreetMap.current
+	BackstreetMap.current = null
 	var mk := func(off: Vector2, k: String = "backstreet_rat") -> Enemy:
 		var e := Enemy.create(k, 3)
 		player.get_parent().add_child(e)
@@ -5616,4 +5619,5 @@ func _ai_tests(main: Node, player: Dante) -> void:
 	player.velocity = Vector2.ZERO
 	for e: Enemy in [a, b, c, f]:
 		e.queue_free()
+	BackstreetMap.current = saved_map
 	await _frames(2)

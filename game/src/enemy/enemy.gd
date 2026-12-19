@@ -450,6 +450,7 @@ func _next_move() -> Array:
 #  2) 포위·측면: 적마다 정해진 각도로 단테 둘레의 자리를 노리고, 서로 밀어내 한 줄로 몰리지 않는다
 #  3) 공격 피하기: 단테가 공격·카드를 쓰는 순간 앞쪽 가까운 적이 일정 확률로 옆·뒤로 비켜선다
 #  4) 후퇴·거리 유지: 체력이 25% 아래로 떨어지면 한 번 잠시 물러나고, 사거리가 긴 적은 너무 붙으면 뒤로 뺀다
+#  5) 길찾기: 단테나 노리는 자리까지 벽에 막히면 맵 흐름장(BackstreetMap.path_step)을 따라 돌아간다
 const AI_LEAD := 0.7          ## 예측 추격: 앞지르는 시간 비율
 const AI_LEAD_MAX := 0.6      ## 예측 시간 최대 (초)
 const AI_LUNGE_LEAD := 0.6    ## 돌진 조준 예측 비율
@@ -532,7 +533,31 @@ func _ai_velocity(target: Node2D, to: Vector2, dist: float, speed: float) -> Vec
 	var dir := aim - global_position
 	if dir.length() < 2.0:
 		dir = to
-	return (dir.normalized() + sep * AI_SEP_W).normalized() * speed
+	# 5) 길찾기: 노리는 곳까지 벽에 막혀 있으면 흐름장을 따라 벽을 돌아간다
+	var step := _ai_path_step(target, aim)
+	if step != Vector2.INF:
+		dir = step - global_position
+		last_ai = "path"
+	return (dir.normalized() + sep * AI_SEP_W * (0.4 if last_ai == "path" else 1.0)).normalized() * speed
+
+
+## 벽에 막혔으면 돌아가는 다음 지점, 아니면 Vector2.INF (0.2초마다 시야를 다시 본다)
+var _ai_blocked := false
+var _ai_los_t := 0.0
+
+
+func _ai_path_step(target: Node2D, aim: Vector2) -> Vector2:
+	var m := BackstreetMap.current
+	if m == null or not is_instance_valid(m) or not m.is_inside_tree():
+		return Vector2.INF
+	_ai_los_t -= get_physics_process_delta_time()
+	if _ai_los_t <= 0.0:
+		_ai_los_t = 0.2
+		var r := float(radius) * 0.7
+		_ai_blocked = not m.clear_line(global_position, aim, r) or not m.clear_line(global_position, target.global_position, r)
+	if not _ai_blocked:
+		return Vector2.INF
+	return m.path_step(global_position, target.global_position)
 
 
 ## 가까운 다른 적에게서 멀어지는 방향 (0.15초마다 다시 계산)
