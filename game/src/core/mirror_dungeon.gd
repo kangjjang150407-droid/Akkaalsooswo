@@ -136,10 +136,10 @@ func finish_room() -> bool:
 
 ## 전투 방의 구성 (스테이지 정의와 같은 꼴).
 ## 경멸의 나선 (사용자 지정: 정예 방으로 등장). 정예 방에서 나올 확률은 게임 오리지널
-var spiral_chance := 0.3
+var spiral_chance := 0.5  ## 사용자 요청으로 상향 (0.3 → 0.5)
 var spiral_fight := false  ## 이번 정예가 경멸의 나선인가 (처치 보상: 경외심)
 ## 나는 비워내느니 (사용자 지정: 층 보스 방으로 등장). 층 보스 방에서 나올 확률은 게임 오리지널
-var buddha_chance := 0.3
+var buddha_chance := 0.5  ## 사용자 요청으로 상향 (0.3 → 0.5)
 var buddha_fight := false
 
 
@@ -190,7 +190,7 @@ func treasure() -> Array:
 
 
 ## 이상한 기척: 다가가면 기프트 / 피해 / 걷는 진주 / 단수어 / 떠돌이 여우 (사용자 지정: 세 환상체는 이 방에서 나온다. 확률은 게임 오리지널)
-const EVENT_ODDS := {"gift": 0.4, "hurt": 0.3, "pearl": 0.1, "fish": 0.1, "fox": 0.1}
+const EVENT_ODDS := {"gift": 0.25, "hurt": 0.15, "pearl": 0.2, "fish": 0.2, "fox": 0.2}  ## 사용자 요청으로 환상체 확률 상향 (30% → 60%)
 var pearl_fight := false  ## 이번 방의 전투가 걷는 진주인가 (처치 보상: 생체 맹독 바이알)
 
 
