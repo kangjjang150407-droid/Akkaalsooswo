@@ -482,18 +482,20 @@ static func gift_icon(id: String) -> ImageTexture:
 			_px(img, 10, 4, ink); _px(img, 9, 3, ink); _px(img, 10, 8, ink); _px(img, 9, 9, ink)
 			_px(img, 6, 1, ink); _px(img, 6, 10, ink)
 			return
-		if id == "ash_coat":  # 잿빛 코트: 깃을 세운 긴 회색 코트, 아래로 흩날리는 재
-			var coat := Color("#8a8e96")
-			var dk := Color("#4a4e56")
-			for y in range(2, 11):
-				var w := 2 + y / 3
-				for x in range(6 - w, 6 + w):
-					_px(img, x, y, dk if x == 6 - w or x == 5 + w else coat)
-			for y in range(3, 11):
-				_px(img, 5, y, dk)  # 앞섶
-			_px(img, 3, 1, coat); _px(img, 4, 2, coat); _px(img, 8, 1, coat); _px(img, 7, 2, coat)  # 세운 깃
-			_px(img, 4, 5, Color("#c8ccd4")); _px(img, 4, 8, Color("#c8ccd4"))
-			_px(img, 1, 9, Color("#b0b4bc")); _px(img, 10, 7, Color("#b0b4bc")); _px(img, 11, 10, Color("#6a6e76"))
+		if id == "ash_coat":  # 잿빛 코트 (사용자 제공 그림 참고): 접어 놓은 검은 트렌치코트 — 넓은 옷깃, 허리띠·버클, 회색 단추 두 줄, 오른쪽 소매
+			var ink := Color("#050506")
+			var coat := Color("#1c1c20")
+			var hi := Color("#3a3a42")
+			var btn := Color("#b8bcc4")
+			var rows := [".KKKK..KKKK.", "KcchKKKKhccK", "KccchKKhcccK", "KcbcchhccbcK",
+				"KcccccKccccK", ".KccccKcccK.", ".KhhhbghhhK.", ".KccccKcccK.",
+				"KcbcccKccbcK", "KcccccKccccK", "KcbcccKccbcK", "KKKKKKKKKKKK"]
+			var pal := {"K": ink, "c": coat, "h": hi, "b": btn, "g": Color("#6a6e76")}
+			for y in rows.size():  # 어깨 넓고 허리띠로 조인 실루엣, V자 옷깃, 단추 두 줄
+				var row: String = rows[y]
+				for x in row.length():
+					if pal.has(row[x]):
+						_px(img, x, y, pal[row[x]])
 			return
 		if _burn_gift_icon(img, id):
 			return
