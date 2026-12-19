@@ -2590,6 +2590,7 @@ func _card_tests(main: Node, player: Dante, hud: Hud) -> void:
 	await _buddha_tests(main, player, hud)
 	await _fish_tests(main, player, hud)
 	await _fox_tests(main, player, hud)
+	await _coat_tests(main, player)
 	await _hardship_tests(main, player, hud)
 	await _burn_gift_tests(main, player, hud)
 
@@ -5343,4 +5344,44 @@ func _fox_tests(main: Node, player: Dante, hud: Hud) -> void:
 	player._invuln_t = 0.0
 	await _frames(2)
 	main.start_stage(0)
+	await _frames(2)
+
+
+## 잿빛 코트 (사용자 지정 기프트): 한 번에 적 2명 이상 맞힌 공격 → 준 피해 합계의 20% 회복
+func _coat_tests(main: Node, player: Dante) -> void:
+	print("== 잿빛 코트")
+	main.start_stage(0)
+	await _frames(3)
+	_ok(Gifts.DEFS.has("ash_coat") and Gifts.name_of("ash_coat") == "잿빛 코트" and PlaceholderArt.gift_icon("ash_coat") != null, "기프트 잿빛 코트 있음 (아이콘)")
+	var a := Enemy.create("backstreet_rat", 3)
+	var b := Enemy.create("backstreet_rat", 3)
+	for en: Enemy in [a, b]:
+		player.get_parent().add_child(en)
+		en.set_physics_process(false)
+		en.global_position = player.global_position + Vector2(40, 0)
+		en.max_hp = 9999
+		en.hp = 9999
+	player.gifts.clear()
+	player.gifts.append("ash_coat")
+	player.hp = 10
+	player.last_coat_heal = 0
+	a.take_hit(30, Vector2.RIGHT)
+	b.take_hit(20, Vector2.RIGHT)
+	var dealt := (9999 - a.hp) + (9999 - b.hp)
+	await _frames(1)
+	_ok(player.last_coat_heal == int(round(dealt * 0.2)) and player.hp == 10 + player.last_coat_heal, "한 번에 2명 적중: 준 피해 합계 %d 의 20%% = %d 회복" % [dealt, player.last_coat_heal])
+	player.hp = 10
+	player.last_coat_heal = 0
+	a.take_hit(30, Vector2.RIGHT)
+	a.take_hit(30, Vector2.RIGHT)  # 같은 적을 여러 번 (다단 히트) 은 1명
+	await _frames(1)
+	_ok(player.last_coat_heal == 0 and player.hp == 10, "1명만 맞히면 (여러 번이어도) 회복 없음")
+	player.gifts.clear()
+	a.take_hit(30, Vector2.RIGHT)
+	b.take_hit(30, Vector2.RIGHT)
+	await _frames(1)
+	_ok(player.hp == 10, "기프트가 없으면 회복 없음")
+	a.queue_free()
+	b.queue_free()
+	player.hp = player.max_hp
 	await _frames(2)

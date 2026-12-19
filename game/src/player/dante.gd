@@ -3179,3 +3179,37 @@ func add_fish_down(v: float, dur: float) -> void:
 	fish_down = v
 	fish_t = dur
 	DamageNumber.spawn(get_parent(), global_position + Vector2(14, -52), "피해량 -%d%%" % int(round(v * 100.0)), Color("#ff5a5a"))
+
+
+# ───── 잿빛 코트 (사용자 지정 기프트): 한 번에 적 2명 이상 맞힌 공격 → 준 피해 합계의 20% 회복 ─────
+## 같은 프레임에 들어온 적중을 한 공격으로 묶는다 (프레임 끝에 한 번 정산)
+var _coat_hits := {}  ## 적 인스턴스 id → 준 피해
+var last_coat_heal := 0  ## 테스트용
+
+
+func coat_record(en: Node, dealt: int) -> void:
+	if not alive or dealt <= 0:
+		return
+	if _coat_hits.is_empty():
+		call_deferred("_coat_flush")
+	var k := en.get_instance_id()
+	_coat_hits[k] = int(_coat_hits.get(k, 0)) + dealt
+
+
+func _coat_flush() -> void:
+	var n := _coat_hits.size()
+	var total := 0
+	for v: int in _coat_hits.values():
+		total += v
+	_coat_hits.clear()
+	if n < Gifts.ASH_COAT_MIN or not alive:
+		return
+	var amt := maxi(1, int(round(total * Gifts.ASH_COAT_HEAL)))
+	last_coat_heal = amt
+	heal(amt)
+	var fx := get_parent()
+	Gfx.flash(fx, global_position + Vector2(0, -12), Color(0.8, 0.82, 0.86), 0.9, 1.2, 0.3)
+	if Gfx.high:
+		Sparks.burst(fx, global_position + Vector2(0, -8), Color(0.78, 0.8, 0.84, 0.8), 14, 20.0, 60.0, 0.6, Vector2.UP, 1.0, 1.6, Vector2(0, -40))
+		Sparks.burst(fx, global_position + Vector2(0, -8), Color(0.5, 1.0, 0.6, 0.8), 8, 20.0, 50.0, 0.5, Vector2.UP, 0.8, 1.2, Vector2(0, -30))
+	DamageNumber.spawn(fx, global_position + Vector2(0, -34), "잿빛 코트", Color("#c8ccd4"))

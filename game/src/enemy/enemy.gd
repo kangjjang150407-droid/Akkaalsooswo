@@ -1130,7 +1130,10 @@ func take_hit(amount: int, dir: Vector2) -> void:
 	var pl0 := _target() as Dante
 	if pl0 != null and pl0.skill_ctx != "" and pl0.skill_burns:  # 편광·불빛꽃: 화상을 거는 공격의 피해량
 		amount = maxi(1, int(round(amount * pl0.burn_gift_mult(self))))
+	var before := hp + shield
 	_take_hit_inner(amount, dir)
+	if karma_src == null and pl0 != null and pl0.gifts.has("ash_coat"):  # 잿빛 코트: 이번 공격에 맞은 적·피해를 단테가 모은다
+		pl0.coat_record(self, maxi(0, before - (hp + shield)))
 	Karma.transfer(get_tree(), karma_src if karma_src != null else pl0, self)  # 순환하는 업보
 	if pl0 != null and pl0.skill_ctx != "" and pl0.skill_burns and is_alive() and pl0.gifts.has("scorch_plume"):  # 작열우모
 		pl0.plume_hit(self)
