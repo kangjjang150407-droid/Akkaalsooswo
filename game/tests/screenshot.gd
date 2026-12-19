@@ -156,7 +156,9 @@ func _run() -> void:
 		main.dungeon.current = "combat"
 		main._dungeon_room_cleared()
 	if mode == "dungeon_card":
-		main.start_dungeon(11)
+		main.start_dungeon(int(args[2]) if args.size() > 2 else 11, "extreme")
+		if args.size() > 3:  # 제약 칸과 겹치지 않는지
+			main.dungeon.constraints = ["hp_down", "status_x2", "status_x2", "enemy_hp", "enemy_shield", "sp_dmg_x2", "no_first_stagger", "shop_x2", "enemy_sp", "sp_max_down"]
 		main._offer_card("층 보스를 쓰러뜨렸다.")
 	if mode == "dungeon_event":
 		main.start_dungeon(11)

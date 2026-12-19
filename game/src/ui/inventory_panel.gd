@@ -189,6 +189,7 @@ func _refresh() -> void:
 		eb.visible = inv.owns_ego(eid)
 		var slot := inv.ego_equipped.find(eid)
 		eb.text = ("%d %s" % [slot + 1, Ego.label_of(eid)]) if slot >= 0 else Ego.label_of(eid)
+		_fit_button_text(eb)
 		eb.modulate = Color(1.3, 1.2, 0.8) if eid == _ego_sel else (Color(1.15, 1.0, 0.6) if slot >= 0 else Color(0.75, 0.75, 0.78))
 	for i in _slot_buttons.size():
 		var s: Variant = inv.slots[i]
@@ -294,3 +295,17 @@ static func _type_name(t: String) -> String:
 		"relic": return "획득 장비 (가방에 있으면 효과)"
 		"rune": return "괴문자 (제작대에서 새김)"
 	return t
+
+
+## 버튼 글이 잘리지 않게: 한 줄로 들어가면 글자 크기만 줄이고 (10 → 최소 8), 안 들어가면 8 크기로 두 줄
+static func _fit_button_text(b: Button) -> void:
+	var f := UiTheme.font()
+	var w := b.custom_minimum_size.x - 18.0  # 버튼 안쪽 여백 빼고
+	var fs := 10
+	while fs > 7 and f.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+		fs -= 1
+	var two := f.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if two else TextServer.AUTOWRAP_OFF
+	b.clip_text = not two
+	b.add_theme_font_size_override("font_size", fs)
+	b.add_theme_constant_override("line_spacing", -2 if two else 0)

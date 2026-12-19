@@ -1,6 +1,6 @@
 {
-  "version": 67,
-  "name": "0.9.57-prototype",
+  "version": 68,
+  "name": "0.9.58-prototype",
   "android": "https://github.com/kangjjang150407-droid/Akkaalsooswo/raw/claude/peaceful-hypatia-610f4i/apk/PMCitySurvival-release.apk",
   "android_x86_64": "https://github.com/kangjjang150407-droid/Akkaalsooswo/raw/claude/peaceful-hypatia-610f4i/apk/PMCitySurvival-stage1-x86_64-debug.apk",
   "windows": "https://github.com/kangjjang150407-droid/Akkaalsooswo/raw/claude/peaceful-hypatia-610f4i/apk/PMCitySurvival-stage1-windows.zip"

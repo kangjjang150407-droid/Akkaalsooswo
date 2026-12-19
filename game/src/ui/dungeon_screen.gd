@@ -69,14 +69,25 @@ func _build() -> void:
 	# 큰 선택 카드: 가운데 아래에 가로로 (많으면 두 줄)
 	var per_row := mini(big.size(), 4)
 	var rows := ceili(float(big.size()) / maxf(1.0, per_row))
-	var cw := clampf((vp.x - 60.0 - (per_row - 1) * 10.0) / maxf(1.0, per_row), 110.0, 180.0)
+	var cw := clampf((vp.x - 40.0 - (per_row - 1) * 10.0) / maxf(1.0, per_row), 110.0, 196.0)
 	var has_hard := false  # 고난이 붙은 보상 (option[6]): 카드 아래에 붉은 줄로
 	for i: int in big:
 		has_hard = has_hard or (options[i].size() > 6 and str(options[i][6]) != "")
-	var ch := (118.0 + (30.0 if has_hard else 0.0)) if rows <= 1 else 74.0
 	var top := 160.0 if kind == "map" else 132.0
 	if rows > 1:
 		top = 120.0
+	# 한 줄이면 아래 작은 버튼 줄(vp.y - 30) 위까지 카드를 키워 설명이 들어갈 자리를 넓힌다
+	# 제약 칸(오른쪽 아래)이 있으면 그 위까지만, 지도는 원래 높이 그대로
+	var bottom := vp.y - 36.0
+	var chip_rows := _chip_rows(vp)
+	if chip_rows > 0:
+		bottom = vp.y - 52.0 - 17.0 * (chip_rows - 1)
+	var ch := 118.0 + (30.0 if has_hard else 0.0)
+	if rows <= 1 and kind != "map":
+		ch = bottom - top if chip_rows > 0 else maxf(ch, bottom - top)
+	elif rows > 1:
+		ch = 74.0
+	var hard_h := 30.0 if has_hard else 0.0
 	_card_rects.clear()
 	for n in big.size():
 		var row := n / maxi(1, per_row)
@@ -98,12 +109,16 @@ func _build() -> void:
 		add_child(btn)
 		var box := VBoxContainer.new()
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.position = Vector2(6, 56 if rows <= 1 else 30)
-		box.size = Vector2(cw - 12, ch - 60)
+		var box_y := 54.0 if rows <= 1 else 30.0
+		var box_h := ch - box_y - (hard_h + 2.0 if rows <= 1 else 2.0)
+		box.position = Vector2(5, box_y)
+		box.size = Vector2(cw - 10, box_h)
+		box.clip_contents = true  # 글이 카드 밖(고난 줄·다른 카드)으로 넘치지 않게
 		box.add_theme_constant_override("separation", 1)
 		btn.add_child(box)
 		var name_l := Label.new()
 		name_l.text = str(options[big[n]][0])
+		var name_h := _fit_label(name_l, cw - 10, box_h * 0.45 if rows <= 1 else box_h, 9)
 		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name_l.add_theme_color_override("font_color", UiTheme.COL_TEXT if _enabled(big[n]) else Color(1, 1, 1, 0.35))
@@ -117,6 +132,7 @@ func _build() -> void:
 			d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			d.add_theme_color_override("font_color", UiTheme.COL_DIM if _enabled(big[n]) else Color(1, 1, 1, 0.25))
 			d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_fit_label(d, cw - 10, box_h - name_h - 1.0, 8)
 			box.add_child(d)
 		var hard := str(options[big[n]][6]) if options[big[n]].size() > 6 else ""
 		if hard != "":
@@ -126,8 +142,10 @@ func _build() -> void:
 			hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			hl.add_theme_color_override("font_color", Color("#e86a5a"))
 			hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			hl.position = Vector2(4, ch - 36)
-			hl.size = Vector2(cw - 8, 34)
+			hl.position = Vector2(4, ch - hard_h)
+			hl.size = Vector2(cw - 8, hard_h - 2.0)
+			hl.clip_contents = true
+			_fit_label(hl, cw - 8, hard_h - 2.0, 8)
 			btn.add_child(hl)
 	# 작은 버튼: 아래 왼쪽부터
 	var sx := 16.0
@@ -151,13 +169,45 @@ func _build() -> void:
 		bl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 		bl.add_theme_constant_override("outline_size", 3)
 		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if kind == "map":
+		if kind == "map":  # 카드(160) 위까지만
 			bl.position = Vector2(16, 104)
 			bl.size = Vector2(vp.x - 32, 40)
+			_fit_label(bl, vp.x - 32, 54.0, 8)
 		else:
 			bl.position = Vector2(60, 84)
 			bl.size = Vector2(vp.x - 120, 44)
+			_fit_label(bl, vp.x - 120, 46.0, 8)
 		add_child(bl)
+
+
+## 글이 너비 w·높이 max_h 안에 들어가게 글자 크기를 줄이고 (최소 min_size), 그래도 넘치면 줄 수를 잘라 '…' 로 끝낸다.
+## 실제로 차지할 높이를 돌려준다.
+func _fit_label(l: Label, w: float, max_h: float, min_size: int) -> float:
+	var f := UiTheme.font()
+	var ls := float(l.get_theme_constant("line_spacing"))
+	var fs := UiTheme.FONT_SIZE
+	var lines := _line_count(f, l.text, w, fs)
+	while lines * (f.get_height(fs) + ls) > max_h and fs > min_size:
+		fs -= 1
+		lines = _line_count(f, l.text, w, fs)
+	var line_h := f.get_height(fs) + ls
+	l.add_theme_font_size_override("font_size", fs)
+	l.custom_minimum_size = Vector2(w, 0)
+	var fit := maxi(1, int(floor((max_h + ls) / maxf(1.0, line_h))))
+	if lines > fit:
+		lines = fit
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.max_lines_visible = lines
+	return lines * line_h
+
+
+## 너비 w 에서 자동 줄바꿈했을 때 줄 수
+func _line_count(f: Font, text: String, w: float, fs: int) -> int:
+	var tl := TextParagraph.new()
+	tl.add_string(text, f, fs)
+	tl.width = w
+	tl.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	return maxi(1, tl.get_line_count())
 
 
 func _enabled(i: int) -> bool:
@@ -235,6 +285,24 @@ func _draw() -> void:
 				draw_rect(Rect2(Vector2(cx, cy) - Vector2(2, 2), Vector2(4, 4)), Color(col, 0.9 if on else 0.3))
 		var art_y := r2.position.y + (26.0 if r2.size.y > 90.0 else 15.0) + (sin(_t * 3.0) * 1.5 if hot else 0.0)
 		_draw_room_art(Vector2(r2.position.x + r2.size.x * 0.5, art_y), _icon_of(i), 1.15 if r2.size.y > 90.0 else 0.6, col if on else Color(0.4, 0.4, 0.45))
+
+
+## 제약 칸이 차지하는 줄 수 (_draw_constraints 와 같은 배치 규칙)
+func _chip_rows(vp: Vector2) -> int:
+	var list: Array = extra.get("constraints", [])
+	if list.is_empty():
+		return 0
+	var f := UiTheme.font()
+	var rows := 1
+	var x := vp.x - 8.0
+	for ch: Array in MirrorDungeon.constraint_chips(list):
+		var txt := str(ch[0]) + (" ×%d" % int(ch[1]) if int(ch[1]) > 1 else "")
+		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.FONT_SIZE).x + 10.0
+		if x - w < vp.x * 0.42:
+			x = vp.x - 8.0
+			rows += 1
+		x -= w + 4.0
+	return rows
 
 
 ## 익스트림 제약 (사용자 요청: 던전 화면에서 보이게): 기프트 줄 위에 붉은 칸으로, 오른쪽부터 채우고 넘치면 위로 한 줄 더

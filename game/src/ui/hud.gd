@@ -692,6 +692,7 @@ func show_dialog(speaker: String, line: String, options: Array) -> void:
 		row.add_child(b)
 	GameAudio.play("dialog", 0.0)
 	get_tree().paused = true
+	queue_redraw()
 
 
 ## 선택 메뉴 (제작대·던전 지도·상점·이벤트 등): 가운데 창, 제목·설명·세로 버튼 목록.
@@ -842,6 +843,7 @@ func close_dialog() -> void:
 	_dialog = null
 	_dialog_options = []
 	get_tree().paused = false
+	queue_redraw()
 
 
 func is_clear_shown() -> bool:
@@ -889,6 +891,8 @@ func _draw() -> void:
 	_draw_boss_bars()
 	_draw_gifts()
 	_draw_lunacy()
+	if is_dialog_open():  # 대화창(반투명) 뒤로 조작 버튼 글자가 비쳐 겹치지 않게: 대화 중에는 그리지 않는다
+		return
 	_draw_joystick()
 	_draw_buttons()
 	_draw_quickslots()
